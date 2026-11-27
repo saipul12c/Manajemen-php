@@ -154,19 +154,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 // 3. AMBIL DATA SISWA LENGKAP (DAPODIK & BIODATA BUKU INDUK)
 // -------------------------------------------------------------
-$stmt_stu = $pdo->prepare("
-    SELECT u.*, c.name as class_name, c.homeroom_teacher_id, 
-           hr.name as homeroom_teacher_name, hr.email as homeroom_teacher_email, hr.nip as homeroom_teacher_nip, hr.title_degree as homeroom_teacher_degree, hr.signature_image as homeroom_teacher_sig,
-           p.name as parent_name, p.phone as parent_phone, p.address as parent_address
-    FROM users u 
-    LEFT JOIN classes c ON u.class_id = c.id
-    LEFT JOIN users hr ON c.homeroom_teacher_id = hr.id
-    LEFT JOIN parent_students ps ON ps.student_id = u.id
-    LEFT JOIN users p ON ps.parent_id = p.id
-    WHERE u.id = ? AND u.role = 'siswa'
-");
-$stmt_stu->execute([$target_student_id]);
-$student = $stmt_stu->fetch();
+$student = null;
+try {
+    $stmt_stu = $pdo->prepare("
+        SELECT u.*, c.name as class_name, c.homeroom_teacher_id, 
+               hr.name as homeroom_teacher_name, hr.email as homeroom_teacher_email, hr.nip as homeroom_teacher_nip, hr.title_degree as homeroom_teacher_degree, hr.signature_image as homeroom_teacher_sig,
+               p.name as parent_name, p.phone as parent_phone, p.address as parent_address
+        FROM users u 
+        LEFT JOIN classes c ON u.class_id = c.id
+        LEFT JOIN users hr ON c.homeroom_teacher_id = hr.id
+        LEFT JOIN parent_students ps ON ps.student_id = u.id
+        LEFT JOIN users p ON ps.parent_id = p.id
+        WHERE u.id = ? AND u.role = 'siswa'
+    ");
+    $stmt_stu->execute([$target_student_id]);
+    $student = $stmt_stu->fetch();
+} catch (Exception $e_stu_full) {
+    try {
+        $stmt_stu = $pdo->prepare("
+            SELECT u.*, c.name as class_name, c.homeroom_teacher_id, 
+                   hr.name as homeroom_teacher_name, hr.email as homeroom_teacher_email, hr.nip as homeroom_teacher_nip,
+                   p.name as parent_name, p.phone as parent_phone, p.address as parent_address
+            FROM users u 
+            LEFT JOIN classes c ON u.class_id = c.id
+            LEFT JOIN users hr ON c.homeroom_teacher_id = hr.id
+            LEFT JOIN parent_students ps ON ps.student_id = u.id
+            LEFT JOIN users p ON ps.parent_id = p.id
+            WHERE u.id = ? AND u.role = 'siswa'
+        ");
+        $stmt_stu->execute([$target_student_id]);
+        $student = $stmt_stu->fetch();
+    } catch (Exception $e_stu_basic) {}
+}
 
 // Daftar siswa dan kelas untuk selector guru/admin
 $classes_list = [];
@@ -349,17 +368,20 @@ foreach ($dynamic_subjects as $subj) {
     $stmt_ex->execute([$target_student_id, $subj]);
     $ex_rows = $stmt_ex->fetchAll();
 
-    $uh_val = 0; $uts_val = 0; $ukk_val = 0;
+    $uh_scores = [];
+    $uts_val = 0; 
+    $ukk_val = 0;
     foreach ($ex_rows as $er) {
         $cat = strtolower(trim($er['category'] ?? ''));
         if (in_array($cat, ['slm', 'ujian_harian', 'harian', 'kuis'], true) || str_starts_with($cat, 'latihan')) {
-            $uh_val = max($uh_val, (float)$er['score']);
+            $uh_scores[] = (float)$er['score'];
         } elseif (in_array($cat, ['sts', 'uts'], true)) {
             $uts_val = (float)$er['score'];
         } elseif (in_array($cat, ['sas', 'sat', 'ukk', 'uas'], true)) {
             $ukk_val = (float)$er['score'];
         }
     }
+    $uh_val = !empty($uh_scores) ? round(array_sum($uh_scores) / count($uh_scores), 1) : 0.0;
 
     // Hitung Nilai Akhir: Tugas (20%), UH (20%), UTS (25%), UKK (25%), Presensi (10%)
     $att_pct = ((int)($att['total'] ?? 0) > 0) ? round(((int)$att['hadir'] / (int)$att['total']) * 100, 1) : 100.0;
@@ -412,24 +434,31 @@ foreach ($dynamic_subjects as $subj) {
 }
 
 // Integrasi Rekam Prestasi & Kedisiplinan dari Modul BK (Fase 2)
-$stmt_bk_ach = $pdo->prepare("
-    SELECT title, category, incident_date, points 
-    FROM counseling_records 
-    WHERE student_id = ? AND type = 'prestasi'
-    ORDER BY incident_date DESC LIMIT 3
-");
-$stmt_bk_ach->execute([$target_student_id]);
-$bk_achievements = $stmt_bk_ach->fetchAll();
+$bk_achievements = [];
+try {
+    $stmt_bk_ach = $pdo->prepare("
+        SELECT title, category, `date` as incident_date, points 
+        FROM counseling_records 
+        WHERE student_id = ? AND type = 'prestasi'
+        ORDER BY `date` DESC LIMIT 3
+    ");
+    $stmt_bk_ach->execute([$target_student_id]);
+    $bk_achievements = $stmt_bk_ach->fetchAll();
+} catch (Exception $e_bk1) {}
 
-$stmt_bk_pts = $pdo->prepare("
-    SELECT COALESCE(SUM(points), 0) as total_violations, COUNT(*) as count_violations 
-    FROM counseling_records 
-    WHERE student_id = ? AND type = 'pelanggaran'
-");
-$stmt_bk_pts->execute([$target_student_id]);
-$bk_violation_stat = $stmt_bk_pts->fetch();
-$bk_violation_points = (int)($bk_violation_stat['total_violations'] ?? 0);
-$bk_violation_count = (int)($bk_violation_stat['count_violations'] ?? 0);
+$bk_violation_points = 0;
+$bk_violation_count = 0;
+try {
+    $stmt_bk_pts = $pdo->prepare("
+        SELECT COALESCE(SUM(points), 0) as total_violations, COUNT(*) as count_violations 
+        FROM counseling_records 
+        WHERE student_id = ? AND type = 'pelanggaran'
+    ");
+    $stmt_bk_pts->execute([$target_student_id]);
+    $bk_violation_stat = $stmt_bk_pts->fetch();
+    $bk_violation_points = (int)($bk_violation_stat['total_violations'] ?? 0);
+    $bk_violation_count = (int)($bk_violation_stat['count_violations'] ?? 0);
+} catch (Exception $e_bk2) {}
 
 $average_score = count($report_grades) > 0 ? round($total_final_sum / count($report_grades), 1) : 0;
 $page_title = "E-Rapor Digital - " . htmlspecialchars($student['name']);

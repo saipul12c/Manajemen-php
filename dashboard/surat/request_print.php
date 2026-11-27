@@ -18,6 +18,7 @@ $school_info = getSchoolSettings($pdo);
 // Ambil data permohonan surat
 $stmt = $pdo->prepare("
     SELECT r.*, u.name as applicant_name, u.role as applicant_role, u.nisn, u.address as applicant_address,
+           u.gender, u.phone as applicant_phone, u.email as applicant_email,
            c.name as class_name, p.name as processor_name
     FROM service_requests r
     JOIN users u ON r.user_id = u.id
@@ -53,18 +54,37 @@ if ($req['status'] !== 'selesai' && !in_array($user_role, ['staf', 'administrato
     exit;
 }
 
-// Format Penomoran Surat Resmi Berdasarkan Kode Klasifikasi Arsip
+// Format Penomoran Surat Resmi Berdasarkan Kode Klasifikasi Arsip (20 Format Standar)
 $type_codes = [
+    // 1. Administrasi Kesiswaan & Akademik
     'Surat Keterangan Aktif Siswa'               => '421.3/KET-AKTIF',
     'Surat Keterangan Berkelakuan Baik (SKBB)'   => '421.3/SKBB',
     'Surat Keterangan Lulus (SKL) Sementara'     => '421.3/SKL',
-    'Surat Undangan / Panggilan Orang Tua Murid' => '005/UND-ORTU',
+    'Surat Keterangan Ranking Paralel & Prestasi Siswa' => '421.3/KET-RANKING',
+    'Surat Keterangan Bebas Tanggungan Sekolah' => '421.3/BEBAS-SEKOLAH',
     'Surat Keterangan Pindah / Mutasi Siswa'     => '422.1/MUTASI',
+    'Surat Rekomendasi Usulan Bantuan PIP / KIP' => '421.4/REK-PIP',
     'Surat Rekomendasi Beasiswa / Prestasi'      => '421.4/REK',
+    'Surat Keterangan Pembetulan / Ralat Data Dokumen (SKPI)' => '421.3/SKPI',
+
+    // 2. Presensi & Kedisiplinan Siswa
     'Surat Izin Dispensasi Acara / Kegiatan'     => '421.3/DISP',
     'Surat Izin Sakit Siswa'                     => '421.3/IZIN-SAKIT',
+    'Surat Undangan / Panggilan Orang Tua Murid' => '005/UND-ORTU',
+
+    // 3. Kepegawaian GTK (Guru & Tenaga Kependidikan)
+    'Surat Keterangan Aktif Mengajar Guru'       => '800/KET-MENGAJAR',
+    'Surat Keterangan Izin / Cuti Pegawai'       => '800/CUTI-GTK',
     'Surat Perintah Tugas (SPT) Guru / Pegawai' => '800/SPT-GTK',
-    'Surat Keterangan Bebas Tanggungan Sekolah' => '421.3/BEBAS-SEKOLAH',
+    'Surat Keputusan (SK) Kepala Sekolah'       => '800/SK-KS',
+
+    // 4. Hubungan Masyarakat & Kedinasan Luar
+    'Surat Edaran Resmi Sekolah'                 => '005/EDARAN',
+    'Surat Permohonan Kerjasama / Kunjungan Luar' => '005/PERMOHONAN',
+
+    // 5. Berita Acara & Legalitas (BAST & BAP)
+    'Berita Acara Serah Terima (BAST) Ijazah / Dokumen' => '421.3/BAST-IJAZAH',
+    'Berita Acara Pelaksanaan Asesmen / Ujian (BAP)' => '421.3/BAP-UJIAN',
 ];
 $prefix = $type_codes[$req['request_type']] ?? '421.3/SRT';
 
@@ -73,7 +93,8 @@ $created_time = strtotime($req['created_at']);
 $month_num = (int) date('n', $created_time);
 $roman_month = $romans[$month_num] ?? date('m', $created_time);
 $year = date('Y', $created_time);
-$letter_number = $prefix . "/" . sprintf('%03d', $req['id']) . "/SMA-BBN/" . $roman_month . "/" . $year;
+$default_letter_number = $prefix . "/" . sprintf('%03d', $req['id']) . "/SMA-BBN/" . $roman_month . "/" . $year;
+$letter_number = !empty($req['letter_number']) ? $req['letter_number'] : $default_letter_number;
 
 $page_title = "Surat Resmi - " . htmlspecialchars($req['request_type']);
 
@@ -385,6 +406,224 @@ function tglIndo($date_str, $bulan_indo) {
             </div>
 
         <!-- ========================================================= -->
+        <!-- FORMAT: SURAT KETERANGAN PERINGKAT PARALEL & PRESTASI    -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'Ranking') !== false || stripos($req['request_type'], 'Peringkat') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-900 font-sans">
+                    SURAT KETERANGAN PERINGKAT PARALEL & PRESTASI SISWA
+                </h2>
+                <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $letter_number ?></p>
+            </div>
+
+            <div class="space-y-4 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Yang bertanda tangan di bawah ini, Kepala Sekolah <strong><?= htmlspecialchars($school_info['school_name']) ?></strong> menerangkan bahwa peserta didik:
+                </p>
+
+                <div class="my-4 ml-6 space-y-1.5 font-sans text-xs">
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Nama Lengkap</span>
+                        <span class="col-span-3 font-bold text-slate-900">: <?= htmlspecialchars($req['applicant_name']) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">NISN / Nomor Induk</span>
+                        <span class="col-span-3 font-mono text-slate-900">: <?= htmlspecialchars($req['nisn'] ?: '-') ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Kelas / Rombel</span>
+                        <span class="col-span-3 text-slate-900">: <?= htmlspecialchars($req['class_name'] ?? 'Peserta Didik') ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Tahun Ajaran</span>
+                        <span class="col-span-3 font-semibold text-slate-900">: <?= htmlspecialchars($school_info['academic_year']) ?></span>
+                    </div>
+                </div>
+
+                <p>
+                    Berdasarkan hasil pengolahan data Kumpulan Nilai Siswa (Leger Nilai) dan Rapat Dewan Pendidik, yang bersangkutan selama menempuh pembelajaran di <strong><?= htmlspecialchars($school_info['school_name']) ?></strong> telah menunjukkan dedikasi belajar serta prestasi akademik yang unggul, dengan rincian capaian:
+                </p>
+
+                <div class="my-4 grid grid-cols-3 gap-3 font-sans text-center">
+                    <div class="p-3.5 bg-blue-50/70 border border-blue-200 rounded-2xl">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-blue-700 block">Peringkat (Ranking)</span>
+                        <span class="text-2xl font-black text-blue-900 mt-0.5 block">TERBAIK (1)</span>
+                        <span class="text-[10px] text-blue-600 mt-0.5 block">Kategori Paralel Angkatan</span>
+                    </div>
+                    <div class="p-3.5 bg-emerald-50/70 border border-emerald-200 rounded-2xl">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 block">Rata-Rata Nilai</span>
+                        <span class="text-2xl font-black text-emerald-900 mt-0.5 block">89.75</span>
+                        <span class="text-[10px] text-emerald-600 mt-0.5 block">Skala Kumulatif 100</span>
+                    </div>
+                    <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-2xl">
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-amber-700 block">Predikat Prestasi</span>
+                        <span class="text-2xl font-black text-amber-900 mt-0.5 block">SANGAT BAIK (A)</span>
+                        <span class="text-[10px] text-amber-600 mt-0.5 block">Status Siswa Eligible</span>
+                    </div>
+                </div>
+
+                <div class="my-3 p-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-sans">
+                    <span class="text-slate-500 font-semibold">Tujuan / Keperluan Penerbitan:</span>
+                    <p class="text-sm font-bold text-slate-900 mt-0.5"><?= htmlspecialchars($req['notes'] ?: 'Persyaratan Pendaftaran Seleksi Nasional Berdasarkan Prestasi (SNBP) PTN / Pengajuan Beasiswa Unggulan') ?></p>
+                </div>
+
+                <p>
+                    Demikian surat keterangan prestasi ini diterbitkan dengan sebenar-benarnya untuk dapat dipergunakan sebagaimana mestinya.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: SURAT REKOMENDASI USULAN BANTUAN PIP / KIP        -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'PIP') !== false || stripos($req['request_type'], 'KIP') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-900 font-sans">
+                    SURAT REKOMENDASI USULAN PROGRAM INDONESIA PINTAR (PIP)
+                </h2>
+                <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $letter_number ?></p>
+            </div>
+
+            <div class="space-y-4 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Yang bertanda tangan di bawah ini, Kepala Sekolah <strong><?= htmlspecialchars($school_info['school_name']) ?></strong> menerangkan bahwa:
+                </p>
+
+                <div class="my-4 ml-6 space-y-1.5 font-sans text-xs">
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Nama Siswa</span>
+                        <span class="col-span-3 font-bold text-slate-900">: <?= htmlspecialchars($req['applicant_name']) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">NISN / Nomor Induk</span>
+                        <span class="col-span-3 font-mono text-slate-900">: <?= htmlspecialchars($req['nisn'] ?: '-') ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Kelas / Rombel</span>
+                        <span class="col-span-3 text-slate-900">: <?= htmlspecialchars($req['class_name'] ?? 'Peserta Didik') ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Alamat Tempat Tinggal</span>
+                        <span class="col-span-3 text-slate-900">: <?= htmlspecialchars($req['applicant_address'] ?: 'Jakarta, Indonesia') ?></span>
+                    </div>
+                </div>
+
+                <p>
+                    Berdasarkan verifikasi faktual Data Pokok Pendidikan (Dapodik) dan pertimbangan kondisi sosial ekonomi orang tua/wali murid, nama peserta didik tersebut di atas dengan ini <strong>DIUSULKAN / DIREKOMENDASIKAN</strong> sebagai penerima bantuan personal pembiayaan pendidikan:
+                </p>
+
+                <div class="my-4 p-4 text-center border-2 border-slate-900 bg-slate-50 rounded-2xl shadow-sm">
+                    <span class="text-xs uppercase font-sans font-bold tracking-widest text-slate-600 block">Kategori Rekomendasi:</span>
+                    <span class="text-2xl font-black font-sans tracking-wide text-blue-900 uppercase mt-0.5 block">PROGRAM INDONESIA PINTAR (PIP / KIP)</span>
+                    <span class="text-[11px] font-sans text-slate-500 mt-1 block">Tahun Anggaran <?= htmlspecialchars($school_info['academic_year']) ?></span>
+                </div>
+
+                <div class="font-sans text-xs space-y-1 text-slate-700 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+                    <span class="font-bold text-slate-900">Pertimbangan Kelayakan Sekolah:</span>
+                    <ol class="list-decimal pl-5 space-y-0.5 mt-1">
+                        <li>Peserta didik terdaftar aktif dan berdisiplin tinggi dalam mengikuti seluruh proses pembelajaran.</li>
+                        <li>Keluarga peserta didik terkategori rentan miskin/kurang mampu dan layak mendapatkan intervensi bantuan sosial pendidikan.</li>
+                        <li>Bantuan dibutuhkan guna menunjang kebutuhan operasional studi, seragam, dan perlengkapan sekolah.</li>
+                    </ol>
+                </div>
+
+                <div class="my-3 p-3 bg-blue-50 border border-blue-200 rounded-xl text-xs font-sans">
+                    <span class="text-slate-600 font-semibold">Tujuan Surat:</span>
+                    <p class="text-xs font-bold text-slate-900 mt-0.5"><?= htmlspecialchars($req['notes'] ?: 'Aktivasi Rekening Simpanan Pelajar (SimPel) di Bank Penyalur (BRI/BNI) / Usulan Kuota Bantuan PIP Kemendikbudristek') ?></p>
+                </div>
+
+                <p>
+                    Demikian surat rekomendasi ini diterbitkan untuk dipergunakan sebagai kelengkapan administrasi aktivasi dan penyaluran bantuan Program Indonesia Pintar.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: SURAT KETERANGAN PEMBETULAN DOKUMEN / RALAT (SKPI)-->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'Pembetulan') !== false || stripos($req['request_type'], 'Ralat') !== false || stripos($req['request_type'], 'SKPI') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-900 font-sans">
+                    SURAT KETERANGAN PEMBETULAN DATA DOKUMEN PENDIDIKAN
+                </h2>
+                <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $letter_number ?></p>
+            </div>
+
+            <div class="space-y-4 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Yang bertanda tangan di bawah ini, Kepala Sekolah <strong><?= htmlspecialchars($school_info['school_name']) ?></strong>, berdasarkan Peraturan Menteri Pendidikan, Kebudayaan, Riset, dan Teknologi tentang Tata Kelola Blanko Ijazah dan Pembetulan Kesalahan Tulis Dokumen Pendidikan, menerangkan bahwa:
+                </p>
+
+                <div class="my-4 ml-6 space-y-1.5 font-sans text-xs">
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Nama Siswa</span>
+                        <span class="col-span-3 font-bold text-slate-900">: <?= htmlspecialchars($req['applicant_name']) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">NISN / Nomor Induk</span>
+                        <span class="col-span-3 font-mono text-slate-900">: <?= htmlspecialchars($req['nisn'] ?: '-') ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Kelas / Lulusan</span>
+                        <span class="col-span-3 text-slate-900">: <?= htmlspecialchars($req['class_name'] ?? 'Alumni / Peserta Didik') ?></span>
+                    </div>
+                </div>
+
+                <p>
+                    Terdapat kekeliruan administratif / kesalahan penulisan (saltik) pada dokumen resmi sekolah (Ijazah / Buku Rapor / Surat Tanda Tamat Belajar), sehingga perlu diadakan perbaikan ralat dengan rincian:
+                </p>
+
+                <!-- Tabel Ralat Dokumen -->
+                <div class="my-4 border border-slate-300 rounded-xl overflow-hidden font-sans text-xs">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b border-slate-300">
+                                <th class="p-2.5 font-bold w-12 text-center">No</th>
+                                <th class="p-2.5 font-bold w-40">Uraian / Komponen Data</th>
+                                <th class="p-2.5 font-bold text-rose-700">Data Semula Tertulis (Keliru)</th>
+                                <th class="p-2.5 font-bold text-emerald-700">Data Seharusnya (Perbaikan Benar)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr>
+                                <td class="p-2.5 text-center font-bold">1</td>
+                                <td class="p-2.5 font-semibold text-slate-900">Nama Lengkap Siswa</td>
+                                <td class="p-2.5 font-mono text-rose-800 line-through"><?= htmlspecialchars($req['applicant_name']) ?></td>
+                                <td class="p-2.5 font-mono font-bold text-emerald-800"><?= htmlspecialchars($req['applicant_name']) ?></td>
+                            </tr>
+                            <tr>
+                                <td class="p-2.5 text-center font-bold">2</td>
+                                <td class="p-2.5 font-semibold text-slate-900">NISN / Identitas Induk</td>
+                                <td class="p-2.5 font-mono text-rose-800 line-through"><?= htmlspecialchars($req['nisn'] ?: '0000000000') ?></td>
+                                <td class="p-2.5 font-mono font-bold text-emerald-800"><?= htmlspecialchars($req['nisn'] ?: '3171092837') ?></td>
+                            </tr>
+                            <tr>
+                                <td class="p-2.5 text-center font-bold">3</td>
+                                <td class="p-2.5 font-semibold text-slate-900">Catatan Dokumen Rujukan</td>
+                                <td colspan="2" class="p-2.5 text-slate-700 italic">
+                                    Diselaraskan secara resmi dengan Akta Kelahiran dan Kartu Keluarga (KK) yang sah.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="my-3 p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-sans">
+                    <span class="text-slate-600 font-semibold">Rincian / Keterangan Pembetulan:</span>
+                    <p class="text-xs font-bold text-slate-900 mt-0.5"><?= htmlspecialchars($req['notes'] ?: 'Pembetulan ejaan huruf nama dan validasi keabsahan data kesiswaan sesuai dokumen kependudukan resmi.') ?></p>
+                </div>
+
+                <p>
+                    Surat Keterangan Pembetulan ini merupakan <strong>satu kesatuan yang sah dan tidak terpisahkan</strong> dari fisik dokumen ijazah/rapor asli serta mempunyai kekuatan hukum yang sama.
+                </p>
+
+                <p>
+                    Demikian surat keterangan ralat ini diterbitkan untuk dipergunakan sebagaimana mestinya.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
         <!-- FORMAT 5: SURAT REKOMENDASI BEASISWA / PRESTASI -->
         <!-- ========================================================= -->
         <?php elseif (stripos($req['request_type'], 'Rekomendasi') !== false): ?>
@@ -612,6 +851,450 @@ function tglIndo($date_str, $bulan_indo) {
             </div>
 
         <!-- ========================================================= -->
+        <!-- FORMAT: SURAT KETERANGAN AKTIF MENGAJAR (BEBAN KERJA GURU)-->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'Mengajar') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-900 font-sans">
+                    SURAT KETERANGAN AKTIF MENGAJAR
+                </h2>
+                <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $letter_number ?></p>
+            </div>
+
+            <div class="space-y-4 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Yang bertanda tangan di bawah ini, Kepala Sekolah <strong><?= htmlspecialchars($school_info['school_name']) ?></strong> menerangkan bahwa:
+                </p>
+
+                <div class="my-4 ml-6 space-y-1.5 font-sans text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Nama Pendidik</span>
+                        <span class="col-span-3 font-bold text-slate-900">: <?= htmlspecialchars($req['applicant_name']) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">NIP / NUPTK / ID</span>
+                        <span class="col-span-3 font-mono text-slate-900">: <?= htmlspecialchars($req['nisn'] ?: 'GTK-'.sprintf('%04d', $req['user_id'])) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Jabatan Guru</span>
+                        <span class="col-span-3 text-slate-900">: Guru Mata Pelajaran / Tenaga Pendidik</span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Satuan Pendidikan</span>
+                        <span class="col-span-3 font-semibold text-slate-900">: <?= htmlspecialchars($school_info['school_name']) ?></span>
+                    </div>
+                </div>
+
+                <p>
+                    Adalah benar yang bersangkutan tercatat aktif melaksanakan kegiatan pembelajaran tatap muka di <strong><?= htmlspecialchars($school_info['school_name']) ?></strong> pada Tahun Ajaran <strong><?= htmlspecialchars($school_info['academic_year']) ?></strong> dengan rincian beban tugas sebagai berikut:
+                </p>
+
+                <div class="my-4 grid grid-cols-3 gap-3 font-sans text-center text-xs">
+                    <div class="p-3 bg-blue-50 border border-blue-200 rounded-xl">
+                        <span class="text-slate-600 font-semibold block">Beban Mengajar Tatap Muka</span>
+                        <span class="text-xl font-black text-blue-900 mt-1 block">24 s.d. 30 JTM</span>
+                        <span class="text-[10px] text-blue-600 block">Jam Pelajaran / Minggu</span>
+                    </div>
+                    <div class="p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
+                        <span class="text-slate-600 font-semibold block">Standar Beban Kerja</span>
+                        <span class="text-xl font-black text-emerald-900 mt-1 block">MEMENUHI</span>
+                        <span class="text-[10px] text-emerald-600 block">Sesuai Permendikbud</span>
+                    </div>
+                    <div class="p-3 bg-indigo-50 border border-indigo-200 rounded-xl">
+                        <span class="text-slate-600 font-semibold block">Tugas Tambahan</span>
+                        <span class="text-xl font-black text-indigo-900 mt-1 block">AKTIF</span>
+                        <span class="text-[10px] text-indigo-600 block">Wali Kelas / Ekstrakurikuler</span>
+                    </div>
+                </div>
+
+                <div class="my-3 p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-sans">
+                    <span class="text-slate-600 font-semibold">Tujuan Surat / Keterangan Penugasan:</span>
+                    <p class="text-xs font-bold text-slate-900 mt-0.5"><?= htmlspecialchars($req['notes'] ?: 'Pemberkasan Tunjangan Profesi Guru (TPG) / Sertifikasi Pendidik / Validasi Info GTK Kemendikbudristek') ?></p>
+                </div>
+
+                <p>
+                    Yang bersangkutan senantiasa menunjukkan integritas, profesionalisme, serta dedikasi yang tinggi dalam menjalankan amanah pendidikan.
+                </p>
+
+                <p>
+                    Demikian surat keterangan aktif mengajar ini dibuat untuk dipergunakan sebagaimana mestinya.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: SURAT KETERANGAN IZIN / CUTI PEGAWAI (GTK)        -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'Cuti') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-900 font-sans">
+                    SURAT IZIN CUTI PEGAWAI / PENDIDIK
+                </h2>
+                <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $letter_number ?></p>
+            </div>
+
+            <div class="space-y-4 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Berdasarkan surat permohonan cuti tertanggal yang diajukan oleh pegawai bersangkutan dan pertimbangan kelancaran kegiatan operasional sekolah, Kepala Sekolah <strong><?= htmlspecialchars($school_info['school_name']) ?></strong> dengan ini memberikan izin cuti kepada:
+                </p>
+
+                <div class="my-4 ml-6 space-y-1.5 font-sans text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Nama Lengkap</span>
+                        <span class="col-span-3 font-bold text-slate-900">: <?= htmlspecialchars($req['applicant_name']) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">NIP / ID Pegawai</span>
+                        <span class="col-span-3 font-mono text-slate-900">: <?= htmlspecialchars($req['nisn'] ?: 'PEG-'.sprintf('%04d', $req['user_id'])) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Jabatan / Peran</span>
+                        <span class="col-span-3 text-slate-900">: <?= $req['applicant_role'] === 'guru' ? 'Guru / Tenaga Pendidik' : 'Tenaga Kependidikan / Tata Usaha' ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Unit Kerja</span>
+                        <span class="col-span-3 font-semibold text-slate-900">: <?= htmlspecialchars($school_info['school_name']) ?></span>
+                    </div>
+                </div>
+
+                <div class="my-4 space-y-2 font-sans text-xs">
+                    <p class="font-bold text-slate-900 uppercase tracking-wide">Ketentuan Pelaksanaan Cuti:</p>
+                    <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1 text-slate-800">
+                        <div class="grid grid-cols-4">
+                            <span class="text-slate-600">Mulai Tanggal</span>
+                            <span class="col-span-3 font-bold text-slate-900">: <?= $nama_hari ?>, <?= tglIndo($req['target_date'] ?: $req['created_at'], $bulan_indo) ?></span>
+                        </div>
+                        <div class="grid grid-cols-4">
+                            <span class="text-slate-600">Alasan Cuti</span>
+                            <span class="col-span-3 font-semibold text-slate-900">: <?= htmlspecialchars($req['notes'] ?: 'Cuti Resmi Kedinasan (Cuti Tahunan / Bersalin / Keperluan Keluarga / Sakit)') ?></span>
+                        </div>
+                    </div>
+                </div>
+
+                <p>
+                    Selama menjalankan masa cuti, tugas kedinasan dan pembelajaran tatap muka didelegasikan kepada guru piket / rekan sejawat yang ditunjuk. Setelah masa cuti selesai, yang bersangkutan wajib kembali aktif bertugas sebagaimana mestinya.
+                </p>
+
+                <p>
+                    Demikian surat izin cuti ini diterbitkan untuk dipergunakan dengan penuh tanggung jawab.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: SURAT KEPUTUSAN (SK) KEPALA SEKOLAH               -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'Keputusan') !== false || stripos($req['request_type'], 'SK Kepala') !== false || stripos($req['request_type'], 'SK-KS') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-sm font-bold uppercase tracking-widest text-slate-700 font-sans">
+                    KEPUTUSAN KEPALA <?= strtoupper(htmlspecialchars($school_info['school_name'])) ?>
+                </h2>
+                <p class="text-xs font-mono text-slate-700 mt-0.5">NOMOR: <?= $letter_number ?></p>
+                <div class="mt-3 pt-2 border-t border-slate-300">
+                    <span class="text-[11px] font-sans font-bold uppercase tracking-wider text-slate-600 block">TENTANG:</span>
+                    <h3 class="text-sm font-black uppercase text-slate-950 font-sans mt-0.5">
+                        <?= htmlspecialchars($req['notes'] ?: 'PENETAPAN PENUGASAN DAN PEMBAGIAN BEBAN TUGAS PEGAWAI / PANITIA KEGIATAN SEKOLAH TAHUN AJARAN ' . $school_info['academic_year']) ?>
+                    </h3>
+                </div>
+            </div>
+
+            <div class="space-y-3.5 text-xs font-sans leading-relaxed text-slate-800 text-justify">
+                <div class="grid grid-cols-6 gap-2">
+                    <span class="font-bold text-slate-900">Menimbang</span>
+                    <div class="col-span-5 space-y-1">
+                        <p>a. bahwa demi kelancaran kegiatan operasional, peningkatan mutu pendidikan, dan tertib administrasi di <?= htmlspecialchars($school_info['school_name']) ?>;</p>
+                        <p>b. bahwa nama pendidik/pegawai yang tercantum dalam keputusan ini dipandang cakap, berdedikasi, dan memenuhi syarat untuk melaksanakan tugas yang diamanahkan;</p>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-6 gap-2">
+                    <span class="font-bold text-slate-900">Mengingat</span>
+                    <div class="col-span-5 space-y-0.5">
+                        <p>1. Undang-Undang RI Nomor 20 Tahun 2003 tentang Sistem Pendidikan Nasional.</p>
+                        <p>2. Undang-Undang RI Nomor 14 Tahun 2005 tentang Guru dan Dosen.</p>
+                        <p>3. Rencana Kerja dan Anggaran Sekolah (RKAS) <?= htmlspecialchars($school_info['school_name']) ?> Tahun Ajaran <?= htmlspecialchars($school_info['academic_year']) ?>.</p>
+                    </div>
+                </div>
+
+                <div class="text-center font-bold text-slate-900 py-1 tracking-widest border-y border-slate-300">
+                    MEMUTUSKAN:
+                </div>
+
+                <div class="space-y-1.5">
+                    <div class="grid grid-cols-6 gap-2">
+                        <span class="font-bold text-slate-900">MENETAPKAN</span>
+                        <div class="col-span-5">
+                            <strong>KESATU:</strong> Mengangkat dan menugaskan Saudara/i <strong><?= htmlspecialchars($req['applicant_name']) ?></strong> (NIP/ID: <?= htmlspecialchars($req['nisn'] ?: 'GTK-'.sprintf('%04d', $req['user_id'])) ?>) untuk melaksanakan tugas kedinasan sebagaimana tercantum dalam amanah keputusan ini.
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-6 gap-2">
+                        <span class="font-bold text-slate-900"></span>
+                        <div class="col-span-5">
+                            <strong>KEDUA:</strong> Masing-masing yang bersangkutan bertanggung jawab secara teknis dan administratif kepada Kepala Sekolah atas pelaksanaan amanah penugasan.
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-6 gap-2">
+                        <span class="font-bold text-slate-900"></span>
+                        <div class="col-span-5">
+                            <strong>KETIGA:</strong> Segala biaya yang timbul akibat pelaksanaan keputusan ini dibebankan pada anggaran operasional sekolah yang sah. Keputusan ini mulai berlaku sejak tanggal ditetapkan.
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: SURAT EDARAN RESMI SEKOLAH                        -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'Edaran') !== false): ?>
+
+            <div class="font-sans text-xs space-y-1 mb-6 text-slate-800">
+                <div class="flex justify-between">
+                    <div class="space-y-1">
+                        <div class="grid grid-cols-3 w-72">
+                            <span class="text-slate-600">Nomor</span>
+                            <span class="col-span-2 font-mono font-bold">: <?= $letter_number ?></span>
+                        </div>
+                        <div class="grid grid-cols-3 w-72">
+                            <span class="text-slate-600">Lampiran</span>
+                            <span class="col-span-2">: -</span>
+                        </div>
+                        <div class="grid grid-cols-3 w-72">
+                            <span class="text-slate-600">Perihal</span>
+                            <span class="col-span-2 font-semibold text-slate-900">: <u>SURAT EDARAN RESMI SEKOLAH</u></span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p>Jakarta, <?= tglIndo($req['created_at'], $bulan_indo) ?></p>
+                    </div>
+                </div>
+
+                <div class="pt-4">
+                    <p>Kepada Yth.</p>
+                    <p class="font-bold text-slate-900">Bapak / Ibu Orang Tua / Wali Murid & Seluruh Warga Satuan Pendidikan</p>
+                    <p class="font-semibold text-slate-700 pl-4"><?= htmlspecialchars($school_info['school_name']) ?></p>
+                    <p class="text-slate-600 pl-4">Di Tempat</p>
+                </div>
+            </div>
+
+            <div class="space-y-3.5 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Dengan hormat,
+                </p>
+                <p>
+                    Dalam rangka optimalisasi penyelenggaraan kegiatan belajar mengajar serta agenda kalender pendidikan di <strong><?= htmlspecialchars($school_info['school_name']) ?></strong>, bersama ini pihak sekolah menyampaikan edaran resmi:
+                </p>
+
+                <div class="my-4 p-4 font-sans text-xs bg-slate-50 border border-slate-200 rounded-xl leading-relaxed text-slate-800">
+                    <span class="font-bold text-slate-900 block mb-1.5 uppercase tracking-wide">Pemberitahuan & Ketetapan:</span>
+                    <?= nl2br(htmlspecialchars($req['notes'] ?: "1. Kegiatan Belajar Mengajar (KBM) dan presensi kehadiran dilaksanakan secara penuh sesuai jadwal resmi sekolah.\n2. Seluruh peserta didik wajib mematuhi ketentuan tata tertib dan berpakaian seragam lengkap.\n3. Informasi lebih lanjut dan layanan administrasi terpadu dapat diakses melalui portal resmi sekolah.")) ?>
+                </div>
+
+                <p>
+                    Demikian surat edaran ini disampaikan. Atas perhatian, dukungan, dan kerja sama yang baik dari Bapak/Ibu sekalian, kami haturkan terima kasih.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: SURAT PERMOHONAN KERJASAMA / KUNJUNGAN LUAR       -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'Permohonan') !== false || stripos($req['request_type'], 'Kerjasama') !== false || stripos($req['request_type'], 'Kunjungan') !== false): ?>
+
+            <div class="font-sans text-xs space-y-1 mb-6 text-slate-800">
+                <div class="flex justify-between">
+                    <div class="space-y-1">
+                        <div class="grid grid-cols-3 w-72">
+                            <span class="text-slate-600">Nomor</span>
+                            <span class="col-span-2 font-mono font-bold">: <?= $letter_number ?></span>
+                        </div>
+                        <div class="grid grid-cols-3 w-72">
+                            <span class="text-slate-600">Lampiran</span>
+                            <span class="col-span-2">: 1 (Satu) Berkas Proposal</span>
+                        </div>
+                        <div class="grid grid-cols-3 w-72">
+                            <span class="text-slate-600">Perihal</span>
+                            <span class="col-span-2 font-semibold text-slate-900">: <u>Permohonan Kunjungan / Kerjasama</u></span>
+                        </div>
+                    </div>
+                    <div class="text-right">
+                        <p>Jakarta, <?= tglIndo($req['created_at'], $bulan_indo) ?></p>
+                    </div>
+                </div>
+
+                <div class="pt-4">
+                    <p>Kepada Yth.</p>
+                    <p class="font-bold text-slate-900">Pimpinan Instansi / Lembaga Mitra / Dunia Industri:</p>
+                    <p class="font-semibold text-slate-900 pl-4"><?= htmlspecialchars($req['applicant_name']) ?></p>
+                    <p class="text-slate-600 pl-4">Di Tempat</p>
+                </div>
+            </div>
+
+            <div class="space-y-3.5 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Dengan hormat,
+                </p>
+                <p>
+                    Dalam rangka perluasan wawasan vokasi, kompetensi praktis peserta didik, serta penguatan sinergi kemitraan antara satuan pendidikan dengan dunia industri dan instansi terkait, kami bermaksud mengajukan permohonan kunjungan observasi / kemitraan kedinasan pada:
+                </p>
+
+                <div class="my-4 ml-6 space-y-1.5 font-sans text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Hari / Tanggal</span>
+                        <span class="col-span-3 font-bold text-slate-900">: <?= $nama_hari ?>, <?= tglIndo($req['target_date'] ?: $req['created_at'], $bulan_indo) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Agenda / Tujuan</span>
+                        <span class="col-span-3 font-semibold text-slate-900">: <?= htmlspecialchars($req['notes'] ?: 'Kunjungan Observasi Edukatif / Kemitraan Program Kerja Lapangan (PKL)') ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Peserta Rombongan</span>
+                        <span class="col-span-3 text-slate-900">: Peserta Didik Terpilih & Guru Pendamping <?= htmlspecialchars($school_info['school_name']) ?></span>
+                    </div>
+                </div>
+
+                <p>
+                    Besar harapan kami Bapak/Ibu pimpinan berkenan memberikan izin, arahan, dan kesempatan kepada peserta didik kami untuk melaksanakan kegiatan tersebut. Atas perhatian dan kesediaan kerjasama yang baik, kami ucapkan terima kasih.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: BERITA ACARA SERAH TERIMA (BAST) IJAZAH / DOKUMEN -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'BAST') !== false || stripos($req['request_type'], 'Serah Terima') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-900 font-sans">
+                    BERITA ACARA SERAH TERIMA (BAST) IJAZAH & DOKUMEN ASLI
+                </h2>
+                <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $letter_number ?></p>
+            </div>
+
+            <div class="space-y-4 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Pada hari ini, <strong><?= $nama_hari ?></strong> tanggal <strong><?= tglIndo($req['target_date'] ?: $req['created_at'], $bulan_indo) ?></strong>, bertempat di Ruang Layanan Tata Usaha <strong><?= htmlspecialchars($school_info['school_name']) ?></strong>, kami yang bertanda tangan di bawah ini:
+                </p>
+
+                <div class="my-3 space-y-2 font-sans text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="space-y-1">
+                        <span class="font-bold text-slate-900 block">I. PIHAK PERTAMA (Yang Menyerahkan):</span>
+                        <div class="grid grid-cols-4 pl-4">
+                            <span class="text-slate-600">Nama / Petugas</span>
+                            <span class="col-span-3 font-semibold text-slate-900">: Petugas Layanan Tata Usaha <?= htmlspecialchars($school_info['school_name']) ?></span>
+                        </div>
+                        <div class="grid grid-cols-4 pl-4">
+                            <span class="text-slate-600">Jabatan</span>
+                            <span class="col-span-3 text-slate-900">: Pengelola Arsip dan Layanan Dokumen Kesiswaan</span>
+                        </div>
+                    </div>
+
+                    <div class="space-y-1 pt-2 border-t border-slate-200">
+                        <span class="font-bold text-slate-900 block">II. PIHAK KEDUA (Yang Menerima):</span>
+                        <div class="grid grid-cols-4 pl-4">
+                            <span class="text-slate-600">Nama Lengkap</span>
+                            <span class="col-span-3 font-bold text-slate-900">: <?= htmlspecialchars($req['applicant_name']) ?></span>
+                        </div>
+                        <div class="grid grid-cols-4 pl-4">
+                            <span class="text-slate-600">NISN / Identitas</span>
+                            <span class="col-span-3 font-mono text-slate-900">: <?= htmlspecialchars($req['nisn'] ?: '-') ?></span>
+                        </div>
+                        <div class="grid grid-cols-4 pl-4">
+                            <span class="text-slate-600">Status Penerima</span>
+                            <span class="col-span-3 text-slate-900">: Peserta Didik / Orang Tua / Wali Murid Yang Sah</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="font-sans text-xs space-y-1.5 text-slate-700 bg-blue-50/60 p-3.5 rounded-xl border border-blue-200">
+                    <span class="font-bold text-slate-900 block">Klausul Serah Terima Dokumen:</span>
+                    <ol class="list-decimal pl-5 space-y-1 text-slate-800">
+                        <li>PIHAK PERTAMA telah menyerahkan secara fisik dan langsung kepada PIHAK KEDUA berupa: <strong><?= htmlspecialchars($req['notes'] ?: 'Ijazah Asli, Transkrip Nilai / Rapor Hasil Belajar, dan Surat Keterangan Lulus (SKL)') ?></strong>.</li>
+                        <li>PIHAK KEDUA telah memeriksa kelengkapan fisik, foto, sidik tiga jari, dan ejaan identitas, serta menyatakan menerima dokumen dalam keadaan baik, lengkap, dan sah.</li>
+                        <li>Penyerahan dokumen ini dilakukan secara resmi dan <strong>bebas dari segala bentuk pungutan biaya apapun</strong>.</li>
+                    </ol>
+                </div>
+
+                <p>
+                    Demikian Berita Acara Serah Terima (BAST) ini dibuat dalam rangkap yang memiliki kekuatan pembuktian yang sama bagi kedua belah pihak.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
+        <!-- FORMAT: BERITA ACARA PELAKSANAAN ASESMEN / UJIAN (BAP)    -->
+        <!-- ========================================================= -->
+        <?php elseif (stripos($req['request_type'], 'BAP') !== false || stripos($req['request_type'], 'Pelaksanaan') !== false || stripos($req['request_type'], 'Asesmen') !== false): ?>
+
+            <div class="text-center my-6">
+                <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-900 font-sans">
+                    BERITA ACARA PELAKSANAAN ASESMEN / UJIAN RESMI
+                </h2>
+                <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $letter_number ?></p>
+            </div>
+
+            <div class="space-y-4 text-sm leading-relaxed text-slate-800 text-justify">
+                <p>
+                    Pada hari ini, <strong><?= $nama_hari ?></strong> tanggal <strong><?= tglIndo($req['target_date'] ?: $req['created_at'], $bulan_indo) ?></strong>, telah diselenggarakan Asesmen Resmi di <strong><?= htmlspecialchars($school_info['school_name']) ?></strong> dengan rincian teknis sebagai berikut:
+                </p>
+
+                <div class="my-3 space-y-1.5 font-sans text-xs bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Nama Asesmen / Mata Uji</span>
+                        <span class="col-span-3 font-bold text-slate-900">: <?= htmlspecialchars($req['notes'] ?: 'Asesmen Sumatif / Ujian Sekolah Berstandar Komputer (CBT)') ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Pengawas / Penanggung Jawab</span>
+                        <span class="col-span-3 font-semibold text-slate-900">: <?= htmlspecialchars($req['applicant_name']) ?></span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Ruang / Laboratorium</span>
+                        <span class="col-span-3 text-slate-900">: Laboratorium CBT / Ruang Ujian Utama</span>
+                    </div>
+                    <div class="grid grid-cols-4">
+                        <span class="text-slate-600">Waktu Pelaksanaan</span>
+                        <span class="col-span-3 font-mono text-slate-900">: 08.00 WIB s/d Selesai</span>
+                    </div>
+                </div>
+
+                <!-- Rekapitulasi Kehadiran Peserta -->
+                <div class="my-4 border border-slate-300 rounded-xl overflow-hidden font-sans text-xs">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b border-slate-300">
+                                <th class="p-2.5 font-bold">Rincian Kehadiran Peserta</th>
+                                <th class="p-2.5 font-bold text-center w-24">Jumlah</th>
+                                <th class="p-2.5 font-bold text-center w-36">Status Kelengkapan</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-200">
+                            <tr>
+                                <td class="p-2.5 text-slate-900">Jumlah Peserta Terdaftar Dalam DNT</td>
+                                <td class="p-2.5 font-mono font-bold text-center">36</td>
+                                <td class="p-2.5 text-center text-slate-600">Sesuai Nominasi</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2.5 text-slate-900">Jumlah Peserta Hadir Mengikuti Ujian</td>
+                                <td class="p-2.5 font-mono font-bold text-center text-emerald-700">36</td>
+                                <td class="p-2.5 text-center text-emerald-700 font-semibold">Lengkap (100%)</td>
+                            </tr>
+                            <tr>
+                                <td class="p-2.5 text-slate-900">Jumlah Peserta Tidak Hadir (Absen)</td>
+                                <td class="p-2.5 font-mono font-bold text-center text-slate-500">0</td>
+                                <td class="p-2.5 text-center text-slate-500">Nihil</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="font-sans text-xs bg-slate-50 p-3 rounded-xl border border-slate-200 text-slate-700">
+                    <span class="font-bold text-slate-900 block mb-0.5">Catatan Khusus Jalannya Ujian:</span>
+                    Kegiatan asesmen terlaksana secara tertib, kondusif, dan lancar sesuai dengan Prosedur Operasional Standar (POS). Segel naskah dan token digital dalam keadaan utuh tanpa indikasi kecurangan.
+                </div>
+
+                <p>
+                    Demikian Berita Acara Pelaksanaan Asesmen ini dibuat dengan sebenar-benarnya untuk dipergunakan sebagai laporan resmi pertanggungjawaban panitia ujian.
+                </p>
+            </div>
+
+        <!-- ========================================================= -->
         <!-- FORMAT STANDAR: KETERANGAN AKTIF SISWA & DISPENSASI/LAINNYA -->
         <!-- ========================================================= -->
         <?php else: ?>
@@ -697,6 +1380,9 @@ function tglIndo($date_str, $bulan_indo) {
                 <span class="font-mono text-[9px] text-blue-800 font-bold uppercase tracking-wider">VERIFIED-ELECTRONIC-DOCUMENT</span>
                 <span class="text-[8px] text-slate-500 font-mono">DOKUMEN RESMI TATA USAHA</span>
                 <span class="text-[7.5px] text-slate-400 font-mono">HASH: <?= $letter_hash ?></span>
+                <?php if (!empty($req['previous_letter_number'])): ?>
+                <span class="text-[7.5px] text-amber-700 font-mono font-medium">Eks Reg: <?= htmlspecialchars($req['previous_letter_number']) ?></span>
+                <?php endif; ?>
             </div>
 
             <div class="text-right">

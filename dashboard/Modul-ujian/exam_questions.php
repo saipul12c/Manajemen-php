@@ -6,7 +6,7 @@ requireLogin();
 
 $user_id = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'siswa';
-$can_manage = in_array($user_role, ['guru', 'administrator'], true);
+$can_manage = in_array($user_role, ['guru', 'administrator', 'staf'], true);
 
 if (!$can_manage) {
     header("Location: exams.php?error=unauthorized");
@@ -145,6 +145,22 @@ if (isset($_GET['action']) && $_GET['action'] === 'download_template') {
         ''
     ]);
 
+    // Contoh Soal 6: Menjodohkan (Matching AKM)
+    fputcsv($output, [
+        'matching',
+        'Jodohkan organel sel berikut dengan fungsi utamanya yang tepat!',
+        'Mitokondria = Respirasi seluler & energi ATP',
+        'Ribosom = Sintesis protein',
+        'Kloroplas = Fotosintesis tumbuhan',
+        'Inti Sel (Nukleus) = Pengendali seluruh aktivitas sel',
+        '',
+        'A:1,B:2,C:3,D:4',
+        '15',
+        'Pasangan organel sel dengan fungsinya masing-masing.',
+        '',
+        ''
+    ]);
+
     fclose($output);
     exit;
 }
@@ -157,7 +173,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $message = "Token keamanan tidak valid. Silakan muat ulang halaman.";
         $message_type = "error";
     } else {
-        $question_type = in_array($_POST['question_type'] ?? '', ['multiple_choice', 'multiple_choice_complex', 'true_false', 'short_answer', 'essay']) ? $_POST['question_type'] : 'multiple_choice';
+        $question_type = in_array($_POST['question_type'] ?? '', ['multiple_choice', 'multiple_choice_complex', 'true_false', 'short_answer', 'essay', 'matching']) ? $_POST['question_type'] : 'multiple_choice';
         $max_score = (float) ($_POST['max_score'] ?? 10.00);
         if ($max_score <= 0) $max_score = 10.00;
 
@@ -214,6 +230,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $has_error = true;
             }
             $option_a = null; $option_b = null; $option_c = null; $option_d = null; $option_e = null;
+        } elseif ($question_type === 'matching') {
+            $correct_answer = trim($_POST['correct_answer_matching'] ?? 'A:1,B:2,C:3,D:4');
+            if ($option_a === '' || $option_b === '') {
+                $message = "Minimal pasangan premis A dan B wajib diisi untuk soal Menjodohkan.";
+                $message_type = "error";
+                $has_error = true;
+            }
         } else { // essay
             $option_a = null; $option_b = null; $option_c = null; $option_d = null; $option_e = null;
             $correct_answer = null;
@@ -315,7 +338,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     }
 
                     $col_count = count($data);
-                    if ($col_count >= 10 && in_array(strtolower(trim($data[0])), ['multiple_choice', 'multiple_choice_complex', 'true_false', 'short_answer', 'essay'])) {
+                    if ($col_count >= 10 && in_array(strtolower(trim($data[0])), ['multiple_choice', 'multiple_choice_complex', 'true_false', 'short_answer', 'essay', 'matching'])) {
                         // Format Baru: question_type, question_text, option_a, option_b, option_c, option_d, option_e, correct_answer, max_score, explanation, image_url, audio_url
                         $q_type = strtolower(trim($data[0]));
                         $q_text = trim($data[1] ?? '');
@@ -501,6 +524,7 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                                     class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2.5 text-xs text-white font-semibold focus:border-blue-500 focus:outline-none">
                                 <option value="multiple_choice">Pilihan Ganda Tunggal (A-E)</option>
                                 <option value="multiple_choice_complex">Pilihan Ganda Kompleks (AKM Centang >1)</option>
+                                <option value="matching">Menjodohkan (Pasangan Respon AKM)</option>
                                 <option value="true_false">Benar / Salah (Logika Evaluatif)</option>
                                 <option value="short_answer">Isian Singkat (Penilaian Otomatis)</option>
                                 <option value="essay">Esai / Uraian (Penilaian Guru)</option>
@@ -775,6 +799,11 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                     mcq.classList.remove('hidden');
                     complexKey.classList.remove('hidden');
                     explLabel.innerText = "Penjelasan / Pembahasan Soal (Opsional)";
+                } else if (type === 'matching') {
+                    mcq.classList.remove('hidden');
+                    singleKey.classList.add('hidden');
+                    complexKey.classList.add('hidden');
+                    explLabel.innerText = "Kunci Pasangan Menjodohkan (Format: A:1, B:2, C:3 atau deskripsi pasangan)";
                 } else if (type === 'true_false') {
                     tfGroup.classList.remove('hidden');
                     explLabel.innerText = "Penjelasan Mengapa Benar/Salah (Opsional)";

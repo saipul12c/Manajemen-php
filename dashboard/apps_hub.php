@@ -1,6 +1,10 @@
 <?php
-session_start();
 require_once __DIR__ . "/../config/database.php";
+if (function_exists('initSecureSession')) {
+    initSecureSession();
+} else {
+    session_start();
+}
 
 requireLogin();
 

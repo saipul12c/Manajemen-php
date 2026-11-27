@@ -1,0 +1,79 @@
+name: Laporan Bug
+description: Laporkan error atau perilaku tidak sesuai pada Manajemen-PHP
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Terima kasih telah meluangkan waktu untuk melaporkan bug! Mohon isi detail di bawah ini sejelas mungkin.
+        **Catatan:** Jika Anda menemukan celah keamanan, **jangan** laporkan di sini — ikuti panduan di [SECURITY.md](../../SECURITY.md).
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Deskripsi Bug
+      description: Jelaskan secara singkat dan jelas apa yang terjadi.
+      placeholder: Contoh - Gagal menyimpan data nilai siswa pada halaman input rapor...
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Langkah Reproduksi
+      description: Bagaimana cara memicu bug ini?
+      placeholder: |
+        1. Login sebagai Guru
+        2. Buka menu Akademik -> Input Nilai
+        3. Klik Simpan tanpa mengisi...
+        4. Muncul error...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Perilaku yang Diharapkan
+      description: Apa yang seharusnya terjadi?
+    validations:
+      required: true
+
+  - type: dropdown
+    id: role
+    attributes:
+      label: Role / Area Terdampak
+      options:
+        - Administrator
+        - Staf / Tata Usaha
+        - Guru
+        - Orang Tua / Wali Murid
+        - Siswa / Alumni
+        - Halaman Publik / PPDB
+        - API / Webhook
+    validations:
+      required: true
+
+  - type: input
+    id: app_version
+    attributes:
+      label: Versi Manajemen-PHP
+      placeholder: Contoh - v1.3.0
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Lingkungan Server & Browser
+      description: Sebutkan versi PHP, MySQL, Web Server (XAMPP/Laragon/Apache), OS, dan Browser.
+      placeholder: Contoh - PHP 8.2, MySQL 8.0, Laragon (Windows 11), Chrome 130
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log Error / Screenshot (Opsional)
+      description: Tempelkan pesan error PHP/MySQL atau seret screenshot ke sini.
+      render: text

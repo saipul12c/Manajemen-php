@@ -741,7 +741,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
                                 <i class="fa-solid fa-pen"></i> Edit
                             </button>
 
-                            <a href="announcements.php?pin_id=<?= $a['id'] ?>&csrf_token=<?= getCsrfToken() ?>" 
+                            <a href="announcements.php?pin_id=<?= $a['id'] ?>&csrf_token=<?= generateCsrfToken() ?>" 
                                class="inline-flex items-center gap-1.5 rounded-xl border <?= $a['is_pinned'] ? 'border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300' : 'border-white/10 bg-white/5 hover:bg-white/10 text-slate-300' ?> px-3 py-1.5 text-xs font-semibold transition">
                                 <i class="fa-solid fa-thumbtack"></i> <?= $a['is_pinned'] ? 'Lepas Pin' : 'Sematkan' ?>
                             </a>

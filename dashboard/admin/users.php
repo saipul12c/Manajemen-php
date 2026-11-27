@@ -1,9 +1,83 @@
 <?php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . "/../../config/database.php";
 
 // Akses diberikan kepada Administrator dan Staf Tata Usaha
 requireRole(['administrator', 'staf']);
+
+// -------------------------------------------------------------
+// SELF-HEALING DATABASE MIGRATION (DEFENSIVE RUNTIME COMPATIBILITY)
+// Memastikan tabel gtk_profiles dan kolom kesiswaan modern tersedia di database host
+// -------------------------------------------------------------
+try {
+    $pdo->exec("
+        CREATE TABLE IF NOT EXISTS `gtk_profiles` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `user_id` INT NOT NULL UNIQUE,
+            `nip` VARCHAR(35) DEFAULT NULL,
+            `nuptk` VARCHAR(35) DEFAULT NULL,
+            `rank_group` VARCHAR(30) DEFAULT 'Penata Muda (III/a)',
+            `position` VARCHAR(100) DEFAULT 'Guru Mata Pelajaran',
+            `staff_department` VARCHAR(100) DEFAULT 'Tata Usaha Umum',
+            `tmt_rank` DATE DEFAULT NULL,
+            `tmt_position` DATE DEFAULT NULL,
+            `tmt_kgb` DATE DEFAULT NULL,
+            `education_level` VARCHAR(25) DEFAULT 'S1',
+            `major` VARCHAR(100) DEFAULT 'Pendidikan',
+            `birth_place` VARCHAR(100) DEFAULT 'Jakarta',
+            `birth_date` DATE DEFAULT NULL,
+            `employment_status` ENUM('PNS', 'PPPK', 'GTY', 'PTT', 'Honorer') DEFAULT 'GTY',
+            `certification_status` ENUM('sudah', 'belum') DEFAULT 'sudah',
+            `file_sk_pangkat` VARCHAR(255) DEFAULT NULL,
+            `file_sk_kgb` VARCHAR(255) DEFAULT NULL,
+            `file_ijazah` VARCHAR(255) DEFAULT NULL,
+            `file_sertifikat` VARCHAR(255) DEFAULT NULL,
+            `notes` TEXT DEFAULT NULL,
+            `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            INDEX (`user_id`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+    ");
+} catch (Exception $e_gtk_init) {}
+
+$alter_users_schema = [
+    "ALTER TABLE `users` ADD COLUMN `status` ENUM('aktif', 'skorsing', 'dikeluarkan', 'mutasi', 'lulus') NOT NULL DEFAULT 'aktif' AFTER `role`",
+    "ALTER TABLE `users` ADD COLUMN `status_reason` TEXT DEFAULT NULL AFTER `status`",
+    "ALTER TABLE `users` ADD COLUMN `status_updated_at` DATETIME DEFAULT NULL AFTER `status_reason`",
+    "ALTER TABLE `users` ADD COLUMN `status_updated_by` INT DEFAULT NULL AFTER `status_updated_at`",
+    "ALTER TABLE `users` ADD COLUMN `nip` VARCHAR(35) DEFAULT NULL AFTER `nisn`",
+    "ALTER TABLE `users` ADD COLUMN `title_degree` VARCHAR(100) DEFAULT NULL AFTER `name`",
+    "ALTER TABLE `users` ADD COLUMN `signature_image` VARCHAR(255) DEFAULT NULL AFTER `address`",
+    "ALTER TABLE `gtk_profiles` ADD COLUMN `staff_department` VARCHAR(100) DEFAULT 'Tata Usaha Umum' AFTER `position`"
+];
+foreach ($alter_users_schema as $aq) {
+    try { $pdo->exec($aq); } catch (Exception $e_col) {}
+}
+
+// Deteksi ketersediaan kolom & tabel secara aman untuk query tahan banting
+$has_status_col     = false;
+$has_reason_col     = false;
+$has_updated_at_col = false;
+$has_gtk_table      = false;
+$has_dept_col       = false;
+
+try {
+    $c_status = $pdo->query("SHOW COLUMNS FROM `users` LIKE 'status'")->fetch();
+    $has_status_col = !empty($c_status);
+    $c_reason = $pdo->query("SHOW COLUMNS FROM `users` LIKE 'status_reason'")->fetch();
+    $has_reason_col = !empty($c_reason);
+    $c_upd = $pdo->query("SHOW COLUMNS FROM `users` LIKE 'status_updated_at'")->fetch();
+    $has_updated_at_col = !empty($c_upd);
+    $t_gtk = $pdo->query("SHOW TABLES LIKE 'gtk_profiles'")->fetch();
+    $has_gtk_table = !empty($t_gtk);
+    if ($has_gtk_table) {
+        $c_dept = $pdo->query("SHOW COLUMNS FROM `gtk_profiles` LIKE 'staff_department'")->fetch();
+        $has_dept_col = !empty($c_dept);
+    }
+} catch (Exception $e_schema_det) {
+    // Abaikan jika database memiliki hak SHOW terbatas
+}
 
 // Handler Unduh Template CSV Siswa
 if (isset($_GET['download_template']) && $_GET['download_template'] === 'csv_siswa') {
@@ -194,35 +268,87 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_type']) && $_POS
                         $message_type = "error";
                     } else {
                         $hashed = password_hash($new_password, PASSWORD_DEFAULT);
-                        $sql = "UPDATE users 
-                                SET name = ?, email = ?, role = ?, phone = ?, address = ?, password = ?, 
-                                    status = ?, status_reason = ?, status_updated_at = NOW(), status_updated_by = ?,
-                                    nip = ?, title_degree = ? {$sig_update_sql}
-                                WHERE id = ?";
-                        $params = [$name, $email, $role, $phone, $address, $hashed, $status, $status_reason ?: null, $_SESSION['user_id'], $nip ?: null, $title_degree ?: null];
-                        if ($sig_update_param !== null) {
-                            $params[] = $sig_update_param;
+                        try {
+                            if ($has_status_col) {
+                                $sql = "UPDATE users 
+                                        SET name = ?, email = ?, role = ?, phone = ?, address = ?, password = ?, 
+                                            status = ?, status_reason = ?, status_updated_at = NOW(), status_updated_by = ?,
+                                            nip = ?, title_degree = ? {$sig_update_sql}
+                                        WHERE id = ?";
+                                $params = [$name, $email, $role, $phone, $address, $hashed, $status, $status_reason ?: null, $_SESSION['user_id'], $nip ?: null, $title_degree ?: null];
+                                if ($sig_update_param !== null) {
+                                    $params[] = $sig_update_param;
+                                }
+                                $params[] = $edit_id;
+                                $stmt_up = $pdo->prepare($sql);
+                                $stmt_up->execute($params);
+                            } else {
+                                $sql = "UPDATE users SET name = ?, email = ?, role = ?, phone = ?, address = ?, password = ? WHERE id = ?";
+                                $stmt_up = $pdo->prepare($sql);
+                                $stmt_up->execute([$name, $email, $role, $phone, $address, $hashed, $edit_id]);
+                            }
+                        } catch (Exception $e_up_full) {
+                            $sql = "UPDATE users SET name = ?, email = ?, role = ?, phone = ?, address = ?, password = ? WHERE id = ?";
+                            $stmt_up = $pdo->prepare($sql);
+                            $stmt_up->execute([$name, $email, $role, $phone, $address, $hashed, $edit_id]);
                         }
-                        $params[] = $edit_id;
-                        $stmt_up = $pdo->prepare($sql);
-                        $stmt_up->execute($params);
+
+                        // Sinkronisasi sub-bidang tugas staf TU jika tabel gtk_profiles tersedia
+                        if ($role === 'staf' && isset($_POST['staff_department']) && $has_gtk_table) {
+                            try {
+                                $dept = trim($_POST['staff_department']);
+                                $stmt_gtk = $pdo->prepare("
+                                    INSERT INTO gtk_profiles (user_id, staff_department) 
+                                    VALUES (?, ?) 
+                                    ON DUPLICATE KEY UPDATE staff_department = VALUES(staff_department)
+                                ");
+                                $stmt_gtk->execute([$edit_id, $dept]);
+                            } catch (Exception $e_gtk_up) {}
+                        }
+
                         logActivity($pdo, 'EDIT_USER', "Memperbarui akun dan password: $name ($role), status: $status");
                         $message = "Data pengguna, kredensial, dan password berhasil diperbarui.";
                         $message_type = "success";
                     }
                 } else {
-                    $sql = "UPDATE users 
-                            SET name = ?, email = ?, role = ?, phone = ?, address = ?, 
-                                status = ?, status_reason = ?, status_updated_at = NOW(), status_updated_by = ?,
-                                nip = ?, title_degree = ? {$sig_update_sql}
-                            WHERE id = ?";
-                    $params = [$name, $email, $role, $phone, $address, $status, $status_reason ?: null, $_SESSION['user_id'], $nip ?: null, $title_degree ?: null];
-                    if ($sig_update_param !== null) {
-                        $params[] = $sig_update_param;
+                    try {
+                        if ($has_status_col) {
+                            $sql = "UPDATE users 
+                                    SET name = ?, email = ?, role = ?, phone = ?, address = ?, 
+                                        status = ?, status_reason = ?, status_updated_at = NOW(), status_updated_by = ?,
+                                        nip = ?, title_degree = ? {$sig_update_sql}
+                                    WHERE id = ?";
+                            $params = [$name, $email, $role, $phone, $address, $status, $status_reason ?: null, $_SESSION['user_id'], $nip ?: null, $title_degree ?: null];
+                            if ($sig_update_param !== null) {
+                                $params[] = $sig_update_param;
+                            }
+                            $params[] = $edit_id;
+                            $stmt_up = $pdo->prepare($sql);
+                            $stmt_up->execute($params);
+                        } else {
+                            $sql = "UPDATE users SET name = ?, email = ?, role = ?, phone = ?, address = ? WHERE id = ?";
+                            $stmt_up = $pdo->prepare($sql);
+                            $stmt_up->execute([$name, $email, $role, $phone, $address, $edit_id]);
+                        }
+                    } catch (Exception $e_up_no_pwd) {
+                        $sql = "UPDATE users SET name = ?, email = ?, role = ?, phone = ?, address = ? WHERE id = ?";
+                        $stmt_up = $pdo->prepare($sql);
+                        $stmt_up->execute([$name, $email, $role, $phone, $address, $edit_id]);
                     }
-                    $params[] = $edit_id;
-                    $stmt_up = $pdo->prepare($sql);
-                    $stmt_up->execute($params);
+
+                    // Sinkronisasi sub-bidang tugas staf TU jika tabel gtk_profiles tersedia
+                    if ($role === 'staf' && isset($_POST['staff_department']) && $has_gtk_table) {
+                        try {
+                            $dept = trim($_POST['staff_department']);
+                            $stmt_gtk = $pdo->prepare("
+                                INSERT INTO gtk_profiles (user_id, staff_department) 
+                                VALUES (?, ?) 
+                                ON DUPLICATE KEY UPDATE staff_department = VALUES(staff_department)
+                            ");
+                            $stmt_gtk->execute([$edit_id, $dept]);
+                        } catch (Exception $e_gtk_up2) {}
+                    }
+
                     logActivity($pdo, 'EDIT_USER', "Memperbarui akun: $name ($role), status: $status");
                     $message = "Data pengguna dan kredensial berhasil diperbarui.";
                     $message_type = "success";
@@ -259,8 +385,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_type']) && $_POS
                 $skipped_count = 0;
                 $row_idx = 0;
 
-                // Siapkan pemetaan nama kelas -> class_id
-                $classes_map = $pdo->query("SELECT LOWER(name), id FROM classes")->fetchAll(PDO::FETCH_KEY_PAIR);
+                // Siapkan pemetaan nama kelas -> class_id secara defensif
+                $classes_map = [];
+                try {
+                    $classes_map = $pdo->query("SELECT LOWER(name), id FROM classes")->fetchAll(PDO::FETCH_KEY_PAIR);
+                } catch (Exception $e_cls) {
+                    $classes_map = [];
+                }
 
                 while (($row = fgetcsv($handle, 1000, ",")) !== false) {
                     $row_idx++;
@@ -296,12 +427,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_type']) && $_POS
                     }
 
                     $hashed_pwd = password_hash($pass_raw, PASSWORD_DEFAULT);
-                    $stmt_ins = $pdo->prepare("
-                        INSERT INTO users (name, email, password, role, nisn, class_id, phone, address)
-                        VALUES (?, ?, ?, 'siswa', ?, ?, ?, ?)
-                    ");
-                    $stmt_ins->execute([$name, $email, $hashed_pwd, $nisn, $class_id, $phone, $address]);
-                    $imported_count++;
+                    try {
+                        $stmt_ins = $pdo->prepare("
+                            INSERT INTO users (name, email, password, role, nisn, class_id, phone, address)
+                            VALUES (?, ?, ?, 'siswa', ?, ?, ?, ?)
+                        ");
+                        $stmt_ins->execute([$name, $email, $hashed_pwd, $nisn, $class_id, $phone, $address]);
+                        $imported_count++;
+                    } catch (Exception $e_ins_csv) {
+                        // Coba insert dasar jika kolom tambahan belum lengkap
+                        try {
+                            $stmt_ins2 = $pdo->prepare("
+                                INSERT INTO users (name, email, password, role, phone, address)
+                                VALUES (?, ?, ?, 'siswa', ?, ?)
+                            ");
+                            $stmt_ins2->execute([$name, $email, $hashed_pwd, $phone, $address]);
+                            $imported_count++;
+                        } catch (Exception $e_ins_csv2) {
+                            $skipped_count++;
+                        }
+                    }
                 }
                 fclose($handle);
 
@@ -322,9 +467,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_type']) && $_POS
 $editing_user = null;
 if (isset($_GET['action']) && $_GET['action'] === 'edit' && isset($_GET['id'])) {
     $edit_id = (int) $_GET['id'];
-    $stmt_fetch = $pdo->prepare("SELECT * FROM users WHERE id = ?");
-    $stmt_fetch->execute([$edit_id]);
-    $editing_user = $stmt_fetch->fetch();
+    try {
+        if ($has_gtk_table && $has_dept_col) {
+            $stmt_fetch = $pdo->prepare("
+                SELECT u.*, g.staff_department 
+                FROM users u 
+                LEFT JOIN gtk_profiles g ON u.id = g.user_id 
+                WHERE u.id = ?
+            ");
+        } else {
+            $stmt_fetch = $pdo->prepare("SELECT u.*, '' as staff_department FROM users u WHERE u.id = ?");
+        }
+        $stmt_fetch->execute([$edit_id]);
+        $editing_user = $stmt_fetch->fetch();
+    } catch (Exception $e_edit_fetch) {
+        $editing_user = null;
+    }
 
     // Validasi keamanan: cegah staf membuka modal edit untuk role selain siswa/ortu
     if ($editing_user && $_SESSION['user_role'] === 'staf' && !in_array($editing_user['role'], ['siswa', 'orang_tua'], true)) {
@@ -340,37 +498,129 @@ $manageable_roles = ($_SESSION['user_role'] === 'staf')
     : ROLES;
 
 // -------------------------------------------------------------
-// 5. QUERY DAFTAR PENGGUNA (Search, Filter Role & Status)
+// 5. QUERY DAFTAR PENGGUNA (Search, Filter Role & Status) + Server-Side Pagination
 // -------------------------------------------------------------
 $search = trim($_GET['search'] ?? '');
 $filter_role = trim($_GET['role'] ?? '');
 $filter_status = trim($_GET['status'] ?? '');
+$limit = in_array((int)($_GET['limit'] ?? 25), [10, 25, 50, 100], true) ? (int)$_GET['limit'] : 25;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$offset = ($page - 1) * $limit;
 
-$sql = "SELECT id, name, email, role, phone, address, created_at, status, status_reason, status_updated_at FROM users WHERE 1=1";
+// Klausa Where Dinamis
+$where_clauses = ["1=1"];
 $params = [];
 
 if ($search !== '') {
-    $sql .= " AND (name LIKE ? OR email LIKE ? OR phone LIKE ?)";
-    $params[] = "%$search%";
-    $params[] = "%$search%";
-    $params[] = "%$search%";
+    $where_clauses[] = "(u.name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)";
+    $term = "%$search%";
+    $params[] = $term;
+    $params[] = $term;
+    $params[] = $term;
 }
 
 if ($filter_role !== '' && array_key_exists($filter_role, ROLES)) {
-    $sql .= " AND role = ?";
+    $where_clauses[] = "u.role = ?";
     $params[] = $filter_role;
 }
 
-if ($filter_status !== '' && in_array($filter_status, ['aktif', 'skorsing', 'dikeluarkan', 'mutasi', 'lulus'], true)) {
-    $sql .= " AND status = ?";
+if ($has_status_col && $filter_status !== '' && in_array($filter_status, ['aktif', 'skorsing', 'dikeluarkan', 'mutasi', 'lulus'], true)) {
+    $where_clauses[] = "u.status = ?";
     $params[] = $filter_status;
 }
 
-$sql .= " ORDER BY id DESC";
+$where_sql = implode(" AND ", $where_clauses);
 
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$users_list = $stmt->fetchAll();
+// 1. Hitung Total Data dengan Parameterized COUNT (Dilindungi Try-Catch)
+$total_users = 0;
+try {
+    $stmt_count = $pdo->prepare("SELECT COUNT(*) FROM users u WHERE $where_sql");
+    $stmt_count->execute($params);
+    $total_users = (int)$stmt_count->fetchColumn();
+} catch (Exception $e_cnt) {
+    try {
+        $total_users = (int)$pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
+    } catch (Exception $e_cnt2) {
+        $total_users = 0;
+    }
+}
+
+$total_pages = max(1, (int)ceil($total_users / $limit));
+if ($page > $total_pages && $total_users > 0) {
+    $page = $total_pages;
+    $offset = ($page - 1) * $limit;
+}
+
+// 2. Ambil Potongan Data dengan LIMIT & OFFSET Secara Adaptif & Tahan Banting
+$status_col_expr   = $has_status_col ? "u.status" : "'aktif' AS status";
+$reason_col_expr   = $has_reason_col ? "u.status_reason" : "'' AS status_reason";
+$upd_col_expr      = $has_updated_at_col ? "u.status_updated_at" : "NULL AS status_updated_at";
+$dept_col_expr     = ($has_gtk_table && $has_dept_col) ? "g.staff_department" : "'' AS staff_department";
+$gtk_join_clause   = ($has_gtk_table && $has_dept_col) ? "LEFT JOIN gtk_profiles g ON u.id = g.user_id" : "";
+
+$sql = "SELECT u.id, u.name, u.email, u.role, u.phone, u.address, u.created_at, 
+               {$status_col_expr}, {$reason_col_expr}, {$upd_col_expr}, {$dept_col_expr}
+        FROM users u 
+        {$gtk_join_clause} 
+        WHERE $where_sql 
+        ORDER BY u.id DESC LIMIT " . (int)$limit . " OFFSET " . (int)$offset;
+
+$users_list = [];
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $users_list = $stmt->fetchAll();
+} catch (Exception $e_query_main) {
+    // Fallback query tanpa join dan tanpa kolom dinamis jika ada galat tak terduga
+    try {
+        $stmt_fallback = $pdo->prepare("SELECT u.id, u.name, u.email, u.role, u.phone, u.address, u.created_at FROM users u ORDER BY u.id DESC LIMIT " . (int)$limit . " OFFSET " . (int)$offset);
+        $stmt_fallback->execute();
+        $users_list = $stmt_fallback->fetchAll();
+    } catch (Exception $e_fb) {
+        $users_list = [];
+    }
+}
+
+// Normalisasi atribut pengguna agar rendering tabel terbebas dari notice/warning/error
+foreach ($users_list as &$uRow) {
+    if (!isset($uRow['status']) || empty($uRow['status'])) $uRow['status'] = 'aktif';
+    if (!isset($uRow['status_reason'])) $uRow['status_reason'] = '';
+    if (!isset($uRow['status_updated_at'])) $uRow['status_updated_at'] = null;
+    if (!isset($uRow['staff_department'])) $uRow['staff_department'] = '';
+    if (!isset($uRow['phone'])) $uRow['phone'] = '';
+    if (!isset($uRow['address'])) $uRow['address'] = '';
+}
+unset($uRow);
+
+// 3. Statistik Cepat Agregat Ringan (Dilindungi Try-Catch Defensif)
+$stats_user = [
+    'total'       => $total_users,
+    'total_siswa' => 0,
+    'total_guru'  => 0,
+    'total_staf'  => 0,
+    'total_ortu'  => 0,
+    'total_aktif' => $total_users,
+];
+
+try {
+    $stats_aktif_expr = $has_status_col ? "COUNT(CASE WHEN status = 'aktif' THEN 1 END)" : "COUNT(*)";
+    $stats_query = "
+        SELECT 
+            COUNT(*) as total,
+            COUNT(CASE WHEN role = 'siswa' THEN 1 END) as total_siswa,
+            COUNT(CASE WHEN role = 'guru' THEN 1 END) as total_guru,
+            COUNT(CASE WHEN role = 'staf' THEN 1 END) as total_staf,
+            COUNT(CASE WHEN role = 'orang_tua' THEN 1 END) as total_ortu,
+            {$stats_aktif_expr} as total_aktif
+        FROM users
+    ";
+    $fetched_stats = $pdo->query($stats_query)->fetch();
+    if ($fetched_stats) {
+        $stats_user = $fetched_stats;
+    }
+} catch (Exception $e_stats) {
+    // Pertahankan nilai bawaan aman
+}
 
 $page_title = ($_SESSION['user_role'] === 'staf') ? "Kelola Siswa & Orang Tua" : "Manajemen Pengguna";
 require_once __DIR__ . "/../includes/header.php";
@@ -387,6 +637,14 @@ require_once __DIR__ . "/../includes/header.php";
     </div>
 
     <div class="flex items-center gap-2 flex-wrap">
+        <a href="klapper.php" 
+           class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2.5 text-sm font-semibold text-emerald-300 transition" title="Buku Klapper Kesiswaan Indeks A-Z">
+            <i class="fa-solid fa-address-book"></i> Buku Klapper (A–Z)
+        </a>
+        <a href="duk_gtk.php" 
+           class="inline-flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3.5 py-2.5 text-sm font-semibold text-amber-300 transition" title="Daftar Urut Kepangkatan (DUK) Kepegawaian GTK">
+            <i class="fa-solid fa-ranking-star"></i> DUK GTK
+        </a>
         <button onclick="document.getElementById('modalImportCsv').classList.remove('hidden')" 
                 class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-emerald-400 transition cursor-pointer">
             <i class="fa-solid fa-file-csv"></i> Impor Siswa (CSV)
@@ -395,6 +653,34 @@ require_once __DIR__ . "/../includes/header.php";
                 class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition cursor-pointer">
             <i class="fa-solid fa-plus"></i> <?= $_SESSION['user_role'] === 'staf' ? 'Tambah Siswa / Ortu' : 'Tambah Pengguna' ?>
         </button>
+    </div>
+</div>
+
+<!-- Kartu Ringkasan Statistik Data Skalabilitas Tinggi -->
+<div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+    <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-3.5 backdrop-blur">
+        <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Total Akun</div>
+        <div class="text-xl font-bold text-white mt-1"><?= number_format((int)($stats_user['total'] ?? 0)) ?></div>
+    </div>
+    <div class="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-3.5 backdrop-blur">
+        <div class="text-[11px] font-semibold text-emerald-400 uppercase tracking-wider">Aktif</div>
+        <div class="text-xl font-bold text-emerald-300 mt-1"><?= number_format((int)($stats_user['total_aktif'] ?? 0)) ?></div>
+    </div>
+    <div class="rounded-2xl border border-cyan-500/20 bg-cyan-950/20 p-3.5 backdrop-blur">
+        <div class="text-[11px] font-semibold text-cyan-400 uppercase tracking-wider">Siswa</div>
+        <div class="text-xl font-bold text-cyan-300 mt-1"><?= number_format((int)($stats_user['total_siswa'] ?? 0)) ?></div>
+    </div>
+    <div class="rounded-2xl border border-indigo-500/20 bg-indigo-950/20 p-3.5 backdrop-blur">
+        <div class="text-[11px] font-semibold text-indigo-400 uppercase tracking-wider">Guru</div>
+        <div class="text-xl font-bold text-indigo-300 mt-1"><?= number_format((int)($stats_user['total_guru'] ?? 0)) ?></div>
+    </div>
+    <div class="rounded-2xl border border-amber-500/20 bg-amber-950/20 p-3.5 backdrop-blur">
+        <div class="text-[11px] font-semibold text-amber-400 uppercase tracking-wider">Orang Tua</div>
+        <div class="text-xl font-bold text-amber-300 mt-1"><?= number_format((int)($stats_user['total_ortu'] ?? 0)) ?></div>
+    </div>
+    <div class="rounded-2xl border border-purple-500/20 bg-purple-950/20 p-3.5 backdrop-blur">
+        <div class="text-[11px] font-semibold text-purple-400 uppercase tracking-wider">Staf TU</div>
+        <div class="text-xl font-bold text-purple-300 mt-1"><?= number_format((int)($stats_user['total_staf'] ?? 0)) ?></div>
     </div>
 </div>
 
@@ -444,11 +730,20 @@ require_once __DIR__ . "/../includes/header.php";
             </select>
         </div>
 
+        <div class="sm:w-28">
+            <select name="limit" class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white outline-none focus:border-blue-500" title="Jumlah data per halaman">
+                <option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10 / hal</option>
+                <option value="25" <?= $limit === 25 ? 'selected' : '' ?>>25 / hal</option>
+                <option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 / hal</option>
+                <option value="100" <?= $limit === 100 ? 'selected' : '' ?>>100 / hal</option>
+            </select>
+        </div>
+
         <div class="flex gap-2">
             <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 transition flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-magnifying-glass text-xs"></i> Filter
             </button>
-            <?php if ($search !== '' || $filter_role !== '' || $filter_status !== ''): ?>
+            <?php if ($search !== '' || $filter_role !== '' || $filter_status !== '' || $limit !== 25): ?>
                 <a href="users.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-sm font-semibold text-slate-400 transition">
                     Reset
                 </a>
@@ -484,7 +779,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-3">
                                     <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-800 text-base font-bold text-slate-200">
-                                        <?= strtoupper(mb_substr($u['name'], 0, 1)) ?>
+                                        <?= strtoupper(function_exists('mb_substr') ? mb_substr($u['name'] ?? '', 0, 1) : substr($u['name'] ?? '', 0, 1)) ?>
                                     </div>
                                     <div>
                                         <div class="font-semibold text-white flex items-center gap-2">
@@ -501,6 +796,11 @@ require_once __DIR__ . "/../includes/header.php";
                                 <span class="inline-flex items-center rounded-lg border px-2.5 py-1 text-xs font-semibold tracking-wide <?= getRoleBadge($u['role']) ?>">
                                     <?= htmlspecialchars(getRoleLabel($u['role'])) ?>
                                 </span>
+                                <?php if ($u['role'] === 'staf' && !empty($u['staff_department'])): ?>
+                                    <div class="text-[11px] text-teal-400 font-medium mt-1 flex items-center gap-1">
+                                        <i class="fa-solid fa-briefcase text-[10px]"></i> <?= htmlspecialchars($u['staff_department']) ?>
+                                    </div>
+                                <?php endif; ?>
                             </td>
                             <td class="px-6 py-4">
                                 <div>
@@ -571,6 +871,82 @@ require_once __DIR__ . "/../includes/header.php";
             </tbody>
         </table>
     </div>
+</div>
+
+<?php
+// Helper untuk tautan paginasi dengan mempertahankan filter pencarian
+function getUserPaginationUrl(int $p, string $search, string $filter_role, string $filter_status, int $limit): string {
+    $params = ['page' => $p, 'limit' => $limit];
+    if ($search !== '') $params['search'] = $search;
+    if ($filter_role !== '') $params['role'] = $filter_role;
+    if ($filter_status !== '') $params['status'] = $filter_status;
+    return 'users.php?' . http_build_query($params);
+}
+?>
+
+<!-- Paginasi Server-Side Modern Glassmorphic -->
+<div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur shadow-lg">
+    <div class="text-xs text-slate-400">
+        Menampilkan <strong class="text-white"><?= $total_users > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_users, $offset + $limit)) ?></strong> dari <strong class="text-white"><?= number_format($total_users) ?></strong> total pengguna
+        <?php if ($total_pages > 1): ?>
+            <span class="text-slate-500 ml-1">(Hal. <strong class="text-blue-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
+        <?php endif; ?>
+    </div>
+
+    <?php if ($total_pages > 1): ?>
+        <div class="inline-flex items-center gap-1.5 flex-wrap justify-center">
+            <!-- Tombol Previous -->
+            <?php if ($page > 1): ?>
+                <a href="<?= getUserPaginationUrl($page - 1, $search, $filter_role, $filter_status, $limit) ?>" 
+                   class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                </a>
+            <?php else: ?>
+                <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                    <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                </span>
+            <?php endif; ?>
+
+            <!-- Nomor Halaman Pintar (Windowing) -->
+            <?php 
+            $start_p = max(1, $page - 2);
+            $end_p   = min($total_pages, $page + 2);
+
+            if ($start_p > 1): ?>
+                <a href="<?= getUserPaginationUrl(1, $search, $filter_role, $filter_status, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">1</a>
+                <?php if ($start_p > 2): ?>
+                    <span class="px-1 text-xs text-slate-500">...</span>
+                <?php endif; ?>
+            <?php endif; ?>
+
+            <?php for ($p = $start_p; $p <= $end_p; $p++): ?>
+                <?php if ($p === $page): ?>
+                    <span class="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-500/25"><?= $p ?></span>
+                <?php else: ?>
+                    <a href="<?= getUserPaginationUrl($p, $search, $filter_role, $filter_status, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $p ?></a>
+                <?php endif; ?>
+            <?php endfor; ?>
+
+            <?php if ($end_p < $total_pages): ?>
+                <?php if ($end_p < $total_pages - 1): ?>
+                    <span class="px-1 text-xs text-slate-500">...</span>
+                <?php endif; ?>
+                <a href="<?= getUserPaginationUrl($total_pages, $search, $filter_role, $filter_status, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $total_pages ?></a>
+            <?php endif; ?>
+
+            <!-- Tombol Next -->
+            <?php if ($page < $total_pages): ?>
+                <a href="<?= getUserPaginationUrl($page + 1, $search, $filter_role, $filter_status, $limit) ?>" 
+                   class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                    Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </a>
+            <?php else: ?>
+                <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                    Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                </span>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 </div>
 
 <!-- ========================================================= -->
@@ -731,6 +1107,29 @@ require_once __DIR__ . "/../includes/header.php";
                         <input type="text" name="title_degree" value="<?= htmlspecialchars($editing_user['title_degree'] ?? '') ?>" placeholder="Contoh: S.Pd, M.Pd" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
                     </div>
                 </div>
+
+                <?php if ($editing_user['role'] === 'staf'): ?>
+                <div>
+                    <label class="mb-1 block text-[11px] font-medium text-slate-300">Sub-Bidang Penugasan Staf TU</label>
+                    <select name="staff_department" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white outline-none focus:border-blue-500">
+                        <?php
+                        $staf_depts = [
+                            'Administrasi Umum & Persuratan',
+                            'Kepegawaian & GTK',
+                            'Keuangan & Pengelolaan BOS',
+                            'Kesiswaan & Pelayanan Mutasi',
+                            'Sarana, Prasarana & Inventaris',
+                            'Kurikulum & Evaluasi',
+                            'Perpustakaan & Laboratorium',
+                            'Teknologi Informasi & Data Pokok (Dapodik)'
+                        ];
+                        $cur_dept = $editing_user['staff_department'] ?? 'Administrasi Umum & Persuratan';
+                        foreach ($staf_depts as $dept): ?>
+                            <option value="<?= $dept ?>" <?= $cur_dept === $dept ? 'selected' : '' ?>><?= $dept ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                </div>
+                <?php endif; ?>
 
                 <div>
                     <label class="mb-1 block text-[11px] font-medium text-slate-300">Tanda Tangan Digital Saat Ini:</label>

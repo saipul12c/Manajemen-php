@@ -8,15 +8,26 @@ header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . "/../config/database.php";
 
-// Ambil input JSON atau POST
-$raw_input = file_get_contents('php://input');
-$data = json_decode($raw_input, true) ?: $_POST;
+// Rate limiting: Batasi maksimal 60 request per menit per IP untuk mencegah serangan flooding / DoS
+if (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'payment_webhook', 60, 60)) {
+    http_response_code(429);
+    echo json_encode([
+        'status' => 'error',
+        'code' => 'RATE_LIMIT_EXCEEDED',
+        'message' => 'Terlalu banyak permintaan webhook ke server. Akses dibatasi sementara.'
+    ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
 
-if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($data)) {
+// Ambil input Raw JSON (wajib cocok dengan HMAC signature)
+$raw_input = file_get_contents('php://input');
+$data = json_decode($raw_input, true);
+
+if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_array($data) || empty($data)) {
     http_response_code(400);
     echo json_encode([
         'status' => 'error',
-        'message' => 'Permintaan tidak valid. Harap gunakan metode POST dengan payload yang sesuai.'
+        'message' => 'Permintaan tidak valid. Harap gunakan metode POST dengan payload JSON yang sesuai.'
     ]);
     exit;
 }
@@ -24,6 +35,15 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($data)) {
 // 1. Validasi Keamanan Signature HMAC (Wajib Dikonfigurasi demi Keamanan)
 $received_signature = $_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? $_SERVER['HTTP_X_MIDTRANS_SIGNATURE'] ?? ($data['signature'] ?? '');
 $webhook_secret = trim(getSetting($pdo, 'payment_gateway_secret', ''));
+
+// Prioritas/Fallback: Periksa dari konfigurasi tabel external_apis (api_code = 'payment_gateway')
+if (empty($webhook_secret)) {
+    try {
+        $stmt_pg = $pdo->prepare("SELECT api_secret FROM external_apis WHERE api_code = 'payment_gateway' AND is_active = 1 LIMIT 1");
+        $stmt_pg->execute();
+        $webhook_secret = trim((string)$stmt_pg->fetchColumn());
+    } catch (Exception $e) {}
+}
 
 if (empty($webhook_secret)) {
     http_response_code(503);
@@ -112,6 +132,19 @@ $va_num  = trim($data['va_number'] ?? '');
 $trx_status = strtolower(trim($data['transaction_status'] ?? 'settlement'));
 
 if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
+    // Validasi nominal pembayaran jika dikirimkan oleh Payment Gateway
+    if (isset($data['gross_amount']) || isset($data['amount']) || isset($data['total_amount'])) {
+        $paid_amount = (float)($data['gross_amount'] ?? $data['amount'] ?? $data['total_amount'] ?? 0);
+        if ($paid_amount < (float)$bill['amount']) {
+            http_response_code(422);
+            echo json_encode([
+                'status' => 'error',
+                'message' => 'Nominal pembayaran dari gateway lebih kecil dari total tagihan.'
+            ], JSON_UNESCAPED_UNICODE);
+            exit;
+        }
+    }
+
     try {
         $pdo->beginTransaction();
 
@@ -152,16 +185,35 @@ if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
             $stmt_ins_pay->execute([$bill_id, $bill['student_id'], $bill['amount'], $pay_method, $pay_notes]);
         }
 
+        // C. SINKRONISASI OTOMATIS BIAYA MASUK / DAFTAR ULANG PPDB
+        // Jika tagihan terkait PPDB (terdapat nomor registrasi PPDB pada judul atau catatan tagihan)
+        $ppdb_reg_no = null;
+        if (preg_match('/(PPDB-\d{4}-\d+)/i', ($bill['title'] ?? '') . ' ' . ($bill['notes'] ?? ''), $reg_matches)) {
+            $ppdb_reg_no = strtoupper($reg_matches[1]);
+        }
+
+        if ($ppdb_reg_no) {
+            $stmt_sync_ppdb = $pdo->prepare("
+                UPDATE ppdb_registrations 
+                SET notes = CONCAT(COALESCE(notes, ''), ' | Biaya Masuk/Daftar Ulang LUNAS via Gateway ', ?, ' (Trx: ', ?, ')')
+                WHERE registration_no = ?
+            ");
+            $stmt_sync_ppdb->execute([$channel, $trx_id, $ppdb_reg_no]);
+
+            logActivity($pdo, 'PPDB_PAYMENT_SETTLED', "Biaya daftar ulang PPDB {$ppdb_reg_no} lunas via {$channel} (Trx: {$trx_id})");
+        }
+
         $pdo->commit();
     } catch (Exception $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
+        error_log("Payment Webhook Exception: " . $e->getMessage());
         http_response_code(500);
         echo json_encode([
             'status' => 'error',
-            'message' => 'Gagal memperbarui status pembayaran: ' . $e->getMessage()
-        ]);
+            'message' => 'Terjadi kesalahan sistem saat memproses pembaruan transaksi pembayaran.'
+        ], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
@@ -183,9 +235,12 @@ if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
     $wa_status = 'skipped_no_phone';
     if (!empty($target_phone)) {
         $nominal_fmt = formatRupiah($bill['amount']);
+        $ppdb_extra_info = $ppdb_reg_no ? "\n✨ *Status PPDB:* No. Registrasi {$ppdb_reg_no} telah RESMI TERDAFTAR ULANG & kursi peserta didik terkunci.\n" : "";
+
         $msg_wa = "🧾 *PEMBAYARAN DIVERIFIKASI (LUNAS)*\n\n" .
                   "Yth. Bpk/Ibu *$target_name*,\n" .
-                  "Pembayaran tagihan *" . $bill['title'] . "* untuk ananda *" . $bill['student_name'] . "* sebesar *$nominal_fmt* telah BERHASIL diverifikasi otomatis melalui gateway *$channel* (Trx ID: $trx_id).\n\n" .
+                  "Pembayaran tagihan *" . $bill['title'] . "* untuk ananda *" . $bill['student_name'] . "* sebesar *$nominal_fmt* telah BERHASIL diverifikasi otomatis melalui gateway *$channel* (Trx ID: $trx_id).\n" .
+                  $ppdb_extra_info . "\n" .
                   "Kuitansi resmi digital telah diterbitkan pada portal keuangan sekolah. Terima kasih.\n\n" .
                   "- Bendahara Keuangan Sekolah";
         

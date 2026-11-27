@@ -142,7 +142,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ('ai_service', 'AI Assistant & Auto-Grading (Gemini / OpenAI)', 'ai', 'Google Gemini AI', 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', 'AIzaSyDemoKeyExample2026', '', 'query', 'key', 'POST', '{\"Content-Type\":\"application/json\"}', '{\n  \"contents\": [\n    {\n      \"parts\": [\n        {\"text\": \"Analisis dan beri penilaian ringkas untuk jawaban esai ini...\"}\n      ]\n    }\n  ]\n}', 1, 'production', 20, 'Kecerdasan Buatan (LLM) untuk asisten penyusunan materi KBM, bank soal otomatis, dan evaluasi esai siswa CBT.'),
                 ('email_service', 'Layanan Email Transaksional & SMTP API', 'mail', 'SendGrid / Resend API', 'https://api.sendgrid.com/v3/mail/send', 'SG.demo_sendgrid_token_example', '', 'bearer', 'Authorization', 'POST', '{\"Content-Type\":\"application/json\"}', '{\n  \"personalizations\": [\n    {\"to\": [{\"email\": \"{recipient_email}\"}]}\n  ],\n  \"from\": {\"email\": \"noreply@binabangsa.sch.id\"},\n  \"subject\": \"{subject}\",\n  \"content\": [{\"type\": \"text/plain\", \"value\": \"{body}\"}]\n}', 1, 'production', 10, 'Pengiriman surat elektronik otomatis untuk kuitansi pembayaran SPP, kartu ujian siswa, dan verifikasi PPDB.'),
                 ('maps_geocoding', 'Peta Lokasi & Geocoding Geofencing', 'maps', 'Nominatim OpenStreetMap', 'https://nominatim.openstreetmap.org/search', '', '', 'none', 'Authorization', 'GET', '{\"User-Agent\":\"ManajemenPHP-SchoolSystem/1.0\"}', '{}', 1, 'production', 10, 'Verifikasi koordinat GPS latitude/longitude sekolah dan validasi radius geofencing presensi mandiri guru.'),
-                ('weather_api', 'Prakiraan Cuaca Terbuka (BMKG / Open-Meteo)', 'weather', 'Open-Meteo Weather API', 'https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current_weather=true', '', '', 'none', '', 'GET', '{\"Accept\":\"application/json\"}', '{}', 1, 'production', 8, 'Data cuaca dan prakiraan suhu lingkungan sekolah secara langsung untuk monitoring kegiatan upacara dan olahraga luar ruangan.');
+                ('weather_api', 'Prakiraan Cuaca Terbuka (BMKG / Open-Meteo)', 'weather', 'Open-Meteo Weather API', 'https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current_weather=true', '', '', 'none', '', 'GET', '{\"Accept\":\"application/json\"}', '{}', 1, 'production', 8, 'Data cuaca dan prakiraan suhu lingkungan sekolah secara langsung untuk monitoring kegiatan upacara dan olahraga luar ruangan.'),
+                ('rfid_gateway', 'REST API Gerbang Presensi RFID / IoT', 'iot', 'ESP32 / Arduino RFID Gate', 'api/rfid_attendance.php', 'rfid_school_gate_token_2026', '', 'header', 'X-API-KEY', 'POST', '{\"Content-Type\":\"application/json\"}', '{\\n  \"card_uid\": \"04A1B2C3D4\",\\n  \"device_id\": \"GATE-01-MAIN\"\\n}', 1, 'production', 5, 'Kunci otentikasi API perangkat keras gerbang sekolah (ESP32/RFID/Barcode Scanner) untuk presensi tap kartu otomatis.');
             ");
             $message = "Daftar preset integrasi API bawaan sistem berhasil dipulihkan!";
             $message_type = "success";
@@ -176,6 +177,8 @@ function getCategoryMeta(string $cat): array {
             return ['icon' => 'fa-solid fa-map-location-dot', 'color' => 'rose', 'bg' => 'bg-rose-500/10 text-rose-400 border-rose-500/20', 'label' => 'Maps & Geocoding'];
         case 'weather':
             return ['icon' => 'fa-solid fa-cloud-sun', 'color' => 'cyan', 'bg' => 'bg-cyan-500/10 text-cyan-400 border-cyan-500/20', 'label' => 'Cuaca & BMKG'];
+        case 'iot':
+            return ['icon' => 'fa-solid fa-microchip', 'color' => 'teal', 'bg' => 'bg-teal-500/10 text-teal-400 border-teal-500/20', 'label' => 'IoT & Hardware RFID'];
         default:
             return ['icon' => 'fa-solid fa-plug', 'color' => 'indigo', 'bg' => 'bg-indigo-500/10 text-indigo-400 border-indigo-500/20', 'label' => 'Kustom REST API'];
     }
@@ -639,6 +642,8 @@ require_once __DIR__ . "/../includes/header.php";
             </label>
             <select id="presetSelector" onchange="applyPreset(this.value)" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none font-medium">
                 <option value="">-- Pilih Template Layanan API Populer --</option>
+                <option value="rfid">📡 ESP32 / RFID Reader Gerbang Sekolah</option>
+                <option value="slims">📚 SLiMS Perpustakaan External Database API</option>
                 <option value="telegram">Telegram Bot Notification API</option>
                 <option value="wablas">Wablas WhatsApp Gateway API</option>
                 <option value="ultramsg">UltraMsg WhatsApp Multi-Device</option>
@@ -675,6 +680,7 @@ require_once __DIR__ . "/../includes/header.php";
                     <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori API *</label>
                     <select name="category" id="modal_category" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
                         <option value="custom">Kustom / Lainnya</option>
+                        <option value="iot">IoT & Hardware RFID Gerbang</option>
                         <option value="whatsapp">WhatsApp Gateway</option>
                         <option value="payment">Payment Gateway</option>
                         <option value="ai">AI & LLM</option>
@@ -1172,6 +1178,30 @@ const PRESETS = {
         auth_type: 'none',
         payload: '{}',
         desc: 'Pemantauan suhu, cuaca, dan curah hujan real-time di koordinat sekolah.'
+    },
+    rfid: {
+        code: 'rfid_gateway',
+        name: 'REST API Gerbang Presensi RFID / IoT',
+        category: 'iot',
+        provider: 'ESP32 / Arduino RFID Gate',
+        method: 'POST',
+        url: 'api/rfid_attendance.php',
+        key: 'rfid_school_gate_token_2026',
+        auth_type: 'header',
+        payload: '{\n  "card_uid": "04A1B2C3D4",\n  "device_id": "GATE-01-MAIN"\n}',
+        desc: 'Kunci otentikasi API perangkat keras gerbang sekolah (ESP32/RFID/Barcode Scanner) untuk presensi tap kartu otomatis.'
+    },
+    slims: {
+        code: 'slims_library',
+        name: 'Katalog SLiMS Senayan Library API',
+        category: 'custom',
+        provider: 'SLiMS Perpustakaan',
+        method: 'GET',
+        url: 'http://localhost/slims/api/item',
+        key: '',
+        auth_type: 'none',
+        payload: '{}',
+        desc: 'Integrasi penelusuran katalog koleksi buku perpustakaan SLiMS otomatis oleh Sentinel AI.'
     }
 };
 

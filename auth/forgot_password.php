@@ -1,12 +1,15 @@
 <?php
-session_start();
+require_once __DIR__ . "/../config/database.php";
+if (function_exists('initSecureSession')) {
+    initSecureSession();
+} else {
+    session_start();
+}
 
 if (isset($_SESSION['user_id'])) {
     header("Location: ../dashboard/index.php");
     exit;
 }
-
-require_once __DIR__ . "/../config/database.php";
 
 $school_info    = getSchoolSettings($pdo);
 $school_name    = $school_info['school_name'] ?? 'SMA Bina Bangsa';
@@ -84,7 +87,7 @@ if (in_array($step, ['challenge', 'verify_otp', 'reset_password'], true)) {
     $stmt_chk->execute([$token]);
     $reset_record = $stmt_chk->fetch();
 
-    if (!$reset_record) {
+    if (!$reset_record || empty($_SESSION['pwd_reset_token']) || !hash_equals($_SESSION['pwd_reset_token'], $token)) {
         $message = "Sesi pemulihan akun tidak ditemukan atau token tidak valid. Silakan ulangi proses.";
         $message_type = "error";
         $step = "identify";
@@ -117,7 +120,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         // TAHAP 1: IDENTIFIKASI PENGGUNA
         if ($action === 'submit_identify') {
-            $ip_addr = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $ip_addr = function_exists('getClientIp') ? getClientIp() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
             $is_rate_limited = false;
             try {
                 $stmt_rl = $pdo->prepare("SELECT COUNT(*) FROM password_resets WHERE ip_address = ? AND created_at > DATE_SUB(NOW(), INTERVAL 15 MINUTE)");
@@ -145,41 +148,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_u->execute([$identifier, $identifier, $identifier]);
                 $u = $stmt_u->fetch();
 
-                if (!$u) {
-                    // Anti-Enumeration: Jangan berikan konfirmasi apakah akun ada atau tidak
-                    $message = "Jika akun terdaftar pada sistem sekolah, instruksi verifikasi keamanan telah dipersiapkan.";
+                // Anti-Enumeration: Pesan seragam untuk akun tidak ditemukan, dibatasi, atau belum memiliki nomor HP
+                if (!$u || in_array($u['status'], ['dikeluarkan', 'skorsing', 'mutasi'], true) || empty(trim((string)($u['phone'] ?? '')))) {
+                    $message = "Jika akun terdaftar, aktif, dan memiliki nomor pemulihan, instruksi verifikasi keamanan telah dipersiapkan.";
                     $message_type = "info";
-                } elseif (in_array($u['status'], ['dikeluarkan', 'skorsing', 'mutasi'], true)) {
-                    $reason = !empty($u['status_reason']) ? " (Catatan: " . htmlspecialchars($u['status_reason']) . ")" : "";
-                    $message = "Akses Pemulihan Dibatasi: Akun Anda sedang berstatus " . strtoupper($u['status']) . "{$reason}. Pemulihan sandi mandiri dinonaktifkan. Silakan hubungi Guru BK / Admin Sekolah.";
-                    $message_type = "error";
                 } else {
                     // Siapkan nomor HP pemulihan
-                    $phone = $u['phone'] ?: '081234567890';
+                    $phone = trim((string)$u['phone']);
                     $clean_phone = preg_replace('/[^0-9]/', '', $phone);
-                    $last2 = substr($clean_phone, -2);
 
-                    // Buat Token Kriptografi & OTP 6 Digit
-                    $new_token = bin2hex(random_bytes(32));
-                    $otp_code  = sprintf('%06d', random_int(100000, 999999));
-                    $ip_addr   = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
-                    $user_agent= substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
+                    if (strlen($clean_phone) < 4) {
+                        $message = "Jika akun terdaftar, aktif, dan memiliki nomor pemulihan, instruksi verifikasi keamanan telah dipersiapkan.";
+                        $message_type = "info";
+                    } else {
+                        $last2 = substr($clean_phone, -2);
 
-                    // Bersihkan request lama user ini yang masih pending
-                    $pdo->prepare("UPDATE password_resets SET status = 'expired' WHERE user_id = ? AND status = 'pending'")->execute([$u['id']]);
+                        // Buat Token Kriptografi & OTP 6 Digit
+                        $new_token = bin2hex(random_bytes(32));
+                        $otp_code  = sprintf('%06d', random_int(100000, 999999));
+                        $user_agent= substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 255);
 
-                    // Simpan request baru
-                    $stmt_ins = $pdo->prepare("
-                        INSERT INTO password_resets 
-                        (user_id, email, token, otp_code, challenge_digits, attempts, max_attempts, status, ip_address, user_agent, expires_at)
-                        VALUES (?, ?, ?, ?, ?, 0, 3, 'pending', ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))
-                    ");
-                    $stmt_ins->execute([$u['id'], $u['email'], $new_token, $otp_code, $last2, $ip_addr, $user_agent]);
+                        // Bersihkan request lama user ini yang masih pending
+                        $pdo->prepare("UPDATE password_resets SET status = 'expired' WHERE user_id = ? AND status = 'pending'")->execute([$u['id']]);
 
-                    logActivity($pdo, 'PASSWORD_RESET_INIT', "Inisiasi pemulihan akun untuk {$u['email']} dari IP $ip_addr");
+                        // Simpan request baru
+                        $stmt_ins = $pdo->prepare("
+                            INSERT INTO password_resets 
+                            (user_id, email, token, otp_code, challenge_digits, attempts, max_attempts, status, ip_address, user_agent, expires_at)
+                            VALUES (?, ?, ?, ?, ?, 0, 3, 'pending', ?, ?, DATE_ADD(NOW(), INTERVAL 10 MINUTE))
+                        ");
+                        $stmt_ins->execute([$u['id'], $u['email'], $new_token, $otp_code, $last2, $ip_addr, $user_agent]);
 
-                    header("Location: forgot_password.php?step=challenge&token=" . $new_token);
-                    exit;
+                        $_SESSION['pwd_reset_token'] = $new_token;
+                        logActivity($pdo, 'PASSWORD_RESET_INIT', "Inisiasi pemulihan akun untuk {$u['email']} dari IP $ip_addr");
+
+                        header("Location: forgot_password.php?step=challenge&token=" . $new_token);
+                        exit;
+                    }
                 }
             }
         }
@@ -502,17 +507,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         </p>
                     </div>
 
-                    <!-- Simulator Demo OTP Helper Box (Khusus Pengujian Lokal) -->
+                    <!-- Simulator Demo OTP Helper Box (Hanya Tampil di Mode Development Lokal) -->
+                    <?php 
+                    $curr_env = strtolower(trim((string)($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?? 'production')));
+                    $is_debug = filter_var($_ENV['APP_DEBUG'] ?? getenv('APP_DEBUG') ?? false, FILTER_VALIDATE_BOOLEAN);
+                    if ($curr_env === 'development' && $is_debug): 
+                    ?>
                     <div class="mb-5 p-3 rounded-2xl bg-white/[0.03] border border-dashed border-emerald-500/30 flex items-center justify-between text-xs">
                         <div class="flex items-center gap-2 text-slate-300">
                             <i class="fa-brands fa-whatsapp text-emerald-400 text-sm"></i>
-                            <span>OTP Simulasi: <strong class="font-mono text-emerald-300 tracking-wider font-bold"><?= htmlspecialchars($reset_record['otp_code']) ?></strong></span>
+                            <span>OTP Simulasi (Dev Mode): <strong class="font-mono text-emerald-300 tracking-wider font-bold"><?= htmlspecialchars($reset_record['otp_code']) ?></strong></span>
                         </div>
                         <button type="button" onclick="document.getElementById('otpInput').value = '<?= $reset_record['otp_code'] ?>'"
                                 class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 text-[11px] font-semibold transition cursor-pointer">
                             Salin OTP
                         </button>
                     </div>
+                    <?php endif; ?>
 
                     <form method="POST" action="" class="space-y-4">
                         <?= csrfField() ?>

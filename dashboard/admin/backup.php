@@ -51,24 +51,40 @@ if ($action === 'download_sql') {
         $create_table = $pdo->query("SHOW CREATE TABLE `$escaped_table`")->fetch();
         echo $create_table['Create Table'] . ";\n\n";
 
-        // Dump data
-        $rows = $pdo->query("SELECT * FROM `$escaped_table`")->fetchAll(PDO::FETCH_ASSOC);
-        if (!empty($rows)) {
-            echo "-- Dumping data untuk tabel `$escaped_table`\n";
-            $columns = array_keys($rows[0]);
-            $col_list = "`" . implode("`, `", array_map(fn($c) => str_replace('`', '``', $c), $columns)) . "`";
+        // Dump data secara streaming hemat memori (Memory-efficient unbuffered streaming)
+        $stmt_rows = $pdo->query("SELECT * FROM `$escaped_table`");
+        $first = true;
+        $col_list = "";
+        $counter = 0;
 
-            foreach ($rows as $row) {
-                $values = [];
-                foreach ($row as $val) {
-                    if ($val === null) {
-                        $values[] = "NULL";
-                    } else {
-                        $values[] = $pdo->quote($val);
-                    }
-                }
-                echo "INSERT INTO `$escaped_table` ($col_list) VALUES (" . implode(", ", $values) . ");\n";
+        while ($row = $stmt_rows->fetch(PDO::FETCH_ASSOC)) {
+            if ($first) {
+                echo "-- Dumping data untuk tabel `$escaped_table`\n";
+                $columns = array_keys($row);
+                $col_list = "`" . implode("`, `", array_map(fn($c) => str_replace('`', '``', $c), $columns)) . "`";
+                $first = false;
             }
+
+            $values = [];
+            foreach ($row as $val) {
+                if ($val === null) {
+                    $values[] = "NULL";
+                } else {
+                    $values[] = $pdo->quote((string)$val);
+                }
+            }
+            echo "INSERT INTO `$escaped_table` ($col_list) VALUES (" . implode(", ", $values) . ");\n";
+            $counter++;
+
+            // Flush buffer secara berkala agar penggunaan RAM PHP tetap minimal (<5MB)
+            if ($counter % 500 === 0) {
+                if (ob_get_level() > 0) {
+                    @ob_flush();
+                }
+                @flush();
+            }
+        }
+        if (!$first) {
             echo "\n";
         }
     }
@@ -101,14 +117,16 @@ if ($action === 'export_csv') {
     // BOM UTF-8 agar karakter Indonesia dan simbol terbaca rapi di Excel
     fputs($output, "\xEF\xBB\xBF");
 
-    // -9 fix: Escape backtick pada query tabel CSV
+    // -9 fix: Streaming ekspor CSV baris demi baris (Hemat memori untuk tabel ratusan ribu baris)
     $escaped_table = str_replace('`', '``', $table_name);
-    $rows = $pdo->query("SELECT * FROM `$escaped_table`")->fetchAll(PDO::FETCH_ASSOC);
-    if (!empty($rows)) {
-        fputcsv($output, array_keys($rows[0]));
-        foreach ($rows as $row) {
-            fputcsv($output, $row);
+    $stmt_csv = $pdo->query("SELECT * FROM `$escaped_table`");
+    $first = true;
+    while ($row = $stmt_csv->fetch(PDO::FETCH_ASSOC)) {
+        if ($first) {
+            fputcsv($output, array_keys($row));
+            $first = false;
         }
+        fputcsv($output, array_map('sanitizeCsvCell', $row));
     }
     fclose($output);
     exit;

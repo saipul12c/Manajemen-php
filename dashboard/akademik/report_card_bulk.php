@@ -223,68 +223,85 @@ if (empty($dynamic_subjects)) {
                     }
                 }
 
+                // Presensi & Persentase Kehadiran
+                $att_pct = ((int)($att['total'] ?? 0) > 0) ? round(((int)$att['hadir'] / (int)$att['total']) * 100, 1) : 100.0;
+
                 // Nilai mapel
                 $academic_records = [];
                 $total_score_sum = 0;
                 $scored_count = 0;
 
                 foreach ($dynamic_subjects as $sub) {
-                    // Nilai tugas
+                    // 1. Nilai tugas
                     $stmt_as = $pdo->prepare("
                         SELECT AVG(s.score) as avg_score 
                         FROM assignment_submissions s 
                         JOIN assignments a ON s.assignment_id = a.id 
-                        WHERE s.student_id = ? AND a.subject = ? AND s.score IS NOT NULL
+                        WHERE s.student_id = ? AND a.subject = ? AND s.status = 'selesai' AND s.score IS NOT NULL
                     ");
                     $stmt_as->execute([$s_id, $sub]);
-                    $avg_as = $stmt_as->fetchColumn();
+                    $tugas_val = round((float)($stmt_as->fetchColumn() ?: 0), 1);
 
-                    // Nilai ujian
+                    // 2. Nilai ujian CBT berdasarkan kategori
                     $stmt_ex = $pdo->prepare("
-                        SELECT AVG(es.score) as avg_exam 
+                        SELECT e.category, es.score 
                         FROM exam_submissions es 
                         JOIN exams e ON es.exam_id = e.id 
                         WHERE es.student_id = ? AND e.subject = ? AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
                     ");
                     $stmt_ex->execute([$s_id, $sub]);
-                    $avg_ex = $stmt_ex->fetchColumn();
+                    $ex_rows = $stmt_ex->fetchAll();
+
+                    $uh_scores = [];
+                    $uts_val = 0; 
+                    $ukk_val = 0;
+                    foreach ($ex_rows as $er) {
+                        $cat = strtolower(trim($er['category'] ?? ''));
+                        if (in_array($cat, ['slm', 'ujian_harian', 'harian', 'kuis'], true) || str_starts_with($cat, 'latihan')) {
+                            $uh_scores[] = (float)$er['score'];
+                        } elseif (in_array($cat, ['sts', 'uts'], true)) {
+                            $uts_val = (float)$er['score'];
+                        } elseif (in_array($cat, ['sas', 'sat', 'ukk', 'uas'], true)) {
+                            $ukk_val = (float)$er['score'];
+                        }
+                    }
+                    $uh_val = !empty($uh_scores) ? round(array_sum($uh_scores) / count($uh_scores), 1) : 0.0;
 
                     $kkm = $subject_kkm_map[$sub] ?? 75;
-                    $final_val = null;
+                    $has_records = ($tugas_val > 0 || !empty($ex_rows));
 
-                    if ($avg_as !== null && $avg_ex !== null) {
-                        $final_val = round(($avg_as * 0.4) + ($avg_ex * 0.6), 1);
-                    } elseif ($avg_ex !== null) {
-                        $final_val = round((float)$avg_ex, 1);
-                    } elseif ($avg_as !== null) {
-                        $final_val = round((float)$avg_as, 1);
-                    } else {
-                        $final_val = null;
-                    }
-
-                    if ($final_val !== null) {
+                    if ($has_records) {
+                        // Formula Terpadu: Tugas 20%, UH 20%, UTS 25%, UKK 25%, Presensi 10%
+                        $final_val = round(($tugas_val * 0.20) + ($uh_val * 0.20) + ($uts_val * 0.25) + ($ukk_val * 0.25) + ($att_pct * 0.10), 1);
                         $total_score_sum += $final_val;
                         $scored_count++;
-                        $predikat = ($final_val >= 88) ? 'A' : (($final_val >= $kkm) ? 'B' : (($final_val >= 65) ? 'C' : 'D'));
+                        $predikat = ($final_val >= 85) ? 'A' : (($final_val >= $kkm) ? 'B' : (($final_val >= 65) ? 'C' : 'D'));
 
-                        // Dual-sided narrative description (Kurikulum Merdeka)
+                        // Dual-sided narrative description (Standar e-Rapor Kurikulum Merdeka)
                         $has_custom = isset($custom_subj_descs[$sub]) && trim($custom_subj_descs[$sub]) !== '';
                         if ($has_custom) {
                             $desc = trim($custom_subj_descs[$sub]);
                         } else {
-                            if ($final_val >= 88) {
-                                $cap_tinggi = "Menunjukkan penguasaan sangat baik dalam capaian pembelajaran pokok {$sub}.";
-                                $cap_bimb = "Pertahankan prestasi dan perdalam penalaran konteks mandiri.";
+                            if ($final_val >= 90) {
+                                $cap_tinggi = "Menunjukkan penguasaan sangat istimewa dalam seluruh capaian pembelajaran {$sub}, berpikir kritis, dan terampil mengaplikasikan materi secara mandiri.";
+                                $cap_bimb = "Pertahankan konsistensi belajar prima dan kembangkan penalaran kontekstual tingkat lanjut.";
+                            } elseif ($final_val >= 80) {
+                                $cap_tinggi = "Menunjukkan penguasaan yang sangat baik dalam memahami konsep pokok {$sub} serta terampil menyelesaikan penugasan dan evaluasi sumatif.";
+                                $cap_bimb = "Tingkatkan ketelitian dalam penyelesaian studi kasus analisis serta pembiasaan literasi mandiri.";
                             } elseif ($final_val >= $kkm) {
-                                $cap_tinggi = "Tuntas mencapai tujuan pembelajaran pokok {$sub} dengan baik.";
-                                $cap_bimb = "Perlu sedikit peningkatan ketelitian pada asesmen sumatif.";
+                                $cap_tinggi = "Mencapai Kriteria Ketercapaian Tujuan Pembelajaran (KKTP) {$sub} dengan baik pada pemahaman materi pokok.";
+                                $cap_bimb = "Perlu penguatan dan latihan mandiri berkelanjutan pada evaluasi sumatif akhir materi.";
+                            } elseif ($final_val >= 65) {
+                                $cap_tinggi = "Cukup memahami konsep pengantar mata pelajaran {$sub}.";
+                                $cap_bimb = "Perlu pendampingan intensif dan latihan terstruktur pada materi yang belum mencapai KKTP.";
                             } else {
-                                $cap_tinggi = "Cukup mengenal materi pengantar pembelajaran {$sub}.";
-                                $cap_bimb = "Perlu pendampingan dan remedial terarah pada ketuntasan materi.";
+                                $cap_tinggi = "Mulai mengenal materi dasar mata pelajaran {$sub}.";
+                                $cap_bimb = "Sangat memerlukan pendampingan guru dan remedial terarah secara berkala untuk mencapai ketuntasan.";
                             }
                             $desc = "<strong>Capaian Tertinggi:</strong> {$cap_tinggi}<br><span style='color:#64748b'><strong>Perlu Peningkatan:</strong> {$cap_bimb}</span>";
                         }
                     } else {
+                        $final_val = null;
                         $predikat = '-';
                         $desc = "Belum ada penilaian terekam untuk mata pelajaran ini.";
                     }
@@ -292,7 +309,7 @@ if (empty($dynamic_subjects)) {
                     $academic_records[] = [
                         'subject' => $sub,
                         'kkm' => $kkm,
-                        'final_score' => $final_val !== null ? $final_val : '-',
+                        'final_score' => $final_val !== null ? number_format($final_val, 1) : '-',
                         'predikat' => $predikat,
                         'desc' => $desc
                     ];

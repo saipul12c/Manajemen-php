@@ -235,14 +235,35 @@ if (!empty($search_q)) {
 
 $where_clause = !empty($sql_where) ? "WHERE " . implode(" AND ", $sql_where) : "";
 
+// Hitung total pengunjung terfilter untuk Server-Side Pagination
+$stmt_cnt_vis = $pdo->prepare("SELECT COUNT(*) FROM library_visitors $where_clause");
+$stmt_cnt_vis->execute($sql_params);
+$total_visitors = (int)$stmt_cnt_vis->fetchColumn();
+
+$limit = isset($_GET['limit']) ? max(5, min(100, (int)$_GET['limit'])) : 25;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$total_pages = max(1, (int)ceil($total_visitors / $limit));
+if ($page > $total_pages && $total_visitors > 0) $page = $total_pages;
+$offset = ($page - 1) * $limit;
+
 $stmt_list = $pdo->prepare("
     SELECT * FROM library_visitors
     $where_clause
     ORDER BY visit_date DESC, visit_time DESC
-    LIMIT 100
+    LIMIT $limit OFFSET $offset
 ");
 $stmt_list->execute($sql_params);
 $visitors = $stmt_list->fetchAll();
+
+// Duta Literasi Kunjungan (Top 5 Siswa Paling Sering Berkunjung Bulan Ini)
+$top_visitors = $pdo->query("
+    SELECT name, role, identifier, class_name, COUNT(*) as visit_count
+    FROM library_visitors
+    WHERE visit_date LIKE '$month_str%' AND role = 'siswa'
+    GROUP BY name, role, identifier, class_name
+    ORDER BY visit_count DESC
+    LIMIT 5
+")->fetchAll();
 
 include __DIR__ . "/../includes/header.php";
 ?>
@@ -333,6 +354,68 @@ include __DIR__ . "/../includes/header.php";
             </div>
             <div class="text-2xl font-black text-white mt-2"><?= number_format($stat_month_total) ?></div>
             <span class="text-[11px] text-amber-400 font-medium">Bulan <?= date('F Y') ?></span>
+        </div>
+    </div>
+
+    <!-- Leaderboard Duta Literasi & Kelas Teraktif -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <!-- Top 5 Pengunjung Teraktif (Duta Literasi Kunjungan) -->
+        <div class="rounded-2xl border border-amber-500/20 bg-slate-900/60 p-4 backdrop-blur">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-trophy text-amber-400"></i>
+                    <h4 class="text-xs font-bold text-white uppercase tracking-wider">Top 5 Duta Literasi Pengunjung (Bulan Ini)</h4>
+                </div>
+                <span class="text-[10px] text-amber-400 font-mono"><?= date('F Y') ?></span>
+            </div>
+            <div class="space-y-2">
+                <?php if (empty($top_visitors)): ?>
+                    <p class="text-xs text-slate-500 text-center py-2">Belum ada catatan presensi siswa bulan ini.</p>
+                <?php else: ?>
+                    <?php foreach ($top_visitors as $t_idx => $tv): ?>
+                        <div class="flex items-center justify-between text-xs py-1 px-2 rounded-xl bg-white/[0.02] hover:bg-white/5 transition">
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold <?= $t_idx === 0 ? 'bg-amber-500 text-slate-950 font-black' : ($t_idx === 1 ? 'bg-slate-300 text-slate-950' : 'bg-slate-800 text-slate-300') ?>">
+                                    <?= $t_idx + 1 ?>
+                                </span>
+                                <div>
+                                    <span class="font-bold text-white"><?= htmlspecialchars($tv['name']) ?></span>
+                                    <span class="text-[10px] text-slate-400 ml-1">(<?= htmlspecialchars($tv['class_name'] ?: '-') ?>)</span>
+                                </div>
+                            </div>
+                            <span class="font-bold text-teal-400 font-mono"><?= (int)$tv['visit_count'] ?>x kunjungan</span>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- Kelas Paling Aktif Membaca -->
+        <div class="rounded-2xl border border-teal-500/20 bg-slate-900/60 p-4 backdrop-blur">
+            <div class="flex items-center justify-between border-b border-white/10 pb-2.5 mb-3">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-medal text-teal-400"></i>
+                    <h4 class="text-xs font-bold text-white uppercase tracking-wider">Kelas Paling Aktif Literasi</h4>
+                </div>
+                <span class="text-[10px] text-teal-400 font-mono"><?= date('F Y') ?></span>
+            </div>
+            <div class="space-y-2">
+                <?php if (empty($top_classes)): ?>
+                    <p class="text-xs text-slate-500 text-center py-2">Belum ada kunjungan siswa per kelas bulan ini.</p>
+                <?php else: ?>
+                    <?php foreach ($top_classes as $c_idx => $tc): ?>
+                        <div class="flex items-center justify-between text-xs py-1.5 px-2 rounded-xl bg-white/[0.02] hover:bg-white/5 transition">
+                            <div class="flex items-center gap-2">
+                                <span class="flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                                    #<?= $c_idx + 1 ?>
+                                </span>
+                                <span class="font-bold text-white"><?= htmlspecialchars($tc['class_name']) ?></span>
+                            </div>
+                            <span class="font-bold text-amber-400 font-mono"><?= (int)$tc['total'] ?> presensi</span>
+                        </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
         </div>
     </div>
 
@@ -432,10 +515,16 @@ include __DIR__ . "/../includes/header.php";
                        class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-teal-500 focus:outline-none transition">
                 <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="Cari nama / NISN / kelas..."
                        class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-teal-500 focus:outline-none transition w-44">
-                <button type="submit" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-3 py-1.5 text-xs font-bold text-white transition">
+                <select name="limit" class="rounded-xl border border-white/10 bg-slate-950 px-2.5 py-1.5 text-xs text-white focus:border-teal-500 focus:outline-none transition">
+                    <option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10 / hal</option>
+                    <option value="25" <?= $limit === 25 ? 'selected' : '' ?>>25 / hal</option>
+                    <option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 / hal</option>
+                    <option value="100" <?= $limit === 100 ? 'selected' : '' ?>>100 / hal</option>
+                </select>
+                <button type="submit" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer">
                     <i class="fa-solid fa-filter"></i> Filter
                 </button>
-                <?php if (!empty($filter_date) || !empty($search_q)): ?>
+                <?php if (!empty($filter_date) || !empty($search_q) || $limit !== 25): ?>
                     <a href="visitors.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs text-slate-300 transition">
                         Reset
                     </a>
@@ -503,6 +592,80 @@ include __DIR__ . "/../includes/header.php";
                     <?php endif; ?>
                 </tbody>
             </table>
+        </div>
+
+        <?php
+        function getVisitorPaginationUrl(int $p, string $date, string $q, int $limit): string {
+            $params = ['page' => $p, 'limit' => $limit];
+            if ($date !== '') $params['date'] = $date;
+            if ($q !== '') $params['q'] = $q;
+            return 'visitors.php?' . http_build_query($params);
+        }
+        ?>
+
+        <!-- Paginasi Server-Side Presensi Pengunjung -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/10 pt-4">
+            <div class="text-xs text-slate-400">
+                Menampilkan <strong class="text-white"><?= $total_visitors > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_visitors, $offset + $limit)) ?></strong> dari <strong class="text-white"><?= number_format($total_visitors) ?></strong> riwayat kunjungan
+                <?php if ($total_pages > 1): ?>
+                    <span class="text-slate-500 ml-1">(Halaman <strong class="text-teal-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($total_pages > 1): ?>
+                <div class="inline-flex items-center gap-1.5 flex-wrap justify-center">
+                    <!-- Tombol Prev -->
+                    <?php if ($page > 1): ?>
+                        <a href="<?= getVisitorPaginationUrl($page - 1, $filter_date, $search_q, $limit) ?>" 
+                           class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                        </a>
+                    <?php else: ?>
+                        <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                        </span>
+                    <?php endif; ?>
+
+                    <!-- Nomor Halaman Pintar -->
+                    <?php 
+                    $start_p = max(1, $page - 2);
+                    $end_p   = min($total_pages, $page + 2);
+
+                    if ($start_p > 1): ?>
+                        <a href="<?= getVisitorPaginationUrl(1, $filter_date, $search_q, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">1</a>
+                        <?php if ($start_p > 2): ?>
+                            <span class="px-1 text-xs text-slate-500">...</span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+
+                    <?php for ($p = $start_p; $p <= $end_p; $p++): ?>
+                        <?php if ($p === $page): ?>
+                            <span class="rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-teal-500/25"><?= $p ?></span>
+                        <?php else: ?>
+                            <a href="<?= getVisitorPaginationUrl($p, $filter_date, $search_q, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $p ?></a>
+                        <?php endif; ?>
+                    <?php endfor; ?>
+
+                    <?php if ($end_p < $total_pages): ?>
+                        <?php if ($end_p < $total_pages - 1): ?>
+                            <span class="px-1 text-xs text-slate-500">...</span>
+                        <?php endif; ?>
+                        <a href="<?= getVisitorPaginationUrl($total_pages, $filter_date, $search_q, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $total_pages ?></a>
+                    <?php endif; ?>
+
+                    <!-- Tombol Next -->
+                    <?php if ($page < $total_pages): ?>
+                        <a href="<?= getVisitorPaginationUrl($page + 1, $filter_date, $search_q, $limit) ?>" 
+                           class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </a>
+                    <?php else: ?>
+                        <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </span>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
         </div>
 
     </div>

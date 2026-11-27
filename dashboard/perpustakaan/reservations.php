@@ -57,7 +57,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt_up = $pdo->prepare("UPDATE library_reservations SET status = 'disiapkan' WHERE id = ?");
         $stmt_up->execute([$res_id]);
         logActivity($pdo, 'READY_RESERVATION', "Menyiapkan buku reservasi ID #$res_id di meja sirkulasi");
-        $message = "Buku telah ditandai SIAP DIAMBIL di meja sirkulasi!";
+
+        // Kirim Notifikasi WhatsApp Otomatis ke Pemesan
+        $wa_note = "";
+        try {
+            $stmt_info = $pdo->prepare("
+                SELECT r.*, b.title as book_title, b.code as book_code,
+                       u.name as member_name, u.phone as member_phone
+                FROM library_reservations r
+                JOIN library_books b ON r.book_id = b.id
+                JOIN users u ON r.user_id = u.id
+                WHERE r.id = ?
+            ");
+            $stmt_info->execute([$res_id]);
+            $res_info = $stmt_info->fetch();
+
+            if ($res_info && !empty($res_info['member_phone'])) {
+                $wa_msg = "Halo {$res_info['member_name']},\n\n*Buku Reservasi Anda Siap Diambil!*\nBuku: *{$res_info['book_title']}* [{$res_info['book_code']}]\nStatus: *Siap Diambil di Meja Sirkulasi Perpustakaan*\nBatas Pengambilan: " . date('d/m/Y', strtotime($res_info['expiry_date'])) . "\n\nHarap segera mendatangi meja sirkulasi sebelum batas waktu kedaluwarsa. Terima kasih.";
+                sendWhatsAppNotification($pdo, $res_info['member_phone'], $wa_msg, $res_info['member_name'], 'perpustakaan');
+                $wa_note = " dan notifikasi WhatsApp otomatis telah dikirimkan ke {$res_info['member_name']}!";
+            }
+        } catch (Exception $e_wa) {}
+
+        $message = "Buku telah ditandai SIAP DIAMBIL di meja sirkulasi" . ($wa_note ?: "!");
         $message_type = "success";
     }
 }

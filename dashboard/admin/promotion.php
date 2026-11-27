@@ -220,7 +220,8 @@ if ($selected_from_class > 0) {
                (SELECT COUNT(*) FROM student_attendance WHERE student_id = u.id AND status = 'hadir') as hadir_count,
                (SELECT COUNT(*) FROM student_attendance WHERE student_id = u.id) as total_attendance,
                (SELECT COALESCE(SUM(points), 0) FROM counseling_records WHERE student_id = u.id AND type = 'pelanggaran') as bk_violations,
-               (SELECT AVG(score) FROM assignment_submissions WHERE student_id = u.id AND status = 'selesai') as avg_tugas
+               (SELECT AVG(score) FROM assignment_submissions WHERE student_id = u.id AND status = 'selesai' AND score IS NOT NULL) as avg_tugas,
+               (SELECT AVG(score) FROM exam_submissions WHERE student_id = u.id AND score IS NOT NULL) as avg_ujian
         FROM users u 
         WHERE u.class_id = ? AND u.role = 'siswa' AND u.status = 'aktif'
         ORDER BY u.name ASC
@@ -235,7 +236,8 @@ $students_for_graduation = [];
 if ($selected_grad_class > 0) {
     $stmt_grads = $pdo->prepare("
         SELECT u.id, u.name, u.nisn, u.gender, u.phone, u.email,
-               (SELECT AVG(score) FROM assignment_submissions WHERE student_id = u.id AND status = 'selesai') as avg_score
+               (SELECT AVG(score) FROM assignment_submissions WHERE student_id = u.id AND status = 'selesai' AND score IS NOT NULL) as avg_tugas,
+               (SELECT AVG(score) FROM exam_submissions WHERE student_id = u.id AND score IS NOT NULL) as avg_ujian
         FROM users u 
         WHERE u.class_id = ? AND u.role = 'siswa' AND u.status = 'aktif'
         ORDER BY u.name ASC
@@ -409,7 +411,19 @@ require_once __DIR__ . "/../includes/header.php";
                                         $att_total = (int)$s['total_attendance'];
                                         $att_hadir = (int)$s['hadir_count'];
                                         $att_rate = $att_total > 0 ? round(($att_hadir / $att_total) * 100, 1) : 100.0;
-                                        $avg_score = $s['avg_tugas'] !== null ? round((float)$s['avg_tugas'], 1) : 75.0;
+                                        
+                                        // Integrasi Nilai Komprehensif: Tugas (40%) + Ujian CBT (60%)
+                                        $tugas_val = $s['avg_tugas'] !== null ? (float)$s['avg_tugas'] : null;
+                                        $ujian_val = $s['avg_ujian'] !== null ? (float)$s['avg_ujian'] : null;
+                                        if ($tugas_val !== null && $ujian_val !== null) {
+                                            $avg_score = round(($tugas_val * 0.40) + ($ujian_val * 0.60), 1);
+                                        } elseif ($ujian_val !== null) {
+                                            $avg_score = round($ujian_val, 1);
+                                        } elseif ($tugas_val !== null) {
+                                            $avg_score = round($tugas_val, 1);
+                                        } else {
+                                            $avg_score = 75.0;
+                                        }
                                         $bk_pts = (int)$s['bk_violations'];
 
                                         // Kriteria Kenaikan: Kehadiran >= 75%, Rata-rata >= 70, Poin Pelanggaran < 50
@@ -587,8 +601,20 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <?php endif; ?>
                                             </td>
                                             <td class="py-3 px-4 text-center font-mono">
+                                                <?php 
+                                                    $t_grad = $s['avg_tugas'] !== null ? (float)$s['avg_tugas'] : null;
+                                                    $u_grad = $s['avg_ujian'] !== null ? (float)$s['avg_ujian'] : null;
+                                                    $comb_grad = null;
+                                                    if ($t_grad !== null && $u_grad !== null) {
+                                                        $comb_grad = round(($t_grad * 0.40) + ($u_grad * 0.60), 1);
+                                                    } elseif ($u_grad !== null) {
+                                                        $comb_grad = round($u_grad, 1);
+                                                    } elseif ($t_grad !== null) {
+                                                        $comb_grad = round($t_grad, 1);
+                                                    }
+                                                ?>
                                                 <span class="font-bold text-emerald-300">
-                                                    <?= $s['avg_score'] !== null ? number_format((float)$s['avg_score'], 1) : '-' ?>
+                                                    <?= $comb_grad !== null ? number_format($comb_grad, 1) : '-' ?>
                                                 </span>
                                             </td>
                                             <td class="py-3 px-4 text-center font-mono text-slate-400">

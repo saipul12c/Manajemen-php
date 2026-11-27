@@ -129,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 'shelf_location' => $book['shelf_location'] ?: 'Rak Umum',
                 'stock_available' => (int)$book['stock_available'],
                 'stock_total' => (int)$book['stock_total'],
-                'cover_image' => $book['cover_image'] ? (baseUrl() . '/' . $book['cover_image']) : null
+                'cover_image' => !empty($book['cover_image']) ? resolveAssetUrl($book['cover_image'], '../../') : null
             ]
         ]);
         exit;

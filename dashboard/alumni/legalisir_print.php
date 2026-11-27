@@ -64,7 +64,7 @@ $base_dir = rtrim(dirname($_SERVER['PHP_SELF'] ?? ''), '/\\');
 $root_path = preg_replace('/\/dashboard.*$/', '', $base_dir);
 
 $doc_num = $leg['legalized_code'];
-$doc_hash = strtoupper(substr(md5($doc_num . ($ks_signers['nip'] ?? '') . 'SEKOLAH_LEGALISIR_TTE'), 0, 16));
+$doc_hash = generateDocumentHmac($doc_num . '|LEGALISIR', 16);
 $verify_url = $base_url . $root_path . "/verify_document.php?doc_type=LEGALISIR"
     . "&doc_num=" . urlencode($doc_num)
     . "&signer_role=" . urlencode($ks_signers['title'] ?? 'Kepala Sekolah')

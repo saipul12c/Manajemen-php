@@ -183,10 +183,13 @@ if (!is_array($saved_doubts)) $saved_doubts = [];
 // 6. FINALISASI & PENGUMPULAN JAWABAN (SUBMIT EXAM)
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_cbt' && $applicant && $exam && !empty($questions)) {
+    $elapsed_submit = !empty($applicant['cbt_start_time']) ? (time() - strtotime($applicant['cbt_start_time'])) : 0;
     if (!$is_authenticated) {
         $error_msg = "Akses tidak diizinkan. Silakan verifikasi identitas pendaftar terlebih dahulu.";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $error_msg = "Sesi keamanan telah berakhir. Silakan muat ulang halaman.";
+    } elseif ($elapsed_submit > ($duration_seconds + 30)) {
+        $error_msg = "Waktu pengerjaan ujian seleksi telah habis di server.";
     } else {
         // Gabungkan jawaban dari form submit dengan auto-save yang sudah tersimpan di database
         $user_answers = $_POST['answers'] ?? [];
@@ -221,15 +224,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         $final_ans_json = json_encode($final_answers_map, JSON_UNESCAPED_UNICODE);
 
+        // Tangkap jumlah pelanggaran berpindah jendela / tab
+        $violations = max(0, (int)($_POST['violations'] ?? 0));
+        $violation_note = ($violations > 0) ? " | Pelanggaran Tab Switch: {$violations}x" : "";
+
         // Update ke database
         $stmt_upd = $pdo->prepare("
             UPDATE ppdb_registrations 
-            SET cbt_exam_id = ?, cbt_score = ?, selection_score = ?, cbt_answers = ?, cbt_status = 'selesai', status = 'diverifikasi' 
+            SET cbt_exam_id = ?, cbt_score = ?, selection_score = ?, cbt_answers = ?, cbt_status = 'selesai', status = 'diverifikasi',
+                notes = CONCAT(COALESCE(notes, ''), ?) 
             WHERE id = ?
         ");
-        $stmt_upd->execute([$exam['id'], $final_cbt_score, $new_selection_score, $final_ans_json, $applicant['id']]);
+        $stmt_upd->execute([$exam['id'], $final_cbt_score, $new_selection_score, $final_ans_json, $violation_note, $applicant['id']]);
 
-        logActivity($pdo, 'PPDB_CBT_SUBMIT', "Pendaftar {$applicant['full_name']} ({$applicant['registration_no']}) menyelesaikan CBT PPDB skor: $final_cbt_score (Benar: $total_correct/$total_questions)");
+        logActivity($pdo, 'PPDB_CBT_SUBMIT', "Pendaftar {$applicant['full_name']} ({$applicant['registration_no']}) menyelesaikan CBT PPDB skor: $final_cbt_score (Benar: $total_correct/$total_questions" . ($violations > 0 ? ", Pelanggaran: {$violations}x" : "") . ")");
 
         // Kirim Notifikasi WhatsApp ke Wali Murid
         if (!empty($applicant['parent_phone'])) {
@@ -242,6 +250,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     . "• Skor Seleksi Gabungan: *" . $new_selection_score . "*\n\n"
                     . "Pengumuman kelulusan resmi dapat dipantau berkala melalui Portal PPDB Online. Terima kasih.";
             sendWhatsAppNotification($pdo, $applicant['parent_phone'], $applicant['parent_name'], $wa_msg, 'ppdb');
+        }
+
+        if (!empty($_SESSION['cbt_kiosk_mode'])) {
+            session_destroy();
+            header("Location: ../cbt.php?completed=1&type=ppdb&reg=" . urlencode($applicant['registration_no']));
+            exit;
         }
 
         header("Location: ppdb.php?tab=cek&reg=" . urlencode($applicant['registration_no']) . "&cbt_score=" . urlencode((string)$final_cbt_score));
@@ -379,6 +393,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="submit_cbt">
                 <input type="hidden" name="registration_no" value="<?= htmlspecialchars($applicant['registration_no']) ?>">
+                <input type="hidden" name="violations" id="inputViolationsCount" value="0">
 
                 <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
@@ -397,6 +412,9 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                                 <span><i class="fa-solid fa-list-check text-indigo-400 mr-1"></i><span id="currentQuestionNumDisplay">1</span> / <?= count($questions) ?> Soal</span>
                                 <span>•</span>
                                 <span><i class="fa-solid fa-bullseye text-emerald-400 mr-1"></i>KKM: <?= (float)$exam['passing_grade'] ?></span>
+                                <button type="button" onclick="toggleFullscreenMode()" id="btnFullscreenToggle" class="px-2 py-1 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition inline-flex items-center gap-1.5" title="Buka Layar Penuh (Fullscreen)">
+                                    <i class="fa-solid fa-expand"></i> <span class="hidden sm:inline">Layar Penuh</span>
+                                </button>
                             </div>
                         </div>
 
@@ -454,29 +472,65 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                                     </div>
                                 <?php endif; ?>
 
-                                <!-- Opsi Jawaban (A, B, C, D, E) -->
+                                <!-- Opsi Jawaban (A, B, C, D, E) dengan Dukungan Pengacakan Opsi (Shuffle Options) -->
                                 <div class="grid grid-cols-1 gap-3 pt-2">
-                                    <?php foreach (['A', 'B', 'C', 'D', 'E'] as $opt): 
-                                        $opt_field = 'option_' . strtolower($opt);
-                                        if (empty($q[$opt_field])) continue;
-                                        $input_id = "opt_{$qid}_{$opt}";
-                                        $is_checked = (strtoupper((string)$saved_val) === $opt);
+                                    <?php 
+                                    $raw_options = [];
+                                    foreach (['A', 'B', 'C', 'D', 'E'] as $letter) {
+                                        $field = 'option_' . strtolower($letter);
+                                        if (!empty($q[$field])) {
+                                            $raw_options[$letter] = $q[$field];
+                                        }
+                                    }
+
+                                    $display_options = [];
+                                    if (!empty($exam['shuffle_options'])) {
+                                        // Pseudo-random seed konsisten per pendaftar & per butir soal
+                                        $seed = crc32($applicant['registration_no']) + ($qid * 101);
+                                        mt_srand($seed);
+                                        $keys = array_keys($raw_options);
+                                        for ($si = count($keys) - 1; $si > 0; $si--) {
+                                            $sj = mt_rand(0, $si);
+                                            $stmp = $keys[$si]; $keys[$si] = $keys[$sj]; $keys[$sj] = $stmp;
+                                        }
+                                        mt_srand();
+                                        $disp_letters = ['A', 'B', 'C', 'D', 'E'];
+                                        foreach ($keys as $ki => $orig_k) {
+                                            $display_options[$disp_letters[$ki]] = [
+                                                'orig_key' => $orig_k,
+                                                'text'     => $raw_options[$orig_k]
+                                            ];
+                                        }
+                                    } else {
+                                        foreach ($raw_options as $orig_k => $text) {
+                                            $display_options[$orig_k] = [
+                                                'orig_key' => $orig_k,
+                                                'text'     => $text
+                                            ];
+                                        }
+                                    }
+                                    ?>
+                                    <?php foreach ($display_options as $disp_letter => $opt_info): 
+                                        $orig_key = $opt_info['orig_key'];
+                                        $opt_text = $opt_info['text'];
+                                        $input_id = "opt_{$qid}_{$orig_key}";
+                                        $is_checked = (strtoupper((string)$saved_val) === $orig_key);
                                     ?>
                                         <div class="relative group">
                                             <input type="radio" 
                                                    name="answers[<?= $qid ?>]" 
                                                    id="<?= $input_id ?>" 
-                                                   value="<?= $opt ?>" 
+                                                   value="<?= $orig_key ?>" 
                                                    <?= $is_checked ? 'checked' : '' ?>
-                                                   onchange="saveAnswerLive(<?= $qid ?>, '<?= $opt ?>', <?= $idx ?>)"
+                                                   onchange="saveAnswerLive(<?= $qid ?>, '<?= $orig_key ?>', <?= $idx ?>)"
                                                    class="peer hidden">
                                             <label for="<?= $input_id ?>" 
                                                    class="flex items-start sm:items-center gap-3.5 p-4 rounded-2xl border border-white/10 bg-slate-950/60 hover:bg-white/5 peer-checked:border-indigo-500 peer-checked:bg-indigo-600/15 peer-checked:text-white transition cursor-pointer text-sm">
                                                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-white/5 border border-white/10 text-xs font-black text-slate-300 peer-checked:bg-indigo-600 peer-checked:text-white peer-checked:border-indigo-500 shrink-0 font-mono transition">
-                                                    <?= $opt ?>
+                                                    <?= $disp_letter ?>
                                                 </span>
                                                 <span class="text-slate-200 peer-checked:text-white font-medium leading-relaxed">
-                                                    <?= htmlspecialchars($q[$opt_field]) ?>
+                                                    <?= htmlspecialchars($opt_text) ?>
                                                 </span>
                                             </label>
                                         </div>
@@ -904,19 +958,71 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
 
                 function submitFinalExam() {
                     isExamSubmitted = true;
+                    const vInput = document.getElementById('inputViolationsCount');
+                    if (vInput) vInput.value = tabSwitchViolations;
                     document.getElementById('cbtExamForm').submit();
                 }
 
-                // 5. DETEKSI KECURANGAN / PINDAH TAB (LOCKDOWN WARNING)
-                window.addEventListener('blur', () => {
+                // 5. DETEKSI KECURANGAN / PINDAH TAB (LOCKDOWN WARNING) & FULLSCREEN MONITORING
+                let lastViolationTimestamp = 0;
+
+                function recordViolation(reason = 'tab_switch') {
                     if (isExamSubmitted) return;
+                    const now = Date.now();
+                    // Debounce minimal 2.5 detik agar satu kali alt-tab tidak terhitung ganda oleh event blur & visibilitychange
+                    if (now - lastViolationTimestamp < 2500) return;
+                    lastViolationTimestamp = now;
+
                     tabSwitchViolations++;
-                    document.getElementById('tabSwitchCountDisplay').textContent = tabSwitchViolations;
-                    document.getElementById('modalCheatingWarning').classList.remove('hidden');
-                    
+                    const vCount = document.getElementById('tabSwitchCountDisplay');
+                    if (vCount) vCount.textContent = tabSwitchViolations;
+                    const vInput = document.getElementById('inputViolationsCount');
+                    if (vInput) vInput.value = tabSwitchViolations;
+
+                    const warnModal = document.getElementById('modalCheatingWarning');
+                    if (warnModal) warnModal.classList.remove('hidden');
+
                     if (tabSwitchViolations >= 3) {
-                        alert('Batas toleransi berpindah jendela telah habis (3 kali). Ujian Anda otomatis dikumpulkan demi integritas seleksi.');
+                        alert('Batas toleransi berpindah jendela / tab telah habis (3 kali). Ujian seleksi Anda otomatis dikumpulkan demi integritas seleksi.');
                         submitFinalExam();
+                    }
+                }
+
+                window.addEventListener('blur', () => recordViolation('window_blur'));
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden) {
+                        recordViolation('visibility_hidden');
+                    }
+                });
+
+                // Anti-Inspect, Anti-Copy, dan Anti-Klik Kanan selama Ujian Berlangsung
+                document.addEventListener('contextmenu', e => { e.preventDefault(); return false; });
+                document.addEventListener('copy', e => { e.preventDefault(); return false; });
+                document.addEventListener('cut', e => { e.preventDefault(); return false; });
+
+                // Fitur Layar Penuh (Fullscreen)
+                function toggleFullscreenMode() {
+                    if (!document.fullscreenElement) {
+                        document.documentElement.requestFullscreen().catch(err => {
+                            console.warn('Fullscreen request blocked or failed:', err);
+                        });
+                    } else {
+                        if (document.exitFullscreen) {
+                            document.exitFullscreen();
+                        }
+                    }
+                }
+
+                document.addEventListener('fullscreenchange', () => {
+                    const btn = document.getElementById('btnFullscreenToggle');
+                    if (btn) {
+                        if (document.fullscreenElement) {
+                            btn.innerHTML = '<i class="fa-solid fa-compress"></i> <span class="hidden sm:inline">Keluar Penuh</span>';
+                            btn.classList.add('border-indigo-500/40', 'bg-indigo-500/20', 'text-indigo-300');
+                        } else {
+                            btn.innerHTML = '<i class="fa-solid fa-expand"></i> <span class="hidden sm:inline">Layar Penuh</span>';
+                            btn.classList.remove('border-indigo-500/40', 'bg-indigo-500/20', 'text-indigo-300');
+                        }
                     }
                 });
 

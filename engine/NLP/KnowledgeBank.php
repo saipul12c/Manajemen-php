@@ -262,6 +262,62 @@ class KnowledgeBank
                               "2. **Kesalahan adalah data:** Setiap kegagalan atau bug adalah peluang belajar untuk menjadi versi yang lebih tangguh.\n" .
                               "3. **Istirahat bukan berarti menyerah:** Ambil jeda sejenak, tarik napas dalam-dalam, lalu lanjutkan langkah Anda.\n\n" .
                               "Anda mampu melewatinya! Saya di sini siap mendampingi Anda."
+            ],
+
+            // PPDB & INFORMASI AKADEMIK SEKOLAH
+            [
+                'topic'    => 'ppdb_jalur_dan_syarat',
+                'keywords' => ['syarat ppdb', 'jalur ppdb', 'jalur pendaftaran', 'syarat pendaftaran siswa baru', 'dokumen ppdb', 'berkas ppdb', 'cara daftar ppdb'],
+                'tags'     => ['ppdb', 'syarat', 'jalur', 'zonasi', 'afirmasi', 'prestasi', 'mutasi', 'berkas', 'rapor', 'akta', 'kk'],
+                'thought'  => "Menjelaskan informasi jalur pendaftaran dan persyaratan dokumen Penerimaan Peserta Didik Baru (PPDB).",
+                'content'  => "🎓 **Informasi Jalur & Persyaratan PPDB Online Sekolah:**\n\n" .
+                              "### 1. Pilihan Jalur Seleksi:\n" .
+                              "- 📍 **Zonasi:** Diprioritaskan berdasarkan jarak tempuh tempat tinggal resmi ke sekolah (radius kilometer).\n" .
+                              "- 🏆 **Prestasi:** Menggunakan akumulasi nilai rapor 5 semester dan sertifikat kejuaraan/olimpiade minimal tingkat kabupaten/kota.\n" .
+                              "- 🤝 **Afirmasi:** Dikhususkan bagi keluarga ekonomi tidak mampu pemegang kartu KIP/PIP/KKS aktif.\n" .
+                              "- 🚗 **Perpindahan Tugas Orang Tua (Mutasi):** Untuk anak ASN/TNI/Polri/BUMN yang pindah domisili tugas dinas.\n\n" .
+                              "### 2. Dokumen Berkas yang Wajib Disiapkan (Format PDF/JPG/PNG max 2MB):\n" .
+                              "1. Scan Rapor Sekolah Asal (Semester 1–5)\n" .
+                              "2. Scan Akta Kelahiran Resmi\n" .
+                              "3. Scan Kartu Keluarga (KK) yang masih berlaku\n" .
+                              "4. Pas Foto Berwarna Terbaru (3x4 background merah/biru)\n" .
+                              "5. Piagam / Sertifikat Prestasi (Khusus Jalur Prestasi)\n" .
+                              "6. Kartu KIP / KKS / PKH (Khusus Jalur Afirmasi)\n\n" .
+                              "Pendaftaran dapat dilakukan 24 jam melalui menu **Pendaftaran Baru** di portal PPDB."
+            ],
+            [
+                'topic'    => 'ppdb_cbt_seleksi',
+                'keywords' => ['ujian cbt ppdb', 'tes masuk ppdb', 'seleksi online ppdb', 'jadwal cbt ppdb', 'soal ujian ppdb', 'tes bakat'],
+                'tags'     => ['cbt', 'ujian', 'seleksi', 'ppdb', 'tes', 'bobot', 'skor', 'curang'],
+                'thought'  => "Menjawab mekanisme dan aturan pelaksanaan Ujian CBT Seleksi PPDB Online.",
+                'content'  => "💻 **Panduan Ujian CBT Seleksi PPDB Online:**\n\n" .
+                              "- **Mekanisme Ujian:** Ujian berbasis komputer/smartphone mandiri dengan navigasi 1 soal per layar dan penyimpanan jawaban real-time (anti-mati lampu).\n" .
+                              "- **Bobot Seleksi Masuk:**\n" .
+                              "  $$\\text{Skor Akhir} = (40\\% \\times \\text{Nilai Rapor}) + (60\\% \\times \\text{Skor CBT Masuk})$$\n" .
+                              "- **Integritas Ujian (Anti-Cheat):** Sistem memantau perpindahan tab browser / jendela lain. Toleransi maksimal adalah **3 kali peringatan** sebelum ujian dikumpulkan secara otomatis oleh server demi kejujuran seleksi.\n" .
+                              "- **Akses Tes:** Klik tab **Cek Status PPDB** -> Masukkan No. Registrasi & Tanggal Lahir -> Klik **Ikuti Ujian CBT Masuk**."
+            ],
+            [
+                'topic'    => 'ppdb_biaya_dan_daftar_ulang',
+                'keywords' => ['biaya ppdb', 'biaya daftar ulang', 'uang gedung', 'uang masuk', 'apakah ppdb gratis', 'cara bayar ppdb', 'spp ppdb'],
+                'tags'     => ['biaya', 'daftar', 'ulang', 'spp', 'spi', 'pembayaran', 'qris', 'transfer', 'gratis'],
+                'thought'  => "Menjelaskan skema pembiayaan PPDB, transparansi pendaftaran gratis, dan proses daftar ulang.",
+                'content'  => "💳 **Ketentuan Biaya & Daftar Ulang Siswa Baru (PPDB):**\n\n" .
+                              "1. **Pendaftaran Awal:** **100% GRATIS (Tidak dipungut biaya apapun)** saat mengisi formulir dan mengikuti ujian seleksi.\n" .
+                              "2. **Daftar Ulang (Setelah Dinyatakan DITERIMA):**\n" .
+                              "   - Calon peserta didik yang dinyatakan diterima pada pengumuman resmi diwajibkan melakukan konfirmasi daftar ulang dan penyelesaian administrasi seragam/kegiatan.\n" .
+                              "   - Pembayaran dilakukan praktis secara digital melalui **Payment Gateway Resmi** (QRIS, Transfer Virtual Account BCA/BNI/BRI/Mandiri, dll).\n" .
+                              "   - Notifikasi lunas dan Kuitansi Digital Resmi akan otomatis dikirimkan ke WhatsApp orang tua seketika pembayaran terkonfirmasi."
+            ],
+            [
+                'topic'    => 'jam_masuk_dan_presensi_rfid',
+                'keywords' => ['jam masuk sekolah', 'jadwal presensi', 'aturan gerbang', 'presensi rfid', 'jam terlambat', 'jam pulang sekolah'],
+                'tags'     => ['jam', 'masuk', 'rfid', 'presensi', 'terlambat', 'gerbang', 'sekolah', 'kartu'],
+                'thought'  => "Menjelaskan jam operasional gerbang sekolah dan mekanisme presensi kartu pintar RFID.",
+                'content'  => "🏫 **Jam Operasional Masuk & Presensi Gerbang Sekolah:**\n\n" .
+                              "- **Gerbang Dibuka:** Pukul **06.30 WIB**\n" .
+                              "- **Batas Hadir Tepat Waktu:** Pukul **07.15 WIB** (Tap RFID setelah pukul 07.15 WIB akan tercatat berstatus *Terlambat*).\n" .
+                              "- **Sistem Kartu Pelajar RFID:** Setiap siswa melakukan tap kartu pada scanner gerbang sekolah saat datang dan pulang. Sistem akan otomatis mengirimkan notifikasi instan ke WhatsApp nomor orang tua/wali murid sebagai bukti kepastian kehadiran di sekolah."
             ]
         ];
     }

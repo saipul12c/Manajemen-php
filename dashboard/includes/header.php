@@ -223,7 +223,9 @@ $module_titles = [
     'news.php' => 'Berita & Artikel Sekolah',
     'requests.php' => 'Layanan Persuratan',
     'request_print.php' => 'Cetak Surat Resmi',
+    'disposition_print.php' => 'Cetak Lembar Disposisi',
     'archives.php' => 'Agenda Surat Masuk/Keluar',
+    'letter_registry.php' => 'Buku Register Nomor Surat',
     'books.php' => 'Perpustakaan Digital',
     'loans.php' => 'Peminjaman Buku',
     'scan.php' => 'Scan Barcode Perpus',
@@ -232,8 +234,11 @@ $module_titles = [
     'clearance.php' => 'Bebas Pustaka',
     'reservations.php' => 'Reservasi Buku',
     'ppdb.php' => 'PPDB Online Siswa Baru',
+    'guest_book.php' => 'Buku Tamu Kedinasan PTSP',
     'contact_messages.php' => 'Kotak Masuk Pesan Tamu',
     'live_chat.php' => 'Layanan Live Chat Masuk',
+    'live_support.php' => 'Layanan Live Chat Masuk',
+    'faq.php' => 'Kelola FAQ & Pusat Bantuan',
     'gradebook.php' => 'Buku Nilai Guru',
     'gradebook_print.php' => 'Cetak Ledger Nilai',
     'report_card.php' => 'E-Rapor Digital',
@@ -241,9 +246,20 @@ $module_titles = [
     'classes.php' => 'Manajemen Kelas & Rombel',
     'promotion.php' => 'Kenaikan Kelas & Kelulusan Massal',
     'inventory.php' => 'Inventaris Sarpras',
+    'inventory_labels.php' => 'Cetak Label QR Aset',
+    'consumables.php' => 'Barang Habis Pakai & ATK',
+    'maintenance_tickets.php' => 'Helpdesk Kerusakan Fasilitas',
     'tracer_study.php' => 'Tracer Study Alumni (BAN-SM)',
     'users.php' => 'Manajemen Pengguna',
     'student_360.php' => 'Profil Terpadu Siswa 360°',
+    'student_master_book.php' => 'Buku Induk Peserta Didik',
+    'student_mutation.php' => 'Mutasi Siswa Masuk & Keluar',
+    'student_mutation_print.php' => 'Cetak Surat Mutasi Siswa',
+    'student_aid.php' => 'Bantuan Kesiswaan & PIP',
+    'staff_leave.php' => 'Manajemen Cuti & Izin Pegawai',
+    'staff_leave_print.php' => 'Cetak Surat Izin Cuti',
+    'sppd.php' => 'Surat Perintah Perjalanan Dinas (SPPD)',
+    'sppd_print.php' => 'Cetak SPPD & Lembar Visum',
     'backup.php' => 'Backup & Restore Database',
     'settings.php' => 'Pengaturan Sistem',
     'audit_logs.php' => 'Log Aktivitas Sistem',
@@ -259,13 +275,13 @@ $tgl_ini = date('j') . ' ' . $nama_bulan[(int)date('n')] . ' ' . date('Y');
 
 // Deteksi kategori grup navigasi aktif pada sidebar
 $active_nav_group = 'main';
-if (in_array($current_page, ['timetable.php', 'attendance.php', 'attendance_report.php', 'scan_qr.php', 'teacher_attendance.php', 'journal.php', 'curriculum.php', 'qr_card.php', 'materials.php', 'assignments.php', 'gradebook.php', 'gradebook_print.php', 'report_card.php', 'p5_projects.php', 'p5_assessment.php', 'p5_report.php', 'homeroom.php', 'report_card_bulk.php'], true) || $parent_folder === 'ekskul') {
+if (in_array($current_page, ['timetable.php', 'attendance.php', 'attendance_report.php', 'scan_qr.php', 'teacher_attendance.php', 'staff_leave.php', 'staff_leave_print.php', 'journal.php', 'curriculum.php', 'qr_card.php', 'materials.php', 'assignments.php', 'gradebook.php', 'gradebook_print.php', 'report_card.php', 'p5_projects.php', 'p5_assessment.php', 'p5_report.php', 'homeroom.php', 'report_card_bulk.php'], true) || $parent_folder === 'ekskul') {
     $active_nav_group = 'kbm';
 } elseif (in_array($current_page, ['exams.php', 'exam_questions.php', 'exam_take.php', 'exam_results.php', 'exam_card.php'], true) || $parent_folder === 'Modul-ujian') {
     $active_nav_group = 'exam';
-} elseif (in_array($current_page, ['payments.php', 'receipt.php', 'financial_report.php', 'expenses.php', 'payroll.php', 'payroll_slip.php', 'counseling.php', 'counseling_letter.php', 'requests.php', 'request_print.php', 'legalisir.php', 'legalisir_print.php', 'tracer_study.php', 'archives.php', 'books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php', 'inventory.php'], true) || in_array($parent_folder, ['keuangan', 'surat', 'perpustakaan', 'sarpras', 'alumni', 'bk'], true)) {
+} elseif (in_array($current_page, ['payments.php', 'receipt.php', 'financial_report.php', 'expenses.php', 'payroll.php', 'payroll_slip.php', 'counseling.php', 'counseling_letter.php', 'requests.php', 'request_print.php', 'disposition_print.php', 'expedition_print.php', 'sppd.php', 'sppd_print.php', 'legalisir.php', 'legalisir_print.php', 'tracer_study.php', 'archives.php', 'books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php', 'inventory.php', 'inventory_labels.php', 'consumables.php', 'maintenance_tickets.php', 'kir_print.php'], true) || in_array($parent_folder, ['keuangan', 'surat', 'perpustakaan', 'sarpras', 'alumni', 'bk'], true)) {
     $active_nav_group = 'services';
-} elseif (in_array($current_page, ['ppdb.php', 'contact_messages.php', 'live_chat.php', 'classes.php', 'promotion.php', 'users.php', 'wa_gateway.php', 'external_apis.php', 'backup.php', 'settings.php', 'audit_logs.php'], true) || $parent_folder === 'admin') {
+} elseif (in_array($current_page, ['ppdb.php', 'guest_book.php', 'contact_messages.php', 'live_chat.php', 'live_support.php', 'faq.php', 'classes.php', 'student_monthly_report.php', 'student_master_book.php', 'student_mutation.php', 'student_mutation_print.php', 'student_aid.php', 'promotion.php', 'users.php', 'klapper.php', 'duk_gtk.php', 'wa_gateway.php', 'external_apis.php', 'backup.php', 'settings.php', 'audit_logs.php'], true) || $parent_folder === 'admin') {
     $active_nav_group = 'admin';
 } elseif ($current_page === 'profile.php') {
     $active_nav_group = 'account';
@@ -302,23 +318,23 @@ if (!function_exists('isNavGroupOpen')) {
     $pwa_manifest_link = '';
     $pwa_theme_color = '#0f172a';
     $pwa_app_title = 'Manajemen-PHP';
-    $pwa_app_icon = $dash_url . 'Modul-ujian/icons/icon.svg';
+    $pwa_app_icon = $dash_url . 'Modul-ujian/icons/apple-touch-icon.png';
 
     if ($parent_folder === 'Modul-ujian') {
         $pwa_manifest_link = 'manifest.json';
         $pwa_theme_color = '#1e3a8a';
         $pwa_app_title = 'CBT Ujian Sekolah';
-        $pwa_app_icon = 'icons/icon.svg';
+        $pwa_app_icon = 'icons/apple-touch-icon.png';
     } elseif ($parent_folder === 'presensi') {
         $pwa_manifest_link = 'manifest.json';
         $pwa_theme_color = '#059669';
         $pwa_app_title = 'Presensi Siswa & Guru';
-        $pwa_app_icon = 'icons/icon.svg';
+        $pwa_app_icon = 'icons/apple-touch-icon.png';
     } elseif ($parent_folder === 'perpustakaan') {
         $pwa_manifest_link = 'manifest.json';
         $pwa_theme_color = '#d97706';
         $pwa_app_title = 'E-Perpustakaan Digital';
-        $pwa_app_icon = 'icons/icon.svg';
+        $pwa_app_icon = 'icons/apple-touch-icon.png';
     }
     ?>
     <?php if (!empty($pwa_manifest_link)): ?>
@@ -328,6 +344,8 @@ if (!function_exists('isNavGroupOpen')) {
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="<?= htmlspecialchars($pwa_app_title) ?>">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+    <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
     <link rel="apple-touch-icon" href="<?= $pwa_app_icon ?>">
     <?php else: ?>
     <meta name="theme-color" content="#0f172a">
@@ -644,6 +662,17 @@ if (!function_exists('isNavGroupOpen')) {
                                     <span>Presensi Mandiri Guru</span>
                                 </div>
                             </a>
+
+                            <a href="<?= $dash_url ?>presensi/staff_leave.php" data-menu-item="pengajuan cuti izin pegawai gtk staf tata usaha guru kuota cuti bkn tahunan sakit" <?= in_array($current_page, ['staff_leave.php', 'staff_leave_print.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['staff_leave.php', 'staff_leave_print.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['staff_leave.php', 'staff_leave_print.php']) ? 'bg-amber-500/20 text-amber-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-calendar-check text-xs"></i>
+                                    </span>
+                                    <span>Cuti & Izin Pegawai</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 border border-amber-500/20">GTK</span>
+                            </a>
                         <?php endif; ?>
 
                         <?php if (in_array($user_role, ['guru', 'administrator'], true)): ?>
@@ -678,6 +707,17 @@ if (!function_exists('isNavGroupOpen')) {
                                 </span>
                                 <span>Kartu Pelajar Digital</span>
                             </div>
+                        </a>
+
+                        <a href="<?= $dash_url ?>perpustakaan/member_card.php" data-menu-item="kartu perpustakaan member card barcode qr pinjam buku perpus kartu anggota" <?= $current_page === 'member_card.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'member_card.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'member_card.php' ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 group-hover:text-teal-400' ?>">
+                                    <i class="fa-solid fa-id-card-clip text-xs"></i>
+                                </span>
+                                <span>Kartu Perpustakaan</span>
+                            </div>
+                            <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">Auto</span>
                         </a>
 
                         <a href="<?= $dash_url ?>akademik/materials.php" data-menu-item="materi pelajaran bahan ajar modul e-learning buku video" <?= $current_page === 'materials.php' ? 'aria-current="page"' : '' ?>
@@ -875,12 +915,33 @@ if (!function_exists('isNavGroupOpen')) {
                                     <span>Agenda Surat Masuk/Keluar</span>
                                 </div>
                             </a>
+
+                            <a href="<?= $dash_url ?>surat/letter_registry.php" data-menu-item="buku register nomor surat kearsipan kelola ubah ganti nomor dokumen tte nomor lama aktif" <?= in_array($current_page, ['letter_registry.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['letter_registry.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['letter_registry.php']) ? 'bg-cyan-500/20 text-cyan-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-hashtag text-xs"></i>
+                                    </span>
+                                    <span>Register Nomor Surat</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 border border-cyan-500/20">Master</span>
+                            </a>
+
+                            <a href="<?= $dash_url ?>surat/sppd.php" data-menu-item="sppd surat perintah perjalanan dinas tugas transport visum sbm biaya dinas bos" <?= in_array($current_page, ['sppd.php', 'sppd_print.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['sppd.php', 'sppd_print.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['sppd.php', 'sppd_print.php']) ? 'bg-blue-500/20 text-blue-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-briefcase text-xs"></i>
+                                    </span>
+                                    <span>Perjalanan Dinas (SPPD)</span>
+                                </div>
+                            </a>
                         <?php endif; ?>
 
-                        <a href="<?= $dash_url ?>perpustakaan/books.php" data-menu-item="perpustakaan buku perpus pinjam pinjaman e-book katalog" <?= in_array($current_page, ['books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php']) ? 'aria-current="page"' : '' ?>
-                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                        <a href="<?= $dash_url ?>perpustakaan/books.php" data-menu-item="perpustakaan buku perpus pinjam pinjaman e-book katalog member card kartu anggota" <?= in_array($current_page, ['books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php', 'member_card.php', 'stock_opname.php']) ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php', 'member_card.php', 'stock_opname.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
                             <div class="flex items-center gap-2.5">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php']) ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['books.php', 'loans.php', 'scan.php', 'visitors.php', 'print_labels.php', 'clearance.php', 'reservations.php', 'member_card.php', 'stock_opname.php']) ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
                                     <i class="fa-solid fa-book-bookmark text-xs"></i>
                                 </span>
                                 <span>Perpustakaan Digital</span>
@@ -895,6 +956,27 @@ if (!function_exists('isNavGroupOpen')) {
                                         <i class="fa-solid fa-boxes-stacked text-xs"></i>
                                     </span>
                                     <span>Inventaris Sarpras</span>
+                                </div>
+                            </a>
+
+                            <a href="<?= $dash_url ?>sarpras/consumables.php" data-menu-item="atk barang habis pakai sarpras spidol kertas pulpen logistik gudang stok persediaan" <?= in_array($current_page, ['consumables.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['consumables.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['consumables.php']) ? 'bg-emerald-500/20 text-emerald-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-box-open text-xs"></i>
+                                    </span>
+                                    <span>Habis Pakai / ATK</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold text-emerald-300 border border-emerald-500/20">ATK</span>
+                            </a>
+
+                            <a href="<?= $dash_url ?>sarpras/maintenance_tickets.php" data-menu-item="tiket kerusakan fasilitas sarpras perbaikan helpdesk sarana meja kursi ac proyektor teknisi" <?= in_array($current_page, ['maintenance_tickets.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['maintenance_tickets.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['maintenance_tickets.php']) ? 'bg-rose-500/20 text-rose-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-wrench text-xs"></i>
+                                    </span>
+                                    <span>Tiket Kerusakan Fasilitas</span>
                                 </div>
                             </a>
                         <?php endif; ?>
@@ -922,6 +1004,17 @@ if (!function_exists('isNavGroupOpen')) {
                                 </div>
                             </a>
 
+                            <a href="<?= $dash_url ?>admin/guest_book.php" data-menu-item="buku tamu kedinasan resepsionis front desk ptsp kunjungan dinas pengawas tamu sekolah" <?= $current_page === 'guest_book.php' ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'guest_book.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'guest_book.php' ? 'bg-amber-500/20 text-amber-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-address-book text-xs"></i>
+                                    </span>
+                                    <span>Buku Tamu Kedinasan</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 border border-amber-500/20">PTSP</span>
+                            </a>
+
                             <a href="<?= $dash_url ?>admin/contact_messages.php" data-menu-item="pesan tamu kontak inbox pengaduan pertanyaan formulir bantuan tiket" <?= $current_page === 'contact_messages.php' ? 'aria-current="page"' : '' ?>
                                class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'contact_messages.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
                                 <div class="flex items-center gap-2.5">
@@ -937,10 +1030,10 @@ if (!function_exists('isNavGroupOpen')) {
                                 <?php endif; ?>
                             </a>
 
-                            <a href="<?= $dash_url ?>admin/live_chat.php" data-menu-item="live chat pesan obrolan langsung tamu siswa bantuan online realtime" <?= $current_page === 'live_chat.php' ? 'aria-current="page"' : '' ?>
-                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'live_chat.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <a href="<?= $dash_url ?>admin/live_support.php" data-menu-item="live chat pesan obrolan langsung tamu siswa bantuan online realtime" <?= in_array($current_page, ['live_chat.php', 'live_support.php'], true) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['live_chat.php', 'live_support.php'], true) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
                                 <div class="flex items-center gap-2.5">
-                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'live_chat.php' ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['live_chat.php', 'live_support.php'], true) ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
                                         <i class="fa-solid fa-headset text-xs"></i>
                                     </span>
                                     <span>Live Chat Masuk</span>
@@ -952,6 +1045,17 @@ if (!function_exists('isNavGroupOpen')) {
                                 <?php endif; ?>
                             </a>
 
+                            <a href="<?= $dash_url ?>admin/faq.php" data-menu-item="faq pertanyaan umum pusat bantuan tanya jawab jawaban artikel cs sentinel" <?= $current_page === 'faq.php' ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'faq.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'faq.php' ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-circle-question text-xs"></i>
+                                    </span>
+                                    <span>Kelola FAQ</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-teal-500/15 px-1.5 py-0.5 text-[9px] font-bold text-teal-300 border border-teal-500/20">Bantuan</span>
+                            </a>
+
                             <a href="<?= $dash_url ?>admin/classes.php" data-menu-item="kelas rombel rombongan belajar tingkat wali kelas" <?= $current_page === 'classes.php' ? 'aria-current="page"' : '' ?>
                                class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'classes.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
                                 <div class="flex items-center gap-2.5">
@@ -960,6 +1064,17 @@ if (!function_exists('isNavGroupOpen')) {
                                     </span>
                                     <span>Manajemen Kelas</span>
                                 </div>
+                            </a>
+
+                            <a href="<?= $dash_url ?>admin/student_monthly_report.php" data-menu-item="keadaan siswa bulanan form 1 dinas rekap mutasi murid masuk keluar" <?= $current_page === 'student_monthly_report.php' ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'student_monthly_report.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'student_monthly_report.php' ? 'bg-blue-500/20 text-blue-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-chart-pie text-xs"></i>
+                                    </span>
+                                    <span>Keadaan Siswa (Form 1)</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-blue-500/15 px-1.5 py-0.5 text-[9px] font-bold text-blue-300 border border-blue-500/20">Dinas</span>
                             </a>
 
                             <a href="<?= $dash_url ?>admin/promotion.php" data-menu-item="kenaikan kelas kelulusan massal rollover tahun ajaran alumni siswa" <?= $current_page === 'promotion.php' ? 'aria-current="page"' : '' ?>
@@ -981,6 +1096,61 @@ if (!function_exists('isNavGroupOpen')) {
                                     </span>
                                     <span><?= $user_role === 'staf' ? 'Kelola Siswa & Ortu' : 'Kelola Pengguna' ?></span>
                                 </div>
+                            </a>
+
+                            <a href="<?= $dash_url ?>admin/klapper.php" data-menu-item="buku klapper siswa abjad indeks nisn alfabetis data induk kesiswaan" <?= $current_page === 'klapper.php' ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'klapper.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'klapper.php' ? 'bg-violet-500/20 text-violet-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-arrow-down-a-z text-xs"></i>
+                                    </span>
+                                    <span>Buku Klapper (A–Z)</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-violet-500/15 px-1.5 py-0.5 text-[9px] font-bold text-violet-300 border border-violet-500/20">Indeks</span>
+                            </a>
+
+                            <a href="<?= $dash_url ?>admin/student_master_book.php" data-menu-item="buku induk peserta didik siswa lengkap nik kk akta orang tua beasiswa dapodik cetak profil" <?= in_array($current_page, ['student_master_book.php', 'student_profile_print.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['student_master_book.php', 'student_profile_print.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['student_master_book.php', 'student_profile_print.php']) ? 'bg-indigo-500/20 text-indigo-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-address-book text-xs"></i>
+                                    </span>
+                                    <span>Buku Induk Siswa</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-indigo-500/15 px-1.5 py-0.5 text-[9px] font-bold text-indigo-300 border border-indigo-500/20">Induk</span>
+                            </a>
+
+                            <a href="<?= $dash_url ?>admin/student_mutation.php" data-menu-item="mutasi siswa pindah masuk keluar sk mutasi surat keterangan pindah sekolah buku mutasi" <?= in_array($current_page, ['student_mutation.php', 'student_mutation_print.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['student_mutation.php', 'student_mutation_print.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['student_mutation.php', 'student_mutation_print.php']) ? 'bg-teal-500/20 text-teal-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-right-left text-xs"></i>
+                                    </span>
+                                    <span>Mutasi Siswa (In/Out)</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-teal-500/15 px-1.5 py-0.5 text-[9px] font-bold text-teal-300 border border-teal-500/20">Mutasi</span>
+                            </a>
+
+                            <a href="<?= $dash_url ?>admin/student_aid.php" data-menu-item="pip kip bantuan siswa beasiswa kemendikbud rekening simpel aktivasi pencairan" <?= in_array($current_page, ['student_aid.php']) ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['student_aid.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= in_array($current_page, ['student_aid.php']) ? 'bg-purple-500/20 text-purple-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-hand-holding-dollar text-xs"></i>
+                                    </span>
+                                    <span>Bantuan Siswa & PIP</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold text-purple-300 border border-purple-500/20">PIP</span>
+                            </a>
+
+                            <a href="<?= $dash_url ?>admin/duk_gtk.php" data-menu-item="duk gtk daftar urut kepangkatan guru kepegawaian tmt golongan pangkat sertifikasi" <?= $current_page === 'duk_gtk.php' ? 'aria-current="page"' : '' ?>
+                               class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'duk_gtk.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'duk_gtk.php' ? 'bg-amber-500/20 text-amber-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
+                                        <i class="fa-solid fa-id-badge text-xs"></i>
+                                    </span>
+                                    <span>DUK Kepegawaian GTK</span>
+                                </div>
+                                <span class="inline-flex items-center rounded-md bg-amber-500/15 px-1.5 py-0.5 text-[9px] font-bold text-amber-300 border border-amber-500/20">GTK</span>
                             </a>
 
                             <a href="<?= $dash_url ?>admin/wa_gateway.php" data-menu-item="whatsapp gateway wa broadcast notifikasi api pesan kirim blast log" <?= $current_page === 'wa_gateway.php' ? 'aria-current="page"' : '' ?>
@@ -1078,7 +1248,7 @@ if (!function_exists('isNavGroupOpen')) {
                     </button>
                 </form>
                 <div class="mt-2 text-center text-[10px] text-slate-400">
-                    Sistem Terkoneksi • v1.1.0
+                    Sistem Terkoneksi • v1.3.0
                 </div>
             </div>
 

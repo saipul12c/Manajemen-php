@@ -6,8 +6,8 @@ requireLogin();
 
 $user_id = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'siswa';
-$is_teacher = in_array($user_role, ['guru', 'administrator'], true);
-$can_manage = in_array($user_role, ['guru', 'administrator'], true);
+$is_teacher = in_array($user_role, ['guru', 'administrator', 'staf'], true);
+$can_manage = in_array($user_role, ['guru', 'administrator', 'staf'], true);
 
 $message = "";
 $message_type = "";
@@ -35,6 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $passing_grade = (int) ($_POST['passing_grade'] ?? 75);
     $token = !empty($_POST['token']) ? strtoupper(trim($_POST['token'])) : null;
     $randomize_questions = isset($_POST['randomize_questions']) ? 1 : 0;
+    $shuffle_options = isset($_POST['shuffle_options']) ? 1 : 0;
+    $scoring_type = in_array($_POST['scoring_type'] ?? '', ['partial_credit', 'standard'], true) ? $_POST['scoring_type'] : 'partial_credit';
     $hide_answers_until_due = isset($_POST['hide_answers_until_due']) ? 1 : 0;
     $lockdown_enabled = isset($_POST['lockdown_enabled']) ? 1 : 0;
     $allowed_ip_range = !empty($_POST['allowed_ip_range']) ? trim($_POST['allowed_ip_range']) : null;
@@ -54,12 +56,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     } else {
         $is_ppdb = isset($_POST['is_ppdb']) ? 1 : 0;
         $stmt_in = $pdo->prepare("
-            INSERT INTO exams (title, subject, class_id, education_level, category, type, description, duration_minutes, passing_grade, token, randomize_questions, hide_answers_until_due, lockdown_enabled, allowed_ip_range, start_time, due_date, teacher_id, status, is_ppdb)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif', ?)
+            INSERT INTO exams (title, subject, class_id, education_level, category, type, description, duration_minutes, passing_grade, scoring_type, token, randomize_questions, shuffle_options, hide_answers_until_due, lockdown_enabled, allowed_ip_range, start_time, due_date, teacher_id, status, is_ppdb)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'aktif', ?)
         ");
         $stmt_in->execute([
             $title, $subject, $class_id, $education_level, $category, $type, $description, 
-            $duration_minutes, $passing_grade, $token, $randomize_questions, $hide_answers_until_due, $lockdown_enabled, $allowed_ip_range, $start_time, $due_date, $user_id, $is_ppdb
+            $duration_minutes, $passing_grade, $scoring_type, $token, $randomize_questions, $shuffle_options, $hide_answers_until_due, $lockdown_enabled, $allowed_ip_range, $start_time, $due_date, $user_id, $is_ppdb
         ]);
         $new_exam_id = $pdo->lastInsertId();
 
@@ -90,12 +92,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // -------------------------------------------------------------
+// 2b. PENUGASAN PENGAWAS RUANG UJIAN (PROCTOR ASSIGNMENT)
+// -------------------------------------------------------------
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $can_manage) {
+    if (validateCsrfToken()) {
+        if ($_POST['action'] === 'assign_proctor') {
+            $exam_id = (int)($_POST['exam_id'] ?? 0);
+            $teacher_id = (int)($_POST['teacher_id'] ?? 0);
+            $room_name = trim($_POST['room_name'] ?? 'Lab Komputer 1');
+            $session_number = (int)($_POST['session_number'] ?? 1);
+            $notes = trim($_POST['notes'] ?? '');
+
+            if ($exam_id > 0 && $teacher_id > 0) {
+                // Generate token default untuk ruang jika belum ada
+                $auto_token = strtoupper(substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6));
+                $stmt_ap = $pdo->prepare("
+                    INSERT INTO exam_proctors (exam_id, teacher_id, room_name, session_number, proctor_token, token_released_at, notes)
+                    VALUES (?, ?, ?, ?, ?, NOW(), ?)
+                ");
+                $stmt_ap->execute([$exam_id, $teacher_id, $room_name, $session_number, $auto_token, $notes]);
+
+                // Sinkronisasi token ke ujian jika ujian belum punya token
+                $pdo->prepare("UPDATE exams SET token = ? WHERE id = ? AND (token IS NULL OR token = '')")->execute([$auto_token, $exam_id]);
+
+                $message = "Pengawas ruang berhasil ditugaskan!";
+                $message_type = "success";
+            }
+        } elseif ($_POST['action'] === 'remove_proctor') {
+            $proctor_id = (int)($_POST['proctor_id'] ?? 0);
+            if ($proctor_id > 0) {
+                $pdo->prepare("DELETE FROM exam_proctors WHERE id = ?")->execute([$proctor_id]);
+                $message = "Penugasan pengawas berhasil dihapus.";
+                $message_type = "success";
+            }
+        } elseif ($_POST['action'] === 'release_token') {
+            $exam_id = (int)($_POST['exam_id'] ?? 0);
+            $proctor_id = (int)($_POST['proctor_id'] ?? 0);
+            $new_token = strtoupper(substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6));
+
+            if ($proctor_id > 0) {
+                $pdo->prepare("UPDATE exam_proctors SET proctor_token = ?, token_released_at = NOW() WHERE id = ?")->execute([$new_token, $proctor_id]);
+            }
+            if ($exam_id > 0) {
+                $pdo->prepare("UPDATE exams SET token = ? WHERE id = ?")->execute([$new_token, $exam_id]);
+            }
+            $message = "Token baru berhasil dirilis: $new_token";
+            $message_type = "success";
+        }
+    }
+}
+
+// -------------------------------------------------------------
 // 3. DAFTAR KELAS & INFO SISWA (TARGET KELAS)
 // -------------------------------------------------------------
 $classes_list = [];
+$teachers_list = [];
 try {
     $stmt_cls = $pdo->query("SELECT id, name, grade_level FROM classes ORDER BY grade_level ASC, name ASC");
     $classes_list = $stmt_cls->fetchAll();
+    if ($can_manage) {
+        $teachers_list = $pdo->query("SELECT id, name, email, role FROM users WHERE role IN ('guru', 'administrator', 'staf') ORDER BY role ASC, name ASC")->fetchAll();
+    }
 } catch (Exception $e_c) {}
 
 $student_class_id = null;
@@ -108,7 +165,7 @@ if ($user_role === 'siswa') {
 // -------------------------------------------------------------
 // 4. FILTER & PENCARIAN
 // -------------------------------------------------------------
-$tab = $_GET['tab'] ?? 'all'; // all, ujian, latihan
+$tab = $_GET['tab'] ?? 'all'; // all, ujian, latihan, proctoring
 $filter_cat = $_GET['category'] ?? '';
 $filter_level = $_GET['level'] ?? '';
 $filter_class = !empty($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
@@ -117,7 +174,12 @@ $search = trim($_GET['search'] ?? '');
 $sql_exams = "
     SELECT e.*, u.name as teacher_name, c.name as target_class_name,
            (SELECT COUNT(*) FROM exam_questions WHERE exam_id = e.id) as question_count,
-           (SELECT COUNT(*) FROM exam_submissions WHERE exam_id = e.id) as submission_count
+           (SELECT COUNT(*) FROM exam_submissions WHERE exam_id = e.id) as submission_count,
+           (SELECT GROUP_CONCAT(CONCAT(ep.id, ':', u_p.name, ':', ep.room_name, ':', ep.session_number, ':', COALESCE(ep.proctor_token, '')) SEPARATOR '||') 
+            FROM exam_proctors ep 
+            JOIN users u_p ON ep.teacher_id = u_p.id 
+            WHERE ep.exam_id = e.id) as proctors_info,
+           EXISTS(SELECT 1 FROM exam_proctors WHERE exam_id = e.id AND teacher_id = " . (int)$user_id . ") as is_my_proctoring
 ";
 
 if ($user_role === 'siswa') {
@@ -148,9 +210,15 @@ if ($user_role === 'siswa') {
 }
 
 if ($tab === 'ujian') {
-    $sql_exams .= " AND e.type = 'ujian'";
+    $sql_exams .= " AND e.type = 'ujian' AND (e.is_ppdb = 0 OR e.is_ppdb IS NULL)";
 } elseif ($tab === 'latihan') {
-    $sql_exams .= " AND e.type = 'latihan'";
+    $sql_exams .= " AND e.type = 'latihan' AND (e.is_ppdb = 0 OR e.is_ppdb IS NULL)";
+} elseif ($tab === 'ppdb') {
+    $sql_exams .= " AND e.is_ppdb = 1";
+} elseif ($tab === 'proctoring' && $can_manage) {
+    $sql_exams .= " AND (EXISTS(SELECT 1 FROM exam_proctors WHERE exam_id = e.id AND teacher_id = ?) OR e.teacher_id = ?)";
+    $params_query[] = $user_id;
+    $params_query[] = $user_id;
 }
 
 if ($filter_cat !== '' && array_key_exists($filter_cat, EXAM_CATEGORIES)) {
@@ -458,6 +526,16 @@ require_once __DIR__ . "/../includes/header.php";
                    class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= $tab === 'latihan' ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/30' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
                     <i class="fa-solid fa-bullseye mr-1"></i>Formatif & Try Out
                 </a>
+                <a href="exams.php?tab=ppdb" 
+                   class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= $tab === 'ppdb' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
+                    <i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i>CBT Seleksi PPDB
+                </a>
+                <?php if ($can_manage): ?>
+                    <a href="exams.php?tab=proctoring" 
+                       class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= $tab === 'proctoring' ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/30' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
+                        <i class="fa-solid fa-desktop mr-1 text-emerald-400"></i>Jadwal Mengawas Saya
+                    </a>
+                <?php endif; ?>
             </div>
 
             <!-- Jenjang Filter Pills -->
@@ -548,6 +626,11 @@ require_once __DIR__ . "/../includes/header.php";
                             </span>
 
                             <div class="flex items-center gap-1.5 flex-wrap">
+                                <?php if (!empty($e['is_my_proctoring'])): ?>
+                                    <span class="rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300" title="Anda ditugaskan sebagai Pengawas Ruang">
+                                        <i class="fa-solid fa-desktop mr-1 text-emerald-400"></i>Anda Pengawas
+                                    </span>
+                                <?php endif; ?>
                                 <?php if (!empty($e['is_ppdb'])): ?>
                                     <span class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-300" title="Digunakan untuk Ujian Seleksi PPDB">
                                         <i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i>CBT PPDB
@@ -705,15 +788,24 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="mt-5 border-t border-white/5 pt-4 flex flex-wrap items-center justify-between gap-2">
                         <?php if ($can_manage): ?>
                             <!-- Guru / Admin Actions -->
-                            <div class="flex items-center gap-2 w-full sm:w-auto">
+                            <div class="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
                                 <a href="exam_questions.php?id=<?= $e['id'] ?>" 
-                                   class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white transition">
+                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-semibold text-white transition" title="Kelola Butir Soal">
                                     <i class="fa-solid fa-list-ol"></i> Soal (<?= $e['question_count'] ?>)
                                 </a>
-                                <a href="exam_results.php?id=<?= $e['id'] ?>" 
-                                   class="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 px-3 py-1.5 text-xs font-semibold text-blue-300 transition">
+                                <a href="exam_results.php?id=<?= $e['id'] ?>&tab=scores" 
+                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 px-2.5 py-1.5 text-xs font-semibold text-blue-300 transition" title="Rekap Nilai Siswa">
                                     <i class="fa-solid fa-chart-column"></i> Nilai (<?= $e['submission_count'] ?>)
                                 </a>
+                                <a href="exam_results.php?id=<?= $e['id'] ?>&tab=proctor" 
+                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition" title="Konsol Pengawas Ruang">
+                                    <i class="fa-solid fa-desktop"></i> Pengawas
+                                </a>
+                                <button type="button" 
+                                        onclick="openProctorModal(<?= $e['id'] ?>, '<?= addslashes(htmlspecialchars($e['title'])) ?>', '<?= htmlspecialchars($e['proctors_info'] ?? '') ?>')"
+                                        class="rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition cursor-pointer" title="Kelola Penugasan Pengawas Ruang">
+                                    <i class="fa-solid fa-user-shield"></i>
+                                </button>
                             </div>
                             <form method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus paket ujian/latihan ini beserta semua soalnya?');">
                                 <?= csrfField() ?>
@@ -939,13 +1031,34 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
 
             <!-- Acak Soal Checkbox -->
-            <div class="rounded-2xl border border-white/10 bg-slate-800/60 p-3.5 flex items-start gap-3">
-                <input type="checkbox" name="randomize_questions" id="randomize_questions" value="1" 
-                       class="h-4 w-4 mt-0.5 rounded border-white/20 bg-slate-900 text-blue-600 focus:ring-blue-500">
-                <label for="randomize_questions" class="text-xs text-slate-300 cursor-pointer">
-                    <strong class="text-white block"><i class="fa-solid fa-shuffle mr-1 text-blue-400"></i>Acak Urutan Soal (Shuffle)</strong>
-                    Urutan nomor soal akan diacak otomatis untuk tiap siswa agar tidak dapat saling menyontek nomor jawaban.
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="rounded-2xl border border-white/10 bg-slate-800/60 p-3.5 flex items-start gap-3">
+                    <input type="checkbox" name="randomize_questions" id="randomize_questions" value="1" checked
+                           class="h-4 w-4 mt-0.5 rounded border-white/20 bg-slate-900 text-blue-600 focus:ring-blue-500">
+                    <label for="randomize_questions" class="text-xs text-slate-300 cursor-pointer">
+                        <strong class="text-white block"><i class="fa-solid fa-shuffle mr-1 text-blue-400"></i>Acak Urutan Soal</strong>
+                        Urutan nomor soal akan diacak per siswa.
+                    </label>
+                </div>
+                <div class="rounded-2xl border border-white/10 bg-slate-800/60 p-3.5 flex items-start gap-3">
+                    <input type="checkbox" name="shuffle_options" id="shuffle_options" value="1" checked
+                           class="h-4 w-4 mt-0.5 rounded border-white/20 bg-slate-900 text-indigo-600 focus:ring-indigo-500">
+                    <label for="shuffle_options" class="text-xs text-slate-300 cursor-pointer">
+                        <strong class="text-white block"><i class="fa-solid fa-shuffle mr-1 text-indigo-400"></i>Acak Opsi Jawaban (A-E)</strong>
+                        Urutan pilihan jawaban (A, B, C, D, E) diacak otomatis per siswa.
+                    </label>
+                </div>
+            </div>
+
+            <!-- Model Penskoran (Standar Kurikulum Merdeka & AKM) -->
+            <div class="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-3.5 space-y-1.5">
+                <label class="block text-xs font-bold uppercase tracking-wider text-indigo-300">
+                    <i class="fa-solid fa-scale-balanced mr-1 text-indigo-400"></i>Model Penskoran PG Kompleks (AKM)
                 </label>
+                <select name="scoring_type" class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
+                    <option value="partial_credit" selected>Penskoran Proporsional / Parsial (Standar Resmi AKM Kemendikbud - Jawaban benar sebagian tetap dapat poin proporsional)</option>
+                    <option value="standard">Penskoran Konvensional / All-or-Nothing (Hanya dapat nilai jika memilih seluruh kunci benar persis)</option>
+                </select>
             </div>
 
             <!-- Exam Browser Lockdown Mode Checkbox -->
@@ -1135,6 +1248,133 @@ function switchModalGuideTab(role) {
             }
         }
     });
+}
+</script>
+
+<!-- MODAL KELOLA PENUGASAN PENGAWAS RUANG UJIAN -->
+<div id="proctorModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="max-w-xl w-full rounded-3xl border border-purple-500/30 bg-slate-900 p-6 shadow-2xl space-y-5 my-8">
+        <div class="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
+            <div>
+                <span class="inline-flex items-center gap-1.5 rounded-md border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-300">
+                    <i class="fa-solid fa-user-shield"></i> SK Pengawas Ruang CBT
+                </span>
+                <h3 class="text-base font-black text-white mt-1" id="proctorModalExamTitle">Penugasan Pengawas Ruang</h3>
+                <p class="text-xs text-slate-400">Pilih guru yang bertugas mengawasi ruang lab & rilis token ujian.</p>
+            </div>
+            <button type="button" onclick="closeProctorModal()" class="rounded-xl bg-white/5 hover:bg-white/10 p-2 text-slate-400 hover:text-white transition cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Daftar Pengawas Terdaftar -->
+        <div class="space-y-2">
+            <label class="block text-xs font-bold text-slate-300">Daftar Pengawas yang Ditugaskan:</label>
+            <div id="proctorListContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1">
+                <!-- Diisi via JavaScript -->
+            </div>
+        </div>
+
+        <!-- Form Tambah Pengawas Baru -->
+        <form method="POST" action="exams.php" class="space-y-3 pt-3 border-t border-white/10">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="assign_proctor">
+            <input type="hidden" name="exam_id" id="proctorModalExamId" value="">
+
+            <div class="space-y-1">
+                <label class="block text-xs font-bold text-slate-300">Pilih Staf / Guru / Admin Pengawas:</label>
+                <select name="teacher_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400">
+                    <option value="">-- Pilih Pengawas (Guru / Staf / Admin) --</option>
+                    <?php foreach ($teachers_list as $t): ?>
+                        <option value="<?= $t['id'] ?>">[<?= strtoupper($t['role'] ?? 'guru') ?>] <?= htmlspecialchars($t['name']) ?> (<?= htmlspecialchars($t['email']) ?>)</option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold text-slate-300">Ruangan / Lab:</label>
+                    <input type="text" name="room_name" value="Lab Komputer 1" required placeholder="Contoh: Lab Komputer 1" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400">
+                </div>
+                <div class="space-y-1">
+                    <label class="block text-xs font-bold text-slate-300">Sesi Ujian:</label>
+                    <select name="session_number" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400">
+                        <option value="1">Sesi 1 (Pagi)</option>
+                        <option value="2">Sesi 2 (Siang)</option>
+                        <option value="3">Sesi 3 (Sore)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2.5 pt-2">
+                <button type="button" onclick="closeProctorModal()" class="rounded-xl px-4 py-2 text-xs text-slate-400 hover:bg-white/5 transition cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" class="rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2 text-xs font-bold text-white transition shadow-sm cursor-pointer inline-flex items-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i> Tugaskan Pengawas
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+function openProctorModal(examId, examTitle, proctorsInfo) {
+    document.getElementById('proctorModalExamId').value = examId;
+    document.getElementById('proctorModalExamTitle').innerText = 'Pengawas: ' + examTitle;
+
+    const container = document.getElementById('proctorListContainer');
+    container.innerHTML = '';
+
+    if (!proctorsInfo || proctorsInfo.trim() === '') {
+        container.innerHTML = '<div class="text-xs text-slate-500 italic p-3 bg-white/5 rounded-xl text-center">Belum ada pengawas khusus yang ditugaskan untuk ujian ini.</div>';
+    } else {
+        const items = proctorsInfo.split('||');
+        items.forEach(item => {
+            const parts = item.split(':');
+            const pId = parts[0];
+            const pName = parts[1];
+            const pRoom = parts[2];
+            const pSess = parts[3];
+            const pToken = parts[4] || '-';
+
+            const card = document.createElement('div');
+            card.className = "flex items-center justify-between p-2.5 rounded-xl border border-white/10 bg-slate-950/60 text-xs";
+            card.innerHTML = `
+                <div>
+                    <strong class="text-white block font-bold">${pName}</strong>
+                    <span class="text-[11px] text-purple-300 font-mono">${pRoom} &bull; Sesi ${pSess}</span>
+                    <span class="text-[11px] text-emerald-400 font-mono ml-2 font-bold">[Token: ${pToken}]</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                    <form method="POST" action="exams.php" class="inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="release_token">
+                        <input type="hidden" name="exam_id" value="${examId}">
+                        <input type="hidden" name="proctor_id" value="${pId}">
+                        <button type="submit" class="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/20 transition cursor-pointer" title="Rilis Token Baru">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                        </button>
+                    </form>
+                    <form method="POST" action="exams.php" onsubmit="return confirm('Hapus penugasan pengawas ${pName}?');" class="inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="remove_proctor">
+                        <input type="hidden" name="proctor_id" value="${pId}">
+                        <button type="submit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" title="Hapus Pengawas">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </form>
+                </div>
+            `;
+            container.appendChild(card);
+        });
+    }
+
+    document.getElementById('proctorModal').classList.remove('hidden');
+}
+
+function closeProctorModal() {
+    document.getElementById('proctorModal').classList.add('hidden');
 }
 </script>
 

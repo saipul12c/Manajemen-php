@@ -172,6 +172,15 @@ $stat_masuk = (int)$pdo->query("SELECT COUNT(*) FROM mail_archives WHERE mail_ty
 $stat_keluar = (int)$pdo->query("SELECT COUNT(*) FROM mail_archives WHERE mail_type = 'keluar'")->fetchColumn();
 $stat_disposisi_pending = (int)$pdo->query("SELECT COUNT(*) FROM mail_archives WHERE mail_type = 'masuk' AND (disposition_instruction IS NULL OR disposition_instruction = '')")->fetchColumn();
 
+// Hitung nomor urut berikutnya untuk klasifikasi surat keluar
+$stmt_next_out = $pdo->prepare("SELECT COUNT(*) FROM mail_archives WHERE mail_type = 'keluar' AND YEAR(created_at) = YEAR(CURDATE())");
+$stmt_next_out->execute();
+$next_out_seq = (int)$stmt_next_out->fetchColumn() + 1;
+$roman_months = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
+$current_roman_month = $roman_months[(int)date('n')];
+$school_settings = getSchoolSettings($pdo);
+$school_short_code = preg_replace('/[^A-Za-z0-9]/', '', strtoupper(substr($school_settings['nama_sekolah'] ?? 'SMK', 0, 8)));
+
 $page_title = "Buku Agenda Surat Masuk & Keluar";
 require_once __DIR__ . "/../includes/header.php";
 ?>
@@ -195,6 +204,9 @@ require_once __DIR__ . "/../includes/header.php";
                 class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-indigo-500/20 transition cursor-pointer">
             <i class="fa-solid fa-paper-plane"></i> Catat Surat Keluar
         </button>
+        <a href="expedition_print.php" target="_blank" class="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3.5 py-2.5 text-sm font-semibold text-amber-300 transition flex items-center gap-2" title="Cetak lembar buku ekspedisi pengiriman surat keluar">
+            <i class="fa-solid fa-truck-fast"></i> Buku Ekspedisi
+        </a>
         <a href="requests.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 transition flex items-center gap-2">
             <i class="fa-solid fa-file-signature"></i> Layanan Persuratan Siswa
         </a>
@@ -386,10 +398,19 @@ require_once __DIR__ . "/../includes/header.php";
                                     <?php endif; ?>
 
                                     <?php if ($m['mail_type'] === 'masuk'): ?>
+                                        <a href="disposition_print.php?id=<?= $m['id'] ?>" target="_blank" 
+                                           class="rounded-lg border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition inline-flex items-center gap-1" title="Cetak Lembar Disposisi Kepala Sekolah">
+                                            <i class="fa-solid fa-stamp"></i> Cetak Disposisi
+                                        </a>
                                         <button onclick='openModalDisposition(<?= json_encode($m) ?>)' 
                                                 class="rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition cursor-pointer" title="Isi Lembar Disposisi">
                                             <i class="fa-solid fa-pen-fancy"></i> Disposisi
                                         </button>
+                                    <?php elseif ($m['mail_type'] === 'keluar'): ?>
+                                        <a href="expedition_print.php?id=<?= $m['id'] ?>" target="_blank" 
+                                           class="rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition inline-flex items-center gap-1" title="Cetak Lembar Tanda Terima Ekspedisi Pengiriman">
+                                            <i class="fa-solid fa-truck-fast"></i> Ekspedisi
+                                        </a>
                                     <?php endif; ?>
 
                                     <form method="POST" class="inline" onsubmit="return confirm('Hapus arsip surat <?= addslashes(htmlspecialchars($m['reference_no'])) ?> dari agenda?');">
@@ -427,6 +448,36 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="create_mail">
             <input type="hidden" id="formMailType" name="mail_type" value="masuk">
 
+            <!-- Helper Generator Klasifikasi Surat Keluar Otomatis -->
+            <div id="sectionClassificationHelper" class="hidden rounded-2xl border border-indigo-500/20 bg-indigo-500/5 p-4 space-y-3">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Generator Nomor Surat Dinas (Permendikbud)
+                    </span>
+                    <span class="text-[11px] text-slate-400 font-mono">No Urut: #<?= sprintf('%03d', $next_out_seq) ?></span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="mb-1 block text-[11px] text-slate-400">Klasifikasi Masalah Dinas:</label>
+                        <select id="selClassification" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-indigo-500">
+                            <option value="421.1">421.1 - Kurikulum & Pembelajaran</option>
+                            <option value="421.2">421.2 - Kesiswaan & Ekstrakurikuler</option>
+                            <option value="421.3">421.3 - Kepegawaian & Ketenagaan (GTK)</option>
+                            <option value="421.4">421.4 - Sarana & Prasarana</option>
+                            <option value="421.5">421.5 - Keuangan & Pembiayaan BOS</option>
+                            <option value="421.6">421.6 - Hubungan Masyarakat (Humas)</option>
+                            <option value="421.7">421.7 - Perpustakaan & Laboratorium</option>
+                            <option value="421.8">421.8 - Ketatausahaan & Umum</option>
+                        </select>
+                    </div>
+                    <div class="flex items-end">
+                        <button type="button" onclick="generateOfficialLetterNumber()" class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 py-1.5 px-3 text-xs font-semibold text-white transition flex items-center justify-center gap-1.5 shadow">
+                            <i class="fa-solid fa-magic"></i> Generate No.
+                        </button>
+                    </div>
+                </div>
+            </div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Nomor Agenda (Opsional)</label>
@@ -434,7 +485,7 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
                 <div>
                     <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Nomor Surat Resmi *</label>
-                    <input type="text" name="reference_no" required placeholder="Contoh: 420/125/Disdik/IX/2026" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-blue-500 font-mono">
+                    <input type="text" id="inputReferenceNo" name="reference_no" required placeholder="Contoh: 420/125/Disdik/IX/2026" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-blue-500 font-mono">
                 </div>
             </div>
 
@@ -543,6 +594,17 @@ require_once __DIR__ . "/../includes/header.php";
 </div>
 
 <script>
+const nextOutSeq = <?= json_encode(sprintf('%03d', $next_out_seq)) ?>;
+const currentRomanMonth = <?= json_encode($current_roman_month) ?>;
+const currentYear = <?= json_encode(date('Y')) ?>;
+const schoolCode = <?= json_encode($school_short_code ?: 'SEKOLAH') ?>;
+
+function generateOfficialLetterNumber() {
+    const code = document.getElementById('selClassification').value;
+    const formatted = `${code}/${nextOutSeq}/${schoolCode}/${currentRomanMonth}/${currentYear}`;
+    document.getElementById('inputReferenceNo').value = formatted;
+}
+
 function openModalCreate(type) {
     document.getElementById('formMailType').value = type;
     const modal = document.getElementById('modalCreateMail');
@@ -550,17 +612,20 @@ function openModalCreate(type) {
     const lblSender = document.getElementById('lblSenderRecipient');
     const lblDate = document.getElementById('lblDateReceivedSent');
     const secDisp = document.getElementById('sectionDisposition');
+    const secHelper = document.getElementById('sectionClassificationHelper');
 
     if (type === 'masuk') {
         title.innerHTML = '<span class="text-cyan-400"><i class="fa-solid fa-inbox"></i></span> Catat Surat Masuk Baru';
         lblSender.innerText = 'Instansi Pengirim *';
         lblDate.innerText = 'Tanggal Diterima *';
         secDisp.classList.remove('hidden');
+        if (secHelper) secHelper.classList.add('hidden');
     } else {
         title.innerHTML = '<span class="text-indigo-400"><i class="fa-solid fa-paper-plane"></i></span> Catat Surat Keluar Baru';
         lblSender.innerText = 'Instansi Tujuan Surat *';
         lblDate.innerText = 'Tanggal Dikirim *';
         secDisp.classList.add('hidden');
+        if (secHelper) secHelper.classList.remove('hidden');
     }
     modal.classList.remove('hidden');
 }

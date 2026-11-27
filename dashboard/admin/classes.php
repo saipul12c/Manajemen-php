@@ -116,6 +116,10 @@ require_once __DIR__ . "/../includes/header.php";
     </div>
 
     <div class="flex flex-wrap items-center gap-3">
+        <a href="student_monthly_report.php" 
+           class="inline-flex items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-4 py-2.5 text-sm font-semibold text-indigo-300 shadow-sm transition" title="Laporan Bulanan Keadaan Siswa Form 1 ke Dinas">
+            <i class="fa-solid fa-chart-pie"></i> Keadaan Siswa (Form 1)
+        </a>
         <a href="promotion.php" 
            class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2.5 text-sm font-semibold text-emerald-300 shadow-sm transition">
             <i class="fa-solid fa-arrows-up-to-line text-emerald-400"></i> Kenaikan & Kelulusan Massal

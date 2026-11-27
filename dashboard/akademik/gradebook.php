@@ -50,156 +50,157 @@ $stmt_cbt = $pdo->prepare($cbt_query);
 $stmt_cbt->execute($cbt_params);
 $cbt_exams = $stmt_cbt->fetchAll();
 
-// Kalkulasi nilai per siswa
+// -------------------------------------------------------------
+// 3. KALKULASI NILAI PER SISWA (High-Performance Batch Queries O(1))
+// -------------------------------------------------------------
 $gradebook_data = [];
 
-foreach ($students as $stu) {
-    $s_id = $stu['id'];
+if (!empty($students)) {
+    $student_ids = array_map('intval', array_column($students, 'id'));
+    $in_clause = implode(',', $student_ids);
 
-    // 1. Presensi
-    $stmt_att = $pdo->prepare("
+    // 1. Batch Presensi Seluruh Siswa Terpilih (1 Query)
+    $att_scores = [];
+    $stmt_all_att = $pdo->query("
         SELECT 
+            student_id,
             COUNT(CASE WHEN status = 'hadir' THEN 1 END) as hadir,
             COUNT(*) as total
         FROM student_attendance
-        WHERE student_id = ?
+        WHERE student_id IN ($in_clause)
+        GROUP BY student_id
     ");
-    $stmt_att->execute([$s_id]);
-    $att_row = $stmt_att->fetch();
-    $att_total = (int)($att_row['total'] ?? 0);
-    $att_hadir = (int)($att_row['hadir'] ?? 0);
-    $att_score = ($att_total > 0) ? round(($att_hadir / $att_total) * 100, 1) : 100.0;
+    while ($row = $stmt_all_att->fetch()) {
+        $tot = (int)$row['total'];
+        $hdr = (int)$row['hadir'];
+        $att_scores[$row['student_id']] = ($tot > 0) ? round(($hdr / $tot) * 100, 1) : 100.0;
+    }
 
-    // 2. Rata-rata Tugas (Terintegrasi Mapel jika dipilih)
+    // 2. Batch Rata-rata Tugas (1 Query)
+    $as_scores = [];
     if (!empty($selected_subject)) {
-        $stmt_as = $pdo->prepare("
-            SELECT AVG(sub.score) as avg_score, COUNT(*) as count_done 
+        $stmt_all_as = $pdo->prepare("
+            SELECT sub.student_id, AVG(sub.score) as avg_score
             FROM assignment_submissions sub
             JOIN assignments a ON sub.assignment_id = a.id
-            WHERE sub.student_id = ? AND sub.status = 'selesai' AND sub.score IS NOT NULL AND a.subject = ?
+            WHERE sub.student_id IN ($in_clause) AND sub.status = 'selesai' AND sub.score IS NOT NULL AND a.subject = ?
+            GROUP BY sub.student_id
         ");
-        $stmt_as->execute([$s_id, $selected_subject]);
+        $stmt_all_as->execute([$selected_subject]);
     } else {
-        $stmt_as = $pdo->prepare("
-            SELECT AVG(score) as avg_score, COUNT(*) as count_done 
-            FROM assignment_submissions 
-            WHERE student_id = ? AND status = 'selesai' AND score IS NOT NULL
+        $stmt_all_as = $pdo->query("
+            SELECT student_id, AVG(score) as avg_score
+            FROM assignment_submissions
+            WHERE student_id IN ($in_clause) AND status = 'selesai' AND score IS NOT NULL
+            GROUP BY student_id
         ");
-        $stmt_as->execute([$s_id]);
     }
-    $as_row = $stmt_as->fetch();
-    $as_score = $as_row['avg_score'] !== null ? round((float)$as_row['avg_score'], 1) : 0.0;
+    while ($row = $stmt_all_as->fetch()) {
+        $as_scores[$row['student_id']] = round((float)$row['avg_score'], 1);
+    }
 
-    // 3. Rata-rata Ulangan Harian / Sumatif Lingkup Materi (CBT category = 'slm', 'ujian_harian', 'harian', 'kuis')
+    // 3. Batch Rata-rata Ulangan Harian / Kuis CBT (1 Query)
+    $uh_scores = [];
     if (!empty($selected_subject)) {
-        $stmt_uh = $pdo->prepare("
-            SELECT AVG(s.score) as avg_score 
+        $stmt_all_uh = $pdo->prepare("
+            SELECT s.student_id, AVG(s.score) as avg_score
             FROM exam_submissions s
             JOIN exams e ON s.exam_id = e.id
-            WHERE s.student_id = ? 
-              AND e.category IN ('slm', 'ujian_harian', 'harian', 'kuis') 
-              AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
-              AND e.subject = ?
-        ");
-        $stmt_uh->execute([$s_id, $selected_subject]);
-    } else {
-        $stmt_uh = $pdo->prepare("
-            SELECT AVG(s.score) as avg_score 
-            FROM exam_submissions s
-            JOIN exams e ON s.exam_id = e.id
-            WHERE s.student_id = ? 
+            WHERE s.student_id IN ($in_clause)
               AND e.category IN ('slm', 'ujian_harian', 'harian', 'kuis')
               AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
-        ");
-        $stmt_uh->execute([$s_id]);
-    }
-    $uh_score = round((float)($stmt_uh->fetchColumn() ?? 0), 1);
-
-    // 4. UTS / Sumatif Tengah Semester (CBT category = 'sts', 'uts')
-    if (!empty($selected_subject)) {
-        $stmt_uts = $pdo->prepare("
-            SELECT s.score 
-            FROM exam_submissions s
-            JOIN exams e ON s.exam_id = e.id
-            WHERE s.student_id = ? 
-              AND e.category IN ('sts', 'uts') 
-              AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
               AND e.subject = ?
-            ORDER BY s.id DESC LIMIT 1
+            GROUP BY s.student_id
         ");
-        $stmt_uts->execute([$s_id, $selected_subject]);
+        $stmt_all_uh->execute([$selected_subject]);
     } else {
-        $stmt_uts = $pdo->prepare("
-            SELECT s.score 
+        $stmt_all_uh = $pdo->query("
+            SELECT s.student_id, AVG(s.score) as avg_score
             FROM exam_submissions s
             JOIN exams e ON s.exam_id = e.id
-            WHERE s.student_id = ? 
-              AND e.category IN ('sts', 'uts')
+            WHERE s.student_id IN ($in_clause)
+              AND e.category IN ('slm', 'ujian_harian', 'harian', 'kuis')
               AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
-            ORDER BY s.id DESC LIMIT 1
+            GROUP BY s.student_id
         ");
-        $stmt_uts->execute([$s_id]);
     }
-    $uts_score = round((float)($stmt_uts->fetchColumn() ?? 0), 1);
+    while ($row = $stmt_all_uh->fetch()) {
+        $uh_scores[$row['student_id']] = round((float)$row['avg_score'], 1);
+    }
 
-    // 5. UKK / Sumatif Akhir Semester/Tahun (CBT category = 'sas', 'sat', 'ukk', 'uas')
+    // 4. Batch UTS & UKK (1 Query untuk Semua Siswa, Diambil Skor Terbaru)
+    $uts_scores = [];
+    $ukk_scores = [];
+
+    $exam_sub_sql = "
+        SELECT s.student_id, e.category, s.score, s.id
+        FROM exam_submissions s
+        JOIN exams e ON s.exam_id = e.id
+        WHERE s.student_id IN ($in_clause)
+          AND e.category IN ('sts', 'uts', 'sas', 'sat', 'ukk', 'uas')
+          AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
+    ";
+    $exam_sub_params = [];
     if (!empty($selected_subject)) {
-        $stmt_ukk = $pdo->prepare("
-            SELECT s.score 
-            FROM exam_submissions s
-            JOIN exams e ON s.exam_id = e.id
-            WHERE s.student_id = ? 
-              AND e.category IN ('sas', 'sat', 'ukk', 'uas') 
-              AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
-              AND e.subject = ?
-            ORDER BY s.id DESC LIMIT 1
-        ");
-        $stmt_ukk->execute([$s_id, $selected_subject]);
-    } else {
-        $stmt_ukk = $pdo->prepare("
-            SELECT s.score 
-            FROM exam_submissions s
-            JOIN exams e ON s.exam_id = e.id
-            WHERE s.student_id = ? 
-              AND e.category IN ('sas', 'sat', 'ukk', 'uas')
-              AND (e.is_ppdb IS NULL OR e.is_ppdb = 0)
-            ORDER BY s.id DESC LIMIT 1
-        ");
-        $stmt_ukk->execute([$s_id]);
+        $exam_sub_sql .= " AND e.subject = ?";
+        $exam_sub_params[] = $selected_subject;
     }
-    $ukk_score = round((float)($stmt_ukk->fetchColumn() ?? 0), 1);
+    $exam_sub_sql .= " ORDER BY s.id ASC";
 
-    // Nilai Akhir Terhitung
-    // Bobot: Presensi 10%, Tugas 20%, UH 20%, UTS 25%, UKK 25%
-    $final_grade = ($att_score * 0.10) + ($as_score * 0.20) + ($uh_score * 0.20) + ($uts_score * 0.25) + ($ukk_score * 0.25);
-    $final_grade = round($final_grade, 1);
-
-    // Predikat
-    if ($final_grade >= 85) {
-        $predikat = 'A';
-        $status_pass = 'Sangat Baik';
-    } elseif ($final_grade >= 75) {
-        $predikat = 'B';
-        $status_pass = 'Baik / Tuntas';
-    } elseif ($final_grade >= 65) {
-        $predikat = 'C';
-        $status_pass = 'Cukup / Remedial';
-    } else {
-        $predikat = 'D';
-        $status_pass = 'Perlu Pendampingan';
+    $stmt_all_exam_subs = $pdo->prepare($exam_sub_sql);
+    $stmt_all_exam_subs->execute($exam_sub_params);
+    while ($row = $stmt_all_exam_subs->fetch()) {
+        $cat = strtolower($row['category']);
+        $st_id = (int)$row['student_id'];
+        $sc = round((float)$row['score'], 1);
+        if (in_array($cat, ['sts', 'uts'], true)) {
+            $uts_scores[$st_id] = $sc;
+        } elseif (in_array($cat, ['sas', 'sat', 'ukk', 'uas'], true)) {
+            $ukk_scores[$st_id] = $sc;
+        }
     }
 
-    $gradebook_data[] = [
-        'student'      => $stu,
-        'attendance'   => $att_score,
-        'assignments'  => $as_score,
-        'daily_exams'  => $uh_score,
-        'uts'          => $uts_score,
-        'ukk'          => $ukk_score,
-        'final_grade'  => $final_grade,
-        'predikat'     => $predikat,
-        'status_pass'  => $status_pass
-    ];
+    // 5. Pemetaan Skor ke Array Gradebook secara O(1)
+    foreach ($students as $stu) {
+        $s_id = (int)$stu['id'];
+
+        $att_score = $att_scores[$s_id] ?? 100.0;
+        $as_score  = $as_scores[$s_id] ?? 0.0;
+        $uh_score  = $uh_scores[$s_id] ?? 0.0;
+        $uts_score = $uts_scores[$s_id] ?? 0.0;
+        $ukk_score = $ukk_scores[$s_id] ?? 0.0;
+
+        // Bobot: Presensi 10%, Tugas 20%, UH 20%, UTS 25%, UKK 25%
+        $final_grade = ($att_score * 0.10) + ($as_score * 0.20) + ($uh_score * 0.20) + ($uts_score * 0.25) + ($ukk_score * 0.25);
+        $final_grade = round($final_grade, 1);
+
+        // Predikat
+        if ($final_grade >= 85) {
+            $predikat = 'A';
+            $status_pass = 'Sangat Baik';
+        } elseif ($final_grade >= 75) {
+            $predikat = 'B';
+            $status_pass = 'Baik / Tuntas';
+        } elseif ($final_grade >= 65) {
+            $predikat = 'C';
+            $status_pass = 'Cukup / Remedial';
+        } else {
+            $predikat = 'D';
+            $status_pass = 'Perlu Pendampingan';
+        }
+
+        $gradebook_data[] = [
+            'student'      => $stu,
+            'attendance'   => $att_score,
+            'assignments'  => $as_score,
+            'daily_exams'  => $uh_score,
+            'uts'          => $uts_score,
+            'ukk'          => $ukk_score,
+            'final_grade'  => $final_grade,
+            'predikat'     => $predikat,
+            'status_pass'  => $status_pass
+        ];
+    }
 }
 
 $page_title = "Buku Rekap Nilai Akademik Terpadu";

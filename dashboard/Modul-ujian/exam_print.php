@@ -1,4 +1,12 @@
 <?php
+/**
+ * DOKUMEN CETAK RESMI EVALUASI CBT & SELEKSI PPDB
+ * Standar Kementerian Pendidikan, Kebudayaan, Riset, dan Teknologi
+ * Mendukung:
+ * 1. Berita Acara & Rekapitulasi Nilai (mode=rekap)
+ * 2. Berita Acara Pelaksanaan Ruang Ujian / BAP (mode=bap)
+ * 3. Daftar Hadir Fisik Peserta Ujian / Presensi Zig-Zag (mode=presensi)
+ */
 session_start();
 require_once __DIR__ . "/../../config/database.php";
 
@@ -19,6 +27,13 @@ if ($exam_id <= 0) {
     exit;
 }
 
+$mode = $_GET['mode'] ?? 'rekap'; // 'rekap', 'bap', 'presensi'
+if (!in_array($mode, ['rekap', 'bap', 'presensi'], true)) {
+    $mode = 'rekap';
+}
+
+$selected_proctor_id = (int)($_GET['proctor_id'] ?? 0);
+
 // Ambil info ujian
 $stmt_e = $pdo->prepare("
     SELECT e.*, u.name as teacher_name, u.email as teacher_email, u.nip as teacher_nip, u.title_degree as teacher_degree, u.signature_image as teacher_signature_image,
@@ -36,6 +51,8 @@ if (!$exam) {
     exit;
 }
 
+$is_ppdb_exam = (!empty($exam['is_ppdb']) && (int)$exam['is_ppdb'] === 1);
+
 // Ambil butir soal
 $stmt_q = $pdo->prepare("SELECT * FROM exam_questions WHERE exam_id = ? ORDER BY id ASC");
 $stmt_q->execute([$exam_id]);
@@ -45,18 +62,105 @@ $total_questions = count($questions);
 $essay_count = count(array_filter($questions, fn($q) => ($q['question_type'] ?? 'multiple_choice') === 'essay'));
 $pg_count = $total_questions - $essay_count;
 
-// Ambil data seluruh siswa yang mengerjakan
-$stmt_sub = $pdo->prepare("
-    SELECT es.*, u.name as student_name, u.email as student_email 
-    FROM exam_submissions es 
-    JOIN users u ON es.student_id = u.id 
-    WHERE es.exam_id = ? 
-    ORDER BY u.name ASC
+// Ambil Pengawas Ruang Terdaftar (exam_proctors)
+$stmt_proc = $pdo->prepare("
+    SELECT ep.*, u.name as proctor_name, u.nip as proctor_nip, u.role as proctor_role 
+    FROM exam_proctors ep
+    JOIN users u ON ep.teacher_id = u.id
+    WHERE ep.exam_id = ?
+    ORDER BY ep.room_name ASC, ep.session_number ASC
 ");
-$stmt_sub->execute([$exam_id]);
-$submissions = $stmt_sub->fetchAll();
+$stmt_proc->execute([$exam_id]);
+$assigned_proctors = $stmt_proc->fetchAll();
 
+// Proktor aktif untuk BAP
+$active_proctor = null;
+if ($selected_proctor_id > 0) {
+    foreach ($assigned_proctors as $ap) {
+        if ((int)$ap['id'] === $selected_proctor_id) {
+            $active_proctor = $ap;
+            break;
+        }
+    }
+}
+if (!$active_proctor && !empty($assigned_proctors)) {
+    $active_proctor = $assigned_proctors[0];
+}
+
+$room_display = $active_proctor['room_name'] ?? 'Laboratorium Komputer 1';
+$session_display = $active_proctor['session_number'] ?? 1;
+$proctor_1_name = $active_proctor['proctor_name'] ?? $exam['teacher_name'];
+$proctor_1_nip = $active_proctor['proctor_nip'] ?? ($exam['teacher_nip'] ?? '-');
+$proctor_2_name = !empty($assigned_proctors[1]) ? $assigned_proctors[1]['proctor_name'] : 'Teknisi / Proktor CBT';
+$proctor_2_nip = !empty($assigned_proctors[1]['proctor_nip']) ? $assigned_proctors[1]['proctor_nip'] : '-';
+
+// Ambil data peserta & pengerjaan
+$submissions = [];
+$participants = [];
+
+if ($is_ppdb_exam) {
+    // Ambil dari berkas PPDB
+    $stmt_p = $pdo->query("
+        SELECT id, registration_no as id_number, full_name as student_name, chosen_major as class_or_track, 
+               cbt_status, cbt_score, selection_score, cbt_start_time
+        FROM ppdb_registrations 
+        ORDER BY registration_no ASC
+    ");
+    $participants = $stmt_p->fetchAll();
+
+    foreach ($participants as $p) {
+        if (!empty($p['cbt_score']) || ($p['cbt_status'] ?? '') === 'selesai') {
+            $submissions[] = [
+                'student_name' => $p['student_name'],
+                'student_email' => $p['id_number'],
+                'total_correct' => '-',
+                'total_questions' => $total_questions,
+                'score' => (float)$p['cbt_score'],
+                'selection_score' => (float)$p['selection_score'],
+                'is_remedial' => 0
+            ];
+        }
+    }
+} else {
+    // Siswa Reguler
+    $stmt_sub = $pdo->prepare("
+        SELECT es.*, u.name as student_name, u.email as student_email, u.nisn as student_nisn
+        FROM exam_submissions es 
+        JOIN users u ON es.student_id = u.id 
+        WHERE es.exam_id = ? 
+        ORDER BY u.name ASC
+    ");
+    $stmt_sub->execute([$exam_id]);
+    $submissions = $stmt_sub->fetchAll();
+
+    if (!empty($exam['class_id'])) {
+        $stmt_all = $pdo->prepare("
+            SELECT u.id, u.nisn as id_number, u.name as student_name, c.name as class_or_track, es.id as has_submitted, es.score as cbt_score
+            FROM users u
+            LEFT JOIN classes c ON u.class_id = c.id
+            LEFT JOIN exam_submissions es ON (es.student_id = u.id AND es.exam_id = ?)
+            WHERE u.class_id = ? AND u.role = 'siswa'
+            ORDER BY u.name ASC
+        ");
+        $stmt_all->execute([$exam_id, $exam['class_id']]);
+        $participants = $stmt_all->fetchAll();
+    } else {
+        foreach ($submissions as $s) {
+            $participants[] = [
+                'id_number' => $s['student_nisn'] ?: $s['student_email'],
+                'student_name' => $s['student_name'],
+                'class_or_track' => $exam['class_name'] ?? 'Reguler',
+                'has_submitted' => 1,
+                'cbt_score' => $s['score']
+            ];
+        }
+    }
+}
+
+$total_registered = count($participants);
 $total_participants = count($submissions);
+$absent_count = max(0, $total_registered - $total_participants);
+
 $pass_count = 0;
 $fail_count = 0;
 $total_score_sum = 0;
@@ -104,8 +208,8 @@ $exam_date_ts = !empty($exam['start_time']) ? strtotime($exam['start_time']) : (
 $info_tgl_ujian = tgl_indo($exam_date_ts);
 $info_tgl_cetak = tgl_indo(time());
 
-$cat_label = EXAM_CATEGORIES[$exam['category']]['label'] ?? strtoupper($exam['category']);
-$doc_number = sprintf("421.5 / %03d / BA-CBT / %s / %s", $exam['id'], date('m'), date('Y'));
+$cat_label = $is_ppdb_exam ? 'CBT SELEKSI PPDB' : (EXAM_CATEGORIES[$exam['category']]['label'] ?? strtoupper($exam['category']));
+$doc_number = sprintf("421.5 / %03d / %s / %s / %s", $exam['id'], ($mode === 'bap' ? 'BAP-CBT' : ($mode === 'presensi' ? 'DH-CBT' : 'REKAP-CBT')), date('m'), date('Y'));
 $school_info = getSchoolSettings($pdo);
 ?>
 <!DOCTYPE html>
@@ -113,7 +217,7 @@ $school_info = getSchoolSettings($pdo);
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Berita Acara & Nilai - <?= htmlspecialchars($exam['title']) ?></title>
+    <title><?= $mode === 'bap' ? 'Berita Acara (BAP)' : ($mode === 'presensi' ? 'Daftar Hadir' : 'Rekap Nilai') ?> - <?= htmlspecialchars($exam['title']) ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <style>
         * {
@@ -133,7 +237,7 @@ $school_info = getSchoolSettings($pdo);
             max-width: 820px;
             margin: 0 auto;
             background: #ffffff;
-            padding: 40px 45px;
+            padding: 35px 45px;
             box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
             border-radius: 8px;
         }
@@ -143,6 +247,7 @@ $school_info = getSchoolSettings($pdo);
             max-width: 820px;
             margin: 0 auto 16px auto;
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             background: #1e293b;
@@ -151,19 +256,38 @@ $school_info = getSchoolSettings($pdo);
             color: #ffffff;
             font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             font-size: 13px;
+            gap: 10px;
         }
-        .toolbar a, .toolbar button {
+        .toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .toolbar a, .toolbar button, .toolbar select {
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            padding: 8px 16px;
+            padding: 7px 14px;
             border-radius: 8px;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 12px;
             cursor: pointer;
             text-decoration: none;
             border: none;
             transition: all 0.15s ease;
+        }
+        .btn-tab {
+            background: rgba(255, 255, 255, 0.1);
+            color: #cbd5e1;
+        }
+        .btn-tab:hover {
+            background: rgba(255, 255, 255, 0.2);
+            color: #ffffff;
+        }
+        .btn-tab-active {
+            background: #4f46e5;
+            color: #ffffff;
+            box-shadow: 0 2px 4px rgba(79, 70, 229, 0.4);
         }
         .btn-back {
             background: rgba(255, 255, 255, 0.1);
@@ -179,6 +303,14 @@ $school_info = getSchoolSettings($pdo);
         }
         .btn-print:hover {
             background: #1d4ed8;
+        }
+        .proctor-select {
+            background: #0f172a;
+            color: #93c5fd;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            padding: 6px 10px;
+            border-radius: 6px;
+            font-size: 11px;
         }
 
         /* Kop Surat Resmi */
@@ -212,7 +344,7 @@ $school_info = getSchoolSettings($pdo);
             text-transform: uppercase;
         }
         .kop-header h2 {
-            font-size: 15pt;
+            font-size: 14pt;
             font-weight: 900;
             letter-spacing: 1px;
             text-transform: uppercase;
@@ -227,23 +359,23 @@ $school_info = getSchoolSettings($pdo);
         /* Judul Dokumen */
         .doc-title {
             text-align: center;
-            margin-bottom: 22px;
+            margin-bottom: 20px;
         }
         .doc-title h3 {
-            font-size: 13pt;
+            font-size: 12.5pt;
             font-weight: bold;
             text-transform: uppercase;
             text-decoration: underline;
             letter-spacing: 0.5px;
         }
         .doc-title .doc-num {
-            font-size: 10pt;
+            font-size: 9.5pt;
             margin-top: 2px;
             font-weight: bold;
             color: #334155;
         }
 
-        /* Informasi Metadata Ujian */
+        /* Metadata Ujian */
         .meta-table {
             width: 100%;
             margin-bottom: 16px;
@@ -268,33 +400,33 @@ $school_info = getSchoolSettings($pdo);
             color: #000000;
         }
 
-        /* Teks Berita Acara */
+        /* Teks Narasi */
         .ba-narrative {
             text-align: justify;
-            margin-bottom: 18px;
+            margin-bottom: 16px;
             font-size: 10.5pt;
             line-height: 1.5;
             text-indent: 28px;
         }
 
-        /* Tabel Rekap Nilai */
+        /* Tabel Data */
         .data-table {
             width: 100%;
             border-collapse: collapse;
             margin-top: 14px;
             margin-bottom: 16px;
-            font-size: 10pt;
+            font-size: 9.5pt;
         }
         .data-table th, .data-table td {
             border: 1px solid #000000;
-            padding: 6px 8px;
+            padding: 5px 7px;
         }
         .data-table th {
             background-color: #f1f5f9;
             text-align: center;
             font-weight: bold;
             text-transform: uppercase;
-            font-size: 9pt;
+            font-size: 8.5pt;
         }
         .data-table td.center {
             text-align: center;
@@ -311,12 +443,36 @@ $school_info = getSchoolSettings($pdo);
             color: #b91c1c;
         }
 
+        /* Zig-zag Presensi Tanda Tangan */
+        .sign-cell {
+            padding: 8px 4px !important;
+            font-size: 8.5pt;
+            font-family: monospace;
+            color: #1e293b;
+        }
+
+        /* Catatan Kejadian Box (BAP) */
+        .incident-box {
+            border: 1px solid #000000;
+            padding: 10px 14px;
+            margin-top: 14px;
+            margin-bottom: 18px;
+            font-size: 9.5pt;
+            background: #fafafa;
+        }
+        .incident-box strong {
+            display: block;
+            margin-bottom: 4px;
+            text-transform: uppercase;
+            font-size: 9pt;
+        }
+
         /* Ringkasan Statistik */
         .summary-box {
             display: grid;
             grid-template-columns: repeat(4, 1fr);
             gap: 10px;
-            margin-bottom: 24px;
+            margin-bottom: 20px;
             padding: 10px 14px;
             border: 1px dashed #475569;
             background: #fafafa;
@@ -324,38 +480,38 @@ $school_info = getSchoolSettings($pdo);
         }
         .summary-box .item-title {
             color: #64748b;
-            font-size: 8.5pt;
+            font-size: 8pt;
             text-transform: uppercase;
             font-weight: bold;
         }
         .summary-box .item-val {
-            font-size: 12pt;
+            font-size: 11pt;
             font-weight: bold;
             color: #0f172a;
             margin-top: 2px;
         }
 
-        /* Tanda Tangan */
-        .signatures {
-            margin-top: 30px;
+        /* Tanda Tangan Dual / Triple */
+        .signatures-row {
+            margin-top: 28px;
             display: flex;
             justify-content: space-between;
             page-break-inside: avoid;
-            font-size: 10.5pt;
-        }
-        .sign-box {
-            width: 44%;
+            font-size: 10pt;
             text-align: center;
         }
+        .sign-col {
+            width: 32%;
+        }
         .sign-space {
-            height: 70px;
+            height: 60px;
         }
         .sign-name {
             font-weight: bold;
             text-decoration: underline;
         }
         .sign-nip {
-            font-size: 9.5pt;
+            font-size: 9pt;
             color: #374151;
         }
 
@@ -380,7 +536,7 @@ $school_info = getSchoolSettings($pdo);
             }
             @page {
                 size: A4 portrait;
-                margin: 20mm 15mm 20mm 15mm;
+                margin: 15mm 15mm 15mm 15mm;
             }
             .data-table th {
                 background-color: #f3f4f6 !important;
@@ -392,25 +548,52 @@ $school_info = getSchoolSettings($pdo);
 </head>
 <body>
 
-    <!-- Toolbar Navigasi Aksi (Hanya tampil di layar monitor) -->
+    <!-- TOOLBAR LAYAR (Tidak Ikut Tercetak) -->
     <div class="toolbar">
-        <div style="display: flex; align-items: center; gap: 8px;">
-            <i class="fa-regular fa-file-lines text-slate-300"></i>
-            <strong>Mode Cetak Berita Acara & Daftar Nilai</strong>
+        <div class="toolbar-group">
+            <span style="font-weight: bold; color: #94a3b8; margin-right: 4px;">Format Dokumen:</span>
+            <a href="exam_print.php?id=<?= $exam_id ?>&mode=rekap<?= $selected_proctor_id ? '&proctor_id='.$selected_proctor_id : '' ?>" 
+               class="btn-tab <?= $mode === 'rekap' ? 'btn-tab-active' : '' ?>">
+                <i class="fa-solid fa-chart-simple"></i> Rekap Nilai
+            </a>
+            <a href="exam_print.php?id=<?= $exam_id ?>&mode=bap<?= $selected_proctor_id ? '&proctor_id='.$selected_proctor_id : '' ?>" 
+               class="btn-tab <?= $mode === 'bap' ? 'btn-tab-active' : '' ?>">
+                <i class="fa-solid fa-file-signature"></i> Berita Acara (BAP Ruang)
+            </a>
+            <a href="exam_print.php?id=<?= $exam_id ?>&mode=presensi<?= $selected_proctor_id ? '&proctor_id='.$selected_proctor_id : '' ?>" 
+               class="btn-tab <?= $mode === 'presensi' ? 'btn-tab-active' : '' ?>">
+                <i class="fa-solid fa-users-viewfinder"></i> Daftar Hadir Fisik
+            </a>
         </div>
-        <div style="display: flex; align-items: center; gap: 10px;">
+
+        <div class="toolbar-group">
+            <?php if (!empty($assigned_proctors)): ?>
+                <form method="GET" action="exam_print.php" style="display: inline-flex; align-items: center; gap: 4px;">
+                    <input type="hidden" name="id" value="<?= $exam_id ?>">
+                    <input type="hidden" name="mode" value="<?= $mode ?>">
+                    <select name="proctor_id" onchange="this.form.submit()" class="proctor-select" title="Pilih Ruangan & Sesi Ujian">
+                        <option value="0">-- Seluruh Ruangan --</option>
+                        <?php foreach ($assigned_proctors as $ap): ?>
+                            <option value="<?= $ap['id'] ?>" <?= $selected_proctor_id === (int)$ap['id'] ? 'selected' : '' ?>>
+                                <?= htmlspecialchars($ap['room_name']) ?> (Sesi <?= $ap['session_number'] ?>) - <?= htmlspecialchars($ap['proctor_name']) ?>
+                            </option>
+                        <?php endforeach; ?>
+                    </select>
+                </form>
+            <?php endif; ?>
+
             <a href="exam_results.php?id=<?= $exam['id'] ?>" class="btn-back">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Rekap
+                <i class="fa-solid fa-arrow-left"></i> Kembali
             </a>
             <button onclick="window.print()" class="btn-print">
-                <i class="fa-solid fa-print"></i> Cetak Dokumen / Simpan PDF
+                <i class="fa-solid fa-print"></i> Cetak Dokumen
             </button>
         </div>
     </div>
 
     <div class="page-container">
 
-        <!-- KOP SURAT RESMI -->
+        <!-- KOP SURAT RESMI SEKOLAH -->
         <div class="kop-surat">
             <?php 
                 $clean_exam_logo = !empty($school_info['school_logo']) ? resolveAssetUrl($school_info['school_logo'], '../../') : '';
@@ -431,172 +614,378 @@ $school_info = getSchoolSettings($pdo);
             </div>
         </div>
 
-        <!-- JUDUL DOKUMEN -->
-        <div class="doc-title">
-            <h3>BERITA ACARA & DAFTAR NILAI EVALUASI PESERTA DIDIK</h3>
-            <div class="doc-num">Nomor: <?= htmlspecialchars($doc_number) ?></div>
-        </div>
-
-        <!-- NARASI BERITA ACARA -->
-        <p class="ba-narrative">
-            Pada hari ini, <strong><?= $info_tgl_ujian['hari'] ?></strong> tanggal <strong><?= $info_tgl_ujian['tanggal'] ?></strong>, telah diselenggarakan pelaksanaan evaluasi akademik berbasis Computer-Based Test (CBT) dengan data identitas modul dan rekapitulasi kehadiran sebagai berikut:
-        </p>
-
-        <!-- IDENTITAS PELAKSANAAN UJIAN -->
-        <table class="meta-table">
-            <tr>
-                <td class="label">Mata Pelajaran</td>
-                <td class="colon">:</td>
-                <td class="value"><?= htmlspecialchars($exam['subject']) ?></td>
-            </tr>
-            <tr>
-                <td class="label">Nama Modul Evaluasi</td>
-                <td class="colon">:</td>
-                <td class="value"><?= htmlspecialchars($exam['title']) ?> (<?= htmlspecialchars($cat_label) ?>)</td>
-            </tr>
-            <tr>
-                <td class="label">Jenjang Pendidikan</td>
-                <td class="colon">:</td>
-                <td class="value"><?= htmlspecialchars(getExamLevelLabel($exam['education_level'] ?? 'all')) ?></td>
-            </tr>
-            <tr>
-                <td class="label">Target Kelas / Rombel</td>
-                <td class="colon">:</td>
-                <td class="value"><?= !empty($exam['class_name']) ? htmlspecialchars($exam['class_name']) : 'Semua Rombel (Terbuka)' ?></td>
-            </tr>
-            <tr>
-                <td class="label">Guru Pengampu / Pengawas</td>
-                <td class="colon">:</td>
-                <td class="value"><?= htmlspecialchars($exam['teacher_name']) ?></td>
-            </tr>
-            <tr>
-                <td class="label">Alokasi Waktu Pengerjaan</td>
-                <td class="colon">:</td>
-                <td class="value"><?= $exam['duration_minutes'] > 0 ? (int)$exam['duration_minutes'] . ' Menit' : 'Fleksibel (Tanpa Batas Menit)' ?></td>
-            </tr>
-            <tr>
-                <td class="label">Komposisi Butir Soal</td>
-                <td class="colon">:</td>
-                <td class="value">
-                    Total <strong><?= $total_questions ?> Butir</strong> 
-                    (<?= $pg_count ?> Pilihan Ganda<?= $essay_count > 0 ? ", $essay_count Esai/Uraian" : '' ?>)
-                </td>
-            </tr>
-            <tr>
-                <td class="label">Standar Ketuntasan (KKM)</td>
-                <td class="colon">:</td>
-                <td class="value"><?= $exam['passing_grade'] ?> / 100</td>
-            </tr>
-            <tr>
-                <td class="label">Kehadiran Peserta Ujian</td>
-                <td class="colon">:</td>
-                <td class="value">
-                    Hadir & Menyelesaikan: <strong><?= $total_participants ?> Siswa</strong> | 
-                    Lulus KKM: <strong><?= $pass_count ?> Siswa (<?= $pass_percentage ?>%)</strong>
-                </td>
-            </tr>
-            <tr>
-                <td class="label">Catatan Pelaksanaan Ujian</td>
-                <td class="colon">:</td>
-                <td class="value" style="font-weight: normal; font-style: italic;">
-                    Ujian berlangsung secara tertib, aman, dan terkendali dengan pengawasan integritas sistem CBT. Seluruh jawaban tersimpan otomatis di database sekolah.
-                </td>
-            </tr>
-        </table>
-
-        <!-- RINGKASAN STATISTIK KELAS -->
-        <div class="summary-box">
-            <div>
-                <div class="item-title">Total Peserta</div>
-                <div class="item-val"><?= $total_participants ?> Siswa</div>
+        <!-- ========================================================================= -->
+        <!-- MODE 1: BERITA ACARA PELAKSANAAN RUANG UJIAN (BAP)                        -->
+        <!-- ========================================================================= -->
+        <?php if ($mode === 'bap'): ?>
+            <div class="doc-title">
+                <h3>BERITA ACARA PELAKSANAAN UJIAN BERBASIS KOMPUTER (CBT)</h3>
+                <div class="doc-num">Nomor: <?= htmlspecialchars($doc_number) ?></div>
             </div>
-            <div>
-                <div class="item-title">Rata-Rata Kelas</div>
-                <div class="item-val"><?= number_format($avg_score, 1) ?></div>
-            </div>
-            <div>
-                <div class="item-title">Nilai Tertinggi</div>
-                <div class="item-val"><?= number_format($highest_score, 0) ?></div>
-            </div>
-            <div>
-                <div class="item-title">Persentase Ketuntasan</div>
-                <div class="item-val"><?= $pass_percentage ?>%</div>
-            </div>
-        </div>
 
-        <!-- TABEL REKAPITULASI DAFTAR NILAI -->
-        <table class="data-table">
-            <thead>
+            <p class="ba-narrative">
+                Pada hari ini, <strong><?= $info_tgl_ujian['hari'] ?></strong> tanggal <strong><?= $info_tgl_ujian['tanggal'] ?></strong>, di <strong><?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?></strong> telah diselenggarakan Pelaksanaan Ujian Berbasis Komputer (CBT) untuk sesi ruangan dengan rincian operasional sebagai berikut:
+            </p>
+
+            <table class="meta-table">
                 <tr>
-                    <th style="width: 5%;">No</th>
-                    <th style="width: 32%;">Nama Lengkap Peserta Didik</th>
-                    <th style="width: 25%;">Akun / Email</th>
-                    <th style="width: 12%;">Benar (PG)</th>
-                    <th style="width: 10%;">Skor Akhir</th>
-                    <th style="width: 16%;">Status KKM</th>
+                    <td class="label">Mata Pelajaran / Paket</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= htmlspecialchars($exam['subject']) ?> &mdash; <?= htmlspecialchars($exam['title']) ?></td>
                 </tr>
-            </thead>
-            <tbody>
-                <?php if (empty($submissions)): ?>
+                <tr>
+                    <td class="label">Kategori / Jalur Evaluasi</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= htmlspecialchars($cat_label) ?> (Tahun Ajaran <?= date('Y') ?>/<?= date('Y')+1 ?>)</td>
+                </tr>
+                <tr>
+                    <td class="label">Ruang Ujian & Sesi</td>
+                    <td class="colon">:</td>
+                    <td class="value"><strong><?= htmlspecialchars($room_display) ?></strong> &bull; Sesi <?= (int)$session_display ?></td>
+                </tr>
+                <tr>
+                    <td class="label">Target Kelas / Peminatan</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= $is_ppdb_exam ? 'Calon Siswa Baru (Seleksi PPDB)' : (!empty($exam['class_name']) ? htmlspecialchars($exam['class_name']) : 'Seluruh Rombel') ?></td>
+                </tr>
+                <tr>
+                    <td class="label">Waktu Pengerjaan</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= !empty($exam['start_time']) ? date('H:i', strtotime($exam['start_time'])) : '08:00' ?> s.d. Selesai (Durasi: <?= $exam['duration_minutes'] ?> Menit)</td>
+                </tr>
+                <tr>
+                    <td class="label">Statistik Kehadiran</td>
+                    <td class="colon">:</td>
+                    <td class="value">
+                        Seharusnya: <strong><?= $total_registered ?> Orang</strong> | 
+                        Hadir: <strong><?= $total_participants ?> Orang</strong> | 
+                        Tidak Hadir: <strong><?= $absent_count ?> Orang</strong>
+                    </td>
+                </tr>
+                <tr>
+                    <td class="label">Pengawas Ruang 1</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= htmlspecialchars($proctor_1_name) ?> (NIP: <?= htmlspecialchars($proctor_1_nip) ?>)</td>
+                </tr>
+                <tr>
+                    <td class="label">Pengawas Ruang 2 / Proktor</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= htmlspecialchars($proctor_2_name) ?> (NIP: <?= htmlspecialchars($proctor_2_nip) ?>)</td>
+                </tr>
+            </table>
+
+            <!-- Catatan Kejadian Khusus Selama Pelaksanaan Ujian -->
+            <div class="incident-box">
+                <strong>Catatan Selama Pelaksanaan Ujian Ruangan:</strong>
+                <p style="line-height: 1.6; margin-top: 4px;">
+                    1. Pelaksanaan ujian berlangsung secara aman, tertib, dan lancar sesuai dengan Standar Operasional Prosedur (SOP) CBT sekolah.<br>
+                    2. Seluruh peserta mengerjakan lembar ujian secara mandiri pada stasiun komputer masing-masing tanpa melakukan kecurangan.<br>
+                    3. Konektivitas jaringan lokal lab komputer dan peladen basis data berfungsi dengan prima tanpa interupsi.<br>
+                    4. Catatan khusus pengawas: <span style="font-style: italic; color: #475569;">Nihil kejadian luar biasa. Lembar jawaban digital telah tersinkronisasi 100%.</span>
+                </p>
+            </div>
+
+            <p style="font-size: 10pt; line-height: 1.4; margin-bottom: 14px;">
+                Demikian Berita Acara ini dibuat dengan sebenarnya dalam rangkap secukupnya untuk dipergunakan sebagaimana mestinya.
+            </p>
+
+            <!-- Tanda Tangan 3 Kolom: Pengawas 1, Pengawas 2, Kepala Sekolah -->
+            <div class="signatures-row">
+                <div class="sign-col">
+                    <p>Pengawas Ruang 1,</p>
+                    <div class="sign-space"></div>
+                    <p class="sign-name"><?= htmlspecialchars($proctor_1_name) ?></p>
+                    <p class="sign-nip">NIP. <?= htmlspecialchars($proctor_1_nip) ?></p>
+                </div>
+
+                <div class="sign-col">
+                    <p>Mengetahui,<br>Kepala Sekolah / Ketua Panitia</p>
+                    <div class="sign-space" style="height: 46px;"></div>
+                    <p class="sign-name"><?= htmlspecialchars($school_info['principal_name'] ?? 'Kepala Sekolah') ?></p>
+                    <p class="sign-nip">NIP. <?= htmlspecialchars($school_info['principal_nip'] ?? '-') ?></p>
+                </div>
+
+                <div class="sign-col">
+                    <p>Pengawas Ruang 2 / Proktor,</p>
+                    <div class="sign-space"></div>
+                    <p class="sign-name"><?= htmlspecialchars($proctor_2_name) ?></p>
+                    <p class="sign-nip">NIP. <?= htmlspecialchars($proctor_2_nip) ?></p>
+                </div>
+            </div>
+
+        <!-- ========================================================================= -->
+        <!-- MODE 2: DAFTAR HADIR FISIK PESERTA UJIAN (PRESENSI ZIG-ZAG)               -->
+        <!-- ========================================================================= -->
+        <?php elseif ($mode === 'presensi'): ?>
+            <div class="doc-title">
+                <h3>DAFTAR HADIR PESERTA UJIAN BERBASIS KOMPUTER (CBT)</h3>
+                <div class="doc-num">Nomor: <?= htmlspecialchars($doc_number) ?></div>
+            </div>
+
+            <table class="meta-table" style="font-size: 10pt; margin-bottom: 12px;">
+                <tr>
+                    <td style="width: 20%; color: #374151;">Mata Ujian / Paket</td>
+                    <td style="width: 3%; text-align: center;">:</td>
+                    <td style="width: 42%; font-weight: bold;"><?= htmlspecialchars($exam['subject']) ?> &mdash; <?= htmlspecialchars($exam['title']) ?></td>
+                    <td style="width: 15%; color: #374151;">Ruang / Sesi</td>
+                    <td style="width: 3%; text-align: center;">:</td>
+                    <td style="width: 17%; font-weight: bold;"><?= htmlspecialchars($room_display) ?> (Sesi <?= (int)$session_display ?>)</td>
+                </tr>
+                <tr>
+                    <td style="color: #374151;">Hari, Tanggal</td>
+                    <td style="text-align: center;">:</td>
+                    <td style="font-weight: bold;"><?= $info_tgl_ujian['lengkap'] ?></td>
+                    <td style="color: #374151;">Target Kelas</td>
+                    <td style="text-align: center;">:</td>
+                    <td style="font-weight: bold;"><?= $is_ppdb_exam ? 'Calon PPDB' : (!empty($exam['class_name']) ? htmlspecialchars($exam['class_name']) : 'Semua Rombel') ?></td>
+                </tr>
+            </table>
+
+            <table class="data-table">
+                <thead>
                     <tr>
-                        <td colspan="6" class="center" style="padding: 20px; font-style: italic; color: #64748b;">
-                            Belum ada lembar jawaban yang terkumpul untuk sesi ujian ini.
-                        </td>
+                        <th style="width: 5%;">No</th>
+                        <th style="width: 22%;"><?= $is_ppdb_exam ? 'No. Registrasi PPDB' : 'NISN / No. Ujian' ?></th>
+                        <th style="width: 33%;">Nama Lengkap Peserta</th>
+                        <th style="width: 15%;"><?= $is_ppdb_exam ? 'Peminatan' : 'Kelas' ?></th>
+                        <th style="width: 25%;" colspan="2">Tanda Tangan Peserta</th>
                     </tr>
-                <?php else: ?>
-                    <?php foreach ($submissions as $idx => $sub): ?>
-                        <?php 
-                            $sc = (float) $sub['score'];
-                            $is_pass = ($sc >= $exam['passing_grade']);
-                            $is_remed = !empty($sub['is_remedial']) && (int)$sub['is_remedial'] === 1;
-                        ?>
+                </thead>
+                <tbody>
+                    <?php if (empty($participants)): ?>
                         <tr>
-                            <td class="center"><?= $idx + 1 ?></td>
-                            <td class="bold">
-                                <?= htmlspecialchars($sub['student_name']) ?>
-                                <?php if ($is_remed): ?>
-                                    <span style="font-size: 8pt; font-weight: normal; font-style: italic;">(Remedial)</span>
-                                <?php endif; ?>
-                            </td>
-                            <td style="font-size: 9pt; color: #374151;"><?= htmlspecialchars($sub['student_email']) ?></td>
-                            <td class="center"><?= $sub['total_correct'] ?> / <?= $sub['total_questions'] ?></td>
-                            <td class="center bold" style="font-size: 11pt;"><?= number_format($sc, 0) ?></td>
-                            <td class="center <?= $is_pass ? 'status-lulus' : 'status-remedial' ?>">
-                                <?= $is_pass ? 'TUNTAS / LULUS' : 'REMEDIAL' ?>
+                            <td colspan="5" class="center" style="padding: 20px; font-style: italic; color: #64748b;">
+                                Belum ada daftar peserta yang dijadwalkan untuk modul ujian ini.
                             </td>
                         </tr>
-                    <?php endforeach; ?>
-                <?php endif; ?>
-            </tbody>
-        </table>
+                    <?php else: ?>
+                        <?php foreach ($participants as $idx => $part): ?>
+                            <?php $num = $idx + 1; ?>
+                            <tr>
+                                <td class="center"><?= $num ?></td>
+                                <td class="center font-mono" style="font-size: 8.5pt; font-weight: bold;">
+                                    <?= htmlspecialchars($part['id_number'] ?: '-') ?>
+                                </td>
+                                <td class="bold">
+                                    <?= htmlspecialchars($part['student_name']) ?>
+                                </td>
+                                <td class="center" style="font-size: 9pt;">
+                                    <?= htmlspecialchars($part['class_or_track'] ?: '-') ?>
+                                </td>
+                                
+                                <!-- Kolom Zig-zag Tanda Tangan: Ganjil di Kiri, Genap di Kanan -->
+                                <?php if ($num % 2 !== 0): ?>
+                                    <td class="sign-cell" style="width: 12.5%; border-right: none;">
+                                        <?= $num ?>. .....................
+                                    </td>
+                                    <td class="sign-cell" style="width: 12.5%; border-left: none;"></td>
+                                <?php else: ?>
+                                    <td class="sign-cell" style="width: 12.5%; border-right: none;"></td>
+                                    <td class="sign-cell" style="width: 12.5%; border-left: none;">
+                                        <?= $num ?>. .....................
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
 
-        <!-- LEMBAR TANDA TANGAN & PENGESAHAN -->
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 35px; page-break-inside: avoid;">
-            <div>
-                <p style="font-size: 9.5pt; color: #475569; margin-bottom: 4px; text-align: center;">Mengetahui,</p>
-                <?= renderOfficialSignatureHtml($pdo, 'curriculum_head', [
-                    'doc_type' => 'DOKUMEN_UJIAN',
-                    'doc_num' => 'UJIAN-' . $exam['id'] . '/' . date('Y'),
-                    'doc_title' => 'Lembar Hasil & Soal Ujian',
-                    'show_city_date' => false,
-                    'align' => 'center'
-                ]) ?>
+            <!-- Rekapitulasi Presensi Bawah & TTD Pengawas -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-top: 18px; font-size: 9.5pt; page-break-inside: avoid;">
+                <div style="border: 1px solid #000000; padding: 8px 12px; width: 45%; background: #fafafa;">
+                    <strong>Rekapitulasi Kehadiran Peserta:</strong>
+                    <table style="width: 100%; margin-top: 4px; font-size: 9pt;">
+                        <tr>
+                            <td style="width: 60%;">Jumlah Peserta Seharusnya</td>
+                            <td style="width: 10%;">:</td>
+                            <td style="font-weight: bold;"><?= $total_registered ?> Orang</td>
+                        </tr>
+                        <tr>
+                            <td>Jumlah Peserta Hadir</td>
+                            <td>:</td>
+                            <td style="font-weight: bold;"><?= $total_participants ?> Orang</td>
+                        </tr>
+                        <tr>
+                            <td>Jumlah Peserta Tidak Hadir</td>
+                            <td>:</td>
+                            <td style="font-weight: bold; color: #b91c1c;"><?= $absent_count ?> Orang</td>
+                        </tr>
+                    </table>
+                </div>
+
+                <div style="width: 50%; display: flex; justify-content: space-around; text-align: center;">
+                    <div style="width: 48%;">
+                        <p>Pengawas Ruang 1,</p>
+                        <div class="sign-space" style="height: 50px;"></div>
+                        <p class="sign-name" style="font-size: 9pt;"><?= htmlspecialchars($proctor_1_name) ?></p>
+                        <p class="sign-nip" style="font-size: 8.5pt;">NIP. <?= htmlspecialchars($proctor_1_nip) ?></p>
+                    </div>
+                    <div style="width: 48%;">
+                        <p>Pengawas Ruang 2,</p>
+                        <div class="sign-space" style="height: 50px;"></div>
+                        <p class="sign-name" style="font-size: 9pt;"><?= htmlspecialchars($proctor_2_name) ?></p>
+                        <p class="sign-nip" style="font-size: 8.5pt;">NIP. <?= htmlspecialchars($proctor_2_nip) ?></p>
+                    </div>
+                </div>
             </div>
 
-            <div>
-                <?= renderOfficialSignatureHtml($pdo, 'teacher', [
-                    'teacher_id' => $exam['teacher_id'],
-                    'custom_name' => !empty($exam['teacher_name']) ? ($exam['teacher_name'] . (!empty($exam['teacher_degree']) ? ', ' . $exam['teacher_degree'] : '')) : null,
-                    'custom_nip' => $exam['teacher_nip'] ?? null,
-                    'custom_signature_image' => $exam['teacher_signature_image'] ?? null,
-                    'custom_title' => 'Guru Pengampu / Pengawas Ujian',
-                    'doc_type' => 'DOKUMEN_UJIAN',
-                    'doc_num' => 'UJIAN-' . $exam['id'] . '/' . date('Y'),
-                    'show_city_date' => true,
-                    'align' => 'center'
-                ]) ?>
+        <!-- ========================================================================= -->
+        <!-- MODE 3: BERITA ACARA & REKAP DAFTAR NILAI AKADEMIK (DEFAULT)              -->
+        <!-- ========================================================================= -->
+        <?php else: ?>
+            <div class="doc-title">
+                <h3>BERITA ACARA & REKAPITULASI HASIL <?= htmlspecialchars($cat_label) ?></h3>
+                <div class="doc-num">Nomor: <?= htmlspecialchars($doc_number) ?></div>
             </div>
-        </div>
+
+            <p class="ba-narrative">
+                Pada hari ini, <strong><?= $info_tgl_ujian['hari'] ?></strong> tanggal <strong><?= $info_tgl_ujian['tanggal'] ?></strong>, telah diselenggarakan pelaksanaan evaluasi akademik berbasis Computer-Based Test (CBT) dengan data identitas modul dan rekapitulasi kehadiran sebagai berikut:
+            </p>
+
+            <table class="meta-table">
+                <tr>
+                    <td class="label">Mata Pelajaran / Paket</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= htmlspecialchars($exam['subject']) ?> &mdash; <?= htmlspecialchars($exam['title']) ?></td>
+                </tr>
+                <tr>
+                    <td class="label">Jenjang / Kategori</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= htmlspecialchars(getExamLevelLabel($exam['education_level'] ?? 'all')) ?> &bull; <?= htmlspecialchars($cat_label) ?></td>
+                </tr>
+                <tr>
+                    <td class="label">Target Kelas / Rombel</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= $is_ppdb_exam ? 'Calon Siswa Baru (PPDB)' : (!empty($exam['class_name']) ? htmlspecialchars($exam['class_name']) : 'Semua Rombel (Terbuka)') ?></td>
+                </tr>
+                <tr>
+                    <td class="label">Guru Pengampu / Penanggung Jawab</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= htmlspecialchars($exam['teacher_name']) ?></td>
+                </tr>
+                <tr>
+                    <td class="label">Alokasi Waktu Pengerjaan</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= $exam['duration_minutes'] > 0 ? (int)$exam['duration_minutes'] . ' Menit' : 'Fleksibel (Tanpa Batas Menit)' ?></td>
+                </tr>
+                <tr>
+                    <td class="label">Komposisi Butir Soal</td>
+                    <td class="colon">:</td>
+                    <td class="value">
+                        Total <strong><?= $total_questions ?> Butir</strong> 
+                        (<?= $pg_count ?> Pilihan Ganda<?= $essay_count > 0 ? ", $essay_count Esai/Uraian" : '' ?>)
+                    </td>
+                </tr>
+                <tr>
+                    <td class="label">Standar Ketuntasan (KKM)</td>
+                    <td class="colon">:</td>
+                    <td class="value"><?= $exam['passing_grade'] ?> / 100</td>
+                </tr>
+                <tr>
+                    <td class="label">Kehadiran Peserta Ujian</td>
+                    <td class="colon">:</td>
+                    <td class="value">
+                        Hadir & Menyelesaikan: <strong><?= $total_participants ?> Peserta</strong> | 
+                        Lulus KKM: <strong><?= $pass_count ?> Peserta (<?= $pass_percentage ?>%)</strong>
+                    </td>
+                </tr>
+            </table>
+
+            <div class="summary-box">
+                <div>
+                    <div class="item-title">Total Peserta Hadir</div>
+                    <div class="item-val"><?= $total_participants ?> Orang</div>
+                </div>
+                <div>
+                    <div class="item-title">Rata-Rata Skor</div>
+                    <div class="item-val"><?= number_format($avg_score, 1) ?></div>
+                </div>
+                <div>
+                    <div class="item-title">Nilai Tertinggi</div>
+                    <div class="item-val"><?= number_format($highest_score, 0) ?></div>
+                </div>
+                <div>
+                    <div class="item-title">Persentase Ketuntasan</div>
+                    <div class="item-val"><?= $pass_percentage ?>%</div>
+                </div>
+            </div>
+
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th style="width: 5%;">No</th>
+                        <th style="width: 32%;">Nama Lengkap Peserta</th>
+                        <th style="width: 25%;"><?= $is_ppdb_exam ? 'No. Registrasi PPDB' : 'Akun / Email' ?></th>
+                        <th style="width: 12%;"><?= $is_ppdb_exam ? 'Skor Seleksi' : 'Benar (PG)' ?></th>
+                        <th style="width: 10%;">Skor CBT</th>
+                        <th style="width: 16%;">Status KKM</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php if (empty($submissions)): ?>
+                        <tr>
+                            <td colspan="6" class="center" style="padding: 20px; font-style: italic; color: #64748b;">
+                                Belum ada lembar jawaban yang terkumpul untuk sesi ujian ini.
+                            </td>
+                        </tr>
+                    <?php else: ?>
+                        <?php foreach ($submissions as $idx => $sub): ?>
+                            <?php 
+                                $sc = (float) $sub['score'];
+                                $is_pass = ($sc >= $exam['passing_grade']);
+                                $is_remed = !empty($sub['is_remedial']) && (int)$sub['is_remedial'] === 1;
+                            ?>
+                            <tr>
+                                <td class="center"><?= $idx + 1 ?></td>
+                                <td class="bold">
+                                    <?= htmlspecialchars($sub['student_name']) ?>
+                                    <?php if ($is_remed): ?>
+                                        <span style="font-size: 8pt; font-weight: normal; font-style: italic;">(Remedial)</span>
+                                    <?php endif; ?>
+                                </td>
+                                <td style="font-size: 9pt; color: #374151;"><?= htmlspecialchars($sub['student_email']) ?></td>
+                                <td class="center">
+                                    <?= $is_ppdb_exam ? number_format((float)($sub['selection_score'] ?? 0), 1) : "{$sub['total_correct']} / {$sub['total_questions']}" ?>
+                                </td>
+                                <td class="center bold" style="font-size: 11pt;"><?= number_format($sc, 0) ?></td>
+                                <td class="center <?= $is_pass ? 'status-lulus' : 'status-remedial' ?>">
+                                    <?= $is_pass ? 'TUNTAS / LULUS' : 'REMEDIAL' ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+
+            <!-- Tanda Tangan & Pengesahan -->
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 35px; page-break-inside: avoid;">
+                <div>
+                    <p style="font-size: 9.5pt; color: #475569; margin-bottom: 4px; text-align: center;">Mengetahui,</p>
+                    <?= renderOfficialSignatureHtml($pdo, 'curriculum_head', [
+                        'doc_type' => 'DOKUMEN_UJIAN',
+                        'doc_num' => 'UJIAN-' . $exam['id'] . '/' . date('Y'),
+                        'doc_title' => 'Lembar Hasil & Soal Ujian',
+                        'show_city_date' => false,
+                        'align' => 'center'
+                    ]) ?>
+                </div>
+
+                <div>
+                    <?= renderOfficialSignatureHtml($pdo, 'teacher', [
+                        'teacher_id' => $exam['teacher_id'],
+                        'custom_name' => !empty($exam['teacher_name']) ? ($exam['teacher_name'] . (!empty($exam['teacher_degree']) ? ', ' . $exam['teacher_degree'] : '')) : null,
+                        'custom_nip' => $exam['teacher_nip'] ?? null,
+                        'custom_signature_image' => $exam['teacher_signature_image'] ?? null,
+                        'custom_title' => $is_ppdb_exam ? 'Ketua Panitia PPDB / Penguji' : 'Guru Pengampu / Pengawas Ujian',
+                        'doc_type' => 'DOKUMEN_UJIAN',
+                        'doc_num' => 'UJIAN-' . $exam['id'] . '/' . date('Y'),
+                        'show_city_date' => true,
+                        'align' => 'center'
+                    ]) ?>
+                </div>
+            </div>
+        <?php endif; ?>
 
     </div>
 

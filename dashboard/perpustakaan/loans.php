@@ -39,38 +39,74 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt_b->execute([$book_id]);
         $book = $stmt_b->fetch();
 
+        // Cek peminjam dan kuota pinjaman
+        $stmt_u = $pdo->prepare("SELECT id, name, role, phone FROM users WHERE id = ?");
+        $stmt_u->execute([$borrower_id]);
+        $borrower = $stmt_u->fetch();
+
         if (!$book) {
             $message = "Buku yang dipilih tidak ditemukan.";
             $message_type = "error";
         } elseif ((int)$book['stock_available'] <= 0) {
             $message = "Maaf, stok buku '{$book['title']}' sedang habis dipinjam.";
             $message_type = "error";
+        } elseif (!$borrower) {
+            $message = "Data peminjam tidak ditemukan.";
+            $message_type = "error";
         } else {
-            try {
-                $pdo->beginTransaction();
+            // Kuota peminjaman: Siswa max 3, Guru max 10
+            $max_quota = ($borrower['role'] === 'guru') ? 10 : 3;
+            $stmt_active_cnt = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND status = 'dipinjam'");
+            $stmt_active_cnt->execute([$borrower_id]);
+            $active_loans_count = (int)$stmt_active_cnt->fetchColumn();
 
-                // Insert peminjaman
-                $stmt_ins = $pdo->prepare("
-                    INSERT INTO library_loans 
-                    (book_id, user_id, borrow_date, due_date, status, notes)
-                    VALUES
-                    (?, ?, ?, ?, 'dipinjam', ?)
-                ");
-                $stmt_ins->execute([$book_id, $borrower_id, $borrow_date, $due_date, $notes]);
+            // Cek pinjaman overdue (terlambat)
+            $stmt_overdue = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND status = 'dipinjam' AND due_date < CURRENT_DATE()");
+            $stmt_overdue->execute([$borrower_id]);
+            $has_overdue = (int)$stmt_overdue->fetchColumn();
 
-                // Kurangi stok buku tersedia
-                $stmt_dec = $pdo->prepare("UPDATE library_books SET stock_available = stock_available - 1 WHERE id = ?");
-                $stmt_dec->execute([$book_id]);
+            // Cek denda belum lunas
+            $stmt_unpaid_fines = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND fine_amount > 0 AND (fine_status = 'belum_dibayar' OR fine_status IS NULL)");
+            $stmt_unpaid_fines->execute([$borrower_id]);
+            $has_unpaid_fines = (int)$stmt_unpaid_fines->fetchColumn();
 
-                $pdo->commit();
-
-                logActivity($pdo, 'CREATE_LOAN', "Meminjamkan buku ID $book_id ke User ID $borrower_id");
-                $message = "Peminjaman buku '{$book['title']}' berhasil dicatat! Jatuh tempo: " . date('d/m/Y', strtotime($due_date));
-                $message_type = "success";
-            } catch (Exception $e) {
-                if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                $message = "Gagal memproses peminjaman: " . $e->getMessage();
+            if ($active_loans_count >= $max_quota) {
+                $role_name = ($borrower['role'] === 'guru') ? 'Guru' : 'Siswa';
+                $message = "Peminjaman ditolak! Peminjam telah mencapai batas maksimal kuota peminjaman ($active_loans_count / $max_quota buku untuk $role_name).";
                 $message_type = "error";
+            } elseif ($has_overdue > 0) {
+                $message = "Peminjaman diblokir! {$borrower['name']} masih memiliki $has_overdue buku pinjaman yang terlambat / melewati jatuh tempo. Harap kembalikan terlebih dahulu.";
+                $message_type = "error";
+            } elseif ($has_unpaid_fines > 0) {
+                $message = "Peminjaman diblokir! {$borrower['name']} memiliki $has_unpaid_fines denda keterlambatan buku yang belum dilunasi. Harap lunasi denda terlebih dahulu.";
+                $message_type = "error";
+            } else {
+                try {
+                    $pdo->beginTransaction();
+
+                    // Insert peminjaman
+                    $stmt_ins = $pdo->prepare("
+                        INSERT INTO library_loans 
+                        (book_id, user_id, borrow_date, due_date, status, notes)
+                        VALUES
+                        (?, ?, ?, ?, 'dipinjam', ?)
+                    ");
+                    $stmt_ins->execute([$book_id, $borrower_id, $borrow_date, $due_date, $notes]);
+
+                    // Kurangi stok buku tersedia
+                    $stmt_dec = $pdo->prepare("UPDATE library_books SET stock_available = stock_available - 1 WHERE id = ?");
+                    $stmt_dec->execute([$book_id]);
+
+                    $pdo->commit();
+
+                    logActivity($pdo, 'CREATE_LOAN', "Meminjamkan buku ID $book_id ke User ID $borrower_id");
+                    $message = "Peminjaman buku '{$book['title']}' berhasil dicatat! Jatuh tempo: " . date('d/m/Y', strtotime($due_date));
+                    $message_type = "success";
+                } catch (Exception $e) {
+                    if ($pdo->inTransaction()) { $pdo->rollBack(); }
+                    $message = "Gagal memproses peminjaman: " . $e->getMessage();
+                    $message_type = "error";
+                }
             }
         }
     }
@@ -109,12 +145,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
 
                 // Update status peminjaman menjadi kembali
+                $fine_status = ($fine_amount > 0) ? 'belum_dibayar' : 'lunas';
                 $stmt_up_l = $pdo->prepare("
                     UPDATE library_loans 
-                    SET return_date = ?, fine_amount = ?, status = 'kembali' 
+                    SET return_date = ?, fine_amount = ?, fine_status = ?, status = 'kembali' 
                     WHERE id = ?
                 ");
-                $stmt_up_l->execute([$today, $fine_amount, $loan_id]);
+                $stmt_up_l->execute([$today, $fine_amount, $fine_status, $loan_id]);
 
                 // Tambah kembali stok buku tersedia
                 $stmt_inc = $pdo->prepare("UPDATE library_books SET stock_available = stock_available + 1 WHERE id = ?");
@@ -234,20 +271,131 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             } elseif (date('Y-m-d') > $loan['due_date']) {
                 $message = "Peminjaman yang sudah melewati jatuh tempo tidak dapat diperpanjang secara mandiri. Harap kembalikan buku ke perpustakaan.";
                 $message_type = "error";
-            } elseif ((int)($loan['renewal_count'] ?? 0) >= 1) {
-                $message = "Buku ini sudah pernah diperpanjang sebelumnya (Maksimal perpanjangan mandiri adalah 1 kali).";
+            } elseif ((int)($loan['renewal_count'] ?? 0) >= 2) {
+                $message = "Buku ini sudah mencapai batas maksimal perpanjangan (Maksimal 2 kali perpanjangan). Harap kembalikan buku ke perpustakaan.";
                 $message_type = "error";
             } else {
-                $new_due_date = date('Y-m-d', strtotime($loan['due_date'] . ' +7 days'));
-                $stmt_up = $pdo->prepare("UPDATE library_loans SET due_date = ?, renewal_count = renewal_count + 1 WHERE id = ?");
-                $stmt_up->execute([$new_due_date, $loan_id]);
+                // Cek apakah buku sedang dibooking / direservasi oleh peminjam lain
+                $stmt_chk_res = $pdo->prepare("
+                    SELECT COUNT(*) FROM library_reservations 
+                    WHERE book_id = ? AND status IN ('menunggu', 'disiapkan') AND user_id != ?
+                ");
+                $stmt_chk_res->execute([$loan['book_id'], $loan['user_id']]);
+                if ((int)$stmt_chk_res->fetchColumn() > 0) {
+                    $message = "Perpanjangan gagal! Buku '{$loan['book_title']}' sudah direservasi oleh anggota lain. Harap kembalikan buku tepat waktu.";
+                    $message_type = "error";
+                } else {
+                    $new_due_date = date('Y-m-d', strtotime($loan['due_date'] . ' +7 days'));
+                    $stmt_up = $pdo->prepare("UPDATE library_loans SET due_date = ?, renewal_count = renewal_count + 1 WHERE id = ?");
+                    $stmt_up->execute([$new_due_date, $loan_id]);
 
-                logActivity($pdo, 'RENEW_LOAN', "Perpanjangan peminjaman buku #$loan_id ({$loan['book_title']}) hingga $new_due_date");
-                $message = "Peminjaman buku '{$loan['book_title']}' berhasil diperpanjang 7 hari hingga " . date('d/m/Y', strtotime($new_due_date)) . "!";
-                $message_type = "success";
+                    logActivity($pdo, 'RENEW_LOAN', "Perpanjangan peminjaman buku #$loan_id ({$loan['book_title']}) hingga $new_due_date (ke-" . ((int)$loan['renewal_count'] + 1) . ")");
+                    $message = "Peminjaman buku '{$loan['book_title']}' berhasil diperpanjang 7 hari hingga " . date('d/m/Y', strtotime($new_due_date)) . "!";
+                    $message_type = "success";
+                }
             }
         } catch (Exception $e) {
             $message = "Gagal memperpanjang peminjaman: " . $e->getMessage();
+            $message_type = "error";
+        }
+    }
+}
+
+// 5. PELUNASAN DENDA (Librarian only, Action: settle_fine)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'settle_fine') {
+    if (!$is_librarian) {
+        $message = "Akses ditolak. Hanya petugas yang dapat melunasi denda.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        $message = "Token keamanan tidak valid.";
+        $message_type = "error";
+    } else {
+        $loan_id = (int)($_POST['loan_id'] ?? 0);
+        try {
+            $stmt_f = $pdo->prepare("SELECT l.*, b.title as book_title, u.name as borrower_name FROM library_loans l JOIN library_books b ON l.book_id = b.id JOIN users u ON l.user_id = u.id WHERE l.id = ?");
+            $stmt_f->execute([$loan_id]);
+            $loan_f = $stmt_f->fetch();
+
+            if (!$loan_f) {
+                $message = "Data peminjaman tidak ditemukan.";
+                $message_type = "error";
+            } else {
+                $pdo->beginTransaction();
+
+                // Update status denda pinjaman
+                $stmt_up = $pdo->prepare("UPDATE library_loans SET fine_status = 'lunas' WHERE id = ?");
+                $stmt_up->execute([$loan_id]);
+
+                // Sinkronkan status tagihan keuangan jika ada
+                $stmt_up_bill = $pdo->prepare("
+                    UPDATE student_bills 
+                    SET status = 'lunas' 
+                    WHERE student_id = ? AND notes LIKE ? AND status = 'belum_lunas'
+                ");
+                $stmt_up_bill->execute([$loan_f['user_id'], "%Pinjaman #$loan_id%"]);
+
+                $pdo->commit();
+
+                logActivity($pdo, 'SETTLE_FINE', "Pelunasan denda peminjaman ID #$loan_id sebesar " . formatRupiah((float)$loan_f['fine_amount']));
+                $message = "Denda keterlambatan buku '{$loan_f['book_title']}' milik {$loan_f['borrower_name']} berhasil ditandai LUNAS!";
+                $message_type = "success";
+            }
+        } catch (Exception $e) {
+            if ($pdo->inTransaction()) { $pdo->rollBack(); }
+            $message = "Gagal memproses pelunasan denda: " . $e->getMessage();
+            $message_type = "error";
+        }
+    }
+}
+
+// 6. KIRIM PENGINGAT WHATSAPP SIRKULASI (Librarian only, Action: send_wa_reminder)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'send_wa_reminder') {
+    if (!$is_librarian) {
+        $message = "Akses ditolak.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        $message = "Token keamanan tidak valid.";
+        $message_type = "error";
+    } else {
+        $loan_id = (int)($_POST['loan_id'] ?? 0);
+        try {
+            $stmt_rem = $pdo->prepare("
+                SELECT l.*, b.title as book_title, b.code as book_code,
+                       u.name as borrower_name, u.phone as borrower_phone,
+                       DATEDIFF(CURRENT_DATE(), l.due_date) as days_overdue
+                FROM library_loans l
+                JOIN library_books b ON l.book_id = b.id
+                JOIN users u ON l.user_id = u.id
+                WHERE l.id = ?
+            ");
+            $stmt_rem->execute([$loan_id]);
+            $loan_rem = $stmt_rem->fetch();
+
+            if (!$loan_rem) {
+                $message = "Data peminjaman tidak ditemukan.";
+                $message_type = "error";
+            } elseif (empty($loan_rem['borrower_phone'])) {
+                $message = "Nomor WhatsApp peminjam ({$loan_rem['borrower_name']}) belum terdaftar pada profil akun.";
+                $message_type = "error";
+            } else {
+                $phone = $loan_rem['borrower_phone'];
+                $is_over = ((int)$loan_rem['days_overdue'] > 0);
+
+                if ($is_over) {
+                    $fine_est = (int)$loan_rem['days_overdue'] * 1000;
+                    $msg_text = "Halo {$loan_rem['borrower_name']},\n\n*Pemberitahuan Keterlambatan Pengembalian Buku Perpustakaan*\nBuku: *{$loan_rem['book_title']}* [{$loan_rem['book_code']}]\nJatuh tempo: " . date('d/m/Y', strtotime($loan_rem['due_date'])) . "\nTerlambat: {$loan_rem['days_overdue']} hari\nEstimasi denda: " . formatRupiah((float)$fine_est) . "\n\nMohon segera mengembalikan buku fisik ke meja sirkulasi perpustakaan sekolah. Terima kasih.";
+                } else {
+                    $msg_text = "Halo {$loan_rem['borrower_name']},\n\n*Pengingat Pengembalian Buku Perpustakaan*\nBuku: *{$loan_rem['book_title']}* [{$loan_rem['book_code']}]\nJatuh tempo: " . date('d/m/Y', strtotime($loan_rem['due_date'])) . "\n\nHarap pastikan buku dikembalikan tepat waktu atau lakukan perpanjangan mandiri pada portal jika masih dibutuhkan. Terima kasih.";
+                }
+
+                sendWhatsAppNotification($pdo, $phone, $msg_text, $loan_rem['borrower_name'], 'perpustakaan');
+                logActivity($pdo, 'SEND_WA_REMINDER', "Kirim notifikasi WA sirkulasi pinjaman #$loan_id ke $phone");
+
+                $message = "Notifikasi pengingat WhatsApp berhasil dikirimkan ke {$loan_rem['borrower_name']} ($phone)!";
+                $message_type = "success";
+            }
+        } catch (Exception $e) {
+            $message = "Gagal mengirim WhatsApp pengingat: " . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -299,11 +447,30 @@ if (!empty($search_q)) {
 
 $where_clause = !empty($sql_where) ? "WHERE " . implode(" AND ", $sql_where) : "";
 
+// Hitung Total Data untuk Server-Side Pagination
+$stmt_cnt_loans = $pdo->prepare("
+    SELECT COUNT(*) 
+    FROM library_loans l
+    JOIN library_books b ON l.book_id = b.id
+    JOIN users u ON l.user_id = u.id
+    LEFT JOIN classes c ON u.class_id = c.id
+    $where_clause
+");
+$stmt_cnt_loans->execute($sql_params);
+$total_records = (int)$stmt_cnt_loans->fetchColumn();
+
+// Parameter Pagination
+$limit = isset($_GET['limit']) ? max(5, min(100, (int)$_GET['limit'])) : 15;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$total_pages = max(1, (int)ceil($total_records / $limit));
+if ($page > $total_pages && $total_records > 0) $page = $total_pages;
+$offset = ($page - 1) * $limit;
+
 // Query Data Peminjaman
 $stmt_loans = $pdo->prepare("
     SELECT l.*, 
            b.code as book_code, b.title as book_title, b.shelf_location,
-           u.name as borrower_name, u.role as borrower_role, u.nisn as borrower_nisn,
+           u.name as borrower_name, u.role as borrower_role, u.nisn as borrower_nisn, u.phone as borrower_phone,
            c.name as class_name,
            DATEDIFF(CURRENT_DATE(), l.due_date) as days_overdue,
            DATEDIFF(l.due_date, CURRENT_DATE()) as days_remaining,
@@ -318,6 +485,7 @@ $stmt_loans = $pdo->prepare("
     LEFT JOIN classes c ON u.class_id = c.id
     $where_clause
     ORDER BY (l.status = 'dipinjam') DESC, l.due_date ASC, l.id DESC
+    LIMIT $limit OFFSET $offset
 ");
 $stmt_loans->execute($sql_params);
 $loans = $stmt_loans->fetchAll();
@@ -431,12 +599,12 @@ include __DIR__ . "/../includes/header.php";
     <!-- Filter & Search Bar -->
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
-            <div class="sm:col-span-6">
+            <div class="sm:col-span-5">
                 <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="Cari judul buku, kode, nama peminjam, atau NISN..."
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
             </div>
 
-            <div class="sm:col-span-4">
+            <div class="sm:col-span-3">
                 <select name="status" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
                     <option value="">-- Semua Status Sirkulasi --</option>
                     <option value="dipinjam" <?= $filter_status === 'dipinjam' ? 'selected' : '' ?>>Sedang Dipinjam (Aktif)</option>
@@ -445,11 +613,21 @@ include __DIR__ . "/../includes/header.php";
                 </select>
             </div>
 
+            <div class="sm:col-span-2">
+                <select name="limit" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
+                    <option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10 / hal</option>
+                    <option value="15" <?= $limit === 15 ? 'selected' : '' ?>>15 / hal</option>
+                    <option value="25" <?= $limit === 25 ? 'selected' : '' ?>>25 / hal</option>
+                    <option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 / hal</option>
+                    <option value="100" <?= $limit === 100 ? 'selected' : '' ?>>100 / hal</option>
+                </select>
+            </div>
+
             <div class="sm:col-span-2 flex items-center gap-2">
-                <button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-500 py-2 text-xs sm:text-sm font-semibold text-white transition inline-flex items-center justify-center gap-1.5">
+                <button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-500 py-2 text-xs sm:text-sm font-semibold text-white transition inline-flex items-center justify-center gap-1.5 cursor-pointer">
                     <i class="fa-solid fa-filter"></i> Filter
                 </button>
-                <?php if (!empty($filter_status) || !empty($search_q)): ?>
+                <?php if (!empty($filter_status) || !empty($search_q) || $limit !== 15): ?>
                     <a href="loans.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs text-slate-300 transition" title="Reset">
                         <i class="fa-solid fa-xmark"></i>
                     </a>
@@ -548,6 +726,21 @@ include __DIR__ . "/../includes/header.php";
                                             <span class="text-xs font-bold text-rose-400">
                                                 Denda: <?= formatRupiah((float)$l['calculated_fine']) ?>
                                             </span>
+                                            <?php if ($l['status'] === 'kembali'): ?>
+                                                <?php if (($l['fine_status'] ?? 'belum_dibayar') === 'lunas'): ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
+                                                        <i class="fa-solid fa-check"></i> Denda Lunas
+                                                    </span>
+                                                <?php elseif (($l['fine_status'] ?? 'belum_dibayar') === 'dibebaskan'): ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-md bg-slate-800 border border-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">
+                                                        Dibebaskan
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-md bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-400">
+                                                        <i class="fa-solid fa-clock"></i> Belum Lunas
+                                                    </span>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -555,21 +748,35 @@ include __DIR__ . "/../includes/header.php";
                                 <td class="px-4 py-3.5 whitespace-nowrap text-right">
                                     <?php if ($is_active): ?>
                                         <div class="inline-flex items-center gap-1.5">
-                                            <!-- Tombol Perpanjangan Mandiri / Staf (Maksimal 1x perpanjang dan belum telat) -->
-                                            <?php if (!$is_late && (int)($l['renewal_count'] ?? 0) < 1): ?>
-                                                <form method="POST" class="inline" onsubmit="return confirm('Perpanjang masa peminjaman buku ini 7 hari? (Perpanjangan hanya dapat dilakukan 1 kali)');">
+                                            <!-- Tombol WhatsApp Reminder (Petugas) -->
+                                            <?php if ($is_librarian && !empty($l['borrower_phone'])): ?>
+                                                <form method="POST" class="inline" onsubmit="return confirm('Kirimkan notifikasi WhatsApp pengingat peminjaman ke <?= htmlspecialchars(addslashes($l['borrower_name'])) ?> (<?= htmlspecialchars($l['borrower_phone']) ?>)?');">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="action" value="send_wa_reminder">
+                                                    <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
+                                                    <button type="submit" 
+                                                            class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-xs font-semibold text-emerald-300 transition cursor-pointer inline-flex items-center gap-1"
+                                                            title="Kirim Notifikasi WhatsApp">
+                                                        <i class="fa-brands fa-whatsapp text-emerald-400"></i> WA
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+
+                                            <!-- Tombol Perpanjangan Mandiri / Staf (Maksimal 2x perpanjang dan belum telat) -->
+                                            <?php if (!$is_late && (int)($l['renewal_count'] ?? 0) < 2): ?>
+                                                <form method="POST" class="inline" onsubmit="return confirm('Perpanjang masa peminjaman buku ini 7 hari? (Sisa perpanjangan: <?= 2 - (int)($l['renewal_count'] ?? 0) ?> kali)');">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="renew_loan">
                                                     <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
                                                     <button type="submit" 
                                                             class="rounded-lg border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-2.5 py-1 text-xs font-semibold text-teal-300 transition cursor-pointer inline-flex items-center gap-1"
-                                                            title="Perpanjang 7 Hari">
+                                                            title="Perpanjang 7 Hari (Ke-<?= (int)($l['renewal_count'] ?? 0) + 1 ?>)">
                                                         <i class="fa-solid fa-clock-rotate-left"></i> Perpanjang
                                                     </button>
                                                 </form>
-                                            <?php elseif ((int)($l['renewal_count'] ?? 0) >= 1): ?>
-                                                <span class="rounded px-2 py-0.5 text-[10px] font-semibold bg-slate-800 text-slate-400 border border-white/5" title="Buku sudah pernah diperpanjang 1 kali">
-                                                    1x Diperpanjang
+                                            <?php elseif ((int)($l['renewal_count'] ?? 0) >= 2): ?>
+                                                <span class="rounded px-2 py-0.5 text-[10px] font-semibold bg-slate-800 text-slate-400 border border-white/5" title="Maksimal 2 kali perpanjangan telah tercapai">
+                                                    2x Diperpanjang
                                                 </span>
                                             <?php endif; ?>
 
@@ -587,7 +794,7 @@ include __DIR__ . "/../includes/header.php";
                                                 </form>
 
                                                 <!-- Tombol Tandai Hilang -->
-                                                <form method="POST" class="inline" onsubmit="return confirm('Tandai buku ini sebagai hilang?');">
+                                                <form method="POST" class="inline" onsubmit="return confirm('Tandai buku ini sebagai hilang? Tagihan penggantian buku akan otomatis dibuat.');">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="mark_lost">
                                                     <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
@@ -600,7 +807,21 @@ include __DIR__ . "/../includes/header.php";
                                             <?php endif; ?>
                                         </div>
                                     <?php else: ?>
-                                        <span class="text-xs text-slate-500 inline-flex items-center gap-1">Selesai <i class="fa-solid fa-check text-emerald-400"></i></span>
+                                        <div class="inline-flex items-center gap-1.5">
+                                            <?php if ($is_librarian && (float)$l['fine_amount'] > 0 && ($l['fine_status'] ?? '') === 'belum_dibayar'): ?>
+                                                <form method="POST" class="inline" onsubmit="return confirm('Konfirmasi pelunasan denda <?= formatRupiah((float)$l['fine_amount']) ?> untuk buku ini?');">
+                                                    <?= csrfField() ?>
+                                                    <input type="hidden" name="action" value="settle_fine">
+                                                    <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
+                                                    <button type="submit" 
+                                                            class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-xs font-bold text-white shadow-sm transition cursor-pointer inline-flex items-center gap-1"
+                                                            title="Tandai Denda Lunas">
+                                                        <i class="fa-solid fa-money-bill-wave"></i> Lunasi
+                                                    </button>
+                                                </form>
+                                            <?php endif; ?>
+                                            <span class="text-xs text-slate-500 inline-flex items-center gap-1">Selesai <i class="fa-solid fa-check text-emerald-400"></i></span>
+                                        </div>
                                     <?php endif; ?>
                                 </td>
                             </tr>
@@ -608,6 +829,80 @@ include __DIR__ . "/../includes/header.php";
                     <?php endif; ?>
                 </tbody>
             </table>
+        </div>
+
+        <?php
+        function getLoanPaginationUrl(int $p, string $q, string $status, int $limit): string {
+            $params = ['page' => $p, 'limit' => $limit];
+            if ($q !== '') $params['q'] = $q;
+            if ($status !== '') $params['status'] = $status;
+            return 'loans.php?' . http_build_query($params);
+        }
+        ?>
+
+        <!-- Paginasi Server-Side Modern Glassmorphic -->
+        <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/10 bg-slate-900/60 p-4 backdrop-blur">
+            <div class="text-xs text-slate-400">
+                Menampilkan <strong class="text-white"><?= $total_records > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_records, $offset + $limit)) ?></strong> dari <strong class="text-white"><?= number_format($total_records) ?></strong> total transaksi pinjaman
+                <?php if ($total_pages > 1): ?>
+                    <span class="text-slate-500 ml-1">(Halaman <strong class="text-blue-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
+                <?php endif; ?>
+            </div>
+
+            <?php if ($total_pages > 1): ?>
+                <div class="inline-flex items-center gap-1.5 flex-wrap justify-center">
+                    <!-- Tombol Prev -->
+                    <?php if ($page > 1): ?>
+                        <a href="<?= getLoanPaginationUrl($page - 1, $search_q, $filter_status, $limit) ?>" 
+                           class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                        </a>
+                    <?php else: ?>
+                        <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                        </span>
+                    <?php endif; ?>
+
+                    <!-- Nomor Halaman (Sliding Window) -->
+                    <?php 
+                    $start_p = max(1, $page - 2);
+                    $end_p   = min($total_pages, $page + 2);
+
+                    if ($start_p > 1): ?>
+                        <a href="<?= getLoanPaginationUrl(1, $search_q, $filter_status, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">1</a>
+                        <?php if ($start_p > 2): ?>
+                            <span class="px-1 text-xs text-slate-500">...</span>
+                        <?php endif; ?>
+                    <?php endif; ?>
+
+                    <?php for ($p = $start_p; $p <= $end_p; $p++): ?>
+                        <?php if ($p === $page): ?>
+                            <span class="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-500/25"><?= $p ?></span>
+                        <?php else: ?>
+                            <a href="<?= getLoanPaginationUrl($p, $search_q, $filter_status, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $p ?></a>
+                        <?php endif; ?>
+                    <?php endfor; ?>
+
+                    <?php if ($end_p < $total_pages): ?>
+                        <?php if ($end_p < $total_pages - 1): ?>
+                            <span class="px-1 text-xs text-slate-500">...</span>
+                        <?php endif; ?>
+                        <a href="<?= getLoanPaginationUrl($total_pages, $search_q, $filter_status, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $total_pages ?></a>
+                    <?php endif; ?>
+
+                    <!-- Tombol Next -->
+                    <?php if ($page < $total_pages): ?>
+                        <a href="<?= getLoanPaginationUrl($page + 1, $search_q, $filter_status, $limit) ?>" 
+                           class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </a>
+                    <?php else: ?>
+                        <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        </span>
+                    <?php endif; ?>
+                </div>
+            <?php endif; ?>
         </div>
     </div>
 

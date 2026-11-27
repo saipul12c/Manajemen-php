@@ -25,6 +25,9 @@ if (ini_get("session.use_cookies")) {
 // Destroy session
 session_destroy();
 
+// Pasang sinyal penghapusan token live chat civitas dari localStorage browser bersama
+setcookie('clear_livechat_token', '1', time() + 3600, '/');
+
 // Redirect to home or login page
 header("Location: ../index.php");
 exit;

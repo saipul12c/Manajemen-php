@@ -125,7 +125,7 @@ foreach ($bills as $b) {
         $status_label = 'Belum Lunas';
     }
 
-    fputcsv($output, [
+    fputcsv($output, array_map('sanitizeCsvCell', [
         $no++,
         $b['student_name'],
         "'" . ($b['nisn'] ?: '-'),
@@ -138,7 +138,7 @@ foreach ($bills as $b) {
         !empty($b['payment_method']) ? strtoupper(str_replace('_', ' ', $b['payment_method'])) : '-',
         !empty($b['payment_date']) ? date('d/m/Y', strtotime($b['payment_date'])) : '-',
         $b['verifier_name'] ?? '-'
-    ]);
+    ]));
 }
 
 // Baris Ringkasan Akumulasi

@@ -44,6 +44,8 @@ $signer_nip   = !empty($raw_nip) ? htmlspecialchars($raw_nip) : ($school['headma
 $is_doc_valid = false;
 $verify_error = "";
 $verify_match_source = "";
+$legacy_letter_notice = "";
+$legacy_old_number = "";
 
 // Kamus label nama dokumen yang ramah pengguna
 $doc_type_labels = [
@@ -84,35 +86,61 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
     $lookup_key = !empty($search_q) ? $search_q : $raw_doc_num;
 
     if (!empty($lookup_key)) {
-        // 1.1 Cek Legalisir berdasarkan legalized_code atau document_number
+        // 1.0 Cek Riwayat Register & Pembaruan Nomor Dokumen (Logika Nomor Lama Sah & Terpercaya)
         try {
-            $stmt_leg = $pdo->prepare("SELECT * FROM legalisir_requests WHERE (legalized_code = ? OR document_number = ?) LIMIT 1");
-            $stmt_leg->execute([$lookup_key, $lookup_key]);
-            $leg_row = $stmt_leg->fetch();
-            if ($leg_row) {
+            $stmt_old_log = $pdo->prepare("SELECT * FROM official_letter_number_logs WHERE old_letter_number = ? OR new_letter_number = ? ORDER BY id DESC LIMIT 1");
+            $stmt_old_log->execute([$lookup_key, $lookup_key]);
+            $old_log = $stmt_old_log->fetch();
+            if ($old_log) {
                 $is_doc_valid = true;
-                $doc_type = 'LEGALISIR';
-                $doc_num = $leg_row['legalized_code'];
-                $student_name = $leg_row['alumni_name'];
-                if (!empty($leg_row['verified_at'])) {
-                    $issue_date = date('d F Y', strtotime($leg_row['verified_at']));
-                }
-                $doc_title = "Legalisir Digital " . strtoupper($leg_row['document_type']) . " (No. Seri: " . $leg_row['document_number'] . ")";
+                $doc_type = 'SURAT_KETERANGAN';
+                $doc_num = $old_log['new_letter_number'];
+                $legacy_old_number = $old_log['old_letter_number'];
+                if (!empty($old_log['document_title'])) $doc_title = $old_log['document_title'];
+                if (!empty($old_log['recipient_name'])) $student_name = $old_log['recipient_name'];
+                $issue_date = date('d F Y', strtotime($old_log['changed_at']));
                 $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
-                $verify_match_source = "Pangkalan Data Arsip Legalisir Digital Sekolah";
+                $verify_match_source = "Pangkalan Data Arsip Terverifikasi (Buku Register Nomor Surat)";
+                if (strcasecmp($lookup_key, $old_log['old_letter_number']) === 0) {
+                    $legacy_letter_notice = "Dokumen ini terdaftar resmi dan sah. Nomor awal \"{$old_log['old_letter_number']}\" telah diperbarui secara tertib administrasi menjadi \"{$old_log['new_letter_number']}\" pada " . date('d F Y', strtotime($old_log['changed_at'])) . " (" . htmlspecialchars($old_log['change_reason'] ?? 'Pembaruan register') . "). Naskah fisik dengan nomor lama tetap sah dan terpercaya.";
+                } else {
+                    $legacy_letter_notice = "Nomor surat ini terdaftar aktif dan terhubung dengan riwayat registrasi awal \"{$old_log['old_letter_number']}\" (" . htmlspecialchars($old_log['change_reason'] ?? 'Pembaruan register') . ").";
+                }
             }
         } catch (Exception $e) {}
+
+        // 1.1 Cek Legalisir berdasarkan legalized_code atau document_number
+        if (!$is_doc_valid) {
+            try {
+                $stmt_leg = $pdo->prepare("SELECT * FROM legalisir_requests WHERE (legalized_code = ? OR document_number = ?) LIMIT 1");
+                $stmt_leg->execute([$lookup_key, $lookup_key]);
+                $leg_row = $stmt_leg->fetch();
+                if ($leg_row) {
+                    $is_doc_valid = true;
+                    $doc_type = 'LEGALISIR';
+                    $doc_num = $leg_row['legalized_code'];
+                    $student_name = $leg_row['alumni_name'];
+                    if (!empty($leg_row['verified_at'])) {
+                        $issue_date = date('d F Y', strtotime($leg_row['verified_at']));
+                    }
+                    $doc_title = "Legalisir Digital " . strtoupper($leg_row['document_type']) . " (No. Seri: " . $leg_row['document_number'] . ")";
+                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $verify_match_source = "Pangkalan Data Arsip Legalisir Digital Sekolah";
+                }
+            } catch (Exception $e) {}
+        }
 
         // 1.2 Cek Arsip Surat Keluar (mail_archives)
         if (!$is_doc_valid) {
             try {
-                $stmt_arc = $pdo->prepare("SELECT * FROM mail_archives WHERE reference_no = ? LIMIT 1");
-                $stmt_arc->execute([$lookup_key]);
+                $stmt_arc = $pdo->prepare("SELECT * FROM mail_archives WHERE reference_no = ? OR previous_reference_no = ? LIMIT 1");
+                $stmt_arc->execute([$lookup_key, $lookup_key]);
                 $arc_row = $stmt_arc->fetch();
                 if ($arc_row) {
                     $is_doc_valid = true;
                     $doc_type = 'SURAT_KETERANGAN';
                     $doc_num = $arc_row['reference_no'];
+                    if (!empty($arc_row['previous_reference_no'])) $legacy_old_number = $arc_row['previous_reference_no'];
                     if (!empty($arc_row['subject'])) $doc_title = $arc_row['subject'];
                     if (!empty($arc_row['mail_date'])) $issue_date = date('d F Y', strtotime($arc_row['mail_date']));
                     if (!empty($arc_row['sender_or_recipient']) && empty($student_name)) {
@@ -120,6 +148,9 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     }
                     $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
                     $verify_match_source = "Buku Agenda Surat Keluar & Tata Usaha";
+                    if (!empty($arc_row['previous_reference_no']) && strcasecmp($lookup_key, $arc_row['previous_reference_no']) === 0) {
+                        $legacy_letter_notice = "Nomor surat awal \"{$arc_row['previous_reference_no']}\" telah diperbarui menjadi \"{$arc_row['reference_no']}\". Naskah fisik lama tetap sah dan terpercaya.";
+                    }
                 }
             } catch (Exception $e) {}
         }
@@ -127,25 +158,103 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
         // 1.3 Cek Permohonan Pelayanan Siswa (service_requests)
         if (!$is_doc_valid) {
             try {
-                $sr_id = 0;
-                if (preg_match('/\/(\d+)\//', $lookup_key, $m_sr)) {
-                    $sr_id = (int)$m_sr[1];
-                } elseif (is_numeric($lookup_key)) {
-                    $sr_id = (int)$lookup_key;
+                $stmt_sr = $pdo->prepare("SELECT r.*, u.name as real_name FROM service_requests r JOIN users u ON r.user_id = u.id WHERE (r.letter_number = ? OR r.previous_letter_number = ?) LIMIT 1");
+                $stmt_sr->execute([$lookup_key, $lookup_key]);
+                $sr_row = $stmt_sr->fetch();
+                if (!$sr_row) {
+                    $sr_id = 0;
+                    if (preg_match('/\/(\d+)\//', $lookup_key, $m_sr)) {
+                        $sr_id = (int)$m_sr[1];
+                    } elseif (is_numeric($lookup_key)) {
+                        $sr_id = (int)$lookup_key;
+                    }
+                    if ($sr_id > 0) {
+                        $stmt_sr2 = $pdo->prepare("SELECT r.*, u.name as real_name FROM service_requests r JOIN users u ON r.user_id = u.id WHERE r.id = ? AND r.status = 'selesai'");
+                        $stmt_sr2->execute([$sr_id]);
+                        $sr_row = $stmt_sr2->fetch();
+                    }
                 }
-                if ($sr_id > 0) {
-                    $stmt_sr = $pdo->prepare("SELECT r.*, u.name as real_name FROM service_requests r JOIN users u ON r.user_id = u.id WHERE r.id = ? AND r.status = 'selesai'");
-                    $stmt_sr->execute([$sr_id]);
-                    $sr_row = $stmt_sr->fetch();
-                    if ($sr_row) {
-                        $is_doc_valid = true;
-                        $doc_type = 'SURAT_KETERANGAN';
-                        $doc_num = $lookup_key;
-                        $student_name = $sr_row['real_name'];
-                        $doc_title = "Surat Pelayanan Siswa: " . htmlspecialchars($sr_row['letter_type'] ?? 'Administrasi');
-                        if (!empty($sr_row['updated_at'])) $issue_date = date('d F Y', strtotime($sr_row['updated_at']));
-                        $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
-                        $verify_match_source = "Layanan Pelayanan Administrasi Siswa Terpadu";
+                if ($sr_row) {
+                    $is_doc_valid = true;
+                    $doc_type = 'SURAT_KETERANGAN';
+                    $doc_num = !empty($sr_row['letter_number']) ? $sr_row['letter_number'] : $lookup_key;
+                    if (!empty($sr_row['previous_letter_number'])) $legacy_old_number = $sr_row['previous_letter_number'];
+                    $student_name = $sr_row['real_name'];
+                    $doc_title = "Surat Pelayanan: " . htmlspecialchars($sr_row['request_type'] ?? 'Administrasi');
+                    if (!empty($sr_row['updated_at'])) $issue_date = date('d F Y', strtotime($sr_row['updated_at']));
+                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $verify_match_source = "Layanan Administrasi Persuratan Terpadu";
+                    if (!empty($sr_row['previous_letter_number']) && strcasecmp($lookup_key, $sr_row['previous_letter_number']) === 0) {
+                        $legacy_letter_notice = "Dokumen ini terdaftar resmi dan sah. Nomor surat awal \"{$sr_row['previous_letter_number']}\" telah diperbarui menjadi \"{$sr_row['letter_number']}\". Naskah fisik dengan nomor awal tetap sah dan terpercaya.";
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        // 1.3b Cek Surat Cuti Pegawai (staff_leaves)
+        if (!$is_doc_valid) {
+            try {
+                $stmt_sl = $pdo->prepare("SELECT l.*, u.name as employee_name FROM staff_leaves l JOIN users u ON l.user_id = u.id WHERE (l.letter_number = ? OR l.previous_letter_number = ?) LIMIT 1");
+                $stmt_sl->execute([$lookup_key, $lookup_key]);
+                $sl_row = $stmt_sl->fetch();
+                if ($sl_row) {
+                    $is_doc_valid = true;
+                    $doc_type = 'SURAT_KETERANGAN';
+                    $doc_num = !empty($sl_row['letter_number']) ? $sl_row['letter_number'] : $lookup_key;
+                    if (!empty($sl_row['previous_letter_number'])) $legacy_old_number = $sl_row['previous_letter_number'];
+                    $student_name = $sl_row['employee_name'];
+                    $doc_title = "Surat Izin Cuti Pegawai (" . htmlspecialchars($sl_row['leave_type']) . ")";
+                    if (!empty($sl_row['approved_at'])) $issue_date = date('d F Y', strtotime($sl_row['approved_at']));
+                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $verify_match_source = "Buku Register Cuti Pegawai & GTK";
+                    if (!empty($sl_row['previous_letter_number']) && strcasecmp($lookup_key, $sl_row['previous_letter_number']) === 0) {
+                        $legacy_letter_notice = "Dokumen ini sah dan terdaftar resmi. Nomor surat cuti awal \"{$sl_row['previous_letter_number']}\" telah diperbarui menjadi \"{$sl_row['letter_number']}\".";
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        // 1.3c Cek Surat Tugas / SPPD (official_travel_orders)
+        if (!$is_doc_valid) {
+            try {
+                $stmt_sppd = $pdo->prepare("SELECT o.*, u.name as employee_name FROM official_travel_orders o JOIN users u ON o.employee_id = u.id WHERE (o.sppd_number = ? OR o.previous_sppd_number = ?) LIMIT 1");
+                $stmt_sppd->execute([$lookup_key, $lookup_key]);
+                $sppd_row = $stmt_sppd->fetch();
+                if ($sppd_row) {
+                    $is_doc_valid = true;
+                    $doc_type = 'SPT';
+                    $doc_num = $sppd_row['sppd_number'];
+                    if (!empty($sppd_row['previous_sppd_number'])) $legacy_old_number = $sppd_row['previous_sppd_number'];
+                    $student_name = $sppd_row['employee_name'];
+                    $doc_title = "Surat Perintah Perjalanan Dinas: " . htmlspecialchars($sppd_row['purpose']);
+                    if (!empty($sppd_row['departure_date'])) $issue_date = date('d F Y', strtotime($sppd_row['departure_date']));
+                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $verify_match_source = "Buku Register Perjalanan Dinas & Surat Tugas";
+                    if (!empty($sppd_row['previous_sppd_number']) && strcasecmp($lookup_key, $sppd_row['previous_sppd_number']) === 0) {
+                        $legacy_letter_notice = "Dokumen ini sah dan terdaftar resmi. Nomor SPPD awal \"{$sppd_row['previous_sppd_number']}\" telah diperbarui menjadi \"{$sppd_row['sppd_number']}\".";
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        // 1.3d Cek Mutasi Siswa (student_mutations)
+        if (!$is_doc_valid) {
+            try {
+                $stmt_mut = $pdo->prepare("SELECT * FROM student_mutations WHERE (letter_no = ? OR previous_letter_no = ?) LIMIT 1");
+                $stmt_mut->execute([$lookup_key, $lookup_key]);
+                $mut_row = $stmt_mut->fetch();
+                if ($mut_row) {
+                    $is_doc_valid = true;
+                    $doc_type = 'SURAT_KETERANGAN';
+                    $doc_num = $mut_row['letter_no'];
+                    if (!empty($mut_row['previous_letter_no'])) $legacy_old_number = $mut_row['previous_letter_no'];
+                    $student_name = $mut_row['student_name'];
+                    $doc_title = "Surat Keterangan Mutasi / Pindah Siswa (" . strtoupper($mut_row['mutation_type']) . ")";
+                    if (!empty($mut_row['mutation_date'])) $issue_date = date('d F Y', strtotime($mut_row['mutation_date']));
+                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $verify_match_source = "Buku Mutasi Siswa & Buku Induk";
+                    if (!empty($mut_row['previous_letter_no']) && strcasecmp($lookup_key, $mut_row['previous_letter_no']) === 0) {
+                        $legacy_letter_notice = "Dokumen ini sah dan terdaftar resmi. Nomor surat mutasi awal \"{$mut_row['previous_letter_no']}\" telah diperbarui menjadi \"{$mut_row['letter_no']}\".";
                     }
                 }
             } catch (Exception $e) {}
@@ -232,14 +341,37 @@ if (!$is_landing_mode && $raw_doc_type === 'LEGALISIR') {
     }
 }
 
-// PROSES 3: Validasi Hash Tanda Tangan Digital TTE Standar (Kompatibilitas Penuh Kode QR Asli)
+// PROSES 3: Validasi Hash Tanda Tangan Digital TTE Standar (HMAC-SHA256 + Kompatibilitas Arsip)
 if (!$is_landing_mode && !empty($raw_hash) && !$is_doc_valid) {
-    $expected_hash_1 = strtoupper(substr(md5($doc_num . $signer_nip . 'SEKOLAH_AUTH_TTE'), 0, 16));
+    $hmac_hash_1 = generateDocumentHmac($doc_num . '|' . $raw_doc_type, 16);
+    $hmac_hash_2 = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
     $expected_hash_2 = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
     $expected_hash_3 = strtoupper(substr(md5($doc_num . $raw_doc_type . 'SEKOLAH_AUTH_SALT'), 0, 20));
 
     $clean_hash = strtoupper($raw_hash);
-    $hash_matched = (hash_equals($expected_hash_1, $clean_hash) || hash_equals($expected_hash_2, $clean_hash) || hash_equals($expected_hash_3, $clean_hash));
+    $hash_matched = (
+        hash_equals($hmac_hash_1, $clean_hash) ||
+        hash_equals($hmac_hash_2, $clean_hash) ||
+        hash_equals($expected_hash_2, $clean_hash) ||
+        hash_equals($expected_hash_3, $clean_hash)
+    );
+
+    // Cek toleransi apabila dokumen membawa nomor lama atau baru dari buku register
+    if (!$hash_matched) {
+        try {
+            $stmt_log_chk = $pdo->prepare("SELECT * FROM official_letter_number_logs WHERE old_letter_number = ? OR new_letter_number = ? LIMIT 1");
+            $stmt_log_chk->execute([$doc_num, $doc_num]);
+            $log_chk = $stmt_log_chk->fetch();
+            if ($log_chk) {
+                $alt_num = (strcasecmp($doc_num, $log_chk['old_letter_number']) === 0) ? $log_chk['new_letter_number'] : $log_chk['old_letter_number'];
+                $alt_hmac = generateDocumentHmac($alt_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
+                $alt_h2 = strtoupper(substr(md5($alt_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                if (hash_equals($alt_hmac, $clean_hash) || hash_equals($alt_h2, $clean_hash)) {
+                    $hash_matched = true;
+                }
+            }
+        } catch (Exception $e) {}
+    }
 
     if (!$hash_matched) {
         $verify_error = "Token tanda tangan digital tidak cocok. Dokumen berpotensi telah dimodifikasi atau tidak sah.";
@@ -247,29 +379,120 @@ if (!$is_landing_mode && !empty($raw_hash) && !$is_doc_valid) {
         // Verifikasi integritas terhadap pangkalan data arsip resmi
         $db_found = false;
 
-        // 1. Cek Arsip Surat Keluar (mail_archives)
+        // 0. Cek di Buku Register Pembaruan Nomor (official_letter_number_logs) - Validasi Nomor Lama & Baru
         try {
-            $stmt_arc = $pdo->prepare("SELECT * FROM mail_archives WHERE reference_no = ? LIMIT 1");
-            $stmt_arc->execute([$doc_num]);
-            $arc = $stmt_arc->fetch();
-            if ($arc) {
+            $stmt_old_log = $pdo->prepare("SELECT * FROM official_letter_number_logs WHERE old_letter_number = ? OR new_letter_number = ? ORDER BY id DESC LIMIT 1");
+            $stmt_old_log->execute([$doc_num, $doc_num]);
+            $old_log = $stmt_old_log->fetch();
+            if ($old_log) {
                 $db_found = true;
-                if (!empty($arc['subject'])) $doc_title = $arc['subject'];
-                $verify_match_source = "Arsip Surat Keluar Resmi Tata Usaha";
+                if (!empty($old_log['document_title'])) $doc_title = $old_log['document_title'];
+                if (!empty($old_log['recipient_name']) && empty($student_name)) $student_name = $old_log['recipient_name'];
+                $verify_match_source = "Buku Register Nomor Surat Resmi (Pembaruan Terverifikasi)";
+                if (strcasecmp($doc_num, $old_log['old_letter_number']) === 0) {
+                    $legacy_old_number = $old_log['old_letter_number'];
+                    $legacy_letter_notice = "Dokumen fisik yang Anda verifikasi membawa nomor registrasi awal \"{$old_log['old_letter_number']}\". Nomor ini terdaftar sah dan telah diperbarui secara tertib administrasi menjadi \"{$old_log['new_letter_number']}\" pada " . date('d F Y', strtotime($old_log['changed_at'])) . " (" . htmlspecialchars($old_log['change_reason'] ?? 'Pembaruan register') . "). Naskah fisik dengan nomor lama tetap sah dan terpercaya.";
+                } else {
+                    $legacy_letter_notice = "Nomor surat ini terdaftar aktif dan terhubung dengan riwayat registrasi awal \"{$old_log['old_letter_number']}\".";
+                }
             }
         } catch (Exception $e) {}
 
-        // 2. Cek Permohonan Pelayanan Surat (service_requests)
-        if (!$db_found && preg_match('/\/(\d+)\//', $doc_num, $m_id)) {
+        // 1. Cek Arsip Surat Keluar (mail_archives)
+        if (!$db_found) {
             try {
-                $req_id = (int)$m_id[1];
-                $stmt_req = $pdo->prepare("SELECT r.*, u.name as real_name FROM service_requests r JOIN users u ON r.user_id = u.id WHERE r.id = ? AND r.status = 'selesai'");
-                $stmt_req->execute([$req_id]);
+                $stmt_arc = $pdo->prepare("SELECT * FROM mail_archives WHERE reference_no = ? OR previous_reference_no = ? LIMIT 1");
+                $stmt_arc->execute([$doc_num, $doc_num]);
+                $arc = $stmt_arc->fetch();
+                if ($arc) {
+                    $db_found = true;
+                    if (!empty($arc['previous_reference_no'])) $legacy_old_number = $arc['previous_reference_no'];
+                    if (!empty($arc['subject'])) $doc_title = $arc['subject'];
+                    $verify_match_source = "Arsip Surat Keluar Resmi Tata Usaha";
+                    if (!empty($arc['previous_reference_no']) && strcasecmp($doc_num, $arc['previous_reference_no']) === 0) {
+                        $legacy_letter_notice = "Nomor surat awal \"{$arc['previous_reference_no']}\" telah diperbarui menjadi \"{$arc['reference_no']}\". Naskah fisik lama tetap sah dan terpercaya.";
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        // 2. Cek Permohonan Pelayanan Surat (service_requests)
+        if (!$db_found) {
+            try {
+                $stmt_req = $pdo->prepare("SELECT r.*, u.name as real_name FROM service_requests r JOIN users u ON r.user_id = u.id WHERE (r.letter_number = ? OR r.previous_letter_number = ?) LIMIT 1");
+                $stmt_req->execute([$doc_num, $doc_num]);
                 $req_row = $stmt_req->fetch();
+                if (!$req_row && preg_match('/\/(\d+)\//', $doc_num, $m_id)) {
+                    $req_id = (int)$m_id[1];
+                    $stmt_req2 = $pdo->prepare("SELECT r.*, u.name as real_name FROM service_requests r JOIN users u ON r.user_id = u.id WHERE r.id = ? AND r.status = 'selesai'");
+                    $stmt_req2->execute([$req_id]);
+                    $req_row = $stmt_req2->fetch();
+                }
                 if ($req_row) {
                     $db_found = true;
                     $student_name = $req_row['real_name'];
+                    if (!empty($req_row['previous_letter_number'])) $legacy_old_number = $req_row['previous_letter_number'];
                     $verify_match_source = "Buku Pelayanan Surat Administrasi Siswa";
+                    if (!empty($req_row['previous_letter_number']) && strcasecmp($doc_num, $req_row['previous_letter_number']) === 0) {
+                        $legacy_letter_notice = "Dokumen fisik membawa nomor awal \"{$req_row['previous_letter_number']}\" yang telah diperbarui menjadi \"{$req_row['letter_number']}\". Naskah fisik dengan nomor awal tetap sah dan terpercaya.";
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        // 2b. Cek Surat Cuti Pegawai (staff_leaves)
+        if (!$db_found) {
+            try {
+                $stmt_sl = $pdo->prepare("SELECT l.*, u.name as employee_name FROM staff_leaves l JOIN users u ON l.user_id = u.id WHERE (l.letter_number = ? OR l.previous_letter_number = ?) LIMIT 1");
+                $stmt_sl->execute([$doc_num, $doc_num]);
+                $sl_row = $stmt_sl->fetch();
+                if ($sl_row) {
+                    $db_found = true;
+                    if (empty($student_name)) $student_name = $sl_row['employee_name'];
+                    if (!empty($sl_row['previous_letter_number'])) $legacy_old_number = $sl_row['previous_letter_number'];
+                    $doc_title = "Surat Izin Cuti Pegawai (" . htmlspecialchars($sl_row['leave_type']) . ")";
+                    $verify_match_source = "Buku Register Cuti Pegawai & GTK";
+                    if (!empty($sl_row['previous_letter_number']) && strcasecmp($doc_num, $sl_row['previous_letter_number']) === 0) {
+                        $legacy_letter_notice = "Dokumen membawa nomor izin cuti awal \"{$sl_row['previous_letter_number']}\" yang telah diperbarui menjadi \"{$sl_row['letter_number']}\". Naskah fisik lama tetap sah.";
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        // 2c. Cek Surat Tugas / SPPD (official_travel_orders)
+        if (!$db_found) {
+            try {
+                $stmt_sppd = $pdo->prepare("SELECT o.*, u.name as employee_name FROM official_travel_orders o JOIN users u ON o.employee_id = u.id WHERE (o.sppd_number = ? OR o.previous_sppd_number = ?) LIMIT 1");
+                $stmt_sppd->execute([$doc_num, $doc_num]);
+                $sppd_row = $stmt_sppd->fetch();
+                if ($sppd_row) {
+                    $db_found = true;
+                    if (empty($student_name)) $student_name = $sppd_row['employee_name'];
+                    if (!empty($sppd_row['previous_sppd_number'])) $legacy_old_number = $sppd_row['previous_sppd_number'];
+                    $doc_title = "Surat Perintah Perjalanan Dinas: " . htmlspecialchars($sppd_row['purpose']);
+                    $verify_match_source = "Buku Register Perjalanan Dinas & Surat Tugas";
+                    if (!empty($sppd_row['previous_sppd_number']) && strcasecmp($doc_num, $sppd_row['previous_sppd_number']) === 0) {
+                        $legacy_letter_notice = "Dokumen membawa nomor SPPD awal \"{$sppd_row['previous_sppd_number']}\" yang telah diperbarui menjadi \"{$sppd_row['sppd_number']}\". Naskah fisik lama tetap sah.";
+                    }
+                }
+            } catch (Exception $e) {}
+        }
+
+        // 2d. Cek Mutasi Siswa (student_mutations)
+        if (!$db_found) {
+            try {
+                $stmt_mut = $pdo->prepare("SELECT * FROM student_mutations WHERE (letter_no = ? OR previous_letter_no = ?) LIMIT 1");
+                $stmt_mut->execute([$doc_num, $doc_num]);
+                $mut_row = $stmt_mut->fetch();
+                if ($mut_row) {
+                    $db_found = true;
+                    if (empty($student_name)) $student_name = $mut_row['student_name'];
+                    if (!empty($mut_row['previous_letter_no'])) $legacy_old_number = $mut_row['previous_letter_no'];
+                    $doc_title = "Surat Keterangan Mutasi / Pindah Siswa (" . strtoupper($mut_row['mutation_type']) . ")";
+                    $verify_match_source = "Buku Mutasi Siswa & Buku Induk";
+                    if (!empty($mut_row['previous_letter_no']) && strcasecmp($doc_num, $mut_row['previous_letter_no']) === 0) {
+                        $legacy_letter_notice = "Dokumen membawa nomor surat mutasi awal \"{$mut_row['previous_letter_no']}\" yang telah diperbarui menjadi \"{$mut_row['letter_no']}\".";
+                    }
                 }
             } catch (Exception $e) {}
         }
@@ -611,6 +834,23 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                     </div>
                 </div>
 
+                <?php if (!empty($legacy_letter_notice)): ?>
+                    <!-- Keterangan Validasi Nomor Surat Lama Tetap Sah & Terpercaya -->
+                    <div class="mb-4 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-xs text-amber-200 print:border-amber-700 print:bg-amber-50 print:text-amber-900 space-y-1.5 shadow-inner">
+                        <div class="flex items-center gap-2 font-bold text-amber-300 print:text-amber-800 text-sm">
+                            <i class="fa-solid fa-clock-rotate-left text-amber-400"></i>
+                            <span>Catatan Resmi Verifikasi Nomor Surat (Tertib Administrasi)</span>
+                        </div>
+                        <p class="leading-relaxed">
+                            <?= htmlspecialchars($legacy_letter_notice) ?>
+                        </p>
+                        <div class="flex items-center gap-2 text-[11px] text-amber-300/80 print:text-amber-700 font-medium">
+                            <i class="fa-solid fa-shield-check text-emerald-400"></i>
+                            <span>Status Kepemilikan: <strong>Fisik naskah asli lama tetap diakui SAH, BERLAKU, dan TERPERCAYA</strong> dalam pangkalan data resmi lembaga.</span>
+                        </div>
+                    </div>
+                <?php endif; ?>
+
                 <!-- Rincian Data Metadata Dokumen -->
                 <div class="space-y-3.5 text-xs sm:text-sm">
                     
@@ -632,6 +872,12 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                                     <i class="fa-regular fa-copy"></i>
                                 </button>
                             </div>
+                            <?php if (!empty($legacy_old_number)): ?>
+                                <div class="mt-1.5 pt-1.5 border-t border-slate-800 text-[10px] text-amber-300 print:text-amber-800 flex items-center justify-between">
+                                    <span>Eks Reg Awal: <strong class="font-mono"><?= htmlspecialchars($legacy_old_number) ?></strong></span>
+                                    <span class="inline-flex items-center gap-1 text-[9px] bg-amber-500/20 px-1.5 py-0.5 rounded text-amber-300 font-semibold"><i class="fa-solid fa-check"></i> Sah & Terpercaya</span>
+                                </div>
+                            <?php endif; ?>
                         </div>
                     </div>
 

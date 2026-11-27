@@ -104,12 +104,15 @@ if ($active_contact_id && $active_contact_id !== $user_id) {
     }
 }
 
-// Ambil daftar seluruh user untuk modal "Mulai Chat Baru"
+// Ambil daftar user untuk modal "Mulai Chat Baru" (batasi direktori untuk siswa/orang_tua & sembunyikan email)
+$roleFilterSql = in_array($user_role, ['siswa', 'orang_tua'], true)
+    ? " AND role IN ('guru', 'staf', 'administrator')"
+    : "";
 $stmt_all_users = $pdo->prepare("
-    SELECT id, name, email, role, 
+    SELECT id, name, role, 
            (SELECT c.name FROM classes c WHERE c.id = users.class_id) as class_name
     FROM users 
-    WHERE id != ? 
+    WHERE id != ?{$roleFilterSql}
     ORDER BY role ASC, name ASC
 ");
 $stmt_all_users->execute([$user_id]);

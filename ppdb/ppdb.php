@@ -295,11 +295,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                     $_SESSION['ppdb_verified_reg'] = $reg_no;
 
+                    // Kirim notifikasi WhatsApp otomatis ke calon siswa dan orang tua
+                    $wa_target = !empty($phone) ? $phone : $parent_phone;
+                    if (!empty($wa_target)) {
+                        $sch_name = $school_info['school_name'] ?? 'Sekolah';
+                        $track_lbl = getPpdbTrackLabel($track_type);
+                        $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https://' : 'http://';
+                        $base_host = $proto . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+                        $track_link = $base_host . '/ppdb/ppdb.php?tab=cek&search=' . urlencode($reg_no) . '&birth_date=' . urlencode($birth_date);
+                        $cbt_link = $base_host . '/ppdb/ppdb_cbt.php?reg=' . urlencode($reg_no) . '&token=' . urlencode($qr_token);
+
+                        $wa_msg = "🎉 *BUKTI PENDAFTARAN PPDB ONLINE - {$sch_name}*\n\n"
+                                . "Halo *{$full_name}*,\n"
+                                . "Berkas pendaftaran Anda telah berhasil kami terima dalam sistem:\n\n"
+                                . "📋 *No. Registrasi:* `{$reg_no}`\n"
+                                . "🎯 *Jalur Seleksi:* {$track_lbl}\n"
+                                . "🏫 *Peminatan:* {$chosen_major}\n"
+                                . "📅 *Waktu Daftar:* " . date('d/m/Y H:i') . " WIB\n\n"
+                                . "🔗 *Pantau Hasil & Cetak Kartu:* \n{$track_link}\n\n"
+                                . "💻 *Ujian CBT Masuk (Jika Ada):* \n{$cbt_link}\n\n"
+                                . "_Simpan pesan ini baik-baik sebagai bukti pendaftaran resmi._";
+
+                        try {
+                            sendWhatsAppNotification($pdo, $wa_target, $full_name, $wa_msg, 'PPDB_REGISTRATION');
+                            if (!empty($parent_phone) && $parent_phone !== $phone) {
+                                sendWhatsAppNotification($pdo, $parent_phone, $parent_name ?: $full_name, $wa_msg, 'PPDB_REGISTRATION_PARENT');
+                            }
+                        } catch (Exception $e_wa) {
+                            error_log("Gagal mengirim WA notifikasi PPDB: " . $e_wa->getMessage());
+                        }
+                    }
+
                     $success_reg = [
                         'reg_no'       => $reg_no,
                         'qr_token'     => $qr_token,
                         'name'         => $full_name,
                         'nisn'         => $nisn,
+                        'phone'        => $phone,
+                        'parent_phone' => $parent_phone,
                         'chosen_major' => $chosen_major,
                         'track_type'   => $track_type,
                         'birth_date'   => $birth_date,
@@ -398,10 +431,12 @@ if ($active_tab === 'cek' && isset($_GET['search'])) {
     } else {
         try {
             $stmt_search = $pdo->prepare("
-                SELECT r.*, u.email as student_email, c.name as class_name 
+                SELECT r.*, u.email as student_email, c.name as class_name,
+                       w.name as homeroom_teacher_name, w.nip as homeroom_teacher_nip, w.title_degree as homeroom_teacher_degree 
                 FROM ppdb_registrations r
                 LEFT JOIN users u ON r.user_id = u.id
                 LEFT JOIN classes c ON u.class_id = c.id
+                LEFT JOIN users w ON c.homeroom_teacher_id = w.id
                 WHERE (r.registration_no = ? OR r.nisn = ?) AND r.birth_date = ?
                 LIMIT 1
             ");
@@ -543,9 +578,25 @@ if ($active_tab === 'cek' && isset($_GET['search'])) {
                            class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-6 py-3 font-semibold text-white shadow-lg shadow-emerald-500/20 transition">
                             <i class="fa-solid fa-print"></i> Cetak Kartu Pendaftaran
                         </a>
+                        <a href="ppdb_cbt.php?reg=<?= urlencode($success_reg['reg_no']) ?>&token=<?= urlencode($success_reg['qr_token'] ?? '') ?>"
+                           class="inline-flex items-center justify-center gap-2 rounded-xl border border-indigo-500/40 bg-indigo-600/30 hover:bg-indigo-600/50 px-6 py-2.5 text-sm font-semibold text-indigo-200 transition shadow-lg shadow-indigo-500/10">
+                            <i class="fa-solid fa-laptop-code"></i> Ikuti Ujian CBT Masuk
+                        </a>
                         <a href="ppdb.php?tab=cek&search=<?= urlencode($success_reg['reg_no']) ?>&birth_date=<?= urlencode($success_reg['birth_date']) ?>"
                            class="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-6 py-2.5 text-sm font-semibold text-slate-200 transition">
                             <i class="fa-solid fa-magnifying-glass"></i> Cek Status Seleksi
+                        </a>
+                        <?php
+                            $wa_share_msg = "Halo, saya telah mendaftar PPDB Online:\n"
+                                          . "No. Reg: " . ($success_reg['reg_no']) . "\n"
+                                          . "Nama: " . ($success_reg['name']) . "\n"
+                                          . "Peminatan: " . ($success_reg['chosen_major']) . "\n"
+                                          . "Status pendaftaran dapat dicek di portal PPDB.";
+                            $wa_share_url = "https://api.whatsapp.com/send?text=" . rawurlencode($wa_share_msg);
+                        ?>
+                        <a href="<?= $wa_share_url ?>" target="_blank"
+                           class="inline-flex items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-6 py-2 text-xs font-semibold text-emerald-300 transition">
+                            <i class="fa-brands fa-whatsapp text-sm"></i> Bagikan Bukti via WhatsApp
                         </a>
                     </div>
                 </div>
@@ -1680,7 +1731,7 @@ if ($active_tab === 'cek' && isset($_GET['search'])) {
                                         </div>
                                     </div>
 
-                                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs bg-slate-950/70 p-4 rounded-xl border border-white/5">
+                                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs bg-slate-950/70 p-4 rounded-xl border border-white/5">
                                         <div>
                                             <span class="text-slate-400 block">Rombongan Belajar / Kelas:</span>
                                             <strong class="text-emerald-400 font-semibold text-sm mt-0.5 block">
@@ -1688,7 +1739,13 @@ if ($active_tab === 'cek' && isset($_GET['search'])) {
                                             </strong>
                                         </div>
                                         <div>
-                                            <span class="text-slate-400 block">Email Login Portal:</span>
+                                            <span class="text-slate-400 block">Wali Kelas:</span>
+                                            <strong class="text-indigo-300 font-semibold text-sm mt-0.5 block">
+                                                <?= !empty($search_result['homeroom_teacher_name']) ? htmlspecialchars($search_result['homeroom_teacher_name'] . (!empty($search_result['homeroom_teacher_degree']) ? ', ' . $search_result['homeroom_teacher_degree'] : '')) : 'Dalam Proses Penetapan' ?>
+                                            </strong>
+                                        </div>
+                                        <div>
+                                            <span class="text-slate-400 block">Email Login Portal Siswa:</span>
                                             <strong class="text-white font-mono text-xs mt-0.5 block select-all">
                                                 <?= htmlspecialchars($search_result['student_email'] ?? $search_result['email']) ?>
                                             </strong>
@@ -1698,25 +1755,48 @@ if ($active_tab === 'cek' && isset($_GET['search'])) {
                                             <span class="font-mono text-amber-300 font-bold select-all">password</span>
                                             <span class="text-[10px] text-slate-500 block">(Ganti sandi saat login pertama)</span>
                                         </div>
-                                        <div>
-                                            <span class="text-slate-400 block">Akun Portal Wali Murid:</span>
+                                        <div class="sm:col-span-2">
+                                            <span class="text-slate-400 block">Akun Portal Wali Murid (Orang Tua):</span>
                                             <span class="font-mono text-blue-300 text-xs block select-all">wali.<?= htmlspecialchars($search_result['nisn']) ?>@sekolah.id</span>
-                                            <span class="text-[10px] text-slate-500 block">Password: password</span>
+                                            <span class="text-[10px] text-slate-500 block">Password Bawaan: password</span>
                                         </div>
                                     </div>
 
+                                    <?php 
+                                    $student_bill = null;
+                                    if (!empty($search_result['user_id'])) {
+                                        $stmt_sb = $pdo->prepare("SELECT * FROM student_bills WHERE student_id = ? ORDER BY id DESC LIMIT 1");
+                                        $stmt_sb->execute([$search_result['user_id']]);
+                                        $student_bill = $stmt_sb->fetch();
+                                    }
+                                    ?>
                                     <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-                                        <div class="text-[11px] text-slate-400 flex items-center gap-1.5">
-                                            <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                                            <span>Kredensial aktif. Silakan simpan dan gunakan untuk masuk.</span>
+                                        <div class="text-[11px] text-slate-400 flex flex-wrap items-center gap-2">
+                                            <span class="inline-flex items-center gap-1.5"><i class="fa-solid fa-circle-check text-emerald-400"></i> Kredensial aktif.</span>
+                                            <?php if ($student_bill): ?>
+                                                <?php if ($student_bill['status'] === 'lunas'): ?>
+                                                    <span class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30 text-[10px]">
+                                                        <i class="fa-solid fa-receipt mr-1"></i> Daftar Ulang LUNAS
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-bold border border-amber-500/30 text-[10px]" title="Selesaikan administrasi di kasir sekolah / transfer">
+                                                        <i class="fa-solid fa-receipt mr-1"></i> SPP & Daftar Ulang: Rp <?= number_format((float)$student_bill['amount'], 0, ',', '.') ?> (<?= strtoupper(str_replace('_', ' ', $student_bill['status'])) ?>)
+                                                    </span>
+                                                <?php endif; ?>
+                                            <?php endif; ?>
                                         </div>
                                         <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                                            <a href="ppdb_card.php?reg=<?= urlencode($search_result['registration_no']) ?>&token=<?= urlencode($search_result['qr_token'] ?? '') ?>" target="_blank"
-                                               class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2 text-xs font-bold text-emerald-300 transition">
-                                                <i class="fa-solid fa-print"></i> Cetak Surat Penerimaan & Kartu
+                                            <a href="ppdb_statement.php?reg=<?= urlencode($search_result['registration_no']) ?>&token=<?= urlencode($search_result['qr_token'] ?? '') ?>" target="_blank"
+                                               class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 px-3.5 py-2 text-xs font-bold text-amber-300 transition"
+                                               title="Cetak Surat Pernyataan Kepatuhan & Pakta Integritas Bermaterai Rp 10.000">
+                                                <i class="fa-solid fa-file-contract"></i> Pakta Integritas
                                             </a>
-                                            <a href="../auth/login.php" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 transition">
-                                                <span>Masuk ke Portal Siswa</span>
+                                            <a href="ppdb_card.php?reg=<?= urlencode($search_result['registration_no']) ?>&token=<?= urlencode($search_result['qr_token'] ?? '') ?>" target="_blank"
+                                               class="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs font-bold text-emerald-300 transition">
+                                                <i class="fa-solid fa-print"></i> Surat Penerimaan & Kartu
+                                            </a>
+                                            <a href="../auth/login.php" class="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 transition">
+                                                <span>Portal Siswa</span>
                                                 <i class="fa-solid fa-arrow-right"></i>
                                             </a>
                                         </div>

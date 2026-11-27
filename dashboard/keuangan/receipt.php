@@ -32,23 +32,24 @@ if (!$bill || $bill['status'] !== 'lunas') {
 }
 
 // Cek hak akses jika bukan admin/staf
-if (!in_array($user_role, ['administrator', 'staf', 'guru'], true)) {
+if (!in_array($user_role, ['administrator', 'staf'], true)) {
     if ($user_role === 'siswa' && $bill['student_id'] != $user_id) {
         die("Akses ditolak.");
-    }
-    if ($user_role === 'orang_tua') {
+    } elseif ($user_role === 'orang_tua') {
         $stmt_check = $pdo->prepare("SELECT 1 FROM parent_students WHERE parent_id = ? AND student_id = ?");
         $stmt_check->execute([$user_id, $bill['student_id']]);
         if (!$stmt_check->fetch()) {
             die("Akses ditolak.");
         }
+    } elseif ($user_role !== 'siswa') {
+        die("Akses ditolak.");
     }
 }
 
 $school = getSchoolSettings($pdo);
 
-// Token digital anti-pemalsuan untuk validasi publik QR Code
-$receipt_token = substr(hash('sha256', "RECEIPT_{$bill['id']}_{$bill['student_id']}_{$bill['amount']}_BINABANGSA"), 0, 32);
+// Token digital HMAC-SHA256 anti-pemalsuan untuk validasi publik QR Code
+$receipt_token = generateDocumentHmac("RECEIPT|{$bill['id']}|{$bill['student_id']}|{$bill['amount']}", 32);
 $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
 $proto = $is_https ? "https" : "http";
 $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
@@ -59,7 +60,7 @@ $verify_url = "{$proto}://{$host}{$current_dir}/receipt_verify.php?bill_id={$bil
 $wa_message = "";
 $wa_status = "";
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'send_wa_receipt') {
-    if (in_array($user_role, ['administrator', 'staf', 'guru'], true) && validateCsrfToken()) {
+    if (in_array($user_role, ['administrator', 'staf'], true) && validateCsrfToken()) {
         // Ambil kontak orang tua
         $stmt_p = $pdo->prepare("
             SELECT u_p.name, u_p.phone 

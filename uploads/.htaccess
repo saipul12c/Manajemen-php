@@ -1,7 +1,11 @@
 # =========================================================
-# Mencegah eksekusi skrip di dalam direktori uploads
+# Konfigurasi Aman Direktori Uploads (Shared Hosting Compatible)
 # =========================================================
 
+# Matikan directory listing dan eksekusi skrip CGI
+Options -Indexes -ExecCGI
+
+# Nonaktifkan engine PHP jika Apache berjalan dengan mod_php
 <IfModule mod_php.c>
     php_flag engine off
 </IfModule>
@@ -12,22 +16,38 @@
     php_flag engine off
 </IfModule>
 
-# Hapus handler skrip dan pastikan disajikan sebagai file statis biasa
-RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phps .cgi .pl .asp .aspx .shtml
+# Hapus handler eksekusi skrip agar disajikan sebagai berkas statis biasa
+RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phps .phar .cgi .pl .asp .aspx .shtml
 SetHandler default-handler
 
-# Matikan eksekusi CGI dan directory listing
-Options -ExecCGI -Indexes
-
-# Blokir langsung akses ke file executable dan skrip server-side
-<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|php8|phps|phar|sh|bash|py|pl|cgi|asp|aspx|exe|dll|bat|cmd|hta)$">
-    Order allow,deny
-    Deny from all
+# 1. Blokir akses langsung ke seluruh skrip server-side dan berkas sensitif/berbahaya
+<FilesMatch "(?i)\.(php|phtml|php3|php4|php5|php7|php8|phps|phar|sh|bash|py|pl|cgi|asp|aspx|exe|dll|bat|cmd|hta|config|sql|env)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
 </FilesMatch>
 
-# Header keamanan untuk mencegah MIME-sniffing & eksekusi inline
+# 2. Izinkan file aset gambar, dokumen, dan media untuk diakses publik
+<FilesMatch "(?i)\.(jpg|jpeg|png|gif|webp|svg|pdf|doc|docx|xls|xlsx|ppt|pptx|zip|mp3|mp4|wav|ogg)$">
+    <IfModule mod_authz_core.c>
+        Require all granted
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Allow from all
+    </IfModule>
+</FilesMatch>
+
+# 3. Header keamanan tambahan untuk mencegah MIME-sniffing, clickjacking, & XSS via SVG
 <IfModule mod_headers.c>
     Header set X-Content-Type-Options "nosniff"
     Header set X-Frame-Options "DENY"
+    <FilesMatch "(?i)\.svg$">
+        Header set Content-Security-Policy "sandbox"
+        Header set Content-Disposition "attachment"
+    </FilesMatch>
 </IfModule>
-

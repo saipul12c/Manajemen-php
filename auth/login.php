@@ -1,13 +1,15 @@
 <?php
-
-session_start();
+require_once __DIR__ . "/../config/database.php";
+if (function_exists('initSecureSession')) {
+    initSecureSession();
+} else {
+    session_start();
+}
 
 if (isset($_SESSION['user_id'])) {
     header("Location: ../dashboard/index.php");
     exit;
 }
-
-require_once __DIR__ . "/../config/database.php";
 
 $school_info = getSchoolSettings($pdo);
 $school_name = $school_info['school_name'] ?? 'SMA Bina Bangsa';
@@ -68,7 +70,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             // Ambil secret 2FA langsung dari database, jangan disimpan di session plaintext
             $stmt_sec = $pdo->prepare("SELECT two_factor_secret FROM users WHERE id = ?");
             $stmt_sec->execute([$u['id']]);
-            $user_secret = $stmt_sec->fetchColumn();
+            $raw_secret = $stmt_sec->fetchColumn();
+            $user_secret = function_exists('decryptSecret') ? decryptSecret($raw_secret) : $raw_secret;
 
             if ($user_secret && verifyTotpCode($user_secret, $totp_code)) {
                 session_regenerate_id(true);

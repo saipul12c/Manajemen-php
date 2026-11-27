@@ -16,7 +16,16 @@ if (empty($reg_no)) {
     die("Nomor registrasi pendaftaran tidak disertakan.");
 }
 
-$stmt = $pdo->prepare("SELECT * FROM ppdb_registrations WHERE registration_no = ? LIMIT 1");
+$stmt = $pdo->prepare("
+    SELECT r.*, u.id as user_account_id, c.name as class_name,
+           w.name as homeroom_teacher_name, w.nip as homeroom_teacher_nip, w.title_degree as homeroom_teacher_degree
+    FROM ppdb_registrations r
+    LEFT JOIN users u ON r.user_id = u.id
+    LEFT JOIN classes c ON u.class_id = c.id
+    LEFT JOIN users w ON c.homeroom_teacher_id = w.id
+    WHERE r.registration_no = ? 
+    LIMIT 1
+");
 $stmt->execute([$reg_no]);
 $student = $stmt->fetch();
 
@@ -111,6 +120,12 @@ $qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=130x130&margin
         </a>
 
         <div class="flex items-center gap-3">
+            <?php if ($student['status'] === 'diterima'): ?>
+                <a href="ppdb_statement.php?reg=<?= urlencode($student['registration_no']) ?><?= !empty($student['qr_token']) ? '&token='.urlencode($student['qr_token']) : '' ?>" target="_blank"
+                   class="inline-flex items-center gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 px-4 py-2 text-sm font-semibold text-amber-300 transition">
+                    <i class="fa-solid fa-file-contract text-amber-400"></i> Cetak Pakta Integritas
+                </a>
+            <?php endif; ?>
             <a href="<?= htmlspecialchars($verify_url) ?>" target="_blank"
                class="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/20 transition">
                 <i class="fa-solid fa-shield-halved text-emerald-400"></i> Cek Verifikasi Digital
@@ -291,52 +306,96 @@ $qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=130x130&margin
             </div>
         </div>
 
-        <!-- JADWAL & LOKASI PELAKSANAAN UJIAN SELEKSI MASUK / OFFLINE -->
-        <div class="rounded-2xl border-2 border-emerald-600/30 bg-emerald-50/60 p-5 mb-6 text-xs text-slate-800 shadow-sm">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200 pb-2.5 mb-3">
-                <span class="font-extrabold text-emerald-950 uppercase tracking-wider text-xs flex items-center gap-2">
-                    <i class="fa-solid fa-calendar-check text-emerald-700 text-sm"></i>
-                    <span>Jadwal & Ruang Pelaksanaan Ujian Seleksi Masuk (Offline / Mandiri)</span>
-                </span>
-                <span class="px-2.5 py-0.5 rounded bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wide self-start sm:self-auto">
-                    <?= htmlspecialchars($student['exam_session'] ?: 'Sesi 1 (Reguler)') ?>
-                </span>
-            </div>
+        <?php if ($student['status'] === 'diterima'): ?>
+            <!-- SURAT KETERANGAN RESMI PENETAPAN KELAS & KELULUSAN SELEKSI -->
+            <div class="rounded-2xl border-2 border-emerald-600 bg-emerald-50/90 p-5 mb-6 text-xs text-slate-800 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-300 pb-2.5 mb-3">
+                    <span class="font-extrabold text-emerald-950 uppercase tracking-wider text-xs flex items-center gap-2">
+                        <i class="fa-solid fa-certificate text-emerald-700 text-sm"></i>
+                        <span>Surat Penetapan Penerimaan & Alokasi Kelas Siswa Baru</span>
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded bg-emerald-700 text-white font-black text-[11px] uppercase tracking-wide self-start sm:self-auto shadow-sm">
+                        Resmi Diterima
+                    </span>
+                </div>
 
-            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center sm:text-left">
-                <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
-                    <span class="text-[10px] font-bold text-slate-500 uppercase block">Tanggal Ujian</span>
-                    <strong class="text-slate-900 text-xs mt-0.5 block font-bold">
-                        <?= !empty($student['exam_date']) ? date('d F Y', strtotime($student['exam_date'])) : 'Sesuai Jadwal Gelombang' ?>
-                    </strong>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="p-3 rounded-xl bg-white border border-emerald-200">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Rombel / Kelas Diterima</span>
+                        <strong class="text-emerald-900 text-sm mt-0.5 block font-black">
+                            <?= htmlspecialchars($student['class_name'] ?? 'Kelas X (Menunggu Pembagian)') ?>
+                        </strong>
+                    </div>
+                    <div class="p-3 rounded-xl bg-white border border-emerald-200">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Wali Kelas</span>
+                        <strong class="text-indigo-950 text-sm mt-0.5 block font-bold truncate">
+                            <?= !empty($student['homeroom_teacher_name']) ? htmlspecialchars($student['homeroom_teacher_name'] . (!empty($student['homeroom_teacher_degree']) ? ', ' . $student['homeroom_teacher_degree'] : '')) : 'Dalam Proses Penetapan' ?>
+                        </strong>
+                        <?php if (!empty($student['homeroom_teacher_nip'])): ?>
+                            <span class="text-[10px] text-slate-500 block font-mono">NIP: <?= htmlspecialchars($student['homeroom_teacher_nip']) ?></span>
+                        <?php endif; ?>
+                    </div>
+                    <div class="p-3 rounded-xl bg-white border border-emerald-200">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Jadwal Daftar Ulang</span>
+                        <strong class="text-slate-900 text-xs mt-0.5 block font-bold">
+                            <?= htmlspecialchars($school_info['ppdb_re_registration_date'] ?? '20 - 25 Juli 2026') ?>
+                        </strong>
+                    </div>
                 </div>
-                <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
-                    <span class="text-[10px] font-bold text-slate-500 uppercase block">Waktu / Jam Ujian</span>
-                    <strong class="text-slate-900 text-xs mt-0.5 block font-bold">
-                        <?= htmlspecialchars($student['exam_time'] ?: '08.00 - 10.00 WIB') ?>
-                    </strong>
-                </div>
-                <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
-                    <span class="text-[10px] font-bold text-slate-500 uppercase block">Ruangan / Lab Ujian</span>
-                    <strong class="text-emerald-800 text-xs mt-0.5 block font-black">
-                        <?= htmlspecialchars($student['exam_room'] ?: 'Lab Komputer / Ruang Seleksi') ?>
-                    </strong>
-                </div>
-                <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
-                    <span class="text-[10px] font-bold text-slate-500 uppercase block">Tempat / Lokasi</span>
-                    <strong class="text-slate-900 text-xs mt-0.5 block font-bold truncate" title="<?= htmlspecialchars($school_info['school_name'] ?? 'Gedung Utama Sekolah') ?>">
-                        <?= htmlspecialchars($school_info['school_name'] ?? 'Gedung Sekolah') ?>
-                    </strong>
+
+                <div class="mt-3 pt-2.5 border-t border-emerald-200 text-[11px] text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                    <span><strong>Akun Login E-Learning:</strong> <span class="font-mono text-emerald-800 font-bold"><?= htmlspecialchars($student['email']) ?></span> (Sandi: <code>password</code>)</span>
+                    <span class="text-emerald-700 font-bold"><i class="fa-solid fa-circle-check"></i> Terdaftar Resmi di Buku Induk</span>
                 </div>
             </div>
-
-            <?php if (!empty($student['notes'])): ?>
-                <div class="mt-3 pt-2.5 border-t border-emerald-200/80 text-[11px] text-slate-700 flex items-start gap-1.5">
-                    <i class="fa-solid fa-circle-info text-emerald-600 mt-0.5 shrink-0"></i>
-                    <span><strong>Catatan Khusus Panitia:</strong> <?= htmlspecialchars($student['notes']) ?></span>
+        <?php else: ?>
+            <!-- JADWAL & LOKASI PELAKSANAAN UJIAN SELEKSI MASUK / OFFLINE -->
+            <div class="rounded-2xl border-2 border-emerald-600/30 bg-emerald-50/60 p-5 mb-6 text-xs text-slate-800 shadow-sm">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-emerald-200 pb-2.5 mb-3">
+                    <span class="font-extrabold text-emerald-950 uppercase tracking-wider text-xs flex items-center gap-2">
+                        <i class="fa-solid fa-calendar-check text-emerald-700 text-sm"></i>
+                        <span>Jadwal & Ruang Pelaksanaan Ujian Seleksi Masuk (Offline / Mandiri)</span>
+                    </span>
+                    <span class="px-2.5 py-0.5 rounded bg-emerald-700 text-white font-bold text-[10px] uppercase tracking-wide self-start sm:self-auto">
+                        <?= htmlspecialchars($student['exam_session'] ?: 'Sesi 1 (Reguler)') ?>
+                    </span>
                 </div>
-            <?php endif; ?>
-        </div>
+
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center sm:text-left">
+                    <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Tanggal Ujian</span>
+                        <strong class="text-slate-900 text-xs mt-0.5 block font-bold">
+                            <?= !empty($student['exam_date']) ? date('d F Y', strtotime($student['exam_date'])) : 'Sesuai Jadwal Gelombang' ?>
+                        </strong>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Waktu / Jam Ujian</span>
+                        <strong class="text-slate-900 text-xs mt-0.5 block font-bold">
+                            <?= htmlspecialchars($student['exam_time'] ?: '08.00 - 10.00 WIB') ?>
+                        </strong>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Ruangan / Lab Ujian</span>
+                        <strong class="text-emerald-800 text-xs mt-0.5 block font-black">
+                            <?= htmlspecialchars($student['exam_room'] ?: 'Lab Komputer / Ruang Seleksi') ?>
+                        </strong>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-white border border-emerald-200 shadow-2xs">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase block">Tempat / Lokasi</span>
+                        <strong class="text-slate-900 text-xs mt-0.5 block font-bold truncate" title="<?= htmlspecialchars($school_info['school_name'] ?? 'Gedung Utama Sekolah') ?>">
+                            <?= htmlspecialchars($school_info['school_name'] ?? 'Gedung Sekolah') ?>
+                        </strong>
+                    </div>
+                </div>
+
+                <?php if (!empty($student['notes'])): ?>
+                    <div class="mt-3 pt-2.5 border-t border-emerald-200/80 text-[11px] text-slate-700 flex items-start gap-1.5">
+                        <i class="fa-solid fa-circle-info text-emerald-600 mt-0.5 shrink-0"></i>
+                        <span><strong>Catatan Khusus Panitia:</strong> <?= htmlspecialchars($student['notes']) ?></span>
+                    </div>
+                <?php endif; ?>
+            </div>
+        <?php endif; ?>
 
         <!-- Ketentuan Jadwal Seleksi -->
         <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs text-slate-700 mb-6">
@@ -344,7 +403,8 @@ $qr_image_url = "https://api.qrserver.com/v1/create-qr-code/?size=130x130&margin
             <ul class="list-disc list-inside space-y-1 text-slate-600">
                 <li>Verifikasi berkas fisik dan wawancara dilaksanakan pada hari kerja pukul 08.00 - 14.00 WIB.</li>
                 <li>Wajib membawa: <strong>Kartu Pendaftaran ini</strong>, fotokopi Akta Kelahiran, fotokopi KK, dan Surat Keterangan Lulus / Rapor Asli.</li>
-                <li>Pakaian saat wawancara: Seragam sekolah asal atau kemeja rapi bersepatu.</li>
+                <li>Ujian Seleksi CBT di Lab Komputer: Peserta cukup memasukkan <strong>Nomor Registrasi</strong> & <strong>Tanggal Lahir</strong> di layar stasiun ujian (<strong>cbt.php</strong>) serta memasukkan <strong>Token Ujian</strong> yang diberikan oleh Pengawas Ruang.</li>
+                <li>Pakaian saat ujian & wawancara: Seragam sekolah asal atau kemeja rapi bersepatu.</li>
                 <li>Pantau kelulusan seleksi secara berkala melalui laman PPDB Online dengan Nomor Registrasi Anda.</li>
             </ul>
         </div>

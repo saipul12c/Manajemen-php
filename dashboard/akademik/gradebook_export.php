@@ -171,7 +171,7 @@ foreach ($students as $stu) {
         $status_pass = 'Perlu Pendampingan';
     }
 
-    fputcsv($output, [
+    fputcsv($output, array_map('sanitizeCsvCell', [
         $no++,
         $stu['name'],
         "'" . ($stu['nisn'] ?: '-'),
@@ -185,7 +185,7 @@ foreach ($students as $stu) {
         number_format($final_grade, 1),
         $predikat,
         $status_pass
-    ]);
+    ]));
 }
 
 // Baris Rangkuman

@@ -34,6 +34,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $description = trim($_POST['description'] ?? '');
         $due_date = $_POST['due_date'] ?? date('Y-m-d', strtotime('+3 days'));
         $attachment_link = trim($_POST['attachment_link'] ?? '');
+        if ($attachment_link !== '' && !preg_match('/^https?:\/\//i', $attachment_link)) {
+            $attachment_link = '';
+        }
         $attachment_url = $attachment_link ?: null;
 
         // Handle upload berkas soal / lampiran jika ada dengan validasi keamanan terpusat
@@ -72,6 +75,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $assignment_id = (int) ($_POST['assignment_id'] ?? 0);
     $notes = trim($_POST['notes'] ?? '');
     $link_url = trim($_POST['link_url'] ?? '');
+    if ($link_url !== '' && !preg_match('/^https?:\/\//i', $link_url)) {
+        $link_url = '';
+    }
     $file_url = $link_url ?: null;
 
     // Handle File Upload jika ada dengan validasi keamanan berkas terpusat
@@ -112,10 +118,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // -------------------------------------------------------------
-// 3. SISWA: TOGGLE STATUS SELESAI CEPAT
+// 3. SISWA: TOGGLE STATUS SELESAI CEPAT (POST + CSRF)
 // -------------------------------------------------------------
-if (isset($_GET['toggle_id']) && $user_role === 'siswa') {
-    $assign_id = (int) $_GET['toggle_id'];
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'toggle_assignment_status' && $user_role === 'siswa') {
+    if (!validateCsrfToken()) {
+        header("Location: assignments.php?error=invalid_csrf");
+        exit;
+    }
+    $assign_id = (int) ($_POST['assignment_id'] ?? 0);
 
     $stmt_sub = $pdo->prepare("SELECT id, status FROM assignment_submissions WHERE assignment_id = ? AND student_id = ?");
     $stmt_sub->execute([$assign_id, $user_id]);
@@ -144,14 +154,35 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     } else {
     $submission_id = (int) ($_POST['submission_id'] ?? 0);
     $score = $_POST['score'] !== '' ? (float) $_POST['score'] : null;
+    if ($score !== null) {
+        $score = max(0.0, min(100.0, $score));
+    }
     $feedback = trim($_POST['feedback'] ?? '');
 
     if ($submission_id > 0) {
-        $stmt_gr = $pdo->prepare("UPDATE assignment_submissions SET score = ?, feedback = ? WHERE id = ?");
-        $stmt_gr->execute([$score, $feedback, $submission_id]);
-        logActivity($pdo, 'GRADE_ASSIGNMENT', "Memberikan nilai $score pada submission ID: $submission_id");
-        $message = "Nilai dan koreksi tugas berhasil disimpan!";
-        $message_type = "success";
+        // Validasi kepemilikan tugas jika user adalah guru (anti-IDOR)
+        if ($user_role === 'guru') {
+            $stmt_chk_owner = $pdo->prepare("
+                SELECT sub.id 
+                FROM assignment_submissions sub
+                JOIN assignments a ON sub.assignment_id = a.id
+                WHERE sub.id = ? AND a.teacher_id = ?
+            ");
+            $stmt_chk_owner->execute([$submission_id, $user_id]);
+            if (!$stmt_chk_owner->fetch()) {
+                $submission_id = 0;
+                $message = "Anda tidak memiliki wewenang untuk menilai tugas milik guru lain.";
+                $message_type = "error";
+            }
+        }
+
+        if ($submission_id > 0) {
+            $stmt_gr = $pdo->prepare("UPDATE assignment_submissions SET score = ?, feedback = ? WHERE id = ?");
+            $stmt_gr->execute([$score, $feedback, $submission_id]);
+            logActivity($pdo, 'GRADE_ASSIGNMENT', "Memberikan nilai $score pada submission ID: $submission_id");
+            $message = "Nilai dan koreksi tugas berhasil disimpan!";
+            $message_type = "success";
+        }
     }
     } // end CSRF check
 }
@@ -466,11 +497,16 @@ require_once __DIR__ . "/../includes/header.php";
                                     class="flex-1 py-2 px-3 rounded-xl text-xs font-semibold text-center transition bg-blue-600 hover:bg-blue-500 text-white shadow-lg shadow-blue-500/20 cursor-pointer">
                                 <?= $is_done ? '<i class="fa-solid fa-rotate mr-1"></i>Perbarui / Kirim Ulang' : '<i class="fa-solid fa-upload mr-1"></i>Kumpulkan Berkas' ?>
                             </button>
-                            <a href="assignments.php?toggle_id=<?= $as['id'] ?>" 
-                               title="<?= $is_done ? 'Tandai belum selesai' : 'Tandai selesai' ?>"
-                               class="py-2 px-3 rounded-xl text-xs font-semibold transition border <?= $is_done ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/30' : 'bg-white/5 text-slate-400 border-white/10' ?>">
-                                <?= $is_done ? '<i class="fa-solid fa-check mr-1"></i>Selesai' : 'Belum' ?>
-                            </a>
+                            <form method="POST" class="inline">
+                                <?= csrfField() ?>
+                                <input type="hidden" name="action" value="toggle_assignment_status">
+                                <input type="hidden" name="assignment_id" value="<?= $as['id'] ?>">
+                                <button type="submit"
+                                        title="<?= $is_done ? 'Tandai belum selesai' : 'Tandai selesai' ?>"
+                                        class="py-2 px-3 rounded-xl text-xs font-semibold transition border cursor-pointer <?= $is_done ? 'bg-emerald-600/20 text-emerald-300 border-emerald-500/30' : 'bg-white/5 text-slate-400 border-white/10' ?>">
+                                    <?= $is_done ? '<i class="fa-solid fa-check mr-1"></i>Selesai' : 'Belum' ?>
+                                </button>
+                            </form>
                         </div>
 
                     <?php elseif ($is_teacher): ?>

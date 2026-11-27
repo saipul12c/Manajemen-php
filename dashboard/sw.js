@@ -3,13 +3,16 @@
  * Mendukung Aplikasi CBT Ujian, Presensi QR, dan E-Perpustakaan
  */
 
-const CACHE_NAME = 'manajemen-pwa-v1.0.0';
+const CACHE_NAME = 'manajemen-pwa-v1.3.0';
 const OFFLINE_URL = './offline.html';
 
 // Asset statis inti yang dicache saat instalasi
 const PRECACHE_ASSETS = [
+  './Modul-ujian/icons/icon-192.png',
   './Modul-ujian/icons/icon.svg',
+  './presensi/icons/icon-192.png',
   './presensi/icons/icon.svg',
+  './perpustakaan/icons/icon-192.png',
   './perpustakaan/icons/icon.svg',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap',
   'https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4',

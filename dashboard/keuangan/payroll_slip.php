@@ -14,7 +14,7 @@ if ($payroll_id <= 0) {
 
 // Fetch payroll with teacher info
 $stmt = $pdo->prepare("
-    SELECT p.*, u.name as teacher_name, u.email as teacher_email, u.phone as teacher_phone,
+    SELECT p.*, u.name as teacher_name, u.email as teacher_email, u.phone as teacher_phone, u.role as employee_role,
            c.name as homeroom_class,
            cb.name as creator_name
     FROM teacher_payrolls p
@@ -144,7 +144,7 @@ function terbilangRupiah($angka) {
         <div class="grid grid-cols-2 gap-4 mb-6 bg-slate-50 p-4 rounded-2xl border border-slate-200 text-xs">
             <div class="space-y-1.5">
                 <div class="flex"><span class="w-32 text-slate-500">Nama Penerima</span>: <strong class="text-slate-900 ml-1"><?= htmlspecialchars($payroll['teacher_name']) ?></strong></div>
-                <div class="flex"><span class="w-32 text-slate-500">Jabatan / Role</span>: <span class="text-slate-800 ml-1">Guru Pendidik <?= $payroll['homeroom_class'] ? '(Wali Kelas ' . htmlspecialchars($payroll['homeroom_class']) . ')' : '' ?></span></div>
+                <div class="flex"><span class="w-32 text-slate-500">Jabatan / Role</span>: <span class="text-slate-800 ml-1"><?= ($payroll['employee_role'] === 'staf') ? 'Tenaga Kependidikan / Staf TU' : ('Guru Pendidik ' . ($payroll['homeroom_class'] ? '(Wali Kelas ' . htmlspecialchars($payroll['homeroom_class']) . ')' : '')) ?></span></div>
                 <div class="flex"><span class="w-32 text-slate-500">No. Kontak / WA</span>: <span class="text-slate-800 ml-1"><?= htmlspecialchars($payroll['teacher_phone'] ?: '-') ?></span></div>
             </div>
             <div class="space-y-1.5">
@@ -167,14 +167,14 @@ function terbilangRupiah($angka) {
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-slate-700">
                     <tr>
-                        <td class="py-2.5 px-4 font-semibold text-slate-800">Gaji Pokok Pendidik</td>
+                        <td class="py-2.5 px-4 font-semibold text-slate-800"><?= ($payroll['employee_role'] === 'staf') ? 'Gaji Pokok Tenaga Kependidikan' : 'Gaji Pokok Pendidik' ?></td>
                         <td class="py-2.5 px-4 text-center text-slate-500">Standar Bulanan</td>
                         <td class="py-2.5 px-4 text-right font-mono font-medium"><?= number_format($payroll['base_salary'], 0, ',', '.') ?></td>
                         <td class="py-2.5 px-4 text-right font-mono text-slate-400">-</td>
                     </tr>
                     <tr>
-                        <td class="py-2.5 px-4 font-semibold text-slate-800">Tunjangan Tugas Tambahan (Wali Kelas)</td>
-                        <td class="py-2.5 px-4 text-center text-slate-500"><?= $payroll['homeroom_class'] ? 'Kelas ' . htmlspecialchars($payroll['homeroom_class']) : 'Tidak Ada' ?></td>
+                        <td class="py-2.5 px-4 font-semibold text-slate-800"><?= ($payroll['employee_role'] === 'staf') ? 'Tunjangan Tugas Operasional Staf TU' : 'Tunjangan Tugas Tambahan (Wali Kelas)' ?></td>
+                        <td class="py-2.5 px-4 text-center text-slate-500"><?= ($payroll['employee_role'] === 'staf') ? 'Tata Usaha' : ($payroll['homeroom_class'] ? 'Kelas ' . htmlspecialchars($payroll['homeroom_class']) : 'Tidak Ada') ?></td>
                         <td class="py-2.5 px-4 text-right font-mono font-medium"><?= number_format($payroll['position_allowance'], 0, ',', '.') ?></td>
                         <td class="py-2.5 px-4 text-right font-mono text-slate-400">-</td>
                     </tr>

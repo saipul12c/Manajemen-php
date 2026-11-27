@@ -5,20 +5,34 @@
  */
 
 // Pengaturan keamanan sesi & cookie terpusat
-$isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
-@ini_set('session.cookie_httponly', '1');
-@ini_set('session.cookie_samesite', 'Lax');
-@ini_set('session.use_only_cookies', '1');
-if ($isHttps) {
-    @ini_set('session.cookie_secure', '1');
+if (!function_exists('initSecureSession')) {
+    function initSecureSession(): void {
+        if (session_status() === PHP_SESSION_NONE) {
+            $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+                || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
+                || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
+            
+            @ini_set('session.cookie_httponly', '1');
+            @ini_set('session.cookie_samesite', 'Lax');
+            @ini_set('session.use_only_cookies', '1');
+            if ($isHttps) {
+                @ini_set('session.cookie_secure', '1');
+            }
+            session_set_cookie_params([
+                'lifetime' => 0,
+                'path'     => '/',
+                'domain'   => '',
+                'secure'   => $isHttps,
+                'httponly' => true,
+                'samesite' => 'Lax',
+            ]);
+            session_start();
+        }
+    }
 }
-if (session_status() === PHP_SESSION_NONE) {
-    session_set_cookie_params([
-        'httponly' => true,
-        'samesite' => 'Lax',
-        'secure'   => $isHttps,
-    ]);
-}
+
+// Inisialisasi sesi aman sesegera mungkin
+initSecureSession();
 
 // Dukungan membaca konfigurasi database murni dari file .env atau environment variable
 $envFile = dirname(__DIR__) . '/.env';
@@ -927,6 +941,40 @@ try {
         $pdo->exec("ALTER TABLE `users` ADD COLUMN `signature_image` VARCHAR(255) DEFAULT NULL AFTER `address`");
     } catch (Exception $e_u7) {}
 
+    // Auto-create tabel profil kepegawaian GTK (gtk_profiles) untuk Guru & Staf TU
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `gtk_profiles` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `user_id` INT NOT NULL UNIQUE,
+                `nip` VARCHAR(35) DEFAULT NULL,
+                `nuptk` VARCHAR(35) DEFAULT NULL,
+                `rank_group` VARCHAR(30) DEFAULT 'Penata Muda (III/a)',
+                `position` VARCHAR(100) DEFAULT 'Guru Mata Pelajaran',
+                `staff_department` VARCHAR(100) DEFAULT 'Tata Usaha Umum',
+                `tmt_rank` DATE DEFAULT NULL,
+                `tmt_position` DATE DEFAULT NULL,
+                `tmt_kgb` DATE DEFAULT NULL,
+                `education_level` VARCHAR(25) DEFAULT 'S1',
+                `major` VARCHAR(100) DEFAULT 'Pendidikan',
+                `birth_place` VARCHAR(100) DEFAULT 'Jakarta',
+                `birth_date` DATE DEFAULT NULL,
+                `employment_status` ENUM('PNS', 'PPPK', 'GTY', 'PTT', 'Honorer') DEFAULT 'GTY',
+                `certification_status` ENUM('sudah', 'belum') DEFAULT 'sudah',
+                `file_sk_pangkat` VARCHAR(255) DEFAULT NULL,
+                `file_sk_kgb` VARCHAR(255) DEFAULT NULL,
+                `file_ijazah` VARCHAR(255) DEFAULT NULL,
+                `file_sertifikat` VARCHAR(255) DEFAULT NULL,
+                `notes` TEXT DEFAULT NULL,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX (`user_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+    } catch (Exception $e_gtk_core) {}
+    try {
+        $pdo->exec("ALTER TABLE `gtk_profiles` ADD COLUMN `staff_department` VARCHAR(100) DEFAULT 'Tata Usaha Umum' AFTER `position`");
+    } catch (Exception $e_gtk_dept) {}
+
     // Auto-create tabel legalisir_requests untuk Layanan Mandiri Siswa & Alumni
     try {
         $pdo->exec("
@@ -1495,7 +1543,8 @@ try {
                 ('ai_service', 'AI Assistant & Auto-Grading (Gemini / OpenAI)', 'ai', 'Google Gemini AI', 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', 'AIzaSyDemoKeyExample2026', '', 'query', 'key', 'POST', '{\"Content-Type\":\"application/json\"}', '{\n  \"contents\": [\n    {\n      \"parts\": [\n        {\"text\": \"Analisis dan beri penilaian ringkas untuk jawaban esai ini...\"}\n      ]\n    }\n  ]\n}', 1, 'production', 20, 'Kecerdasan Buatan (LLM) untuk asisten penyusunan materi KBM, bank soal otomatis, dan evaluasi esai siswa CBT.'),
                 ('email_service', 'Layanan Email Transaksional & SMTP API', 'mail', 'SendGrid / Resend API', 'https://api.sendgrid.com/v3/mail/send', 'SG.demo_sendgrid_token_example', '', 'bearer', 'Authorization', 'POST', '{\"Content-Type\":\"application/json\"}', '{\n  \"personalizations\": [\n    {\"to\": [{\"email\": \"{recipient_email}\"}]}\n  ],\n  \"from\": {\"email\": \"noreply@binabangsa.sch.id\"},\n  \"subject\": \"{subject}\",\n  \"content\": [{\"type\": \"text/plain\", \"value\": \"{body}\"}]\n}', 1, 'production', 10, 'Pengiriman surat elektronik otomatis untuk kuitansi pembayaran SPP, kartu ujian siswa, dan verifikasi PPDB.'),
                 ('maps_geocoding', 'Peta Lokasi & Geocoding Geofencing', 'maps', 'Nominatim OpenStreetMap', 'https://nominatim.openstreetmap.org/search', '', '', 'none', 'Authorization', 'GET', '{\"User-Agent\":\"ManajemenPHP-SchoolSystem/1.0\"}', '{}', 1, 'production', 10, 'Verifikasi koordinat GPS latitude/longitude sekolah dan validasi radius geofencing presensi mandiri guru.'),
-                ('weather_api', 'Prakiraan Cuaca Terbuka (BMKG / Open-Meteo)', 'weather', 'Open-Meteo Weather API', 'https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current_weather=true', '', '', 'none', '', 'GET', '{\"Accept\":\"application/json\"}', '{}', 1, 'production', 8, 'Data cuaca dan prakiraan suhu lingkungan sekolah secara langsung untuk monitoring kegiatan upacara dan olahraga luar ruangan.');
+                ('weather_api', 'Prakiraan Cuaca Terbuka (BMKG / Open-Meteo)', 'weather', 'Open-Meteo Weather API', 'https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current_weather=true', '', '', 'none', '', 'GET', '{\"Accept\":\"application/json\"}', '{}', 1, 'production', 8, 'Data cuaca dan prakiraan suhu lingkungan sekolah secara langsung untuk monitoring kegiatan upacara dan olahraga luar ruangan.'),
+                ('rfid_gateway', 'REST API Gerbang Presensi RFID / IoT', 'iot', 'ESP32 / Arduino RFID Gate', 'api/rfid_attendance.php', 'rfid_school_gate_token_2026', '', 'header', 'X-API-KEY', 'POST', '{\"Content-Type\":\"application/json\"}', '{\\n  \"card_uid\": \"04A1B2C3D4\",\\n  \"device_id\": \"GATE-01-MAIN\"\\n}', 1, 'production', 5, 'Kunci otentikasi API perangkat keras gerbang sekolah (ESP32/RFID/Barcode Scanner) untuk presensi tap kartu otomatis.');
             ");
         }
     } catch (PDOException $e_seed) {
@@ -1728,10 +1777,13 @@ try {
         if (!$c_2fa) {
             $pdo->exec("
                 ALTER TABLE `users`
-                ADD COLUMN `two_factor_secret` VARCHAR(64) DEFAULT NULL AFTER `password`,
+                ADD COLUMN `two_factor_secret` VARCHAR(255) DEFAULT NULL AFTER `password`,
                 ADD COLUMN `two_factor_enabled` TINYINT(1) NOT NULL DEFAULT 0 AFTER `two_factor_secret`,
                 ADD COLUMN `two_factor_confirmed_at` DATETIME DEFAULT NULL AFTER `two_factor_enabled`
             ");
+        } else {
+            // Pastikan kapasitas kolom muat untuk ciphertext encrypted secret
+            $pdo->exec("ALTER TABLE `users` MODIFY COLUMN `two_factor_secret` VARCHAR(255) DEFAULT NULL");
         }
     } catch (Exception $e_2fa_col) {}
 
@@ -1745,6 +1797,56 @@ try {
                 ADD COLUMN `allowed_ip_range` VARCHAR(255) DEFAULT NULL AFTER `lockdown_enabled`
             ");
         }
+        $c_shf = $pdo->query("SHOW COLUMNS FROM `exams` LIKE 'shuffle_options'")->fetch();
+        if (!$c_shf) {
+            $pdo->exec("
+                ALTER TABLE `exams`
+                ADD COLUMN `shuffle_options` TINYINT(1) NOT NULL DEFAULT 1 AFTER `randomize_questions`,
+                ADD COLUMN `scoring_type` VARCHAR(30) NOT NULL DEFAULT 'partial_credit' AFTER `passing_grade`
+            ");
+        }
+
+        // Tabel Sesi Pengerjaan Siswa Real-Time & Sinkronisasi Cloud Autosave
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `exam_student_sessions` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `exam_id` INT NOT NULL,
+                `student_id` INT NOT NULL,
+                `session_token` VARCHAR(64) NOT NULL,
+                `start_time` DATETIME NOT NULL,
+                `end_time` DATETIME NOT NULL,
+                `status` ENUM('ongoing', 'submitted', 'locked', 'force_submitted') NOT NULL DEFAULT 'ongoing',
+                `violation_count` INT NOT NULL DEFAULT 0,
+                `current_answers` LONGTEXT DEFAULT NULL,
+                `current_doubts` TEXT DEFAULT NULL,
+                `current_question_index` INT DEFAULT 1,
+                `last_heartbeat` DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                `ip_address` VARCHAR(50) DEFAULT NULL,
+                `user_agent` TEXT DEFAULT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY `uk_exam_student_sess` (`exam_id`, `student_id`),
+                INDEX `idx_sess_status` (`status`),
+                INDEX `idx_exam_status` (`exam_id`, `status`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ");
+
+        // Tabel Penugasan Pengawas Ruang Ujian & Token Rilis Ruangan (Proctor Assignment)
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `exam_proctors` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `exam_id` INT NOT NULL,
+                `teacher_id` INT NOT NULL,
+                `room_name` VARCHAR(50) NOT NULL DEFAULT 'Lab Komputer 1',
+                `session_number` INT NOT NULL DEFAULT 1,
+                `proctor_token` VARCHAR(10) DEFAULT NULL,
+                `token_released_at` DATETIME DEFAULT NULL,
+                `notes` VARCHAR(255) DEFAULT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                INDEX `idx_proctor_exam` (`exam_id`, `teacher_id`),
+                INDEX `idx_proctor_token` (`proctor_token`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ");
     } catch (Exception $e_exam_col) {}
 
     // 3. Buat tabel-tabel Modul Projek P5 (Kurikulum Merdeka)
@@ -2046,8 +2148,157 @@ try {
     @file_put_contents($migrationLockFile, date('Y-m-d H:i:s'));
     } // end migration check
 
+    // -12 fix: Inisialisasi Indeks Performa Skalabilitas Tinggi (v21 Performance Optimization)
+    $perfLockFile = __DIR__ . '/.db_migrated_v21_perf';
+    if (!isset($_SESSION['db_migrated_v21_perf']) && !file_exists($perfLockFile)) {
+        $indexesToCreate = [
+            ['users', 'idx_users_role', '`role`'],
+            ['users', 'idx_users_status', '`status`'],
+            ['users', 'idx_users_class', '`class_id`'],
+            ['users', 'idx_users_nisn', '`nisn`'],
+            ['users', 'idx_users_role_status', '`role`, `status`'],
+            ['student_bills', 'idx_sb_student', '`student_id`'],
+            ['student_bills', 'idx_sb_status', '`status`'],
+            ['student_bills', 'idx_sb_due_date', '`due_date`'],
+            ['student_bills', 'idx_sb_student_status', '`student_id`, `status`'],
+            ['bill_payments', 'idx_bp_bill', '`bill_id`'],
+            ['bill_payments', 'idx_bp_student', '`student_id`'],
+            ['bill_payments', 'idx_bp_status', '`status`'],
+            ['bill_payments', 'idx_bp_date', '`payment_date`'],
+            ['student_attendance', 'idx_sa_date', '`date`'],
+            ['student_attendance', 'idx_sa_status', '`status`'],
+            ['student_attendance', 'idx_sa_date_status', '`date`, `status`'],
+            ['assignments', 'idx_asg_teacher', '`teacher_id`'],
+            ['assignments', 'idx_asg_due', '`due_date`'],
+            ['assignment_submissions', 'idx_asub_student', '`student_id`'],
+            ['assignment_submissions', 'idx_asub_status', '`status`'],
+            ['exams', 'idx_ex_teacher', '`teacher_id`'],
+            ['exams', 'idx_ex_class', '`class_id`'],
+            ['exams', 'idx_ex_status', '`status`'],
+            ['exams', 'idx_ex_due', '`due_date`'],
+            ['exam_questions', 'idx_eq_exam', '`exam_id`'],
+            ['exam_submissions', 'idx_es_student', '`student_id`'],
+            ['exam_submissions', 'idx_es_status', '`status`'],
+            ['counseling_records', 'idx_cr_student', '`student_id`'],
+            ['counseling_records', 'idx_cr_date', '`date`'],
+            ['counseling_records', 'idx_cr_type', '`type`'],
+            ['messages', 'idx_msg_receiver', '`receiver_id`'],
+            ['messages', 'idx_msg_receiver_read', '`receiver_id`, `is_read`'],
+            ['messages', 'idx_msg_sender', '`sender_id`'],
+            ['audit_logs', 'idx_al_created', '`created_at`'],
+            ['audit_logs', 'idx_al_action', '`action`'],
+            ['library_books', 'idx_lb_category', '`category`'],
+            ['library_loans', 'idx_ll_student', '`student_id`'],
+            ['library_loans', 'idx_ll_status', '`status`'],
+        ];
+
+        foreach ($indexesToCreate as $idx) {
+            list($tbl, $idxName, $cols) = $idx;
+            try {
+                $check = $pdo->query("SHOW INDEX FROM `$tbl` WHERE Key_name = '$idxName'");
+                if ($check && $check->rowCount() === 0) {
+                    $pdo->exec("ALTER TABLE `$tbl` ADD INDEX `$idxName` ($cols)");
+                }
+            } catch (Throwable $e_idx) {
+                // Abaikan jika tabel belum ada atau indeks sudah ada
+            }
+        }
+
+        $_SESSION['db_migrated_v21_perf'] = true;
+        @file_put_contents($perfLockFile, date('Y-m-d H:i:s'));
+    }
+
+    // -13 fix: Inisialisasi Fitur Perpustakaan Modern Terintegrasi (v22 Library Upgrade)
+    $libLockFile = __DIR__ . '/.db_migrated_v22_library';
+    if (!isset($_SESSION['db_migrated_v22_library']) && !file_exists($libLockFile)) {
+        try {
+            // 1. Kolom tambahan library_books
+            $colsBooks = $pdo->query("SHOW COLUMNS FROM `library_books` LIKE 'location_shelf'")->fetchAll();
+            if (empty($colsBooks)) {
+                $pdo->exec("ALTER TABLE `library_books` ADD COLUMN `location_shelf` VARCHAR(100) DEFAULT 'Rak A-01' AFTER `stock_available`");
+                $pdo->exec("ALTER TABLE `library_books` ADD COLUMN `ddc_code` VARCHAR(50) DEFAULT '000' AFTER `location_shelf`");
+                $pdo->exec("ALTER TABLE `library_books` ADD COLUMN `call_number` VARCHAR(50) DEFAULT NULL AFTER `ddc_code`");
+                $pdo->exec("ALTER TABLE `library_books` ADD COLUMN `rating_avg` DECIMAL(3,2) DEFAULT 0.00 AFTER `call_number`");
+                $pdo->exec("ALTER TABLE `library_books` ADD COLUMN `rating_count` INT DEFAULT 0 AFTER `rating_avg`");
+            }
+
+            // 2. Kolom tambahan library_loans
+            $colsLoans = $pdo->query("SHOW COLUMNS FROM `library_loans` LIKE 'fine_status'")->fetchAll();
+            if (empty($colsLoans)) {
+                $pdo->exec("ALTER TABLE `library_loans` ADD COLUMN `fine_status` ENUM('belum_dibayar', 'lunas', 'dibebaskan') DEFAULT 'belum_dibayar' AFTER `fine_amount`");
+            }
+
+            // 3. Tabel Ulasan & Resensi Buku
+            $pdo->exec("
+                CREATE TABLE IF NOT EXISTS `library_reviews` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `book_id` INT NOT NULL,
+                    `user_id` INT NOT NULL,
+                    `rating` TINYINT NOT NULL DEFAULT 5,
+                    `review_text` TEXT NOT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY `uk_book_user_rev` (`book_id`, `user_id`),
+                    INDEX `idx_lrev_book` (`book_id`),
+                    INDEX `idx_lrev_user` (`user_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+            ");
+
+            // 4. Tabel Stock Opname Inventarisasi Fisik
+            $pdo->exec("
+                CREATE TABLE IF NOT EXISTS `library_stock_opname` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `opname_code` VARCHAR(50) NOT NULL UNIQUE,
+                    `title` VARCHAR(200) NOT NULL,
+                    `status` ENUM('berjalan', 'selesai') NOT NULL DEFAULT 'berjalan',
+                    `started_by` INT NOT NULL,
+                    `completed_at` DATETIME DEFAULT NULL,
+                    `total_expected` INT DEFAULT 0,
+                    `total_scanned` INT DEFAULT 0,
+                    `total_matched` INT DEFAULT 0,
+                    `total_missing` INT DEFAULT 0,
+                    `notes` TEXT DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+                CREATE TABLE IF NOT EXISTS `library_opname_items` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `opname_id` INT NOT NULL,
+                    `book_id` INT NOT NULL,
+                    `scanned_at` DATETIME NOT NULL,
+                    `scanned_by` INT NOT NULL,
+                    `status` ENUM('cocok', 'salah_rak', 'rusak') DEFAULT 'cocok',
+                    `notes` VARCHAR(255) DEFAULT NULL,
+                    UNIQUE KEY `uk_opname_book` (`opname_id`, `book_id`),
+                    INDEX `idx_loi_opname` (`opname_id`),
+                    INDEX `idx_loi_book` (`book_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+            ");
+        } catch (Throwable $e_lib) {
+            // Defensive ignore
+        }
+
+        $_SESSION['db_migrated_v22_library'] = true;
+        @file_put_contents($libLockFile, date('Y-m-d H:i:s'));
+    }
+
 } catch (PDOException $e) {
     error_log("Database connection failed: " . $e->getMessage());
+
+    $isApiOrAjax = str_contains(str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? ''), '/api/')
+        || str_contains(strtolower($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
+        || strtolower($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '') === 'xmlhttprequest';
+
+    if ($isApiOrAjax) {
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json; charset=utf-8');
+        }
+        echo json_encode([
+            'success' => false,
+            'message' => 'Koneksi database server sedang bermasalah. Silakan coba beberapa saat lagi.'
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    }
 
     // Tampilkan halaman error visual premium dari folder error/ jika tersedia
     $errorRenderer = __DIR__ . "/../error/render.php";
@@ -2155,23 +2406,41 @@ function getStatusBadge(string $status): string {
 }
 
 /**
- * Dapatkan badge style untuk status kesiswaan / civitas
+ * Dapatkan badge HTML / style untuk status kesiswaan / civitas
  */
-function getUserStatusBadge(string $status): string {
+function getUserStatusBadge(string $status, bool $asHtml = true): string {
+    $class = 'border-white/10 bg-white/5 text-slate-300';
+    $dot = 'bg-slate-400';
+    $label = getUserStatusLabel($status);
+
     switch ($status) {
         case 'aktif':
-            return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400';
+            $class = 'border-emerald-500/30 bg-emerald-500/10 text-emerald-400';
+            $dot = 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]';
+            break;
         case 'skorsing':
-            return 'border-amber-500/30 bg-amber-500/10 text-amber-400';
+            $class = 'border-amber-500/30 bg-amber-500/10 text-amber-400';
+            $dot = 'bg-amber-400 animate-pulse';
+            break;
         case 'dikeluarkan':
-            return 'border-rose-500/40 bg-rose-500/20 text-rose-300 font-bold';
+            $class = 'border-rose-500/40 bg-rose-500/20 text-rose-300 font-bold';
+            $dot = 'bg-rose-400';
+            break;
         case 'mutasi':
-            return 'border-slate-500/30 bg-slate-500/10 text-slate-400';
+            $class = 'border-slate-500/30 bg-slate-500/10 text-slate-400';
+            $dot = 'bg-slate-400';
+            break;
         case 'lulus':
-            return 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300';
-        default:
-            return 'border-white/10 bg-white/5 text-slate-300';
+            $class = 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300';
+            $dot = 'bg-cyan-400';
+            break;
     }
+
+    if (!$asHtml) {
+        return $class;
+    }
+
+    return '<span class="inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-semibold tracking-wide ' . $class . '"><span class="w-1.5 h-1.5 rounded-full ' . $dot . '"></span>' . htmlspecialchars($label) . '</span>';
 }
 
 /**
@@ -2232,6 +2501,7 @@ const EXAM_EDUCATION_LEVELS = [
 const EXAM_QUESTION_TYPES = [
     'multiple_choice'         => ['label' => 'Pilihan Ganda Tunggal (A-E)',         'badge' => 'border-blue-500/30 bg-blue-500/10 text-blue-300',       'icon' => '<i class="fa-regular fa-circle-dot"></i>',               'desc' => 'Siswa memilih 1 opsi jawaban paling tepat.'],
     'multiple_choice_complex' => ['label' => 'Pilihan Ganda Kompleks (AKM Centang)', 'badge' => 'border-indigo-500/30 bg-indigo-500/10 text-indigo-300',   'icon' => '<i class="fa-solid fa-square-check"></i>',                'desc' => 'Siswa dapat mencentang lebih dari satu jawaban benar.'],
+    'matching'                => ['label' => 'Menjodohkan (Pasangan Respon AKM)',   'badge' => 'border-teal-500/30 bg-teal-500/10 text-teal-300',       'icon' => '<i class="fa-solid fa-link"></i>',                        'desc' => 'Siswa menjodohkan premis di kiri dengan respon yang cocok di kanan.'],
     'true_false'              => ['label' => 'Benar / Salah (Pernyataan Logika)',    'badge' => 'border-cyan-500/30 bg-cyan-500/10 text-cyan-300',       'icon' => '<i class="fa-solid fa-arrows-split-up-and-left"></i>',  'desc' => 'Siswa menentukan pernyataan bernilai Benar atau Salah.'],
     'short_answer'            => ['label' => 'Isian Singkat (Penilaian Otomatis)',  'badge' => 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300', 'icon' => '<i class="fa-solid fa-i-cursor"></i>',                 'desc' => 'Jawaban berupa kata kunci/angka yang dinilai sistem otomatis.'],
     'essay'                   => ['label' => 'Esai / Uraian (Penilaian Guru)',       'badge' => 'border-purple-500/30 bg-purple-500/10 text-purple-300',   'icon' => '<i class="fa-solid fa-pen-nib"></i>',                  'desc' => 'Jawaban teks panjang yang dinilai secara manual oleh guru.'],
@@ -2669,20 +2939,45 @@ function logActivity(PDO $pdo, string $action, string $details = ''): void {
 }
 
 /**
- * CSRF Protection Helpers
+ * CSRF Protection Helpers (Per-form / Rotated One-Time Tokens)
  */
-function generateCsrfToken(): string {
+function generateCsrfToken(bool $forceNew = true): string {
     if (session_status() === PHP_SESSION_NONE) {
-        session_start();
+        if (function_exists('initSecureSession')) {
+            initSecureSession();
+        } else {
+            session_start();
+        }
     }
-    if (empty($_SESSION['csrf_token'])) {
-        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    if (!isset($_SESSION['csrf_tokens']) || !is_array($_SESSION['csrf_tokens'])) {
+        $_SESSION['csrf_tokens'] = [];
+        if (!empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_tokens'][] = $_SESSION['csrf_token'];
+        }
     }
-    return $_SESSION['csrf_token'];
+
+    if (!$forceNew && !empty($_SESSION['csrf_tokens'])) {
+        return end($_SESSION['csrf_tokens']);
+    }
+
+    $newToken = bin2hex(random_bytes(32));
+    $_SESSION['csrf_tokens'][] = $newToken;
+
+    // Batasi pool maksimal 30 token aktif terakhir untuk mencegah memory bloat
+    if (count($_SESSION['csrf_tokens']) > 30) {
+        array_shift($_SESSION['csrf_tokens']);
+    }
+
+    $_SESSION['csrf_token'] = $newToken;
+    return $newToken;
+}
+
+function rotateCsrfToken(): string {
+    return generateCsrfToken(true);
 }
 
 function csrfField(): string {
-    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(generateCsrfToken()) . '">';
+    return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(generateCsrfToken(true)) . '">';
 }
 
 function csrfInput(): string {
@@ -2693,12 +2988,202 @@ function csrfTokenInput(): string {
     return csrfField();
 }
 
-function validateCsrfToken(?string $token = null): bool {
+function validateCsrfToken(?string $token = null, bool $singleUse = true): bool {
     if (session_status() === PHP_SESSION_NONE) {
-        session_start();
+        if (function_exists('initSecureSession')) {
+            initSecureSession();
+        } else {
+            session_start();
+        }
     }
     $token = $token ?? $_POST['csrf_token'] ?? $_GET['csrf_token'] ?? '';
-    return isset($_SESSION['csrf_token']) && hash_equals($_SESSION['csrf_token'], $token);
+    if (empty($token) || !is_string($token)) {
+        return false;
+    }
+
+    $tokens = $_SESSION['csrf_tokens'] ?? [];
+    if (!is_array($tokens)) {
+        $tokens = [];
+    }
+    if (!empty($_SESSION['csrf_token']) && !in_array($_SESSION['csrf_token'], $tokens, true)) {
+        $tokens[] = $_SESSION['csrf_token'];
+    }
+
+    $isValid = false;
+    $matchedIndex = null;
+
+    foreach ($tokens as $idx => $storedToken) {
+        if (hash_equals($storedToken, $token)) {
+            $isValid = true;
+            $matchedIndex = $idx;
+            break;
+        }
+    }
+
+    if ($isValid) {
+        // Hapus token yang sudah terpakai agar tidak dapat digunakan ulang (Anti-Replay / Per-Form Rotation)
+        if ($singleUse && $matchedIndex !== null) {
+            unset($_SESSION['csrf_tokens'][$matchedIndex]);
+            $_SESSION['csrf_tokens'] = array_values($_SESSION['csrf_tokens']);
+            $_SESSION['csrf_token'] = !empty($_SESSION['csrf_tokens']) ? end($_SESSION['csrf_tokens']) : bin2hex(random_bytes(32));
+        }
+        return true;
+    }
+
+    return false;
+}
+
+/**
+ * =========================================================
+ * HELPER ENKRIPSI DATA SENSITIF (2FA SECRET ENCRYPTION)
+ * =========================================================
+ */
+function getAppEncryptionKey(): string {
+    $envKey = trim((string)($_ENV['APP_KEY'] ?? getenv('APP_KEY') ?? ''));
+    if (!empty($envKey)) {
+        if (strpos($envKey, 'base64:') === 0) {
+            $decoded = base64_decode(substr($envKey, 7), true);
+            if ($decoded !== false && strlen($decoded) >= 32) {
+                return substr($decoded, 0, 32);
+            }
+        }
+        return hash('sha256', $envKey, true);
+    }
+    $dbPass = $_ENV['DB_PASS'] ?? getenv('DB_PASS') ?? 'manajemen_fallback_key';
+    return hash('sha256', 'APP_SALT_SECURE_2FA_' . $dbPass, true);
+}
+
+function encryptSecret(string $plainSecret): string {
+    $plainSecret = trim($plainSecret);
+    if ($plainSecret === '') {
+        return '';
+    }
+    $key = getAppEncryptionKey();
+    $iv = random_bytes(16);
+    $ciphertext = openssl_encrypt($plainSecret, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
+    if ($ciphertext === false) {
+        throw new RuntimeException("Gagal mengenkripsi secret.");
+    }
+    return 'enc:' . base64_encode($iv . $ciphertext);
+}
+
+function decryptSecret(?string $storedSecret): string {
+    if (empty($storedSecret)) {
+        return '';
+    }
+    $storedSecret = trim($storedSecret);
+    if (strpos($storedSecret, 'enc:') === 0) {
+        $raw = base64_decode(substr($storedSecret, 4), true);
+        if ($raw !== false && strlen($raw) > 16) {
+            $iv = substr($raw, 0, 16);
+            $ciphertext = substr($raw, 16);
+            $key = getAppEncryptionKey();
+            $decrypted = openssl_decrypt($ciphertext, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv);
+            if ($decrypted !== false) {
+                return $decrypted;
+            }
+        }
+    }
+    // Fallback: jika data masih berupa plaintext Base32 lama
+    return $storedSecret;
+}
+
+/**
+ * Generate HMAC-SHA256 untuk verifikasi keaslian dokumen & kuitansi resmi
+ */
+function generateDocumentHmac(string $payload, int $length = 16): string {
+    $key = getAppEncryptionKey();
+    return strtoupper(substr(hash_hmac('sha256', $payload, $key), 0, $length));
+}
+
+/**
+ * Cek apakah API eksternal sudah dikonfigurasi dengan kunci asli (bukan kosong/demo)
+ */
+function isExternalApiConfigured(PDO $pdo, string $apiCode): bool {
+    $isDemoOrEmpty = static function (?string $val): bool {
+        $v = trim((string)$val);
+        return $v === '' || stripos($v, 'demo') !== false || stripos($v, 'example') !== false;
+    };
+
+    try {
+        $stmt = $pdo->prepare("SELECT api_key, api_secret, is_active FROM external_apis WHERE api_code = ? LIMIT 1");
+        $stmt->execute([$apiCode]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        if ($row && (int)($row['is_active'] ?? 0) === 1) {
+            if (!$isDemoOrEmpty($row['api_key'] ?? '') || !$isDemoOrEmpty($row['api_secret'] ?? '')) {
+                return true;
+            }
+        }
+    } catch (Exception $e) {}
+
+    if ($apiCode === 'wa_gateway') {
+        $enabled = getSetting($pdo, 'wa_gateway_enabled', '0') === '1';
+        $token   = getSetting($pdo, 'wa_gateway_token', '');
+        return $enabled && !$isDemoOrEmpty($token);
+    }
+    if ($apiCode === 'payment_gateway') {
+        return !$isDemoOrEmpty(getSetting($pdo, 'payment_gateway_secret', ''));
+    }
+    if ($apiCode === 'rfid_gateway') {
+        return !$isDemoOrEmpty(getSetting($pdo, 'api_gateway_key', ''));
+    }
+
+    return false;
+}
+
+/**
+ * Sanitasi sel CSV untuk mencegah CSV/Formula Injection di Excel/Spreadsheet
+ */
+function sanitizeCsvCell($value): string {
+    $str = (string)($value ?? '');
+    if ($str !== '' && preg_match('/^[=+\-@\t\r]/', $str)) {
+        return "'" . $str;
+    }
+    return $str;
+}
+
+/**
+ * =========================================================
+ * HELPER RATE LIMITING API TERPUSAT
+ * =========================================================
+ */
+function checkApiRateLimit(PDO $pdo, string $actionKey, int $maxRequests = 60, int $windowSeconds = 60, ?string $clientIp = null): bool {
+    $ip = $clientIp ?: (function_exists('getClientIp') ? getClientIp() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
+    $now = time();
+    $windowStart = $now - $windowSeconds;
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `api_rate_limits` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `endpoint_key` VARCHAR(60) NOT NULL,
+                `ip_address` VARCHAR(45) NOT NULL,
+                `hit_time` INT NOT NULL,
+                INDEX `idx_rate_limit` (`endpoint_key`, `ip_address`, `hit_time`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+        ");
+
+        // Bersihkan hit lama secara berkala
+        if (random_int(1, 20) === 1) {
+            $stmt_clean = $pdo->prepare("DELETE FROM api_rate_limits WHERE hit_time < ?");
+            $stmt_clean->execute([$now - 86400]);
+        }
+
+        $stmt_cnt = $pdo->prepare("SELECT COUNT(*) FROM api_rate_limits WHERE endpoint_key = ? AND ip_address = ? AND hit_time >= ?");
+        $stmt_cnt->execute([$actionKey, $ip, $windowStart]);
+        $hits = (int)$stmt_cnt->fetchColumn();
+
+        if ($hits >= $maxRequests) {
+            return false;
+        }
+
+        $stmt_ins = $pdo->prepare("INSERT INTO api_rate_limits (endpoint_key, ip_address, hit_time) VALUES (?, ?, ?)");
+        $stmt_ins->execute([$actionKey, $ip, $now]);
+        return true;
+    } catch (Exception $e) {
+        error_log("Rate limit check error: " . $e->getMessage());
+        return true;
+    }
 }
 
 /**
@@ -2742,7 +3227,7 @@ function getSchoolSettings(PDO $pdo, bool $forceRefresh = false): array {
         'library_head_signature_image' => 'uploads/signatures/default_library_ttd.svg',
         'school_stamp_image'  => 'uploads/signatures/default_stamp.svg',
         'show_school_stamp'   => '1',
-        'signature_mode'      => 'hybrid', // hybrid, digital_qr, digital_image, manual
+        'signature_mode'      => 'digital_qr', // digital_qr (standar dunia nyata), digital_image, manual, hybrid
         'doc_city'            => 'Jakarta',
         'doc_verification_enabled' => '1',
         'academic_year'       => '2026/2027',
@@ -2776,12 +3261,9 @@ function getSchoolSettings(PDO $pdo, bool $forceRefresh = false): array {
         // Konten Beranda / Landing Page
         'hero_title'                 => 'Pusat Informasi & Administrasi Digital',
         'hero_description'           => 'Platform cerdas operasional sekolah yang mengintegrasikan Papan Pengumuman Resmi, Katalog Perpustakaan & E-Book, PPDB Online, hingga portal akademik terpadu untuk 5 role pengguna.',
-        // Pengaturan Live Chat & Kecerdasan Buatan (AI)
+        // Pengaturan Live Chat & Kecerdasan Buatan (Sentinel AI Lokal)
         'livechat_ai_enabled'        => '1',
-        'livechat_ai_provider'       => 'hybrid', // hybrid, local, gemini, openai, custom_llm
-        'livechat_ai_model'          => 'gemini-1.5-flash',
-        'livechat_ai_api_key'        => '',
-        'livechat_ai_endpoint'       => '',
+        'livechat_ai_provider'       => 'local',
         'livechat_ai_bot_name'       => 'AI Asisten Sekolah',
         'livechat_ai_system_prompt'  => 'Anda adalah Asisten Virtual Resmi Sekolah yang cerdas, santun, ramah, dan solutif. Bantu pengunjung, calon siswa, orang tua murid, dan civitas sekolah dengan memberikan informasi yang akurat seputar profil sekolah, PPDB, kurikulum, kegiatan belajar, keuangan/SPP, perpustakaan, fasilitas, dan jadwal operasional berdasarkan data resmi sekolah.',
         'livechat_ai_auto_handoff'   => '1'
@@ -2914,7 +3396,7 @@ function renderOfficialSignatureHtml(PDO $pdo, string $signer_key = 'headmaster'
     $signers = getSchoolSigners($pdo);
     $signer = $signers[$signer_key] ?? $signers['headmaster'];
 
-    $mode = $doc_meta['mode'] ?? ($s['signature_mode'] ?? 'hybrid');
+    $mode = $doc_meta['mode'] ?? ($s['signature_mode'] ?? 'digital_qr');
     $city = $doc_meta['city'] ?? ($s['doc_city'] ?? 'Jakarta');
     $date_str = $doc_meta['date'] ?? date('d F Y');
     $show_city_date = $doc_meta['show_city_date'] ?? true;
@@ -2929,9 +3411,17 @@ function renderOfficialSignatureHtml(PDO $pdo, string $signer_key = 'headmaster'
         $teacher_id = (int)($doc_meta['teacher_id'] ?? 0);
         $t_data = null;
         if ($teacher_id > 0) {
-            $stmt_t = $pdo->prepare("SELECT name, nip, title_degree, signature_image FROM users WHERE id = ?");
-            $stmt_t->execute([$teacher_id]);
-            $t_data = $stmt_t->fetch();
+            try {
+                $stmt_t = $pdo->prepare("SELECT name, nip, title_degree, signature_image FROM users WHERE id = ?");
+                $stmt_t->execute([$teacher_id]);
+                $t_data = $stmt_t->fetch();
+            } catch (Exception $e_t_full) {
+                try {
+                    $stmt_t = $pdo->prepare("SELECT name, nip FROM users WHERE id = ?");
+                    $stmt_t->execute([$teacher_id]);
+                    $t_data = $stmt_t->fetch();
+                } catch (Exception $e_t_min) {}
+            }
         }
 
         $base_name = $t_data['name'] ?? ($doc_meta['custom_name'] ?? 'Dewi Lestari, M.Pd');
@@ -3002,41 +3492,29 @@ function renderOfficialSignatureHtml(PDO $pdo, string $signer_key = 'headmaster'
             <div class="h-20"></div>
 
         <?php elseif ($mode === 'digital_image'): ?>
-            <!-- Mode Digital Image: Scan TTD + Stempel -->
+            <!-- Mode Digital Image: Scan TTD + Stempel Konvensional (Tanpa QR) -->
             <div class="h-20 relative flex items-center <?= $align === 'center' ? 'justify-center' : ($align === 'left' ? 'justify-start' : 'justify-end') ?> my-1">
                 <?php if ($show_stamp): ?>
-                    <img src="<?= htmlspecialchars($web_stamp_path) ?>" alt="Stempel" class="absolute w-20 h-20 object-contain pointer-events-none select-none opacity-85 rotate-[-8deg] z-0 <?= $align === 'center' ? 'right-1/2 translate-x-1/2' : ($align === 'left' ? 'left-6' : 'right-10') ?>" style="mix-blend-mode: multiply; -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-user-drag: none;">
+                    <img src="<?= htmlspecialchars($web_stamp_path) ?>" alt="" onerror="this.style.display='none'" class="absolute w-20 h-20 object-contain pointer-events-none select-none opacity-85 rotate-[-8deg] z-0 <?= $align === 'center' ? 'right-1/2 translate-x-1/2' : ($align === 'left' ? 'left-6' : 'right-10') ?>" style="mix-blend-mode: multiply; -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-user-drag: none;">
                 <?php endif; ?>
-                <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="TTD" class="h-16 max-w-[170px] object-contain relative z-10 pointer-events-none select-none" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-user-drag: none;">
+                <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="" onerror="this.style.display='none'" class="h-16 max-w-[170px] object-contain relative z-10 pointer-events-none select-none" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-user-drag: none;">
             </div>
 
-        <?php elseif ($mode === 'digital_qr'): ?>
-            <!-- Mode Digital QR: QR Code TTE Dokumen Sah -->
-            <div class="py-2 flex items-center <?= $align === 'center' ? 'justify-center' : ($align === 'left' ? 'justify-start' : 'justify-end') ?> gap-2">
-                <a href="<?= htmlspecialchars($verify_url) ?>" target="_blank" title="Klik / Scan untuk Verifikasi Keaslian Dokumen">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=76x76&margin=0&data=<?= urlencode($verify_url) ?>" 
-                         alt="QR Validasi" class="w-16 h-16 border border-slate-300 p-0.5 rounded shadow-sm"
+        <?php else: // 'digital_qr' & default (Standar Dunia Nyata: CUKUP QR CODE TTE SAJA) ?>
+            <!-- Mode Standar TTE Digital: Murni QR Code TTE Resmi (Standar Kedinasan Nasional / BSrE) -->
+            <div class="py-2 flex flex-col <?= $align === 'center' ? 'items-center text-center' : ($align === 'left' ? 'items-start text-left' : 'items-end text-right') ?>">
+                <a href="<?= htmlspecialchars($verify_url) ?>" target="_blank" title="Klik atau Scan untuk Verifikasi Keaslian Dokumen Resmi" class="group inline-block p-1 bg-white border border-slate-300 rounded shadow-sm hover:border-blue-500 transition-all">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=80x80&margin=0&data=<?= urlencode($verify_url) ?>" 
+                         alt="QR Validasi TTE" class="w-16 h-16 sm:w-18 sm:h-18 object-contain block"
                          onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'%232563eb\'><path d=\'M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm13-2h3v2h-3zm-3 2h2v3h-2zm3 3h3v3h-3zm-5 0h2v3h-2zm2-2h3v2h-3z\'/></svg>';">
                 </a>
-                <div class="text-left text-[9px] leading-tight">
-                    <span class="inline-block font-mono font-bold text-blue-700 bg-blue-50 border border-blue-200 px-1 py-0.5 rounded">TTE RESMI</span>
-                    <p class="font-mono text-slate-500 mt-0.5"><?= $doc_hash ?></p>
-                    <p class="text-slate-400 text-[8px]">Scan untuk verifikasi</p>
+                <div class="mt-1 leading-tight <?= $align === 'center' ? 'text-center' : ($align === 'left' ? 'text-left' : 'text-right') ?>">
+                    <span class="inline-flex items-center gap-1 font-mono font-bold text-[8.5px] text-blue-800 bg-blue-50 border border-blue-200 px-1.5 py-0.5 rounded tracking-wider uppercase">
+                        <svg class="w-2.5 h-2.5 text-blue-600 inline" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
+                        TTE Tersertifikasi
+                    </span>
+                    <p class="font-mono text-[7.5px] text-slate-500 mt-0.5 tracking-wider"><?= $doc_hash ?></p>
                 </div>
-            </div>
-
-        <?php else: // 'hybrid' (TTD + Stempel + QR-Code) ?>
-            <!-- Mode Hybrid: Gambar TTD + Stempel + Mini QR TTE -->
-            <div class="h-20 relative flex items-center <?= $align === 'center' ? 'justify-center' : ($align === 'left' ? 'justify-start' : 'justify-end') ?> gap-2 my-1">
-                <?php if ($show_stamp): ?>
-                    <img src="<?= htmlspecialchars($web_stamp_path) ?>" alt="Stempel" class="absolute w-20 h-20 object-contain pointer-events-none select-none opacity-85 rotate-[-8deg] z-0 <?= $align === 'center' ? 'right-1/2 translate-x-1/2' : ($align === 'left' ? 'left-8' : 'right-12') ?>" style="mix-blend-mode: multiply; -webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-user-drag: none;">
-                <?php endif; ?>
-                <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="TTD" class="h-16 max-w-[150px] object-contain relative z-10 pointer-events-none select-none" style="-webkit-print-color-adjust: exact; print-color-adjust: exact; -webkit-user-drag: none;">
-                <a href="<?= htmlspecialchars($verify_url) ?>" target="_blank" title="Scan QR Verifikasi Keaslian Dokumen" class="relative z-10 ml-1">
-                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=64x64&margin=0&data=<?= urlencode($verify_url) ?>" 
-                         alt="QR TTE" class="w-12 h-12 border border-blue-400/40 p-0.5 rounded bg-white shadow-sm"
-                         onerror="this.onerror=null; this.src='data:image/svg+xml;utf8,<svg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 24 24\' fill=\'%232563eb\'><path d=\'M3 3h8v8H3zm2 2v4h4V5zm8-2h8v8h-8zm2 2v4h4V5zM3 13h8v8H3zm2 2v4h4v-4zm13-2h3v2h-3zm-3 2h2v3h-2zm3 3h3v3h-3zm-5 0h2v3h-2zm2-2h3v2h-3z\'/></svg>';">
-                </a>
             </div>
         <?php endif; ?>
 
@@ -3297,6 +3775,17 @@ function sendWhatsAppNotification(PDO $pdo, string $phone, string $param3, strin
         $is_enabled = true;
     }
 
+    // Jika WhatsApp Gateway nonaktif atau API key belum dikonfigurasi (kosong / masih demo), nonaktifkan fitur
+    if (!$is_enabled || empty(trim((string)$token)) || stripos((string)$token, 'demo') !== false || stripos((string)$token, 'example') !== false) {
+        return [
+            'success'  => false,
+            'disabled' => true,
+            'status'   => 'nonaktif',
+            'provider' => 'Nonaktif (Belum Dikonfigurasi)',
+            'message'  => 'Fitur WhatsApp Gateway sedang dinonaktifkan / dalam pengembangan karena API key belum dikonfigurasi.'
+        ];
+    }
+
     $status = 'terkirim';
     $response_payload = [
         'status' => true,
@@ -3304,12 +3793,11 @@ function sendWhatsAppNotification(PDO $pdo, string $phone, string $param3, strin
         'message_length' => strlen($message),
         'timestamp' => date('Y-m-d H:i:s'),
         'provider' => $provider,
-        'mode' => 'simulated_instant_delivery'
+        'mode' => 'live_delivery'
     ];
 
-    // Jika mode live WhatsApp aktif dan memiliki token riil
-    if ($is_enabled && !empty($token) && !str_contains($token, 'demo')) {
-        try {
+    // Kirim melalui gateway WhatsApp aktif
+    try {
             $headers = [];
             if ($auth_type === 'bearer') {
                 $headers[] = "$auth_header: Bearer $token";
@@ -3346,7 +3834,6 @@ function sendWhatsAppNotification(PDO $pdo, string $phone, string $param3, strin
             $status = 'gagal';
             $response_payload['error'] = $e_curl->getMessage();
         }
-    }
 
     // Catat ke log wa_notification_logs
     try {
@@ -3556,8 +4043,36 @@ function testExternalApiConnection(PDO $pdo, int $id): array {
     }
 
     $url = trim($api['endpoint_url']);
-    if (empty($url) || !filter_var($url, FILTER_VALIDATE_URL)) {
+    if (empty($url)) {
+        return ['success' => false, 'message' => 'URL Endpoint belum diisi.', 'status_code' => 0, 'latency_ms' => 0];
+    }
+
+    // Resolusi path internal/lokal (misal: api/rfid_attendance.php) ke URL absolut
+    $isInternalPreset = false;
+    if (!preg_match('#^https?://#i', $url)) {
+        $isInternalPreset = true;
+        $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $baseDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+        $rootDir = preg_replace('#/dashboard.*$#i', '', $baseDir);
+        $url = $scheme . '://' . $host . ($rootDir !== '' ? '/' . ltrim($rootDir, '/') : '') . '/' . ltrim($url, '/');
+    }
+
+    if (!filter_var($url, FILTER_VALIDATE_URL)) {
         return ['success' => false, 'message' => 'URL Endpoint tidak valid atau belum diisi.', 'status_code' => 0, 'latency_ms' => 0];
+    }
+
+    // Proteksi Anti-SSRF: Blokir akses ke IP private/loopback/metadata untuk URL eksternal
+    $parsedScheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+    $parsedHost   = (string)parse_url($url, PHP_URL_HOST);
+    if (!in_array($parsedScheme, ['http', 'https'], true) || empty($parsedHost)) {
+        return ['success' => false, 'message' => 'Skema atau host URL tidak diizinkan.', 'status_code' => 0, 'latency_ms' => 0];
+    }
+    if (!$isInternalPreset) {
+        $resolvedIp = filter_var($parsedHost, FILTER_VALIDATE_IP) ? $parsedHost : gethostbyname($parsedHost);
+        if (!filter_var($resolvedIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+            return ['success' => false, 'message' => 'Keamanan SSRF: Akses ke alamat jaringan internal/lokal diblokir.', 'status_code' => 0, 'latency_ms' => 0];
+        }
     }
 
     $ch = curl_init();
@@ -3597,6 +4112,7 @@ function testExternalApiConnection(PDO $pdo, int $id): array {
 
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
     curl_setopt($ch, CURLOPT_TIMEOUT, $timeout);
     curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, 5);
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
@@ -3956,8 +4472,37 @@ function recordServiceRequestToArchive(PDO $pdo, int $requestId, int $recordedBy
         $cnt = ((int)$stmt_cnt->fetchColumn()) + 1;
         $agenda_no = 'AG-OUT/' . date('Y/m/') . sprintf('%03d', $cnt);
 
-        // Format nomor surat resmi standar Kemendikbud
-        $prefix_code = (stripos($req['request_type'], 'SPT') !== false || stripos($req['request_type'], 'Tugas') !== false) ? '800/SPT-GTK' : '421.3';
+        // Format nomor surat resmi standar Kemendikbud & Kearsipan Kedinasan
+        $prefix_code = '421.3';
+        if (stripos($req['request_type'], 'SPT') !== false || stripos($req['request_type'], 'Tugas') !== false) {
+            $prefix_code = '800/SPT-GTK';
+        } elseif (stripos($req['request_type'], 'Mengajar') !== false) {
+            $prefix_code = '800/KET-MENGAJAR';
+        } elseif (stripos($req['request_type'], 'Cuti') !== false) {
+            $prefix_code = '800/CUTI-GTK';
+        } elseif (stripos($req['request_type'], 'Keputusan') !== false || stripos($req['request_type'], 'SK') !== false) {
+            $prefix_code = '800/SK-KS';
+        } elseif (stripos($req['request_type'], 'Edaran') !== false) {
+            $prefix_code = '005/EDARAN';
+        } elseif (stripos($req['request_type'], 'Permohonan') !== false || stripos($req['request_type'], 'Kunjungan') !== false) {
+            $prefix_code = '005/PERMOHONAN';
+        } elseif (stripos($req['request_type'], 'Undangan') !== false || stripos($req['request_type'], 'Panggilan') !== false) {
+            $prefix_code = '005/UND-ORTU';
+        } elseif (stripos($req['request_type'], 'Mutasi') !== false || stripos($req['request_type'], 'Pindah') !== false) {
+            $prefix_code = '422.1/MUTASI';
+        } elseif (stripos($req['request_type'], 'PIP') !== false || stripos($req['request_type'], 'KIP') !== false) {
+            $prefix_code = '421.4/REK-PIP';
+        } elseif (stripos($req['request_type'], 'Rekomendasi') !== false) {
+            $prefix_code = '421.4/REK';
+        } elseif (stripos($req['request_type'], 'BAST') !== false) {
+            $prefix_code = '421.3/BAST-IJAZAH';
+        } elseif (stripos($req['request_type'], 'BAP') !== false) {
+            $prefix_code = '421.3/BAP-UJIAN';
+        } elseif (stripos($req['request_type'], 'Ranking') !== false || stripos($req['request_type'], 'Peringkat') !== false) {
+            $prefix_code = '421.3/KET-RANKING';
+        } elseif (stripos($req['request_type'], 'SKPI') !== false || stripos($req['request_type'], 'Ralat') !== false || stripos($req['request_type'], 'Pembetulan') !== false) {
+            $prefix_code = '421.3/SKPI';
+        }
         $ref_no = $prefix_code . '/' . sprintf('%03d', $requestId) . '/SMA-BB/' . date('Y');
 
         $recip_label = $req['user_name'] . ' (' . ucfirst($req['user_role']) . ($req['nisn'] ? ' - NISN: ' . $req['nisn'] : '') . ')';
@@ -4694,6 +5239,12 @@ function initLiveChatTables(PDO $pdo): void {
     static $initialized = false;
     if ($initialized) return;
 
+    $lockFile = __DIR__ . '/.live_chat_migrated';
+    if (file_exists($lockFile)) {
+        $initialized = true;
+        return;
+    }
+
     try {
         $pdo->exec("
             CREATE TABLE IF NOT EXISTS `live_chat_sessions` (
@@ -4708,6 +5259,8 @@ function initLiveChatTables(PDO $pdo): void {
                 `status` ENUM('active', 'closed') NOT NULL DEFAULT 'active',
                 `ai_enabled` TINYINT(1) NOT NULL DEFAULT 1,
                 `needs_human` TINYINT(1) NOT NULL DEFAULT 0,
+                `claimed_by_id` INT DEFAULT NULL,
+                `claimed_by_name` VARCHAR(150) DEFAULT NULL,
                 `ip_address` VARCHAR(45) DEFAULT NULL,
                 `user_agent` TEXT DEFAULT NULL,
                 `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -4715,7 +5268,8 @@ function initLiveChatTables(PDO $pdo): void {
                 INDEX `idx_lcs_token` (`session_token`),
                 INDEX `idx_lcs_user` (`user_id`),
                 INDEX `idx_lcs_status` (`status`),
-                INDEX `idx_lcs_updated` (`updated_at`)
+                INDEX `idx_lcs_updated` (`updated_at`),
+                INDEX `idx_lcs_claimed` (`claimed_by_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
             CREATE TABLE IF NOT EXISTS `live_chat_messages` (
@@ -4727,6 +5281,7 @@ function initLiveChatTables(PDO $pdo): void {
                 `message` TEXT NOT NULL,
                 `attachment_url` VARCHAR(255) DEFAULT NULL,
                 `is_read` TINYINT(1) NOT NULL DEFAULT 0,
+                `feedback_rating` TINYINT DEFAULT NULL,
                 `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX `idx_lcm_session` (`session_id`),
                 INDEX `idx_lcm_read` (`is_read`),
@@ -4773,6 +5328,16 @@ function initLiveChatTables(PDO $pdo): void {
             if (empty($cols2)) {
                 $pdo->exec("ALTER TABLE `live_chat_sessions` ADD COLUMN `needs_human` TINYINT(1) NOT NULL DEFAULT 0 AFTER `ai_enabled`");
             }
+            $cols3 = $pdo->query("SHOW COLUMNS FROM `live_chat_sessions` LIKE 'claimed_by_id'")->fetchAll();
+            if (empty($cols3)) {
+                $pdo->exec("ALTER TABLE `live_chat_sessions` ADD COLUMN `claimed_by_id` INT DEFAULT NULL AFTER `needs_human`");
+                $pdo->exec("ALTER TABLE `live_chat_sessions` ADD COLUMN `claimed_by_name` VARCHAR(150) DEFAULT NULL AFTER `claimed_by_id`");
+                $pdo->exec("ALTER TABLE `live_chat_sessions` ADD INDEX `idx_lcs_claimed` (`claimed_by_id`)");
+            }
+            $colsRating = $pdo->query("SHOW COLUMNS FROM `live_chat_messages` LIKE 'feedback_rating'")->fetchAll();
+            if (empty($colsRating)) {
+                $pdo->exec("ALTER TABLE `live_chat_messages` ADD COLUMN `feedback_rating` TINYINT DEFAULT NULL AFTER `is_read`");
+            }
 
             // Inisialisasi awal materi pembelajaran ke tabel MySQL jika masih kosong
             $chkCount = (int)$pdo->query("SELECT COUNT(*) FROM `sentinel_nlp_knowledge`")->fetchColumn();
@@ -4793,11 +5358,139 @@ function initLiveChatTables(PDO $pdo): void {
                     }
                 }
             }
+
+            // Seed materi pengetahuan esensial sekolah ke tabel sentinel_nlp_knowledge jika belum ada
+            $essentialKnowledge = [
+                ['Apa saja jalur pendaftaran PPDB yang tersedia?', 'Jalur PPDB yang dibuka meliputi: 1) Jalur Reguler Umum, 2) Jalur Zonasi Jarak Domisili, 3) Jalur Prestasi Akademik & Non-Akademik (dengan bukti sertifikat/piagam), serta 4) Jalur Afirmasi KIP/KPS.', 'ppdb'],
+                ['Bagaimana cara membayar uang SPP sekolah?', 'Pembayaran SPP dapat dilakukan dengan 2 cara: 1) Transfer Bank / Virtual Account resmi sekolah melalui menu Keuangan di dashboard akun masing-masing, atau 2) Pembayaran langsung secara tunai/debit di loket kasir Tata Usaha pada hari kerja.', 'keuangan'],
+                ['Kapan jam pelayanan kantor Tata Usaha (TU)?', 'Layanan kantor Tata Usaha beroperasi setiap hari Senin s.d. Jumat pukul 07.30 s.d. 15.30 WIB. Pada hari Sabtu, Minggu, dan Hari Libur Nasional layanan tatap muka libur.', 'layanan_tu'],
+                ['Bagaimana jika siswa terlambat datang ke sekolah?', 'Siswa yang terlambat wajib melapor ke guru piket di lobi utama untuk mendapatkan surat izin masuk kelas. Keterlambatan tercatat otomatis pada sistem presensi dan pembinaan siswa.', 'tata_tertib'],
+                ['Bagaimana syarat pengajuan beasiswa PIP atau KIP di sekolah ini?', 'Pengajuan beasiswa PIP/KIP dapat dilakukan dengan menyerahkan fotokopi Kartu Indonesia Pintar (KIP) atau Kartu Keluarga Sejahtera (KKS) beserta Kartu Keluarga ke staf Tata Usaha bagian Kesiswaan.', 'beasiswa'],
+                ['Apakah sekolah menerapkan Kurikulum Merdeka?', 'Ya, sekolah kami telah mengimplementasikan Kurikulum Merdeka secara menyeluruh yang berfokus pada pengembangan minat bakat, pembelajaran berbasis projek (P5), serta literasi digital modern.', 'kurikulum'],
+                ['Bagaimana cara meminjam buku di perpustakaan sekolah?', 'Peminjaman buku fisik dapat dipesan secara online melalui portal akun siswa pada menu Perpustakaan atau datang langsung ke ruang perpustakaan pada jam istirahat sekolah.', 'perpustakaan'],
+                ['Apa saja fasilitas laboratorium yang tersedia di sekolah?', 'Sekolah menyediakan Laboratorium Komputer dengan akses internet cepat, Laboratorium IPA/Sains terpadu, Laboratorium Bahasa, serta Laboratorium Multimedia/Podcast untuk praktik siswa.', 'fasilitas'],
+                ['Apakah sekolah menyediakan fasilitas UKS jika siswa merasa sakit?', 'Ya, UKS sekolah beroperasi setiap jam belajar dengan tenaga medis/PMR yang bertugas. Tersedia tempat istirahat sementara, obat-obatan P3K, dan rujukan ke puskesmas terdekat jika mendesak.', 'layanan_uks'],
+                ['Apakah terdapat kantin sekolah dan bagaimana sistem pembayarannya?', 'Kantin sekolah buka saat jam istirahat dengan menu sehat terverifikasi higienis. Pembayaran melayani sistem tunai dan non-tunai (QRIS) melalui kartu siswa pintar.', 'fasilitas'],
+                ['Bagaimana prosedur izin jika siswa berhalangan hadir atau sakit?', 'Orang tua/wali wajib mengunggah surat keterangan sakit dari dokter atau formulir izin melalui dashboard portal siswa, atau melapor via WhatsApp ke Wali Kelas sebelum pukul 07.30 WIB.', 'tata_tertib'],
+                ['Apa aturan penggunaan seragam sekolah dari hari Senin sampai Jumat?', 'Senin: Seragam Putih-Putih lengkap dasi dan topi; Selasa: Putih-Bawahan identitas sekolah; Rabu: Batik khas sekolah; Kamis: Busana Muslim/Sasirangan lokal; Jumat: Seragam Pramuka lengkap.', 'tata_tertib'],
+                ['Apakah siswa diperbolehkan membawa ponsel atau gadget ke sekolah?', 'Ponsel diperbolehkan untuk menunjang pembelajaran digital. Namun selama KBM berlangsung tanpa instruksi guru, ponsel wajib disimpan di loker/tas dalam mode senyap.', 'tata_tertib'],
+                ['Apa saja kegiatan ekstrakurikuler yang dapat diikuti siswa?', 'Ekstrakurikuler mencakup: Pramuka (wajib), PMR, Paskibra, Futsal, Basket, Robotika/Coding, Seni Tari, Paduan Suara, Desain Grafis, serta Tahfidz Quran.', 'ekstrakurikuler'],
+                ['Kapan pendaftaran dan pemilihan ekstrakurikuler dimulai?', 'Pendaftaran ekskul dibuka secara daring di awal semester ganjil melalui menu Kesiswaan di portal siswa, maksimal 2 minggu setelah Masa Pengenalan Lingkungan Sekolah (MPLS).', 'ekstrakurikuler'],
+                ['Bagaimana syarat dan alur pemilihan pengurus OSIS?', 'Pemilihan OSIS terbuka bagi siswa kelas aktif dengan rekam jejak akademik dan kepribadian baik, lolos uji berkas, wawancara pembina, debat kandidat, hingga voting terbuka seluruh siswa.', 'kesiswaan'],
+                ['Bagaimana cara orang tua mengecek nilai dan rapor siswa?', 'Orang tua dapat memantau presensi harian, nilai tugas/ulangan, serta rapor akhir semester secara real-time melalui Portal Orang Tua pada menu E-Rapor.', 'akademik'],
+                ['Kapan jadwal pelaksanaan Asesmen Akhir Semester / Sumatif?', 'Pelaksanaan asesmen sumatif semester ganjil biasanya diadakan pada akhir November hingga awal Desember, sedangkan semester genap pada akhir Mei hingga awal Juni sesuai kalender akademik.', 'akademik'],
+                ['Apakah ada bimbingan remedial bagi siswa yang nilainya belum mencapai KKTP?', 'Tersedia program remedial dan pengayaan yang dijadwalkan oleh masing-masing guru mata pelajaran setelah asesmen harian atau sumatif selesai dinilai.', 'akademik'],
+                ['Bagaimana cara berkonsultasi dengan guru Bimbingan Konseling (BK)?', 'Siswa atau orang tua dapat mengajukan janji temu langsung ke ruang BK atau mengajukan sesi konseling privat via menu Konseling di dashboard aplikasi sekolah.', 'layanan_bk'],
+                ['Bagaimana orang tua dapat menghubungi guru atau wali kelas secara resmi?', 'Orang tua dapat memanfaatkan fitur Pesan Resmi di portal sekolah atau menghubungi kontak hotline sekolah pada hari kerja untuk dijadwalkan sesi konsultasi terjadwal.', 'komunikasi_sekolah']
+            ];
+
+            $stmtSeed = $pdo->prepare("INSERT IGNORE INTO `sentinel_nlp_knowledge` (question, answer, category, created_at) VALUES (?, ?, ?, NOW())");
+            foreach ($essentialKnowledge as $ek) {
+                $stmtSeed->execute([$ek[0], $ek[1], $ek[2]]);
+            }
         } catch (Exception $e_col) {}
 
+        @file_put_contents($lockFile, '1');
         $initialized = true;
     } catch (Exception $e) {
         // Defensive ignore
+    }
+}
+
+/**
+ * Sentinel Database Manager (Multi-Database & Federated Data Access)
+ * Mendukung koneksi dinamis ke database sekunder (SLiMS Perpustakaan, Server CBT, Alumni, SQLite)
+ * dengan isolasi Read-Only defensif dan proteksi timeout.
+ */
+class SentinelDatabaseManager {
+    private static array $instances = [];
+
+    /**
+     * Dapatkan koneksi utama sistem (Default School DB)
+     */
+    public static function getMainDB(): PDO {
+        return $GLOBALS['pdo'];
+    }
+
+    /**
+     * Dapatkan koneksi ke database sekunder berdasarkan kode/nama
+     * Mendukung konfigurasi via tabel external_apis, .env, atau school_settings
+     */
+    public static function getSecondaryDB(string $dbKey, ?PDO $mainPdo = null): ?PDO {
+        if (isset(self::$instances[$dbKey])) {
+            return self::$instances[$dbKey];
+        }
+
+        if ($mainPdo === null && isset($GLOBALS['pdo'])) {
+            $mainPdo = $GLOBALS['pdo'];
+        }
+
+        // 1. Cek dari environment variable (misal DB_SLIMS_HOST / DB_CBT_HOST)
+        $prefix = 'DB_' . strtoupper(preg_replace('/[^a-zA-Z0-9]/', '_', $dbKey)) . '_';
+        $host   = $_ENV[$prefix . 'HOST'] ?? getenv($prefix . 'HOST');
+        $name   = $_ENV[$prefix . 'NAME'] ?? getenv($prefix . 'NAME');
+        $user   = $_ENV[$prefix . 'USER'] ?? getenv($prefix . 'USER');
+        $pass   = $_ENV[$prefix . 'PASS'] ?? getenv($prefix . 'PASS');
+        $port   = $_ENV[$prefix . 'PORT'] ?? getenv($prefix . 'PORT') ?? '3306';
+
+        // 2. Jika tidak ada di env, periksa tabel external_apis kategori 'database'
+        if (empty($host) && $mainPdo !== null) {
+            try {
+                $stmt = $mainPdo->prepare("SELECT * FROM external_apis WHERE api_code = ? AND is_active = 1 LIMIT 1");
+                $stmt->execute(['db_' . strtolower($dbKey)]);
+                $row = $stmt->fetch(PDO::FETCH_ASSOC);
+                if ($row) {
+                    $host = $row['endpoint_url'] ?? '';
+                    $user = $row['api_key'] ?? '';
+                    $pass = $row['api_secret'] ?? '';
+                    $name = $row['provider'] ?? '';
+                }
+            } catch (Exception $e) {}
+        }
+
+        if (empty($host) || empty($name)) {
+            return null; // Database sekunder belum dikonfigurasi
+        }
+
+        try {
+            $dsn = "mysql:host={$host};port={$port};dbname={$name};charset=utf8mb4";
+            $secPdo = new PDO($dsn, $user ?: 'root', $pass ?: '', [
+                PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+                PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+                PDO::ATTR_TIMEOUT            => 2, // Timeout 2 detik agar tidak membekukan chat
+                PDO::ATTR_EMULATE_PREPARES   => false
+            ]);
+            self::$instances[$dbKey] = $secPdo;
+            return $secPdo;
+        } catch (Throwable $e) {
+            error_log("SentinelDatabaseManager connect failed for {$dbKey}: " . $e->getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Eksekusi kueri SELECT aman ke database sekunder dengan proteksi read-only
+     */
+    public static function queryReadOnly(string $dbKey, string $sql, array $params = []): array {
+        // Keamanan ketat: hanya izinkan SELECT
+        if (!preg_match('/^\s*SELECT\b/i', $sql)) {
+            error_log("SentinelDatabaseManager security: Only SELECT statements allowed.");
+            return [];
+        }
+
+        $pdo = self::getSecondaryDB($dbKey);
+        if (!$pdo) {
+            return [];
+        }
+
+        try {
+            $stmt = $pdo->prepare($sql);
+            $stmt->execute($params);
+            return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        } catch (Throwable $e) {
+            error_log("SentinelDatabaseManager query error on {$dbKey}: " . $e->getMessage());
+            return [];
+        }
     }
 }
 
@@ -4809,6 +5502,226 @@ function getUnreadLiveChatCount(PDO $pdo): int {
     } catch (Exception $e) {
         return 0;
     }
+}
+
+/**
+ * Memeriksa apakah pengguna memiliki wewenang sebagai pengawas untuk ujian tertentu
+ */
+function isExamProctor(PDO $pdo, int $examId, int $userId): bool {
+    if (isset($_SESSION['user_role']) && in_array($_SESSION['user_role'], ['administrator', 'staf'], true)) {
+        return true;
+    }
+    // Cek apakah guru adalah pembuat ujian
+    $stmt_e = $pdo->prepare("SELECT teacher_id FROM exams WHERE id = ?");
+    $stmt_e->execute([$examId]);
+    $t_id = (int)$stmt_e->fetchColumn();
+    if ($t_id === $userId) {
+        return true;
+    }
+    // Cek apakah tercatat di exam_proctors
+    try {
+        $stmt_p = $pdo->prepare("SELECT id FROM exam_proctors WHERE exam_id = ? AND teacher_id = ? LIMIT 1");
+        $stmt_p->execute([$examId, $userId]);
+        return (bool)$stmt_p->fetchColumn();
+    } catch (Exception $e) {
+        return false;
+    }
+}
+
+/**
+ * =========================================================
+ * HELPER MODUL FAQ (PUSAT BANTUAN & PERTANYAAN UMUM)
+ * =========================================================
+ */
+function initFaqTables(PDO $pdo): void {
+    static $faqInitialized = false;
+    if ($faqInitialized) return;
+
+    $faqLock = __DIR__ . '/.faq_migrated';
+    if (file_exists($faqLock)) {
+        @file_put_contents($faqLock, '1');
+        $faqInitialized = true;
+        return;
+    }
+
+    try {
+        $pdo->exec("
+            CREATE TABLE IF NOT EXISTS `faqs` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `category` VARCHAR(100) NOT NULL DEFAULT 'Umum',
+                `question` VARCHAR(255) NOT NULL,
+                `answer` TEXT NOT NULL,
+                `is_published` TINYINT(1) NOT NULL DEFAULT 1,
+                `order_num` INT NOT NULL DEFAULT 0,
+                `views_count` INT NOT NULL DEFAULT 0,
+                `helpful_yes` INT NOT NULL DEFAULT 0,
+                `helpful_no` INT NOT NULL DEFAULT 0,
+                `created_by` INT DEFAULT NULL,
+                `updated_by` INT DEFAULT NULL,
+                `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                INDEX `idx_faq_category` (`category`),
+                INDEX `idx_faq_published` (`is_published`),
+                INDEX `idx_faq_order` (`order_num`),
+                INDEX `idx_faq_created` (`created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+        ");
+
+        // Seed data jika tabel masih kosong
+        $count = (int)$pdo->query("SELECT COUNT(*) FROM `faqs`")->fetchColumn();
+        if ($count === 0) {
+            $defaultFaqs = [
+                [
+                    'category' => 'PPDB Online',
+                    'question' => 'Bagaimana alur pendaftaran siswa baru secara online (PPDB)?',
+                    'answer' => "Pendaftaran dapat dilakukan secara mandiri melalui menu **PPDB Online** di portal sekolah ini. Langkahnya:\n1. Buka halaman PPDB Online dan klik \"Daftar Sekarang\".\n2. Lengkapi formulir biodata calon siswa dan orang tua.\n3. Unggah dokumen pendukung (KK, Akta Kelahiran, dan Ijazah/SKL).\n4. Cetak bukti pendaftaran dan pantau status kelulusan berkas secara berkala.",
+                    'order_num' => 1
+                ],
+                [
+                    'category' => 'PPDB Online',
+                    'question' => 'Apa saja syarat berkas yang harus disiapkan untuk PPDB?',
+                    'answer' => "Berkas utama yang dibutuhkan adalah scan/foto asli:\n- Kartu Keluarga (KK)\n- Akta Kelahiran Calon Siswa\n- Surat Keterangan Lulus (SKL) / Ijazah jenjang sebelumnya\n- Pas foto formal terbaru latar belakang merah/biru ukuran 3x4\n- Piagam/sertifikat prestasi akademik atau non-akademik (jika memilih jalur prestasi).",
+                    'order_num' => 2
+                ],
+                [
+                    'category' => 'Keuangan & SPP',
+                    'question' => 'Bagaimana cara melakukan pembayaran SPP dan biaya pendidikan?',
+                    'answer' => "Pembayaran SPP dapat dilakukan melalui dua cara praktis:\n1. **Online (Virtual Account / QRIS):** Masuk ke Dashboard Akun Siswa/Orang Tua > Menu Keuangan > Riwayat Tagihan, lalu pilih metode pembayaran otomatis.\n2. **Loket Kasir Sekolah:** Pembayaran tunai/kartu langsung di loket Tata Usaha (TU) pada jam kerja kantor.",
+                    'order_num' => 3
+                ],
+                [
+                    'category' => 'Keuangan & SPP',
+                    'question' => 'Kapan batas waktu pembayaran SPP setiap bulannya?',
+                    'answer' => "Batas waktu pembayaran SPP bulanan adalah tanggal **10 setiap bulannya**. Kuitansi resmi digital dapat langsung diunduh dan diverifikasi secara instan melalui sistem setelah pembayaran berhasil.",
+                    'order_num' => 4
+                ],
+                [
+                    'category' => 'Akademik & Nilai',
+                    'question' => 'Bagaimana cara melihat jadwal pelajaran dan rapor hasil belajar siswa?',
+                    'answer' => "Jadwal pelajaran dan rapor digital (e-Rapor) dapat diakses dengan masuk (*login*) ke akun Siswa atau Orang Tua. Pada bilah navigasi kiri, pilih menu **Akademik** lalu pilih **Jadwal Pelajaran** untuk melihat agenda mingguan atau **Rapor Siswa** untuk mengunduh salinan lembar nilai resmi ber-QR Code.",
+                    'order_num' => 5
+                ],
+                [
+                    'category' => 'Akademik & Nilai',
+                    'question' => 'Apakah orang tua dapat memantau presensi dan kehadiran harian anak?',
+                    'answer' => "Ya, sistem terintegrasi dengan mesin RFID dan absensi harian. Orang tua dapat melihat rekap kehadiran secara langsung (*realtime*) lewat Dashboard Orang Tua atau menerima notifikasi otomatis WhatsApp saat siswa hadir dan pulang sekolah.",
+                    'order_num' => 6
+                ],
+                [
+                    'category' => 'Layanan Umum & TU',
+                    'question' => 'Kapan jam operasional kantor pelayanan Tata Usaha (TU)?',
+                    'answer' => "Kantor Tata Usaha melayani civitas akademika dan masyarakat umum pada:\n- **Senin - Kamis:** Pukul 07.30 - 15.30 WIB\n- **Jumat:** Pukul 07.30 - 14.30 WIB (Istirahat Shalat Jumat 11.30 - 13.00 WIB)\n- **Sabtu:** Pukul 08.00 - 12.00 WIB\n- *Hari Minggu dan Hari Libur Nasional tutup.*",
+                    'order_num' => 7
+                ],
+                [
+                    'category' => 'Layanan Umum & TU',
+                    'question' => 'Bagaimana prosedur permohonan surat keterangan aktif sekolah atau legalisir ijazah?',
+                    'answer' => "Permohonan surat dapat diajukan secara online melalui menu **Layanan Surat** pada Dashboard Siswa/Alumni, atau langsung datang ke loket TU membawa dokumen asli. Waktu pemrosesan standar adalah 1-2 hari kerja.",
+                    'order_num' => 8
+                ],
+                [
+                    'category' => 'Bantuan Teknis & Akun',
+                    'question' => 'Bagaimana jika saya lupa kata sandi (password) akun portal sekolah?',
+                    'answer' => "Silakan klik tautan **\"Lupa Password?\"** pada halaman login portal dan masukkan email Anda untuk menerima instruksi pemulihan. Anda juga dapat meminta reset password melalui wali kelas atau staf admin Tata Usaha sekolah.",
+                    'order_num' => 9
+                ],
+                [
+                    'category' => 'Bantuan Teknis & Akun',
+                    'question' => 'Apakah portal sekolah ini bisa diakses melalui smartphone atau tablet?',
+                    'answer' => "Ya, portal sistem dirancang 100% responsif (*mobile-friendly*) dan dapat diakses dengan nyaman melalui peramban di ponsel pintar, tablet, maupun laptop tanpa perlu memasang aplikasi tambahan.",
+                    'order_num' => 10
+                ]
+            ];
+
+            $stmtIns = $pdo->prepare("
+                INSERT INTO `faqs` (`category`, `question`, `answer`, `is_published`, `order_num`, `views_count`, `helpful_yes`)
+                VALUES (?, ?, ?, 1, ?, 12, 5)
+            ");
+            foreach ($defaultFaqs as $df) {
+                $stmtIns->execute([$df['category'], $df['question'], $df['answer'], $df['order_num']]);
+            }
+        }
+
+        @file_put_contents($faqLock, '1');
+        $faqInitialized = true;
+    } catch (Exception $e) {
+        error_log("initFaqTables error: " . $e->getMessage());
+    }
+}
+
+function getAllFaqs(PDO $pdo, bool $onlyPublished = false, ?string $category = null, ?string $search = null): array {
+    initFaqTables($pdo);
+    $where = [];
+    $params = [];
+
+    if ($onlyPublished) {
+        $where[] = "is_published = 1";
+    }
+    if ($category !== null && $category !== '' && $category !== 'semua') {
+        $where[] = "category = ?";
+        $params[] = $category;
+    }
+    if ($search !== null && trim($search) !== '') {
+        $where[] = "(question LIKE ? OR answer LIKE ?)";
+        $params[] = '%' . trim($search) . '%';
+        $params[] = '%' . trim($search) . '%';
+    }
+
+    $sql = "SELECT * FROM `faqs`";
+    if (!empty($where)) {
+        $sql .= " WHERE " . implode(' AND ', $where);
+    }
+    $sql .= " ORDER BY `order_num` ASC, `id` ASC";
+
+    try {
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        return [];
+    }
+}
+
+function getFaqCategories(PDO $pdo, bool $onlyPublished = false): array {
+    initFaqTables($pdo);
+    $where = $onlyPublished ? "WHERE is_published = 1" : "";
+    try {
+        $stmt = $pdo->query("SELECT category, COUNT(*) as total FROM `faqs` {$where} GROUP BY category ORDER BY category ASC");
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    } catch (Exception $e) {
+        return [];
+    }
+}
+
+function getFaqById(PDO $pdo, int $id): ?array {
+    initFaqTables($pdo);
+    try {
+        $stmt = $pdo->prepare("SELECT * FROM `faqs` WHERE id = ? LIMIT 1");
+        $stmt->execute([$id]);
+        $row = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $row ?: null;
+    } catch (Exception $e) {
+        return null;
+    }
+}
+
+function recordFaqVote(PDO $pdo, int $id, bool $isHelpful): bool {
+    initFaqTables($pdo);
+    $col = $isHelpful ? 'helpful_yes' : 'helpful_no';
+    try {
+        $stmt = $pdo->prepare("UPDATE `faqs` SET `{$col}` = `{$col}` + 1 WHERE id = ?");
+        return $stmt->execute([$id]);
+    } catch (Exception $e) {
+        return false;
+    }
+}
+
+function incrementFaqView(PDO $pdo, int $id): void {
+    initFaqTables($pdo);
+    try {
+        $stmt = $pdo->prepare("UPDATE `faqs` SET `views_count` = `views_count` + 1 WHERE id = ?");
+        $stmt->execute([$id]);
+    } catch (Exception $e) {}
 }
 
 // Muat Helper Keamanan Upload & Resolusi Gambar Terpusat

@@ -4,6 +4,8 @@ namespace Sentinel\NLP;
 
 class DocumentRAG
 {
+    public const GLOBAL_SESSION_ID = 'global_school_docs';
+
     protected string $storageDir;
     protected string $sessionId;
     protected ?\PDO $pdo = null;
@@ -164,14 +166,19 @@ class DocumentRAG
     }
 
     /**
-     * Cek apakah ada dokumen yang aktif tersimpan di sesi ini
+     * Cek apakah ada dokumen yang aktif tersimpan di sesi ini (termasuk dokumen global sekolah)
      */
     public function hasDocuments(): bool
     {
         if ($this->pdo !== null) {
             try {
-                $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM sentinel_nlp_documents WHERE session_id = ?");
-                $stmt->execute([$this->sessionId]);
+                if ($this->sessionId === self::GLOBAL_SESSION_ID) {
+                    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM sentinel_nlp_documents WHERE session_id = ?");
+                    $stmt->execute([$this->sessionId]);
+                } else {
+                    $stmt = $this->pdo->prepare("SELECT COUNT(*) FROM sentinel_nlp_documents WHERE session_id IN (?, ?)");
+                    $stmt->execute([$this->sessionId, self::GLOBAL_SESSION_ID]);
+                }
                 return ((int)$stmt->fetchColumn()) > 0;
             } catch (\Exception $e) {}
         }
@@ -209,8 +216,13 @@ class DocumentRAG
 
         if ($this->pdo !== null) {
             try {
-                $stmt = $this->pdo->prepare("SELECT doc_data FROM sentinel_nlp_documents WHERE session_id = ?");
-                $stmt->execute([$this->sessionId]);
+                if ($this->sessionId === self::GLOBAL_SESSION_ID) {
+                    $stmt = $this->pdo->prepare("SELECT doc_data FROM sentinel_nlp_documents WHERE session_id = ?");
+                    $stmt->execute([$this->sessionId]);
+                } else {
+                    $stmt = $this->pdo->prepare("SELECT doc_data FROM sentinel_nlp_documents WHERE session_id IN (?, ?)");
+                    $stmt->execute([$this->sessionId, self::GLOBAL_SESSION_ID]);
+                }
                 $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
                 foreach ($rows as $r) {
                     $doc = json_decode($r['doc_data'] ?? '', true);

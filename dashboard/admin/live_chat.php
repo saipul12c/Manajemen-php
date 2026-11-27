@@ -203,6 +203,15 @@ require_once __DIR__ . "/../includes/header.php";
                     <button type="button" onclick="setSessionFilter('all', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-bold bg-teal-600 text-white transition cursor-pointer">
                         Semua
                     </button>
+                    <button type="button" onclick="setSessionFilter('needs_human', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-rose-500/10 text-rose-300 hover:text-white transition cursor-pointer flex items-center gap-1">
+                        <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> Butuh Petugas
+                    </button>
+                    <button type="button" onclick="setSessionFilter('mine', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
+                        Obrolan Saya
+                    </button>
+                    <button type="button" onclick="setSessionFilter('unclaimed', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
+                        Antrean Bebas
+                    </button>
                     <button type="button" onclick="setSessionFilter('unread', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
                         Unread
                     </button>
@@ -286,6 +295,16 @@ require_once __DIR__ . "/../includes/header.php";
 
                     <!-- Tombol Aksi Cepat Header Chat -->
                     <div class="flex items-center gap-2 shrink-0">
+                        <!-- Klaim / Tangani Obrolan (Agent Claiming) -->
+                        <button type="button" 
+                                id="btnThreadClaim" 
+                                onclick="toggleCurrentSessionClaim()" 
+                                class="inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-xs font-semibold text-teal-300 transition cursor-pointer" 
+                                title="Klaim penanganan sesi ini">
+                            <i id="threadClaimIcon" class="fa-solid fa-user-plus text-xs"></i>
+                            <span id="threadClaimText">Klaim Chat</span>
+                        </button>
+
                         <!-- Toggle AI Sesi Ini (Ambil Alih / Serahkan ke AI) -->
                         <button type="button" 
                                 id="btnThreadAiToggle" 
@@ -443,15 +462,18 @@ require_once __DIR__ . "/../includes/header.php";
         </div>
 
         <!-- Tab Navigation -->
-        <div class="flex items-center gap-2 border-b border-white/10 px-6 pt-3 bg-slate-950/40">
-            <button type="button" onclick="switchAiTab('config')" id="tabBtnAiConfig" class="px-4 py-2 text-xs font-bold border-b-2 border-indigo-500 text-indigo-400 transition flex items-center gap-2">
+        <div class="flex items-center gap-2 border-b border-white/10 px-6 pt-3 bg-slate-950/40 overflow-x-auto no-scrollbar">
+            <button type="button" onclick="switchAiTab('config')" id="tabBtnAiConfig" class="px-4 py-2 text-xs font-bold border-b-2 border-indigo-500 text-indigo-400 transition flex items-center gap-2 shrink-0">
                 <i class="fa-solid fa-sliders text-xs"></i> <span>Konfigurasi Mesin</span>
             </button>
-            <button type="button" onclick="switchAiTab('nlp')" id="tabBtnAiNlp" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2">
+            <button type="button" onclick="switchAiTab('nlp')" id="tabBtnAiNlp" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2 shrink-0">
                 <i class="fa-solid fa-brain text-xs"></i> <span>Sentinel NLP & Pelatihan</span>
             </button>
-            <button type="button" onclick="switchAiTab('bench')" id="tabBtnAiBench" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2">
-                <i class="fa-solid fa-flask text-xs"></i> <span>Uji Coba & Chain of Thought</span>
+            <button type="button" onclick="switchAiTab('bench')" id="tabBtnAiBench" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-flask text-xs"></i> <span>Uji Coba & CoT</span>
+            </button>
+            <button type="button" onclick="switchAiTab('feedback')" id="tabBtnAiFeedback" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2 shrink-0">
+                <i class="fa-solid fa-thumbs-up text-xs"></i> <span>Evaluasi Respon (RLHF)</span>
             </button>
         </div>
 
@@ -473,6 +495,8 @@ require_once __DIR__ . "/../includes/header.php";
                         </label>
                     </div>
 
+                    <!-- Quick Preset Shortcuts -->
+                    <div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                             <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Asisten AI</label>
@@ -480,40 +504,21 @@ require_once __DIR__ . "/../includes/header.php";
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Pilihan Mesin AI (Provider)</label>
-                            <select id="aiSettingProvider" onchange="toggleAiProviderFields()" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none transition cursor-pointer">
-                                <option value="hybrid">🌟 Hybrid (Sentinel NLP Mandiri + Fallback Cloud LLM)</option>
-                                <option value="local">⚡ Sentinel NLP Mandiri Murni (100% In-House, Cepat & Privat)</option>
-                                <option value="gemini">🤖 Google Gemini AI (Cloud)</option>
-                                <option value="openai">🧠 OpenAI GPT (Cloud)</option>
-                                <option value="custom_llm">🖥️ Self-Hosted / Ollama / LocalAI</option>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1">Mesin AI (100% Lokal)</label>
+                            <select id="aiSettingProvider" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none transition cursor-pointer">
+                                <option value="local">⚡ Sentinel NLP Mandiri Murni (100% In-House, Tanpa API Key Eksternal)</option>
                             </select>
-                        </div>
-                    </div>
-
-                    <!-- Kolom Kredensial LLM Eksternal -->
-                    <div id="aiCredentialsBlock" class="space-y-4 pt-1">
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-300 mb-1">API Key <span class="text-slate-500">(Gemini / OpenAI)</span></label>
-                                <input type="password" id="aiSettingApiKey" placeholder="AIzaSy... atau sk-proj-..." class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Model</label>
-                                <input type="text" id="aiSettingModel" placeholder="gemini-1.5-flash / gpt-4o-mini / llama3" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
-                            </div>
-                        </div>
-
-                        <div id="aiEndpointGroup" class="hidden">
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Custom Endpoint URL <span class="text-slate-500">(Opsional / Ollama)</span></label>
-                            <input type="url" id="aiSettingEndpoint" placeholder="http://localhost:11434/v1/chat/completions" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
                         </div>
                     </div>
 
                     <!-- System Prompt / Persona -->
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Instruksi Khusus / Persona AI</label>
+                        <div class="flex items-center justify-between mb-1">
+                            <label class="block text-xs font-semibold text-slate-300">Instruksi Khusus / Persona AI</label>
+                            <button type="button" onclick="insertSmartCotPrompt()" class="text-[10px] text-teal-400 hover:text-teal-300 transition flex items-center gap-1 cursor-pointer font-semibold">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> Gunakan Template Prompt Cerdas (CoT & Multi-Intent)
+                            </button>
+                        </div>
                         <textarea id="aiSettingPrompt" rows="3" placeholder="Aturan tone suara atau petunjuk khusus untuk AI..." class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition leading-relaxed"></textarea>
                         <p class="text-[10px] text-slate-500 mt-1">Sistem secara otomatis menyertakan data profil sekolah, kuota PPDB, daftar SPP, dan jam operasional TU dari database sebagai referensi jawaban.</p>
                     </div>
@@ -604,6 +609,59 @@ require_once __DIR__ . "/../includes/header.php";
                         <div class="text-center py-4 text-slate-500 text-xs">Memuat daftar pengetahuan...</div>
                     </div>
                 </div>
+
+                <!-- Basis Dokumen Referensi (Document RAG) -->
+                <div class="p-4 rounded-2xl border border-cyan-500/20 bg-cyan-950/10 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
+                            <i class="fa-solid fa-file-lines text-xs"></i>
+                            <span>Basis Dokumen Referensi Sekolah (Document RAG)</span>
+                        </h4>
+                        <span class="text-[10px] text-slate-400">Diindeks otomatis per potongan (chunk) ke MySQL</span>
+                    </div>
+                    <p class="text-[11px] text-slate-300 leading-relaxed">
+                        Unggah file teks (<code class="text-cyan-300">.txt / .md / .csv</code>) atau tempel teks panduan resmi (mis. Tata Tertib, Panduan PPDB, Jadwal Ujian) agar Sentinel AI dapat merujuk isinya saat menjawab pengunjung.
+                    </p>
+
+                    <form id="formIngestRagDoc" onsubmit="handleIngestRagDoc(event)" class="space-y-3 pt-1">
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Judul Dokumen</label>
+                                <input type="text" id="ragDocTitleInput" required placeholder="Contoh: Panduan Tata Tertib Siswa 2026" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition">
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Unggah File Teks (Opsional, Maks. 2 MB)</label>
+                                <input type="file" id="ragDocFileInput" accept=".txt,.md,.csv,.json" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-cyan-500/20 file:text-cyan-300 hover:file:bg-cyan-500/30 transition">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Isi Dokumen (Kosongkan jika mengunggah file)</label>
+                            <textarea id="ragDocContentInput" rows="3" placeholder="Tempel teks dokumen referensi sekolah di sini..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition leading-relaxed"></textarea>
+                        </div>
+                        <div id="ragDocAlertBox" class="hidden text-xs p-3 rounded-xl"></div>
+                        <div class="flex justify-end">
+                            <button type="submit" id="btnRagDocSubmit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white shadow transition">
+                                <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
+                                <span>Indeks ke Document RAG</span>
+                            </button>
+                        </div>
+                    </form>
+
+                    <div class="pt-2 space-y-2">
+                        <div class="flex items-center justify-between">
+                            <h5 class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
+                                <i class="fa-solid fa-folder-open text-cyan-400"></i>
+                                <span>Dokumen Terindeks Aktif</span>
+                            </h5>
+                            <button type="button" onclick="loadNlpRagDocs()" class="text-[11px] text-cyan-400 hover:text-cyan-300 transition flex items-center gap-1">
+                                <i class="fa-solid fa-rotate text-[10px]"></i> Segarkan
+                            </button>
+                        </div>
+                        <div id="nlpRagDocsContainer" class="p-3 rounded-2xl border border-white/10 bg-slate-950/60 max-h-44 overflow-y-auto space-y-2 text-xs text-slate-400">
+                            <div class="text-center py-3 text-slate-500 text-xs">Memuat daftar dokumen RAG...</div>
+                        </div>
+                    </div>
+                </div>
             </div>
 
             <!-- ================= TAB 3: UJI COBA & CHAIN OF THOUGHT ================= -->
@@ -624,6 +682,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <button type="button" onclick="setAiTestQuery('Kapan jam operasional pelayanan kantor TU?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">⏰ Jam TU</button>
                     <button type="button" onclick="setAiTestQuery('Hitung 250000 * 3')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">🧮 Matematika</button>
                     <button type="button" onclick="setAiTestQuery('Saya merasa sangat lelah dan sedih hari ini')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">❤️ Empati Afektif</button>
+                    <button type="button" onclick="setAiTestQuery('Bagaimana alur pendaftaran PPDB online dan berapa rincian biaya SPP serta jam buka pelayanan TU?')" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-[10px] text-indigo-300 transition font-medium">🔀 Kalimat Majemuk (Multi-Intent)</button>
+                    <button type="button" onclick="setAiTestQuery('Uang gedung mahal tapi fasilitas kelas banyak yang rusak')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-[10px] text-rose-300 transition font-medium">⚠️ Komplain & Sarkasme</button>
                 </div>
 
                 <!-- Input Simulasi -->
@@ -640,6 +700,41 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
             </div>
 
+            <!-- ================= TAB 4: EVALUASI FEEDBACK BOT (RLHF LOOP) ================= -->
+            <div id="aiTabContentFeedback" class="hidden space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 rounded-2xl bg-white/5 border border-white/10">
+                    <div>
+                        <h4 class="text-xs font-bold text-teal-300 flex items-center gap-1.5 mb-1">
+                            <i class="fa-solid fa-thumbs-up text-xs"></i>
+                            <span>Evaluasi Umpan Balik Pengunjung (RLHF Loop)</span>
+                        </h4>
+                        <p class="text-[11px] text-slate-400">Pantau rating kepuasan pengunjung terhadap balasan bot AI dan sempurnakan respon yang dinilai kurang tepat.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <div class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-thumbs-up"></i>
+                            <span id="statFeedbackLikes" class="font-bold">0</span> <span>Suka</span>
+                        </div>
+                        <div class="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-1.5">
+                            <i class="fa-solid fa-thumbs-down"></i>
+                            <span id="statFeedbackDislikes" class="font-bold">0</span> <span>Kurang Tepat</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <div class="text-[11px] font-bold text-slate-300 flex items-center justify-between">
+                        <span>Daftar Balasan yang Membutuhkan Koreksi (Downvoted):</span>
+                        <button type="button" onclick="loadAiFeedbackEval()" class="text-teal-400 hover:text-teal-300 text-[10px] flex items-center gap-1 transition cursor-pointer">
+                            <i class="fa-solid fa-rotate-right"></i> Segarkan
+                        </button>
+                    </div>
+                    <div id="aiFeedbackListContainer" class="space-y-2.5 max-h-[40vh] overflow-y-auto pr-1">
+                        <div class="p-6 text-center text-xs text-slate-500">Memuat data evaluasi...</div>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
 </div>
@@ -647,7 +742,12 @@ require_once __DIR__ . "/../includes/header.php";
 <!-- JAVASCRIPT KONSOL REALTIME OPERATOR -->
 <script>
 (function() {
-    const API_URL = '../../api/live_chat.php';
+    const API_URL           = '../../api/live_support.php';
+    let CSRF_TOKEN          = <?= json_encode($_SESSION['csrf_token']) ?>;
+    const CURRENT_USER_ID   = <?= $user_id ?>;
+    const CURRENT_USER_NAME = <?= json_encode($user_name) ?>;
+    const CURRENT_USER_ROLE = <?= json_encode($user_role) ?>;
+
     let currentFilter = 'all';
     let searchQuery = '';
     let selectedSessionId = 0;
@@ -655,6 +755,8 @@ require_once __DIR__ . "/../includes/header.php";
     let pollDeskTimer = null;
     let lastRenderedMsgId = 0;
     let searchDebounceTimeout = null;
+    let previousTotalUnread = null;
+    let knownNeedsHumanIds = new Set();
 
     const sessionListContainer = document.getElementById('sessionListContainer');
     const chatEmptyState = document.getElementById('chatEmptyState');
@@ -662,6 +764,46 @@ require_once __DIR__ . "/../includes/header.php";
     const messagesBox = document.getElementById('threadMessagesBox');
     const replyInput = document.getElementById('adminReplyInput');
     const sendBtn = document.getElementById('btnAdminSend');
+
+    // Minta izin Web Desktop Notification jika didukung
+    if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+    }
+
+    // Audio Chime & Browser Notification Helpers
+    function playNotificationChime() {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (!AudioCtx) return;
+            const ctx = new AudioCtx();
+            const now = ctx.currentTime;
+            
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(587.33, now); // D5
+            osc.frequency.exponentialRampToValueAtTime(880, now + 0.12); // A5
+            gain.gain.setValueAtTime(0.12, now);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + 0.35);
+        } catch (e) {
+            // Audio context restriction
+        }
+    }
+
+    function triggerDesktopNotification(title, body) {
+        if ('Notification' in window && Notification.permission === 'granted') {
+            try {
+                new Notification(title, {
+                    body: body,
+                    icon: '../../assets/img/icon.png'
+                });
+            } catch(e) {}
+        }
+    }
 
     // 1. Ambil Daftar Sesi dari Server
     window.fetchSessionList = async function(isManual = false) {
@@ -674,14 +816,36 @@ require_once __DIR__ . "/../includes/header.php";
             const data = await res.json();
 
             if (data.success) {
-                renderSessionList(data.sessions || []);
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
+                const sessions = data.sessions || [];
+                renderSessionList(sessions);
+
                 // Update stats counter
                 if (data.total_active !== undefined) {
-                    document.getElementById('statActiveCount').textContent = data.total_active;
+                    const el = document.getElementById('statActiveCount');
+                    if (el) el.textContent = data.total_active;
                 }
                 if (data.total_unread !== undefined) {
-                    document.getElementById('statUnreadCount').textContent = data.total_unread;
+                    const el = document.getElementById('statUnreadCount');
+                    if (el) el.textContent = data.total_unread;
+
+                    const curUnread = parseInt(data.total_unread) || 0;
+                    if (previousTotalUnread !== null && curUnread > previousTotalUnread) {
+                        playNotificationChime();
+                        triggerDesktopNotification('Live Chat Sekolah', 'Ada pesan baru masuk dari pengunjung/civitas.');
+                    }
+                    previousTotalUnread = curUnread;
                 }
+
+                // Check for new needs_human alerts
+                sessions.forEach(s => {
+                    const sId = parseInt(s.id);
+                    if (parseInt(s.needs_human) === 1 && !knownNeedsHumanIds.has(sId)) {
+                        knownNeedsHumanIds.add(sId);
+                        playNotificationChime();
+                        triggerDesktopNotification('Perhatian: Butuh Petugas!', `Pengunjung "${s.guest_name || s.reg_user_name || 'Tamu'}" meminta bantuan staf.`);
+                    }
+                });
             }
         } catch (e) {
             console.error('Fetch sessions failed:', e);
@@ -722,9 +886,12 @@ require_once __DIR__ . "/../includes/header.php";
             else if (roleLabel.toLowerCase() === 'guru') roleBadgeClass = 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
             else if (roleLabel.toLowerCase() === 'tamu') roleBadgeClass = 'border-amber-500/30 bg-amber-500/10 text-amber-300';
 
+            const isNeedsHuman = parseInt(sess.needs_human) === 1;
+            const isClaimedByMe = sess.claimed_by_id && (parseInt(sess.claimed_by_id) === CURRENT_USER_ID);
+
             html += `
                 <div onclick="selectChatSession(${sess.id})" 
-                     class="p-3.5 transition-all duration-200 cursor-pointer flex items-start gap-3 relative select-none ${isSelected ? 'bg-teal-500/15 border-l-4 border-teal-400' : 'hover:bg-white/5 border-l-4 border-transparent'}">
+                     class="p-3.5 transition-all duration-200 cursor-pointer flex items-start gap-3 relative select-none ${isSelected ? 'bg-teal-500/15 border-l-4 border-teal-400' : (isNeedsHuman ? 'bg-rose-500/5 hover:bg-rose-500/10 border-l-4 border-rose-500' : 'hover:bg-white/5 border-l-4 border-transparent')}">
                     
                     <!-- Avatar -->
                     <div class="relative shrink-0 mt-0.5">
@@ -737,25 +904,36 @@ require_once __DIR__ . "/../includes/header.php";
                     <!-- Detail Info Sesi -->
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between gap-1">
-                            <h4 class="text-xs font-bold text-white truncate">${escapeHtml(displayName)}</h4>
+                            <h4 class="text-xs font-bold text-white truncate flex items-center gap-1.5">
+                                <span>${escapeHtml(displayName)}</span>
+                                ${isNeedsHuman ? `
+                                    <span class="inline-flex items-center gap-1 text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">
+                                        <i class="fa-solid fa-triangle-exclamation"></i> Butuh Petugas
+                                    </span>
+                                ` : ''}
+                            </h4>
                             <span class="text-[10px] text-slate-500 shrink-0">${timeAgo(sess.updated_at || sess.created_at)}</span>
                         </div>
 
-                        <div class="flex items-center gap-1.5 mt-0.5">
+                        <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
                             <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded border ${roleBadgeClass}">
                                 ${escapeHtml(roleLabel)}
                             </span>
                             <span class="text-[9px] text-slate-400 truncate">
                                 ${escapeHtml(sess.department || 'Umum')}
                             </span>
-                            ${parseInt(sess.needs_human) === 1 ? `
-                                <span class="text-[8px] font-black uppercase px-1.5 py-0.2 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">
-                                    <i class="fa-solid fa-triangle-exclamation"></i> Butuh Petugas
+                            ${sess.claimed_by_name ? `
+                                <span class="text-[8px] font-bold uppercase px-1.5 py-0.2 rounded ${isClaimedByMe ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'} truncate max-w-[120px]" title="Ditangani oleh ${escapeHtml(sess.claimed_by_name)}">
+                                    <i class="fa-solid fa-user-check text-[7px]"></i> ${escapeHtml(sess.claimed_by_name)}
                                 </span>
-                            ` : ''}
-                            ${sess.ai_enabled !== undefined && parseInt(sess.ai_enabled) === 0 ? `
+                            ` : `
                                 <span class="text-[8px] font-semibold uppercase px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                                    <i class="fa-solid fa-user"></i> Manual
+                                    Antrean Bebas
+                                </span>
+                            `}
+                            ${sess.ai_enabled !== undefined && parseInt(sess.ai_enabled) === 0 ? `
+                                <span class="text-[8px] font-semibold uppercase px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                                    <i class="fa-solid fa-robot"></i> AI Dijeda
                                 </span>
                             ` : ''}
                         </div>
@@ -813,6 +991,7 @@ require_once __DIR__ . "/../includes/header.php";
             const data = await res.json();
 
             if (data.success && data.session) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 selectedSession = data.session;
                 updateThreadHeader(data.session);
                 renderThreadMessages(data.messages || []);
@@ -890,7 +1069,81 @@ require_once __DIR__ . "/../includes/header.php";
                 iconAi.className = 'fa-solid fa-user-check text-xs text-amber-400';
             }
         }
+
+        // Thread Claiming Button & Authority Control
+        const btnClaim = document.getElementById('btnThreadClaim');
+        const iconClaim = document.getElementById('threadClaimIcon');
+        const textClaim = document.getElementById('threadClaimText');
+        if (btnClaim) {
+            const claimId = sess.claimed_by_id ? parseInt(sess.claimed_by_id) : 0;
+            if (claimId === CURRENT_USER_ID) {
+                textClaim.textContent = 'Lepas Klaim Saya';
+                iconClaim.className = 'fa-solid fa-user-minus text-xs text-amber-400';
+                btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 transition cursor-pointer';
+                btnClaim.disabled = false;
+                btnClaim.title = 'Lepas penanganan sesi ini kembali ke antrean bebas';
+            } else if (claimId > 0) {
+                if (CURRENT_USER_ROLE === 'administrator') {
+                    textClaim.textContent = `Ambil Alih (${sess.claimed_by_name || 'Petugas'})`;
+                    iconClaim.className = 'fa-solid fa-shield-halved text-xs text-rose-400';
+                    btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-300 transition cursor-pointer';
+                    btnClaim.disabled = false;
+                    btnClaim.title = 'Super-Admin: Ambil alih paksa penanganan obrolan dari staf lain';
+                } else {
+                    textClaim.textContent = `Ditangani: ${sess.claimed_by_name || 'Staf Lain'}`;
+                    iconClaim.className = 'fa-solid fa-lock text-xs text-slate-400';
+                    btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-800 text-slate-400 px-3 py-1.5 text-xs font-semibold cursor-not-allowed';
+                    btnClaim.disabled = true;
+                    btnClaim.title = 'Sesi ini sedang ditangani oleh petugas lain';
+                }
+            } else {
+                textClaim.textContent = 'Klaim Obrolan Ini';
+                iconClaim.className = 'fa-solid fa-user-plus text-xs text-teal-400';
+                btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-xs font-semibold text-teal-300 transition cursor-pointer';
+                btnClaim.disabled = false;
+                btnClaim.title = 'Ambil dan tangani percakapan ini secara eksklusif';
+            }
+        }
     }
+
+    // 5B. Toggle Klaim Penanganan Sesi
+    window.toggleCurrentSessionClaim = async function() {
+        if (!selectedSession || !selectedSessionId) return;
+        const claimId = selectedSession.claimed_by_id ? parseInt(selectedSession.claimed_by_id) : 0;
+        const isClaimedByMe = (claimId === CURRENT_USER_ID);
+        const action = isClaimedByMe ? 'admin_unclaim_session' : 'admin_claim_session';
+
+        try {
+            const formData = new FormData();
+            formData.append('action', action);
+            formData.append('session_id', selectedSessionId);
+            formData.append('csrf_token', CSRF_TOKEN);
+
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                if (action === 'admin_claim_session') {
+                    selectedSession.claimed_by_id = CURRENT_USER_ID;
+                    selectedSession.claimed_by_name = CURRENT_USER_NAME;
+                } else {
+                    selectedSession.claimed_by_id = null;
+                    selectedSession.claimed_by_name = null;
+                }
+                updateThreadHeader(selectedSession);
+                fetchSessionList(false);
+                fetchChatMessages(selectedSessionId);
+            } else {
+                alert(data.message || 'Gagal mengubah status klaim.');
+            }
+        } catch (e) {
+            alert('Terjadi kesalahan jaringan.');
+        }
+    };
 
     // 6. Render Riwayat Pesan ke Box
     function renderThreadMessages(messages) {
@@ -955,12 +1208,21 @@ require_once __DIR__ . "/../includes/header.php";
 
         if (isBot) {
             // Pesan Bot di Tengah
+            let ratingBadge = '';
+            const rating = parseInt(msg.feedback_rating) || 0;
+            if (rating === 1) {
+                ratingBadge = `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 ml-1.5"><i class="fa-solid fa-thumbs-up"></i> Disukai Pengunjung</span>`;
+            } else if (rating === -1) {
+                ratingBadge = `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20 ml-1.5"><i class="fa-solid fa-thumbs-down"></i> Kurang Tepat</span>`;
+            }
+
             wrapper.className = 'flex justify-center my-2';
             wrapper.innerHTML = `
                 <div class="max-w-[85%] rounded-2xl bg-indigo-950/40 border border-indigo-500/20 text-indigo-300 px-4 py-2 text-xs text-center leading-relaxed">
                     <span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase tracking-wider text-indigo-400 mb-0.5">
                         <i class="fa-solid fa-robot text-xs"></i> Virtual Assistant Bot:
-                    </span><br>
+                    </span>
+                    ${ratingBadge}<br>
                     ${safeText}
                     ${attachmentHtml}
                     <div class="text-[9px] text-indigo-400/60 mt-1">${msg.time_str || ''}</div>
@@ -1042,12 +1304,14 @@ require_once __DIR__ . "/../includes/header.php";
             formData.append('action', 'admin_reply');
             formData.append('session_id', selectedSessionId);
             formData.append('message', text);
+            formData.append('csrf_token', CSRF_TOKEN);
             if (adminSelectedAttachment) {
                 formData.append('attachment', adminSelectedAttachment);
             }
 
             const res = await fetch(API_URL, {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
                 body: formData
             });
             const data = await res.json();
@@ -1055,6 +1319,7 @@ require_once __DIR__ . "/../includes/header.php";
             cancelAdminAttachment();
 
             if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 replyInput.value = '';
                 replyInput.style.height = 'auto';
                 
@@ -1107,14 +1372,17 @@ require_once __DIR__ . "/../includes/header.php";
             formData.append('action', 'admin_update_status');
             formData.append('session_id', selectedSessionId);
             formData.append('status', newStatus);
+            formData.append('csrf_token', CSRF_TOKEN);
 
             const res = await fetch(API_URL, {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
                 body: formData
             });
             const data = await res.json();
 
             if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 selectedSession.status = newStatus;
                 updateThreadHeader(selectedSession);
                 fetchSessionList(false);
@@ -1263,18 +1531,18 @@ require_once __DIR__ . "/../includes/header.php";
 
     // 13. AI Settings, Sentinel NLP & Test Bench Functions
     window.switchAiTab = function(tab) {
-        const tabs = ['config', 'nlp', 'bench'];
+        const tabs = ['config', 'nlp', 'bench', 'feedback'];
         tabs.forEach(t => {
             const btn = document.getElementById('tabBtnAi' + t.charAt(0).toUpperCase() + t.slice(1));
             const content = document.getElementById('aiTabContent' + t.charAt(0).toUpperCase() + t.slice(1));
             if (t === tab) {
                 if (btn) {
-                    btn.className = 'px-4 py-2 text-xs font-bold border-b-2 border-indigo-500 text-indigo-400 transition flex items-center gap-2';
+                    btn.className = 'px-4 py-2 text-xs font-bold border-b-2 border-indigo-500 text-indigo-400 transition flex items-center gap-2 shrink-0';
                 }
                 if (content) content.classList.remove('hidden');
             } else {
                 if (btn) {
-                    btn.className = 'px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2';
+                    btn.className = 'px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2 shrink-0';
                 }
                 if (content) content.classList.add('hidden');
             }
@@ -1282,6 +1550,8 @@ require_once __DIR__ . "/../includes/header.php";
 
         if (tab === 'nlp') {
             loadNlpStatsAndLearned();
+        } else if (tab === 'feedback') {
+            loadAiFeedbackEval();
         }
     };
 
@@ -1289,6 +1559,7 @@ require_once __DIR__ . "/../includes/header.php";
         document.getElementById('modalAiSettings').classList.remove('hidden');
         loadAiSettings();
         loadNlpStatsAndLearned();
+        loadAiFeedbackEval();
     };
 
     window.closeAiSettingsModal = function() {
@@ -1320,6 +1591,40 @@ require_once __DIR__ . "/../includes/header.php";
         }
     };
 
+    window.applyAiPreset = function(type) {
+        if (type === 'gemini2') {
+            document.getElementById('aiSettingProvider').value = 'gemini';
+            document.getElementById('aiSettingModel').value = 'gemini-2.0-flash';
+            document.getElementById('aiSettingEndpoint').value = '';
+            toggleAiProviderFields();
+        } else if (type === 'openai4o') {
+            document.getElementById('aiSettingProvider').value = 'openai';
+            document.getElementById('aiSettingModel').value = 'gpt-4o-mini';
+            document.getElementById('aiSettingEndpoint').value = '';
+            toggleAiProviderFields();
+        } else if (type === 'ollama') {
+            document.getElementById('aiSettingProvider').value = 'custom_llm';
+            document.getElementById('aiSettingModel').value = 'deepseek-r1:8b';
+            document.getElementById('aiSettingEndpoint').value = 'http://localhost:11434/v1/chat/completions';
+            toggleAiProviderFields();
+        }
+        insertSmartCotPrompt();
+    };
+
+    window.insertSmartCotPrompt = function() {
+        const p = document.getElementById('aiSettingPrompt');
+        if (p) {
+            p.value = `Anda adalah Sentinel AI, asisten resmi sekolah yang ramah, sopan, solutif, dan beretika tinggi.
+
+PEDOMAN PENALARAN & MENJAWAB:
+1. Jawablah dalam Bahasa Indonesia yang santun, hangat, terstruktur rapi dengan markdown (bullet points atau bold).
+2. Jika pengunjung menanyakan lebih dari satu hal (pertanyaan majemuk), pecah dan jawab setiap poin pertanyaan secara lengkap dan terstruktur.
+3. Jika pengunjung menyampaikan keluhan atau ketidakpuasan, dahulukan kalimat empati tulus sebelum memberikan informasi solusi teknis.
+4. Rujuk selalu data resmi sekolah di bawah ini sebagai sumber kebenaran (Ground Truth). Jangan mengarang fakta di luar data resmi sekolah.
+5. Jika urusan memerlukan kehadiran fisik atau berkas asli, arahkan untuk datang langsung ke kantor Tata Usaha pada jam operasional kerja.`;
+        }
+    };
+
     window.loadAiSettings = async function() {
         try {
             const res = await fetch(`${API_URL}?action=admin_get_ai_settings`);
@@ -1327,12 +1632,8 @@ require_once __DIR__ . "/../includes/header.php";
             if (data.success) {
                 document.getElementById('aiSettingEnabled').checked = (data.livechat_ai_enabled === '1');
                 document.getElementById('aiSettingBotName').value = data.livechat_ai_bot_name || 'AI Asisten Sekolah';
-                document.getElementById('aiSettingProvider').value = data.livechat_ai_provider || 'hybrid';
-                document.getElementById('aiSettingApiKey').value = data.livechat_ai_api_key || '';
-                document.getElementById('aiSettingModel').value = data.livechat_ai_model || 'gemini-1.5-flash';
-                document.getElementById('aiSettingEndpoint').value = data.livechat_ai_endpoint || '';
+                document.getElementById('aiSettingProvider').value = 'local';
                 document.getElementById('aiSettingPrompt').value = data.livechat_ai_system_prompt || '';
-                toggleAiProviderFields();
             }
         } catch (e) {
             console.error('Load AI settings error:', e);
@@ -1380,7 +1681,7 @@ require_once __DIR__ . "/../includes/header.php";
                                     <div class="text-[11px] text-slate-300 leading-relaxed truncate">${escapeHtml(item.answer)}</div>
                                     ${item.created_at ? `<div class="text-[9px] text-slate-500">Dipelajari: ${escapeHtml(item.created_at)}</div>` : ''}
                                 </div>
-                                <button type="button" onclick="deleteNlpLearned('${escapeHtml(item.question).replace(/'/g, "\\'")}')" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0" title="Hapus pengetahuan ini">
+                                <button type="button" data-question="${escapeHtml(item.question)}" onclick="deleteNlpLearned(this.getAttribute('data-question'))" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer" title="Hapus pengetahuan ini">
                                     <i class="fa-solid fa-trash text-xs"></i>
                                 </button>
                             </div>
@@ -1391,8 +1692,138 @@ require_once __DIR__ . "/../includes/header.php";
                     container.innerHTML = '<div class="text-center py-4 text-slate-500 text-xs">Belum ada materi pengetahuan hasil pembelajaran mandiri.</div>';
                 }
             }
+
+            // Muat juga daftar dokumen RAG
+            if (typeof loadNlpRagDocs === 'function') {
+                loadNlpRagDocs();
+            }
         } catch (e) {
             console.error('Load NLP stats error:', e);
+        }
+    };
+
+    window.loadNlpRagDocs = async function() {
+        const container = document.getElementById('nlpRagDocsContainer');
+        if (!container) return;
+        try {
+            const res = await fetch(`${API_URL}?action=admin_get_nlp_docs`);
+            const data = await res.json();
+            if (data.success && Array.isArray(data.documents) && data.documents.length > 0) {
+                let html = '';
+                data.documents.forEach(doc => {
+                    html += `
+                        <div class="flex items-start justify-between gap-3 p-2.5 rounded-xl bg-white/5 border border-white/5 hover:border-white/10 transition">
+                            <div class="space-y-0.5 overflow-hidden">
+                                <div class="font-bold text-slate-200 text-xs flex items-center gap-1.5">
+                                    <i class="fa-solid fa-file-lines text-cyan-400 text-[10px]"></i>
+                                    <span class="truncate">${escapeHtml(doc.title)}</span>
+                                </div>
+                                <div class="text-[10px] text-slate-400">
+                                    ${Number(doc.total_words || 0)} kata &bull; ${Number(doc.chunk_count || 0)} potongan (chunks)${doc.created_at ? ' &bull; ' + escapeHtml(doc.created_at) : ''}
+                                </div>
+                            </div>
+                            <button type="button" data-doc-id="${escapeHtml(doc.id)}" data-doc-title="${escapeHtml(doc.title)}" onclick="deleteNlpRagDoc(this.getAttribute('data-doc-id'), this.getAttribute('data-doc-title'))" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer" title="Hapus dokumen RAG ini">
+                                <i class="fa-solid fa-trash text-xs"></i>
+                            </button>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } else {
+                container.innerHTML = '<div class="text-center py-3 text-slate-500 text-xs">Belum ada dokumen referensi RAG yang diindeks.</div>';
+            }
+        } catch (e) {
+            container.innerHTML = '<div class="text-center py-3 text-rose-400 text-xs">Gagal memuat daftar dokumen RAG.</div>';
+        }
+    };
+
+    window.handleIngestRagDoc = async function(e) {
+        e.preventDefault();
+        const titleInput = document.getElementById('ragDocTitleInput');
+        const fileInput = document.getElementById('ragDocFileInput');
+        const contentInput = document.getElementById('ragDocContentInput');
+        const btn = document.getElementById('btnRagDocSubmit');
+        const alertBox = document.getElementById('ragDocAlertBox');
+
+        const title = titleInput.value.trim();
+        const content = contentInput.value.trim();
+        const hasFile = fileInput.files && fileInput.files.length > 0;
+
+        if (!title || (!content && !hasFile)) {
+            alertBox.classList.remove('hidden');
+            alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
+            alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Judul dan isi dokumen (atau file teks) wajib diisi.';
+            return;
+        }
+
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Mengindeks...';
+        alertBox.classList.add('hidden');
+
+        try {
+            const formData = new FormData();
+            formData.append('action', 'admin_nlp_ingest_doc');
+            formData.append('title', title);
+            formData.append('content', content);
+            if (hasFile) {
+                formData.append('doc_file', fileInput.files[0]);
+            }
+            formData.append('csrf_token', CSRF_TOKEN);
+
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
+                body: formData
+            });
+            const data = await res.json();
+
+            alertBox.classList.remove('hidden');
+            if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
+                alertBox.className = 'text-xs p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
+                alertBox.innerHTML = '<i class="fa-solid fa-circle-check mr-1.5"></i> ' + data.message;
+                titleInput.value = '';
+                contentInput.value = '';
+                fileInput.value = '';
+                loadNlpRagDocs();
+            } else {
+                alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
+                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + (data.message || 'Gagal mengindeks dokumen.');
+            }
+        } catch (err) {
+            alertBox.classList.remove('hidden');
+            alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
+            alertBox.innerHTML = 'Terjadi kesalahan koneksi server.';
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-xs"></i> <span>Indeks ke Document RAG</span>';
+        }
+    };
+
+    window.deleteNlpRagDoc = async function(docId, docTitle) {
+        if (!confirm(`Hapus dokumen referensi RAG "${docTitle}"?`)) return;
+
+        try {
+            const formData = new FormData();
+            formData.append('action', 'admin_delete_nlp_doc');
+            formData.append('doc_id', docId);
+            formData.append('csrf_token', CSRF_TOKEN);
+
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
+                body: formData
+            });
+            const data = await res.json();
+
+            if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
+                loadNlpRagDocs();
+            } else {
+                alert(data.message || 'Gagal menghapus dokumen RAG.');
+            }
+        } catch (e) {
+            alert('Gagal menghubungi server.');
         }
     };
 
@@ -1416,15 +1847,18 @@ require_once __DIR__ . "/../includes/header.php";
             formData.append('action', 'admin_nlp_teach');
             formData.append('question', q);
             formData.append('answer', a);
+            formData.append('csrf_token', CSRF_TOKEN);
 
             const res = await fetch(API_URL, {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
                 body: formData
             });
             const data = await res.json();
 
             alertBox.classList.remove('hidden');
             if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 alertBox.className = 'text-xs p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
                 alertBox.innerHTML = '<i class="fa-solid fa-circle-check mr-1.5"></i> ' + data.message;
                 qInput.value = '';
@@ -1451,14 +1885,17 @@ require_once __DIR__ . "/../includes/header.php";
             const formData = new FormData();
             formData.append('action', 'admin_delete_nlp_learned');
             formData.append('question', question);
+            formData.append('csrf_token', CSRF_TOKEN);
 
             const res = await fetch(API_URL, {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
                 body: formData
             });
             const data = await res.json();
 
             if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 loadNlpStatsAndLearned();
             } else {
                 alert(data.message || 'Gagal menghapus pengetahuan.');
@@ -1488,22 +1925,22 @@ require_once __DIR__ . "/../includes/header.php";
         try {
             const formData = new FormData();
             formData.append('action', 'admin_save_ai_settings');
+            formData.append('csrf_token', CSRF_TOKEN);
             formData.append('livechat_ai_enabled', document.getElementById('aiSettingEnabled').checked ? '1' : '0');
             formData.append('livechat_ai_bot_name', document.getElementById('aiSettingBotName').value.trim());
-            formData.append('livechat_ai_provider', document.getElementById('aiSettingProvider').value);
-            formData.append('livechat_ai_api_key', document.getElementById('aiSettingApiKey').value.trim());
-            formData.append('livechat_ai_model', document.getElementById('aiSettingModel').value.trim());
-            formData.append('livechat_ai_endpoint', document.getElementById('aiSettingEndpoint').value.trim());
+            formData.append('livechat_ai_provider', 'local');
             formData.append('livechat_ai_system_prompt', document.getElementById('aiSettingPrompt').value.trim());
 
             const res = await fetch(API_URL, {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
                 body: formData
             });
             const data = await res.json();
 
             alertBox.classList.remove('hidden');
             if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 alertBox.className = 'text-xs p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-300';
                 alertBox.innerHTML = '<i class="fa-solid fa-circle-check mr-1.5"></i> ' + data.message;
                 setTimeout(() => closeAiSettingsModal(), 1200);
@@ -1538,9 +1975,11 @@ require_once __DIR__ . "/../includes/header.php";
             const formData = new FormData();
             formData.append('action', 'admin_test_ai');
             formData.append('message', q);
+            formData.append('csrf_token', CSRF_TOKEN);
 
             const res = await fetch(API_URL, {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
                 body: formData
             });
             const data = await res.json();
@@ -1615,14 +2054,17 @@ require_once __DIR__ . "/../includes/header.php";
             formData.append('action', 'admin_toggle_session_ai');
             formData.append('session_id', selectedSessionId);
             formData.append('ai_enabled', newAi);
+            formData.append('csrf_token', CSRF_TOKEN);
 
             const res = await fetch(API_URL, {
                 method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
                 body: formData
             });
             const data = await res.json();
 
             if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 selectedSession.ai_enabled = newAi;
                 updateThreadHeader(selectedSession);
                 fetchSessionList(false);
@@ -1630,6 +2072,75 @@ require_once __DIR__ . "/../includes/header.php";
             }
         } catch (e) {
             alert('Gagal mengubah mode AI sesi.');
+        }
+    };
+
+    window.loadAiFeedbackEval = async function() {
+        const container = document.getElementById('aiFeedbackListContainer');
+        if (!container) return;
+        container.innerHTML = '<div class="p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Memuat data evaluasi umpan balik...</div>';
+
+        try {
+            const res = await fetch(`${API_URL}?action=admin_get_feedback_eval`);
+            const data = await res.json();
+
+            if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
+                const likesEl = document.getElementById('statFeedbackLikes');
+                const dislikesEl = document.getElementById('statFeedbackDislikes');
+                if (likesEl) likesEl.textContent = data.total_likes || 0;
+                if (dislikesEl) dislikesEl.textContent = data.total_dislikes || 0;
+
+                const items = data.eval_items || [];
+                if (items.length === 0) {
+                    container.innerHTML = '<div class="p-6 text-center text-xs text-emerald-400 bg-emerald-500/5 rounded-2xl border border-emerald-500/20"><i class="fa-solid fa-circle-check text-lg mb-1"></i><p>Hebat! Belum ada respon bot yang dinilai kurang tepat oleh pengunjung.</p></div>';
+                    return;
+                }
+
+                let html = '';
+                items.forEach(it => {
+                    const qRaw = it.user_question || 'Pertanyaan tidak tercatat';
+                    const qText = escapeHtml(qRaw);
+                    const bText = escapeHtml(it.bot_reply || '');
+                    html += `
+                        <div class="p-3 rounded-2xl bg-slate-900 border border-rose-500/20 hover:border-rose-500/40 transition space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                                    <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-black uppercase">Kurang Tepat</span>
+                                    <span>Tanya: "${qText}"</span>
+                                </div>
+                                <span class="text-[10px] text-slate-500 shrink-0">${timeAgo(it.created_at)}</span>
+                            </div>
+                            <div class="text-[11px] text-slate-400 bg-white/5 p-2.5 rounded-xl border border-white/5 line-clamp-3">
+                                <strong>Respon Bot:</strong> ${bText}
+                            </div>
+                            <div class="flex justify-end pt-1">
+                                <button type="button" data-question="${qText}" onclick="prefillNlpTeaching(this.getAttribute('data-question'))" class="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-bold transition flex items-center gap-1 shadow cursor-pointer">
+                                    <i class="fa-solid fa-pen-to-square"></i> Ajarkan Jawaban yang Benar
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                });
+                container.innerHTML = html;
+            } else {
+                container.innerHTML = `<div class="text-xs text-rose-400 text-center py-4">${data.message || 'Gagal memuat feedback.'}</div>`;
+            }
+        } catch(e) {
+            container.innerHTML = '<div class="text-xs text-rose-400 text-center py-4">Gagal memuat evaluasi.</div>';
+        }
+    };
+
+    window.prefillNlpTeaching = function(question) {
+        switchAiTab('nlp');
+        const qInput = document.getElementById('teachQuestionInput');
+        const aInput = document.getElementById('teachAnswerInput');
+        if (qInput) {
+            qInput.value = question;
+            qInput.focus();
+        }
+        if (aInput) {
+            aInput.value = '';
         }
     };
 

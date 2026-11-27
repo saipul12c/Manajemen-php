@@ -26,11 +26,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 
 require_once __DIR__ . "/../config/database.php";
 
+// Rate limiting: Batasi maksimal 120 request per menit per IP untuk mencegah brute-force dan flooding
+if (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'rfid_attendance', 120, 60)) {
+    http_response_code(429);
+    echo json_encode([
+        'status' => 'error',
+        'code' => 'RATE_LIMIT_EXCEEDED',
+        'message' => 'Terlalu banyak permintaan presensi RFID dari perangkat ini. Silakan tunggu sejenak.'
+    ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+    exit;
+}
+
 // -------------------------------------------------------------
 // 1. VALIDASI API KEY & AUTENTIKASI PERANGKAT
 // -------------------------------------------------------------
 $school_settings = getSchoolSettings($pdo);
 $valid_api_key = trim($school_settings['api_gateway_key'] ?? '');
+
+// Prioritas/Fallback: Periksa dari konfigurasi tabel external_apis (api_code = 'rfid_gateway')
+if (empty($valid_api_key)) {
+    try {
+        $stmt_rfid = $pdo->prepare("SELECT api_key FROM external_apis WHERE api_code = 'rfid_gateway' AND is_active = 1 LIMIT 1");
+        $stmt_rfid->execute();
+        $valid_api_key = trim((string)$stmt_rfid->fetchColumn());
+    } catch (Exception $e) {}
+}
 
 if (empty($valid_api_key)) {
     http_response_code(503);
@@ -69,7 +89,7 @@ if (!hash_equals($valid_api_key, $received_key)) {
 $raw_input = file_get_contents('php://input');
 $json_data = json_decode($raw_input, true) ?: [];
 
-$identifier = trim((string)($json_data['uid'] ?? $json_data['rfid_uid'] ?? $json_data['nisn'] ?? $json_data['user_id'] ?? $_POST['uid'] ?? $_POST['nisn'] ?? $_POST['user_id'] ?? ''));
+$identifier = trim((string)($json_data['uid'] ?? $json_data['rfid_uid'] ?? $json_data['card_uid'] ?? $json_data['nisn'] ?? $json_data['user_id'] ?? $_POST['uid'] ?? $_POST['rfid_uid'] ?? $_POST['card_uid'] ?? $_POST['nisn'] ?? $_POST['user_id'] ?? ''));
 $terminal_id = trim((string)($json_data['terminal_id'] ?? $json_data['device_id'] ?? $_POST['terminal_id'] ?? 'GERBANG-UTAMA-01'));
 $action_mode = strtolower(trim((string)($json_data['action'] ?? $_POST['action'] ?? 'auto'))); // auto, in, out
 
@@ -136,6 +156,26 @@ if ($user_role === 'siswa') {
     $existing = $stmt_check->fetch();
 
     if ($existing) {
+        $created_ts = !empty($existing['created_at']) ? strtotime($existing['created_at']) : time();
+        $time_diff = time() - $created_ts;
+
+        // Anti Double-Tap / Debounce Guard (60 Detik Cooldown)
+        if ($time_diff < 60) {
+            $response_data['action'] = 'cooldown';
+            $response_data['status'] = $existing['status'];
+            $response_data['cooldown_seconds'] = max(1, 60 - $time_diff);
+            $response_data['message'] = "Kartu Ananda {$user_name} baru saja di-tap ({$time_diff} detik lalu). Mohon beri jeda sebelum tap berikutnya.";
+
+            http_response_code(200);
+            echo json_encode([
+                'status'  => 'warning',
+                'code'    => 'TAP_COOLDOWN',
+                'message' => $response_data['message'],
+                'data'    => $response_data
+            ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+            exit;
+        }
+
         $response_data['action'] = 'already_recorded';
         $response_data['status'] = $existing['status'];
         $response_data['message'] = "Presensi Ananda {$user_name} hari ini sudah tercatat sebelumnya.";
@@ -215,8 +255,29 @@ if ($user_role === 'siswa') {
         $response_data['message'] = "Clock-In Pendidik berhasil ({$att_status}) pukul {$now_time}";
         logActivity($pdo, 'RFID_TEACHER_CLOCK_IN', "Clock-in RFID Guru {$user_name} di {$terminal_id}");
     } else {
-        // Jika sudah ada clock-in dan aksi out atau waktu > 13:00, catat clock-out
+        $in_ts = strtotime($today . ' ' . $t_existing['check_in_time']);
+        $time_since_in = time() - $in_ts;
+
+        // Jika belum ada clock-out
         if (empty($t_existing['check_out_time'])) {
+            // Anti-bounce: Cegah ketidaksengajaan tap ulang saat masuk langsung memicu clock-out (Guard 5 menit)
+            if ($time_since_in < 300 && $action_mode !== 'out') {
+                $response_data['action'] = 'cooldown';
+                $response_data['status'] = $t_existing['status'];
+                $response_data['check_in_time'] = $t_existing['check_in_time'];
+                $response_data['cooldown_seconds'] = max(1, 300 - $time_since_in);
+                $response_data['message'] = "Pendidik {$user_name} baru saja Clock-In pukul {$t_existing['check_in_time']}. Beri jeda sebelum Clock-Out.";
+
+                http_response_code(200);
+                echo json_encode([
+                    'status'  => 'warning',
+                    'code'    => 'TAP_COOLDOWN',
+                    'message' => $response_data['message'],
+                    'data'    => $response_data
+                ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+                exit;
+            }
+
             $stmt_t_up = $pdo->prepare("
                 UPDATE teacher_attendance 
                 SET check_out_time = ?, notes = CONCAT(COALESCE(notes,''), ' | Clock-Out RFID [{$terminal_id}]')
@@ -231,6 +292,25 @@ if ($user_role === 'siswa') {
             $response_data['message'] = "Clock-Out Pendidik berhasil dicatat pukul {$now_time}";
             logActivity($pdo, 'RFID_TEACHER_CLOCK_OUT', "Clock-out RFID Guru {$user_name} di {$terminal_id}");
         } else {
+            $out_ts = strtotime($today . ' ' . $t_existing['check_out_time']);
+            $time_since_out = time() - $out_ts;
+
+            if ($time_since_out < 60) {
+                $response_data['action'] = 'cooldown';
+                $response_data['status'] = $t_existing['status'];
+                $response_data['cooldown_seconds'] = max(1, 60 - $time_since_out);
+                $response_data['message'] = "Kartu {$user_name} baru saja di-tap Clock-Out ({$time_since_out} detik lalu).";
+
+                http_response_code(200);
+                echo json_encode([
+                    'status'  => 'warning',
+                    'code'    => 'TAP_COOLDOWN',
+                    'message' => $response_data['message'],
+                    'data'    => $response_data
+                ], JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);
+                exit;
+            }
+
             $response_data['action'] = 'already_completed';
             $response_data['status'] = $t_existing['status'];
             $response_data['check_in_time'] = $t_existing['check_in_time'];

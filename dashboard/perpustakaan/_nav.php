@@ -39,6 +39,20 @@ $nav_items = [
         'roles' => ['staf', 'administrator'],
     ],
     [
+        'file' => 'stock_opname.php',
+        'label' => 'Stock Opname',
+        'icon'  => 'fa-solid fa-boxes-stacked',
+        'desc'  => 'Inventarisasi fisik',
+        'roles' => ['staf', 'administrator'],
+    ],
+    [
+        'file' => 'member_card.php',
+        'label' => 'Kartu Anggota',
+        'icon'  => 'fa-solid fa-id-card',
+        'desc'  => 'Kartu digital & QR',
+        'roles' => ['all'],
+    ],
+    [
         'file' => 'visitors.php',
         'label' => 'Buku Tamu',
         'icon'  => 'fa-solid fa-clipboard-user',
@@ -86,5 +100,14 @@ $nav_items = [
                 <?php endif; ?>
             </a>
         <?php endforeach; ?>
+
+        <!-- Link Cepat ke Katalog Publik Terbuka (OPAC) -->
+        <a href="../../perpustakaan.php" target="_blank" 
+           class="ml-auto rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-xs font-semibold text-teal-300 transition flex items-center gap-1.5 whitespace-nowrap shadow-sm"
+           title="Buka Katalog Terbuka Online (Tanpa Login)">
+            <i class="fa-solid fa-globe text-teal-400"></i>
+            <span>Katalog Publik (OPAC)</span>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[9px] text-teal-400/70"></i>
+        </a>
     </div>
 </div>

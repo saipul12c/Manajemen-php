@@ -34,8 +34,8 @@ if ($bill_id > 0) {
     } elseif ($bill['status'] !== 'lunas') {
         $error_reason = "Tagihan terkait belum dinyatakan LUNAS atau masih dalam proses verifikasi loket/gateway.";
     } else {
-        $expected_token = substr(hash('sha256', "RECEIPT_{$bill['id']}_{$bill['student_id']}_{$bill['amount']}_BINABANGSA"), 0, 32);
-        if (empty($token) || !hash_equals($expected_token, $token)) {
+        $expected_token = generateDocumentHmac("RECEIPT|{$bill['id']}|{$bill['student_id']}|{$bill['amount']}", 32);
+        if (empty($token) || !hash_equals($expected_token, strtoupper($token))) {
             $error_reason = "Token tanda tangan digital kuitansi tidak valid atau tidak disertakan. Dokumen berpotensi telah dimodifikasi.";
         } else {
             $is_verified = true;

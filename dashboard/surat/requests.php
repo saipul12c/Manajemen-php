@@ -357,19 +357,46 @@ if ($is_staff) {
     $stats_done = $user_stats['selesai'] ?? 0;
 }
 
-// Master Jenis Surat Terstandarisasi
-$official_letter_types = [
-    'Surat Keterangan Aktif Siswa'               => 'Keterangan bahwa siswa terdaftar aktif mengikuti KBM pada tahun ajaran berjalan.',
-    'Surat Keterangan Berkelakuan Baik (SKBB)'   => 'Keterangan tidak pernah terlibat tindak kriminal, narkoba, atau tawuran.',
-    'Surat Keterangan Lulus (SKL) Sementara'     => 'Keterangan kelulusan sementara sebelum ijazah asli fisik diterbitkan.',
-    'Surat Keterangan Bebas Tanggungan Sekolah' => 'Surat verifikasi terpadu 3-in-1: Bebas tanggungan perpustakaan, lunas administrasi keuangan, dan bebas sanksi disiplin BK.',
-    'Surat Undangan / Panggilan Orang Tua Murid' => 'Surat panggilan resmi kepada orang tua/wali murid untuk hadir ke sekolah.',
-    'Surat Keterangan Pindah / Mutasi Siswa'     => 'Pelepasan siswa mutasi serta keterangan bebas tanggungan SPP & perpustakaan.',
-    'Surat Rekomendasi Beasiswa / Prestasi'      => 'Rekomendasi resmi untuk pengajuan beasiswa, perlombaan, atau event kedinasan.',
-    'Surat Izin Dispensasi Acara / Kegiatan'     => 'Dispensasi izin tidak mengikuti KBM karena kegiatan resmi / lomba sekolah.',
-    'Surat Izin Sakit Siswa'                     => 'Pengesahan izin sakit siswa berdasarkan keterangan dokter atau surat orang tua.',
-    'Surat Perintah Tugas (SPT) Guru / Pegawai' => 'Surat tugas kedinasan, pelatihan/MGMP, atau kepengawasan untuk pendidik dan tenaga kependidikan.'
+// Master 20 Standar Jenis Surat Tata Usaha (Dikelompokkan Berdasarkan Bidang Administrasi Resmi)
+$letter_categories = [
+    'Administrasi Kesiswaan & Akademik' => [
+        'Surat Keterangan Aktif Siswa'               => 'Keterangan bahwa siswa terdaftar aktif mengikuti KBM pada tahun ajaran berjalan.',
+        'Surat Keterangan Berkelakuan Baik (SKBB)'   => 'Keterangan tidak pernah terlibat tindak kriminal, narkoba, atau tawuran.',
+        'Surat Keterangan Lulus (SKL) Sementara'     => 'Keterangan kelulusan sementara sebelum ijazah asli fisik diterbitkan.',
+        'Surat Keterangan Ranking Paralel & Prestasi Siswa' => 'Keterangan peringkat kelas/paralel dan capaian prestasi untuk SNBP atau beasiswa.',
+        'Surat Keterangan Bebas Tanggungan Sekolah' => 'Surat verifikasi terpadu 3-in-1: Bebas pustaka, lunas keuangan/SPP, dan bebas sanksi BK.',
+        'Surat Keterangan Pindah / Mutasi Siswa'     => 'Pelepasan siswa mutasi serta verifikasi administrasi ke sekolah tujuan.',
+        'Surat Rekomendasi Usulan Bantuan PIP / KIP' => 'Rekomendasi usulan bantuan sosial pendidikan Program Indonesia Pintar / KIP bagi siswa kurang mampu.',
+        'Surat Rekomendasi Beasiswa / Prestasi'      => 'Rekomendasi resmi untuk pengajuan beasiswa prestasi atau event perlombaan.',
+        'Surat Keterangan Pembetulan / Ralat Data Dokumen (SKPI)' => 'Surat keterangan resmi ralat/pembetulan kesalahan data nama, NISN, atau tanggal lahir pada ijazah/rapor.',
+    ],
+    'Presensi & Kedisiplinan Siswa' => [
+        'Surat Izin Dispensasi Acara / Kegiatan'     => 'Dispensasi izin tidak mengikuti KBM karena kegiatan resmi / lomba sekolah.',
+        'Surat Izin Sakit Siswa'                     => 'Pengesahan izin sakit siswa berdasarkan keterangan dokter atau surat orang tua.',
+        'Surat Undangan / Panggilan Orang Tua Murid' => 'Surat panggilan resmi kepada orang tua/wali murid untuk hadir ke sekolah.',
+    ],
+    'Kepegawaian GTK (Guru & Tenaga Kependidikan)' => [
+        'Surat Keterangan Aktif Mengajar Guru'       => 'Keterangan beban mengajar aktif minimal 24 JTM per minggu untuk syarat TPG / Tunjangan Profesi / Sertifikasi.',
+        'Surat Keterangan Izin / Cuti Pegawai'       => 'Pemberian izin cuti tahunan, cuti bersalin, cuti sakit, atau cuti alasan penting bagi GTK.',
+        'Surat Perintah Tugas (SPT) Guru / Pegawai' => 'Surat tugas kedinasan, pelatihan/MGMP, atau kepengawasan untuk pendidik dan tenaga kependidikan.',
+        'Surat Keputusan (SK) Kepala Sekolah'       => 'Surat Keputusan resmi Kepala Sekolah mengenai pembagian tugas, panitia kegiatan, atau ketetapan lembaga.',
+    ],
+    'Hubungan Masyarakat & Kedinasan Luar' => [
+        'Surat Edaran Resmi Sekolah'                 => 'Surat edaran kedinasan berkop resmi untuk pemberitahuan massal orang tua wali murid atau komite.',
+        'Surat Permohonan Kerjasama / Kunjungan Luar' => 'Permohonan izin observasi, studi banding, kunjungan industri, atau permohonan narasumber.',
+    ],
+    'Berita Acara & Legalitas (BAST & BAP)' => [
+        'Berita Acara Serah Terima (BAST) Ijazah / Dokumen' => 'Dokumen fisik berita acara serah terima ijazah, rapor, atau sertifikat kelulusan.',
+        'Berita Acara Pelaksanaan Asesmen / Ujian (BAP)' => 'Berita acara resmi penyelenggaraan asesmen sumatif, ANBK, atau ujian sekolah lengkap dengan proktor & pengawas.'
+    ]
 ];
+
+$official_letter_types = [];
+foreach ($letter_categories as $cat => $types) {
+    foreach ($types as $type_name => $type_desc) {
+        $official_letter_types[$type_name] = $type_desc;
+    }
+}
 
 // Identifikasi Clearance Siswa untuk Siswa / Orang Tua
 $clearance_student_id = 0;
@@ -402,7 +429,18 @@ require_once __DIR__ . "/../includes/header.php";
                     class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition cursor-pointer">
                 <i class="fa-solid fa-file-circle-plus"></i> Terbitkan Surat Resmi
             </button>
-            <a href="../presensi/attendance_report.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 transition flex items-center gap-2">
+            <button onclick="document.getElementById('modalLetterCatalog').classList.remove('hidden')" 
+                    class="rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3.5 py-2.5 text-sm font-semibold text-blue-300 transition flex items-center gap-2 cursor-pointer"
+                    title="Lihat 20 master format surat terstandarisasi">
+                <i class="fa-solid fa-book-bookmark"></i> Standar 20 Surat TU
+            </button>
+            <a href="archives.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-slate-300 transition flex items-center gap-2">
+                <i class="fa-solid fa-box-archive"></i> Arsip Surat Keluar
+            </a>
+            <a href="letter_registry.php" class="rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 px-3.5 py-2.5 text-sm font-semibold text-cyan-300 transition flex items-center gap-2">
+                <i class="fa-solid fa-hashtag"></i> Register Nomor Surat
+            </a>
+            <a href="../presensi/attendance_report.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-sm font-semibold text-slate-300 transition flex items-center gap-2">
                 <i class="fa-solid fa-file-invoice"></i> Laporan Presensi TU
             </a>
         <?php else: ?>
@@ -569,9 +607,13 @@ require_once __DIR__ . "/../includes/header.php";
 
         <div class="md:w-56">
             <select name="type" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500 truncate">
-                <option value="">Semua Jenis Surat</option>
-                <?php foreach ($official_letter_types as $t => $desc): ?>
-                    <option value="<?= $t ?>" <?= $filter_type === $t ? 'selected' : '' ?>><?= $t ?></option>
+                <option value="">Semua Jenis Surat (20 Format)</option>
+                <?php foreach ($letter_categories as $cat_title => $items): ?>
+                    <optgroup label="<?= htmlspecialchars($cat_title) ?>">
+                        <?php foreach ($items as $t => $desc): ?>
+                            <option value="<?= htmlspecialchars($t) ?>" <?= $filter_type === $t ? 'selected' : '' ?>><?= htmlspecialchars($t) ?></option>
+                        <?php endforeach; ?>
+                    </optgroup>
                 <?php endforeach; ?>
             </select>
         </div>
@@ -785,10 +827,15 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
 
             <div>
-                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Jenis Surat Resmi yang Diterbitkan *</label>
-                <select name="request_type" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                    <?php foreach ($official_letter_types as $type_name => $type_desc): ?>
-                        <option value="<?= $type_name ?>"><?= $type_name ?></option>
+                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Jenis Surat Resmi yang Diterbitkan (20 Master Format) *</label>
+                <select id="staffLetterTypeSelect" name="request_type" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
+                    <option value="">-- Pilih Jenis Surat Resmi --</option>
+                    <?php foreach ($letter_categories as $cat_title => $items): ?>
+                        <optgroup label="<?= htmlspecialchars($cat_title) ?>">
+                            <?php foreach ($items as $type_name => $type_desc): ?>
+                                <option value="<?= htmlspecialchars($type_name) ?>"><?= htmlspecialchars($type_name) ?></option>
+                            <?php endforeach; ?>
+                        </optgroup>
                     <?php endforeach; ?>
                 </select>
             </div>
@@ -815,6 +862,71 @@ require_once __DIR__ . "/../includes/header.php";
         </form>
     </div>
 </div>
+
+<!-- ========================================================= -->
+<!-- MODAL: KATALOG & STANDAR 20 SURAT DINAS RESMI TATA USAHA  -->
+<!-- ========================================================= -->
+<div id="modalLetterCatalog" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur p-4 hidden">
+    <div class="w-full max-w-4xl rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
+            <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <span class="text-blue-400"><i class="fa-solid fa-book-bookmark"></i></span> Master Standar 20 Dokumen & Surat Dinas Tata Usaha
+                </h3>
+                <p class="text-xs text-slate-400 mt-1">Standarisasi format kedinasan resmi sekolah sesuai kaidah administrasi Kemendikbudristek & Kearsipan Nasional.</p>
+            </div>
+            <button onclick="document.getElementById('modalLetterCatalog').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg font-bold cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <div class="space-y-6">
+            <?php foreach ($letter_categories as $cat_name => $cat_items): ?>
+                <div class="rounded-2xl border border-white/10 bg-white/5 p-4 sm:p-5">
+                    <h4 class="text-sm font-bold text-blue-400 flex items-center gap-2 mb-3">
+                        <i class="fa-solid fa-folder-closed text-xs"></i> <?= htmlspecialchars($cat_name) ?>
+                        <span class="ml-auto text-[11px] px-2 py-0.5 rounded-full bg-blue-500/20 text-blue-300 font-mono"><?= count($cat_items) ?> Dokumen</span>
+                    </h4>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <?php foreach ($cat_items as $l_title => $l_desc): ?>
+                            <div class="p-3.5 rounded-xl border border-white/5 bg-slate-950/60 hover:border-blue-500/40 transition flex flex-col justify-between gap-2">
+                                <div>
+                                    <h5 class="text-xs font-bold text-white flex items-center gap-1.5">
+                                        <i class="fa-regular fa-file-lines text-slate-400"></i> <?= htmlspecialchars($l_title) ?>
+                                    </h5>
+                                    <p class="text-[11px] text-slate-400 mt-1 leading-relaxed"><?= htmlspecialchars($l_desc) ?></p>
+                                </div>
+                                <div class="pt-2 border-t border-white/5 flex items-center justify-between">
+                                    <span class="text-[10px] text-slate-500 font-mono">Format Dinas Sah</span>
+                                    <button type="button" 
+                                            onclick="openStaffLetterWithType('<?= htmlspecialchars(addslashes($l_title)) ?>')" 
+                                            class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center gap-1 cursor-pointer">
+                                        <span>Terbitkan</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        <?php endforeach; ?>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+
+        <div class="mt-6 flex justify-end pt-4 border-t border-white/10">
+            <button type="button" onclick="document.getElementById('modalLetterCatalog').classList.add('hidden')" class="rounded-xl border border-white/10 bg-white/5 px-5 py-2 text-sm font-semibold text-slate-300 hover:bg-white/10 cursor-pointer">
+                Tutup Katalog
+            </button>
+        </div>
+    </div>
+</div>
+
+<script>
+function openStaffLetterWithType(letterType) {
+    document.getElementById('modalLetterCatalog').classList.add('hidden');
+    var selectEl = document.getElementById('staffLetterTypeSelect');
+    if (selectEl) {
+        selectEl.value = letterType;
+    }
+    document.getElementById('modalStaffLetter').classList.remove('hidden');
+}
+</script>
 <?php endif; ?>
 
 <!-- ========================================================= -->
@@ -848,9 +960,22 @@ require_once __DIR__ . "/../includes/header.php";
             <div>
                 <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Jenis Surat yang Dibutuhkan *</label>
                 <select name="request_type" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                    <?php foreach ($official_letter_types as $type_name => $type_desc): ?>
-                        <option value="<?= $type_name ?>"><?= $type_name ?></option>
-                    <?php endforeach; ?>
+                    <option value="">-- Pilih Jenis Surat Permohonan --</option>
+                    <optgroup label="Layanan Kesiswaan & Akademik">
+                        <option value="Surat Keterangan Aktif Siswa">Surat Keterangan Aktif Siswa</option>
+                        <option value="Surat Keterangan Berkelakuan Baik (SKBB)">Surat Keterangan Berkelakuan Baik (SKBB)</option>
+                        <option value="Surat Keterangan Lulus (SKL) Sementara">Surat Keterangan Lulus (SKL) Sementara</option>
+                        <option value="Surat Keterangan Ranking Paralel & Prestasi Siswa">Surat Keterangan Ranking Paralel & Prestasi Siswa</option>
+                        <option value="Surat Keterangan Bebas Tanggungan Sekolah">Surat Keterangan Bebas Tanggungan Sekolah (3-in-1)</option>
+                        <option value="Surat Keterangan Pindah / Mutasi Siswa">Surat Keterangan Pindah / Mutasi Siswa</option>
+                        <option value="Surat Rekomendasi Usulan Bantuan PIP / KIP">Surat Rekomendasi Usulan Bantuan PIP / KIP</option>
+                        <option value="Surat Rekomendasi Beasiswa / Prestasi">Surat Rekomendasi Beasiswa / Prestasi</option>
+                        <option value="Surat Keterangan Pembetulan / Ralat Data Dokumen (SKPI)">Surat Keterangan Pembetulan / Ralat Data Dokumen (SKPI)</option>
+                    </optgroup>
+                    <optgroup label="Presensi & Izin Belajar">
+                        <option value="Surat Izin Dispensasi Acara / Kegiatan">Surat Izin Dispensasi Acara / Kegiatan</option>
+                        <option value="Surat Izin Sakit Siswa">Surat Izin Sakit Siswa</option>
+                    </optgroup>
                 </select>
             </div>
 

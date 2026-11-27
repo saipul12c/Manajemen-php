@@ -641,17 +641,14 @@ require_once __DIR__ . "/../includes/header.php";
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">Mode Pengesahan Dokumen *</label>
                     <select name="signature_mode" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-xs sm:text-sm text-white focus:border-amber-500 focus:outline-none">
-                        <option value="hybrid" <?= ($school_info['signature_mode'] ?? 'hybrid') === 'hybrid' ? 'selected' : '' ?>>
-                            ⭐ Hybrid (TTD Scan + Stempel + Mini QR TTE)
-                        </option>
-                        <option value="digital_qr" <?= ($school_info['signature_mode'] ?? '') === 'digital_qr' ? 'selected' : '' ?>>
-                            📱 Digital QR (Hanya QR TTE Resmi + Hash)
+                        <option value="digital_qr" <?= ($school_info['signature_mode'] ?? 'digital_qr') === 'digital_qr' ? 'selected' : '' ?>>
+                            📱 Standar TTE Digital (Hanya QR Code Resmi — Standar Kedinasan Nasional)
                         </option>
                         <option value="digital_image" <?= ($school_info['signature_mode'] ?? '') === 'digital_image' ? 'selected' : '' ?>>
-                            🖋️ Digital Image (Hanya Gambar TTD & Stempel)
+                            🖋️ Gambar TTD & Stempel (Gaya Konvensional Tanpa QR)
                         </option>
                         <option value="manual" <?= ($school_info['signature_mode'] ?? '') === 'manual' ? 'selected' : '' ?>>
-                            📄 Manual (Kolom Kosong untuk Paraf & Cap Fisik)
+                            📄 Manual (Kolom Kosong untuk Cetak Fisik & Pulpen)
                         </option>
                     </select>
                 </div>

@@ -174,9 +174,6 @@ class ChatbotAI
 
         $sessionId = $context['session_id'] ?? 'default_session';
         $history = $context['history'] ?? [];
-        $model = $context['model'] ?? 'sentinel-ultra';
-        $apiKey = $context['api_key'] ?? '';
-        $provider = $context['provider'] ?? 'gemini';
 
         // Inisialisasi memori khusus untuk sesi ini
         $memory = $this->getMemory($sessionId);
@@ -241,26 +238,7 @@ class ChatbotAI
         // 0.3 Tentukan Persona Komunikasi Adaptif Sesi Ini
         $persona = PersonaEngine::determinePersona($sentimentAnalysis, $userInput, $memory->getEmotionalTrend());
 
-        // 1. Eksekusi Cloud LLM Eksternal jika API Key disediakan oleh pengguna
-        if (!empty($apiKey)) {
-            $externalResult = ExternalLLM::query($provider, $apiKey, $userInput, $history);
-            if ($externalResult !== null) {
-                $memory->recordTurn($userInput, $externalResult['reply']);
-                return [
-                    'reply'           => $externalResult['reply'],
-                    'thought'         => $externalResult['thought'],
-                    'confidence'      => $externalResult['confidence'],
-                    'intent'          => 'cloud_llm',
-                    'matched_pattern' => $provider,
-                    'needs_learning'  => false,
-                    'sentiment'       => $sentimentAnalysis,
-                    'session_profile' => $memory->getProfile(),
-                    'time_ms'         => round((microtime(true) - $startTime) * 1000, 2)
-                ];
-            }
-        }
-
-        // 1.5 Orkestrasi Wacana Majemuk (Compound Heterogeneous Input Deconstruction)
+        // 1. Orkestrasi Wacana Majemuk (Compound Heterogeneous Input Deconstruction)
         // Membedah input majemuk yang menggabungkan Informasi Faktual + Instruksi/Komputasi + Pertanyaan
         if (DiscourseOrchestrator::isCompound($userInput)) {
             return DiscourseOrchestrator::orchestrate($userInput, $context, $this, $startTime);

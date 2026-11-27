@@ -384,6 +384,14 @@ require_once __DIR__ . "/../includes/header.php";
 
     <div class="flex items-center gap-2 flex-wrap">
         <?php if ($is_staff): ?>
+            <a href="inventory_labels.php" 
+               class="inline-flex items-center gap-2 rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-purple-500/20 transition">
+                <i class="fa-solid fa-qrcode"></i> Cetak Label QR Aset
+            </a>
+            <button onclick="document.getElementById('modalSelectKIR').classList.remove('hidden')" 
+               class="inline-flex items-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-teal-500/20 transition cursor-pointer" title="Cetak Kartu Inventaris Ruangan (KIR) resmi">
+                <i class="fa-solid fa-clipboard-list"></i> Cetak KIR Ruangan
+            </button>
             <button onclick="document.getElementById('modalAddItem').classList.remove('hidden')" 
                     class="inline-flex items-center gap-2 rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-amber-500/20 transition cursor-pointer">
                 <i class="fa-solid fa-plus"></i> Tambah Aset Barang
@@ -600,6 +608,11 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="px-6 py-4 text-right">
                                     <div class="flex items-center justify-end gap-2">
                                         <?php if ($is_staff): ?>
+                                            <a href="inventory_labels.php?item_id=<?= $item['id'] ?>" 
+                                               class="rounded-xl border border-purple-500/25 bg-purple-500/10 hover:bg-purple-500/25 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition flex items-center gap-1"
+                                               title="Cetak Stiker Label QR Aset Ini">
+                                                <i class="fa-solid fa-qrcode"></i> <span class="hidden xl:inline">Label</span>
+                                            </a>
                                             <button 
                                                 type="button"
                                                 onclick='openProposeModal(<?= htmlspecialchars(json_encode($item), ENT_QUOTES) ?>)'
@@ -1074,6 +1087,42 @@ require_once __DIR__ . "/../includes/header.php";
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 font-bold text-white transition shadow-lg shadow-blue-500/25 cursor-pointer flex items-center gap-1.5">
                     <i class="fa-solid fa-paper-plane"></i> Kirim ke BKU
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- ========================================================= -->
+<!-- MODAL: PILIH RUANGAN UNTUK CETAK KARTU INVENTARIS RUANGAN (KIR) -->
+<!-- ========================================================= -->
+<div id="modalSelectKIR" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur p-4 hidden">
+    <div class="w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl">
+        <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
+            <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                <span class="text-teal-400"><i class="fa-solid fa-clipboard-list"></i></span> Cetak Kartu Inventaris Ruangan (KIR)
+            </h3>
+            <button onclick="document.getElementById('modalSelectKIR').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg font-bold cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+
+        <form action="kir_print.php" method="GET" target="_blank" class="space-y-4">
+            <div>
+                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Pilih Ruangan Sekolah *</label>
+                <select name="room" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-teal-500">
+                    <option value="">-- Pilih Lokasi Ruang --</option>
+                    <?php foreach ($rooms_list as $rm): ?>
+                        <option value="<?= htmlspecialchars($rm) ?>" <?= $filter_room === $rm ? 'selected' : '' ?>><?= htmlspecialchars($rm) ?></option>
+                    <?php endforeach; ?>
+                </select>
+                <p class="text-[11px] text-slate-500 mt-1">Dokumen cetak resmi A4 Landscape sesuai standar akreditasi dan Permendikbud Sarpras.</p>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-white/10">
+                <button type="button" onclick="document.getElementById('modalSelectKIR').classList.add('hidden')" class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/10 cursor-pointer">
+                    Batal
+                </button>
+                <button type="submit" onclick="document.getElementById('modalSelectKIR').classList.add('hidden')" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-5 py-2 text-sm font-semibold text-white transition shadow-lg shadow-teal-500/25 cursor-pointer flex items-center gap-2">
+                    <i class="fa-solid fa-print"></i> Buka Lembar Cetak KIR
                 </button>
             </div>
         </form>

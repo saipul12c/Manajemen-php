@@ -44,6 +44,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     logActivity($pdo, 'SEND_WA_TEST', 'Mengirim uji coba WhatsApp ke ' . $target_phone);
                     $message = "Notifikasi WhatsApp berhasil dikirim ke " . htmlspecialchars($target_phone) . " via " . htmlspecialchars($result['provider']) . "!";
                     $message_type = "success";
+                } elseif (!empty($result['disabled'])) {
+                    $message = $result['message'] ?? "Fitur WhatsApp Gateway sedang dinonaktifkan karena API key belum dikonfigurasi.";
+                    $message_type = "error";
                 } else {
                     $message = "Pengiriman WhatsApp gagal. Periksa log detail atau token API provider Anda.";
                     $message_type = "error";
@@ -67,9 +70,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Fetch current configurations
 $school_settings = getSchoolSettings($pdo);
 $wa_provider = $school_settings['wa_gateway_provider'] ?? 'Fonnte (Simulated)';
-$wa_token    = $school_settings['wa_gateway_token'] ?? 'fonnte_demo_token_2026';
+$wa_token    = $school_settings['wa_gateway_token'] ?? '';
 $wa_sender   = $school_settings['wa_sender_number'] ?? '081234567890';
 $wa_enabled  = ($school_settings['wa_gateway_enabled'] ?? '1') === '1';
+$is_wa_configured = function_exists('isExternalApiConfigured') ? isExternalApiConfigured($pdo, 'wa_gateway') : ($wa_enabled && !empty($wa_token) && stripos($wa_token, 'demo') === false);
 
 // Filter & Statistics
 $filter_category = trim($_GET['category'] ?? '');
@@ -137,6 +141,16 @@ require_once __DIR__ . "/../includes/header.php";
         </button>
     </div>
 </div>
+
+<?php if (!$is_wa_configured): ?>
+    <div class="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200 flex items-start gap-3">
+        <i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg mt-0.5"></i>
+        <div>
+            <p class="font-bold text-amber-300">Fitur WhatsApp Gateway Nonaktif / Belum Dikonfigurasi</p>
+            <p class="text-xs text-amber-200/80 mt-0.5">Pengiriman notifikasi WhatsApp otomatis saat ini dinonaktifkan karena API Key gateway belum diisi (atau masih menggunakan token demo). Silakan isi token API yang valid melalui tombol <strong>Konfigurasi API</strong> untuk mengaktifkan fitur ini.</p>
+        </div>
+    </div>
+<?php endif; ?>
 
 <?php if ($message): ?>
     <div class="mb-6 rounded-2xl border p-4 text-sm flex items-center justify-between <?= $message_type === 'success' ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300' ?>">

@@ -18,6 +18,11 @@ require_once __DIR__ . '/../config/database.php';
 // Pastikan skema tabel live chat sudah diinisialisasi
 initLiveChatTables($pdo);
 
+// CSRF Token Session Initialization
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 // Ambil payload JSON atau POST biasa
 $raw_input = file_get_contents('php://input');
 $json_data = json_decode($raw_input, true) ?? [];
@@ -43,6 +48,14 @@ function sendResponse(bool $success, string $message = '', array $data = []): vo
         'message' => $message,
     ], $data), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
+}
+
+// Helper validasi CSRF khusus untuk aksi admin / staf
+function verifyAdminCsrf(array $input): void {
+    $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($input['csrf_token'] ?? '');
+    if (empty($token) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+        sendResponse(false, 'Token keamanan (CSRF) tidak valid atau telah kedaluwarsa. Silakan muat ulang halaman konsol.');
+    }
 }
 
 // Helper Upload Lampiran Chat Aman Terpusat (Gambar & Dokumen)
@@ -129,6 +142,7 @@ try {
                     'active_session' => true,
                     'session'        => $session,
                     'messages'       => $messages,
+                    'csrf_token'     => in_array($user_role, ['administrator', 'staf'], true) ? $_SESSION['csrf_token'] : null,
                     'user'           => [
                         'id'    => $user_id,
                         'name'  => $user_name,
@@ -140,7 +154,8 @@ try {
                 // Pengguna Tamu (Sebelum Login)
                 $session_token = trim($input['session_token'] ?? '');
                 if (!empty($session_token)) {
-                    $stmt = $pdo->prepare("SELECT * FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
+                    // PERLINDUNGAN PRIVASI PC BERSAMA: Pastikan hanya mengambil sesi yang user_id IS NULL!
+                    $stmt = $pdo->prepare("SELECT * FROM live_chat_sessions WHERE session_token = ? AND user_id IS NULL LIMIT 1");
                     $stmt->execute([$session_token]);
                     $session = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -161,6 +176,14 @@ try {
                             'session'        => $session,
                             'messages'       => $messages,
                         ]);
+                    } else {
+                        // Token tidak valid atau sesi milik civitas yang telah logout -> perintahkan client hapus token!
+                        sendResponse(true, 'Silakan masukkan nama untuk memulai chat tamu.', [
+                            'is_logged_in'   => false,
+                            'active_session' => false,
+                            'require_start'  => true,
+                            'clear_token'    => true
+                        ]);
                     }
                 }
 
@@ -177,6 +200,21 @@ try {
         // 2. MULAI SESI CHAT TAMU (SEBELUM LOGIN)
         // =========================================================
         case 'start_session':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+
+            // Proteksi Rate Limiting & Anti-Flooding Sesi Tamu
+            $client_ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+            $stmt_sess_rate = $pdo->prepare("
+                SELECT COUNT(*) FROM live_chat_sessions 
+                WHERE ip_address = ? AND created_at > DATE_SUB(NOW(), INTERVAL 5 MINUTE)
+            ");
+            $stmt_sess_rate->execute([$client_ip]);
+            if ((int)$stmt_sess_rate->fetchColumn() >= 5) {
+                sendResponse(false, 'Terlalu banyak permintaan sesi live chat dari perangkat Anda. Silakan tunggu 5 menit demi kenyamanan server.');
+            }
+
             $name  = trim($input['guest_name'] ?? '');
             $email = trim($input['guest_email'] ?? '');
             $phone = trim($input['guest_phone'] ?? '');
@@ -248,6 +286,10 @@ try {
         // 3. KIRIM PESAN DARI PENGGUNA (TAMU ATAU USER TERDAFTAR)
         // =========================================================
         case 'send_message':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+
             $token   = trim($input['session_token'] ?? '');
             $message = trim($input['message'] ?? '');
 
@@ -271,7 +313,12 @@ try {
             $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
 
             if (!$session) {
-                sendResponse(false, 'Sesi live chat tidak ditemukan. Silakan mulai sesi baru.');
+                sendResponse(false, 'Sesi live chat tidak ditemukan. Silakan mulai sesi baru.', ['clear_token' => true]);
+            }
+
+            // Keamanan Akun Civitas: Tamu publik tidak boleh mengirim pesan ke sesi civitas terdaftar
+            if (!$is_logged_in && !empty($session['user_id'])) {
+                sendResponse(false, 'Sesi ini milik akun civitas terdaftar. Silakan login ke akun Anda.', ['clear_token' => true]);
             }
 
             // Proteksi Rate Limiting & Anti-Spam
@@ -355,17 +402,24 @@ try {
                 sendResponse(false, 'Token tidak diberikan.');
             }
 
-            $stmt_sess = $pdo->prepare("SELECT id, status FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
+            $stmt_sess = $pdo->prepare("SELECT id, status, user_id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
             $stmt_sess->execute([$token]);
             $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
 
             if (!$session) {
-                sendResponse(false, 'Sesi tidak ditemukan.');
+                sendResponse(false, 'Sesi tidak ditemukan.', ['clear_token' => true]);
+            }
+
+            // Keamanan Akun Civitas: Jika sesi milik civitas, tolak jika user saat ini tidak login sebagai akun tersebut
+            if (!empty($session['user_id'])) {
+                if (!$is_logged_in || (int)$session['user_id'] !== $user_id) {
+                    sendResponse(false, 'Akses sesi dibatasi.', ['clear_token' => true]);
+                }
             }
 
             // Ambil pesan dengan id > last_id
             $stmt_msgs = $pdo->prepare("
-                SELECT id, sender_type, sender_id, sender_name, message, attachment_url, is_read, 
+                SELECT id, sender_type, sender_id, sender_name, message, attachment_url, is_read, feedback_rating,
                        DATE_FORMAT(created_at, '%H:%i') as time_str, created_at
                 FROM live_chat_messages 
                 WHERE session_id = ? AND id > ?
@@ -393,6 +447,10 @@ try {
         // 5. KLIK QUICK FAQ CHIPS
         // =========================================================
         case 'faq_click':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+
             $token   = trim($input['session_token'] ?? '');
             $faq_key = trim($input['faq_key'] ?? '');
 
@@ -400,12 +458,16 @@ try {
                 sendResponse(false, 'Token tidak diberikan.');
             }
 
-            $stmt_sess = $pdo->prepare("SELECT id, guest_name FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
+            $stmt_sess = $pdo->prepare("SELECT id, guest_name, user_id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
             $stmt_sess->execute([$token]);
             $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
 
             if (!$session) {
                 sendResponse(false, 'Sesi tidak valid.');
+            }
+
+            if (!$is_logged_in && !empty($session['user_id'])) {
+                sendResponse(false, 'Akses sesi ditolak.', ['clear_token' => true]);
             }
 
             $faq_answers = [
@@ -416,6 +478,23 @@ try {
             ];
 
             $response_text = $faq_answers[$faq_key] ?? "Terima kasih telah bertanya. Petugas kami akan segera menjawab pesan Anda secara langsung.";
+
+            // Sinkronisasi dinamis dengan tabel FAQ yang dikelola Admin & Staf
+            try {
+                $categoryMap = [
+                    'ppdb' => 'PPDB Online',
+                    'biaya' => 'Keuangan & SPP',
+                    'jadwal' => 'Layanan Umum & TU'
+                ];
+                if (isset($categoryMap[$faq_key])) {
+                    $stmtFaq = $pdo->prepare("SELECT question, answer FROM `faqs` WHERE is_published = 1 AND category = ? ORDER BY order_num ASC, id ASC LIMIT 1");
+                    $stmtFaq->execute([$categoryMap[$faq_key]]);
+                    $dbFaq = $stmtFaq->fetch();
+                    if ($dbFaq) {
+                        $response_text = "💡 **" . $dbFaq['question'] . "**\n\n" . $dbFaq['answer'];
+                    }
+                }
+            } catch (Exception $e) {}
 
             $stmt_ins = $pdo->prepare("
                 INSERT INTO live_chat_messages (session_id, sender_type, sender_id, sender_name, message, is_read)
@@ -429,9 +508,52 @@ try {
             break;
 
         // =========================================================
+        // 5B. RATING / FEEDBACK BALASAN BOT (RLHF CLOSED LOOP)
+        // =========================================================
+        case 'rate_bot_message':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+
+            $token      = trim($input['session_token'] ?? '');
+            $message_id = (int)($input['message_id'] ?? 0);
+            $rating     = (int)($input['rating'] ?? 0); // 1 = membantu, -1 = kurang tepat
+
+            if (empty($token) || $message_id <= 0 || !in_array($rating, [1, -1], true)) {
+                sendResponse(false, 'Parameter rating tidak valid.');
+            }
+
+            $stmt_sess = $pdo->prepare("SELECT id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
+            $stmt_sess->execute([$token]);
+            $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
+
+            if (!$session) {
+                sendResponse(false, 'Sesi tidak valid.');
+            }
+
+            // Pastikan pesan adalah milik sesi ini dan pengirimnya bot
+            $stmt_msg_chk = $pdo->prepare("SELECT id FROM live_chat_messages WHERE id = ? AND session_id = ? AND sender_type = 'bot' LIMIT 1");
+            $stmt_msg_chk->execute([$message_id, (int)$session['id']]);
+            if (!$stmt_msg_chk->fetch()) {
+                sendResponse(false, 'Pesan bot tidak ditemukan.');
+            }
+
+            $pdo->prepare("UPDATE live_chat_messages SET feedback_rating = ? WHERE id = ?")->execute([$rating, $message_id]);
+
+            sendResponse(true, 'Terima kasih atas penilaian Anda terhadap asisten AI!', [
+                'message_id' => $message_id,
+                'rating'     => $rating
+            ]);
+            break;
+
+        // =========================================================
         // 6. AKHIRI / TUTUP SESI OLEH PENGUNJUNG
         // =========================================================
         case 'close_session':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+
             $token = trim($input['session_token'] ?? '');
             if (!empty($token)) {
                 $stmt_sess = $pdo->prepare("SELECT id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
@@ -474,12 +596,19 @@ try {
                 $where .= " AND s.user_id IS NOT NULL";
             } elseif ($filter === 'unread') {
                 $where .= " AND (SELECT COUNT(*) FROM live_chat_messages m WHERE m.session_id = s.id AND m.is_read = 0 AND m.sender_type IN ('guest', 'user')) > 0";
+            } elseif ($filter === 'needs_human') {
+                $where .= " AND s.needs_human = 1";
+            } elseif ($filter === 'mine') {
+                $where .= " AND s.claimed_by_id = ?";
+                $params[] = $user_id;
+            } elseif ($filter === 'unclaimed') {
+                $where .= " AND s.claimed_by_id IS NULL AND s.status = 'active'";
             }
 
             if (!empty($search)) {
-                $where .= " AND (s.guest_name LIKE ? OR s.guest_email LIKE ? OR s.guest_phone LIKE ? OR u.name LIKE ? OR u.email LIKE ?)";
+                $where .= " AND (s.guest_name LIKE ? OR s.guest_email LIKE ? OR s.guest_phone LIKE ? OR u.name LIKE ? OR u.email LIKE ? OR s.claimed_by_name LIKE ?)";
                 $wild = "%$search%";
-                $params = array_merge($params, [$wild, $wild, $wild, $wild, $wild]);
+                $params = array_merge($params, [$wild, $wild, $wild, $wild, $wild, $wild]);
             }
 
             $sql = "
@@ -492,7 +621,7 @@ try {
                 FROM live_chat_sessions s
                 LEFT JOIN users u ON s.user_id = u.id
                 $where
-                ORDER BY (unread_count > 0) DESC, s.updated_at DESC
+                ORDER BY (s.needs_human = 1) DESC, (unread_count > 0) DESC, s.updated_at DESC
                 LIMIT 50
             ";
 
@@ -501,13 +630,23 @@ try {
             $sessions = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
             // Ringkasan statistik
-            $totalActive = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_sessions WHERE status = 'active'")->fetchColumn();
-            $totalUnread = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_messages WHERE is_read = 0 AND sender_type IN ('guest', 'user')")->fetchColumn();
+            $totalActive     = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_sessions WHERE status = 'active'")->fetchColumn();
+            $totalUnread     = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_messages WHERE is_read = 0 AND sender_type IN ('guest', 'user')")->fetchColumn();
+            $totalNeedsHuman = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_sessions WHERE needs_human = 1 AND status = 'active'")->fetchColumn();
+            
+            $stmtMy = $pdo->prepare("SELECT COUNT(*) FROM live_chat_sessions WHERE claimed_by_id = ? AND status = 'active'");
+            $stmtMy->execute([$user_id]);
+            $totalMyClaim = (int)$stmtMy->fetchColumn();
 
             sendResponse(true, 'Data sesi berhasil dimuat.', [
-                'sessions'     => $sessions,
-                'total_active' => $totalActive,
-                'total_unread' => $totalUnread
+                'sessions'          => $sessions,
+                'total_active'      => $totalActive,
+                'total_unread'      => $totalUnread,
+                'total_needs_human' => $totalNeedsHuman,
+                'total_my_claim'    => $totalMyClaim,
+                'current_user_id'   => $user_id,
+                'current_user_role' => $user_role,
+                'csrf_token'        => $_SESSION['csrf_token']
             ]);
             break;
 
@@ -547,7 +686,7 @@ try {
 
             // Ambil seluruh percakapan
             $stmt_msgs = $pdo->prepare("
-                SELECT id, sender_type, sender_id, sender_name, message, attachment_url, is_read, 
+                SELECT id, sender_type, sender_id, sender_name, message, attachment_url, is_read, feedback_rating,
                        DATE_FORMAT(created_at, '%H:%i') as time_str, created_at
                 FROM live_chat_messages 
                 WHERE session_id = ? 
@@ -557,8 +696,9 @@ try {
             $messages = $stmt_msgs->fetchAll(PDO::FETCH_ASSOC);
 
             sendResponse(true, 'Riwayat chat berhasil dimuat.', [
-                'session'  => $session,
-                'messages' => $messages
+                'session'    => $session,
+                'messages'   => $messages,
+                'csrf_token' => $_SESSION['csrf_token']
             ]);
             break;
 
@@ -569,6 +709,10 @@ try {
             if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
                 sendResponse(false, 'Akses tidak diizinkan.');
             }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+            verifyAdminCsrf($input);
 
             $session_id = (int)($input['session_id'] ?? 0);
             $message    = trim($input['message'] ?? '');
@@ -579,12 +723,18 @@ try {
             }
 
             // Validasi keberadaan sesi
-            $stmt_sess = $pdo->prepare("SELECT id, status FROM live_chat_sessions WHERE id = ? LIMIT 1");
+            $stmt_sess = $pdo->prepare("SELECT id, status, claimed_by_id, claimed_by_name FROM live_chat_sessions WHERE id = ? LIMIT 1");
             $stmt_sess->execute([$session_id]);
             $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
 
             if (!$session) {
                 sendResponse(false, 'Sesi tidak ditemukan.');
+            }
+
+            // Pemeriksaan Otoritas & Claiming Operator:
+            // Jika sesi sudah diklaim oleh operator lain, staf biasa tidak boleh memotong kecuali Administrator (Super-Admin)
+            if (!empty($session['claimed_by_id']) && (int)$session['claimed_by_id'] !== $user_id && $user_role !== 'administrator') {
+                sendResponse(false, "Sesi ini sedang ditangani eksklusif oleh " . htmlspecialchars($session['claimed_by_name'] ?? 'staf lain') . ". Hanya Administrator yang berhak mengintervensi.");
             }
 
             $admin_display_name = $user_name . ' (' . ucfirst($user_role) . ')';
@@ -596,14 +746,126 @@ try {
             $stmt_ins->execute([$session_id, $user_id, $admin_display_name, $message ?: '[Lampiran]', $attachment_url]);
             $newId = (int)$pdo->lastInsertId();
 
-            // Perbarui waktu update dan pastikan status aktif serta tandai sudah ditangani
-            $pdo->prepare("UPDATE live_chat_sessions SET status = 'active', needs_human = 0, updated_at = NOW() WHERE id = ?")->execute([$session_id]);
+            // Klaim otomatis sesi untuk operator yang membalas jika belum ada claimer
+            $claim_id   = $session['claimed_by_id'] ?: $user_id;
+            $claim_name = $session['claimed_by_name'] ?: $user_name;
+            if ($user_role === 'administrator' && empty($session['claimed_by_id'])) {
+                $claim_id   = $user_id;
+                $claim_name = $user_name;
+            }
+
+            // Perbarui status sesi, lepaskan status needs_human, update operator claimer
+            $pdo->prepare("
+                UPDATE live_chat_sessions 
+                SET status = 'active', 
+                    needs_human = 0, 
+                    claimed_by_id = ?, 
+                    claimed_by_name = ?, 
+                    updated_at = NOW() 
+                WHERE id = ?
+            ")->execute([$claim_id, $claim_name, $session_id]);
 
             sendResponse(true, 'Balasan berhasil dikirim.', [
-                'message_id'     => $newId,
-                'attachment_url' => $attachment_url,
-                'time_str'       => date('H:i')
+                'message_id'      => $newId,
+                'attachment_url'  => $attachment_url,
+                'claimed_by_id'   => $claim_id,
+                'claimed_by_name' => $claim_name,
+                'time_str'        => date('H:i')
             ]);
+            break;
+
+        // =========================================================
+        // 9B. ADMIN / STAF: KLAIM PENANGANAN SESI (AGENT CLAIMING)
+        // =========================================================
+        case 'admin_claim_session':
+            if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
+                sendResponse(false, 'Akses tidak diizinkan.');
+            }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan.');
+            }
+            verifyAdminCsrf($input);
+
+            $session_id = (int)($input['session_id'] ?? 0);
+            if ($session_id <= 0) {
+                sendResponse(false, 'ID sesi tidak valid.');
+            }
+
+            $stmt_sess = $pdo->prepare("SELECT id, status, claimed_by_id, claimed_by_name FROM live_chat_sessions WHERE id = ? LIMIT 1");
+            $stmt_sess->execute([$session_id]);
+            $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
+
+            if (!$session) {
+                sendResponse(false, 'Sesi tidak ditemukan.');
+            }
+
+            // Administrator memiliki SUPER-OVERRIDE authority untuk mengambil alih sesi siapapun
+            if (!empty($session['claimed_by_id']) && (int)$session['claimed_by_id'] !== $user_id) {
+                if ($user_role !== 'administrator') {
+                    sendResponse(false, "Sesi ini telah diklaim oleh " . htmlspecialchars($session['claimed_by_name'] ?? 'staf lain') . ". Hanya Administrator yang berhak mengambil alih.");
+                }
+            }
+
+            $pdo->prepare("
+                UPDATE live_chat_sessions 
+                SET claimed_by_id = ?, claimed_by_name = ?, needs_human = 0, updated_at = NOW() 
+                WHERE id = ?
+            ")->execute([$user_id, $user_name, $session_id]);
+
+            $claimNotice = "👤 *" . htmlspecialchars($user_name) . " (" . ucfirst($user_role) . ") telah mengambil alih penanganan percakapan ini.*";
+            $pdo->prepare("
+                INSERT INTO live_chat_messages (session_id, sender_type, sender_id, sender_name, message, is_read)
+                VALUES (?, 'bot', NULL, 'Sistem', ?, 1)
+            ")->execute([$session_id, $claimNotice]);
+
+            sendResponse(true, 'Sesi berhasil diklaim.', [
+                'claimed_by_id'   => $user_id,
+                'claimed_by_name' => $user_name
+            ]);
+            break;
+
+        // =========================================================
+        // 9C. ADMIN / STAF: LEPAS KLAIM SESI KE ANTREAN UMUM
+        // =========================================================
+        case 'admin_unclaim_session':
+            if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
+                sendResponse(false, 'Akses tidak diizinkan.');
+            }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan.');
+            }
+            verifyAdminCsrf($input);
+
+            $session_id = (int)($input['session_id'] ?? 0);
+            if ($session_id <= 0) {
+                sendResponse(false, 'ID sesi tidak valid.');
+            }
+
+            $stmt_sess = $pdo->prepare("SELECT id, claimed_by_id FROM live_chat_sessions WHERE id = ? LIMIT 1");
+            $stmt_sess->execute([$session_id]);
+            $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
+
+            if (!$session) {
+                sendResponse(false, 'Sesi tidak ditemukan.');
+            }
+
+            if ($user_role !== 'administrator' && (int)$session['claimed_by_id'] !== $user_id) {
+                sendResponse(false, 'Anda tidak berhak melepas klaim sesi petugas lain.');
+            }
+
+            $pdo->prepare("
+                UPDATE live_chat_sessions 
+                SET claimed_by_id = NULL, claimed_by_name = NULL, updated_at = NOW() 
+                WHERE id = ?
+            ")->execute([$session_id]);
+
+            $unclaimNotice = "🔄 *Sesi obrolan dilepaskan kembali ke antrean umum.*";
+            $pdo->prepare("
+                INSERT INTO live_chat_messages (session_id, sender_type, sender_id, sender_name, message, is_read)
+                VALUES (?, 'bot', NULL, 'Sistem', ?, 1)
+            ")->execute([$session_id, $unclaimNotice]);
+
+            sendResponse(true, 'Klaim sesi berhasil dilepaskan.');
             break;
 
         // =========================================================
@@ -613,6 +875,10 @@ try {
             if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
                 sendResponse(false, 'Akses tidak diizinkan.');
             }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+            verifyAdminCsrf($input);
 
             $session_id = (int)($input['session_id'] ?? 0);
             $new_status = trim($input['status'] ?? 'active');
@@ -637,12 +903,16 @@ try {
             break;
 
         // =========================================================
-        // 11. ADMIN: HAPUS SESI LENGKAP (KHUSUS ADMINISTRATOR)
+        // 11. ADMIN: HAPUS SESI LENGKAP (KHUSUS SUPER-ADMINISTRATOR)
         // =========================================================
         case 'admin_delete_session':
             if (!$is_logged_in || $user_role !== 'administrator') {
-                sendResponse(false, 'Hanya Administrator yang berhak menghapus data sesi obrolan.');
+                sendResponse(false, 'Akses ditolak. Hanya Administrator (Super-Admin) yang berhak menghapus data sesi obrolan secara permanen.');
             }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+            verifyAdminCsrf($input);
 
             $session_id = (int)($input['session_id'] ?? 0);
             if ($session_id <= 0) {
@@ -651,7 +921,11 @@ try {
 
             $pdo->prepare("DELETE FROM live_chat_sessions WHERE id = ?")->execute([$session_id]);
 
-            sendResponse(true, 'Sesi obrolan dan seluruh pesannya berhasil dihapus.');
+            if (function_exists('logActivity')) {
+                @logActivity($pdo, 'DELETE_LIVE_CHAT', "Administrator {$user_name} menghapus permanen sesi live chat ID #{$session_id}", $user_id);
+            }
+
+            sendResponse(true, 'Sesi obrolan dan seluruh pesannya berhasil dimusnahkan secara permanen.');
             break;
 
         // =========================================================
@@ -661,6 +935,10 @@ try {
             if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
                 sendResponse(false, 'Akses tidak diizinkan.');
             }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+            verifyAdminCsrf($input);
 
             $session_id = (int)($input['session_id'] ?? 0);
             $ai_state   = (int)($input['ai_enabled'] ?? 1) ? 1 : 0;
@@ -684,32 +962,25 @@ try {
             break;
 
         // =========================================================
-        // 13. ADMIN: SIMPAN PENGATURAN GLOBAL AI LIVE CHAT
+        // 13. ADMIN: SIMPAN PENGATURAN GLOBAL AI LIVE CHAT (KHUSUS ADMINISTRATOR)
         // =========================================================
         case 'admin_save_ai_settings':
             if (!$is_logged_in || $user_role !== 'administrator') {
-                sendResponse(false, 'Hanya Administrator yang berhak mengubah konfigurasi AI.');
+                sendResponse(false, 'Akses ditolak. Hanya Administrator yang berhak mengubah konfigurasi AI.');
             }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+            verifyAdminCsrf($input);
 
             $ai_enabled  = isset($input['livechat_ai_enabled']) ? (string)(int)$input['livechat_ai_enabled'] : '1';
-            $ai_provider = trim($input['livechat_ai_provider'] ?? 'hybrid');
-            $ai_model    = trim($input['livechat_ai_model'] ?? 'gemini-1.5-flash');
-            $ai_key      = trim($input['livechat_ai_api_key'] ?? '');
-            $ai_endpoint = trim($input['livechat_ai_endpoint'] ?? '');
+            $ai_provider = 'local';
             $ai_prompt   = trim($input['livechat_ai_system_prompt'] ?? '');
             $bot_name    = trim($input['livechat_ai_bot_name'] ?? 'AI Asisten Sekolah');
-
-            $allowed_providers = ['hybrid', 'local', 'gemini', 'openai', 'custom_llm'];
-            if (!in_array($ai_provider, $allowed_providers, true)) {
-                $ai_provider = 'hybrid';
-            }
 
             $settings_to_update = [
                 'livechat_ai_enabled'       => $ai_enabled,
                 'livechat_ai_provider'      => $ai_provider,
-                'livechat_ai_model'         => $ai_model,
-                'livechat_ai_api_key'       => $ai_key,
-                'livechat_ai_endpoint'      => $ai_endpoint,
                 'livechat_ai_system_prompt' => $ai_prompt,
                 'livechat_ai_bot_name'      => $bot_name,
             ];
@@ -737,12 +1008,10 @@ try {
             $settings = function_exists('getSchoolSettings') ? getSchoolSettings($pdo, true) : [];
             sendResponse(true, 'Pengaturan AI dimuat.', [
                 'livechat_ai_enabled'       => $settings['livechat_ai_enabled'] ?? '1',
-                'livechat_ai_provider'      => $settings['livechat_ai_provider'] ?? 'hybrid',
-                'livechat_ai_model'         => $settings['livechat_ai_model'] ?? 'gemini-1.5-flash',
-                'livechat_ai_api_key'       => $settings['livechat_ai_api_key'] ?? '',
-                'livechat_ai_endpoint'      => $settings['livechat_ai_endpoint'] ?? '',
+                'livechat_ai_provider'      => 'local',
                 'livechat_ai_system_prompt' => $settings['livechat_ai_system_prompt'] ?? '',
                 'livechat_ai_bot_name'      => $settings['livechat_ai_bot_name'] ?? 'AI Asisten Sekolah',
+                'csrf_token'                => $_SESSION['csrf_token']
             ]);
             break;
 
@@ -787,6 +1056,10 @@ try {
             if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
                 sendResponse(false, 'Akses tidak diizinkan.');
             }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan.');
+            }
+            verifyAdminCsrf($input);
 
             require_once __DIR__ . '/../config/ai_chat_helper.php';
             $q = trim($input['question'] ?? '');
@@ -817,8 +1090,12 @@ try {
         // =========================================================
         case 'admin_delete_nlp_learned':
             if (!$is_logged_in || $user_role !== 'administrator') {
-                sendResponse(false, 'Hanya Administrator yang berhak menghapus data pembelajaran.');
+                sendResponse(false, 'Akses ditolak. Hanya Administrator yang berhak menghapus data pembelajaran.');
             }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan.');
+            }
+            verifyAdminCsrf($input);
 
             require_once __DIR__ . '/../config/ai_chat_helper.php';
             $q = trim($input['question'] ?? '');
@@ -830,10 +1107,120 @@ try {
             sendResponse($res['success'], $res['message']);
             break;
 
+        // =========================================================
+        // 19B. ADMIN: UNGGAH / INDEKS DOKUMEN REFERENSI (DOCUMENT RAG)
+        // =========================================================
+        case 'admin_nlp_ingest_doc':
+            if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
+                sendResponse(false, 'Akses tidak diizinkan.');
+            }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan.');
+            }
+            verifyAdminCsrf($input);
+
+            require_once __DIR__ . '/../config/ai_chat_helper.php';
+            $docTitle   = trim($input['title'] ?? '');
+            $docContent = trim($input['content'] ?? '');
+
+            // Jika ada file teks (.txt, .md, .csv, .json) yang diunggah
+            if (!empty($_FILES['doc_file']['name']) && $_FILES['doc_file']['error'] === UPLOAD_ERR_OK) {
+                $ext = strtolower(pathinfo($_FILES['doc_file']['name'], PATHINFO_EXTENSION));
+                if (!in_array($ext, ['txt', 'md', 'csv', 'json'], true)) {
+                    sendResponse(false, 'Format file tidak didukung. Gunakan file teks (.txt, .md, .csv, .json).');
+                }
+                if ((int)$_FILES['doc_file']['size'] > 2 * 1024 * 1024) {
+                    sendResponse(false, 'Ukuran file dokumen maksimal 2 MB.');
+                }
+                $fileText = @file_get_contents($_FILES['doc_file']['tmp_name']);
+                if ($fileText !== false && trim($fileText) !== '') {
+                    $docContent = trim($fileText);
+                    if ($docTitle === '') {
+                        $docTitle = pathinfo($_FILES['doc_file']['name'], PATHINFO_FILENAME);
+                    }
+                }
+            }
+
+            if ($docTitle === '' || $docContent === '') {
+                sendResponse(false, 'Judul dan isi dokumen (atau file teks) wajib diisi.');
+            }
+
+            $res = ingestSentinelRAGDocument($docTitle, $docContent, $pdo);
+            sendResponse($res['success'], $res['message'], ['document' => $res['document'] ?? null]);
+            break;
+
+        // =========================================================
+        // 19C. ADMIN: DAFTAR DOKUMEN REFERENSI RAG
+        // =========================================================
+        case 'admin_get_nlp_docs':
+            if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
+                sendResponse(false, 'Akses tidak diizinkan.');
+            }
+
+            require_once __DIR__ . '/../config/ai_chat_helper.php';
+            $docs = getSentinelRAGDocuments($pdo);
+            sendResponse(true, 'Daftar dokumen RAG berhasil dimuat.', ['documents' => $docs]);
+            break;
+
+        // =========================================================
+        // 19D. ADMIN: HAPUS DOKUMEN REFERENSI RAG (KHUSUS ADMIN)
+        // =========================================================
+        case 'admin_delete_nlp_doc':
+            if (!$is_logged_in || $user_role !== 'administrator') {
+                sendResponse(false, 'Akses ditolak. Hanya Administrator yang berhak menghapus dokumen referensi RAG.');
+            }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan.');
+            }
+            verifyAdminCsrf($input);
+
+            require_once __DIR__ . '/../config/ai_chat_helper.php';
+            $docId = trim($input['doc_id'] ?? '');
+            if ($docId === '') {
+                sendResponse(false, 'ID dokumen wajib ditentukan.');
+            }
+
+            $res = deleteSentinelRAGDocument($docId, $pdo);
+            sendResponse($res['success'], $res['message']);
+            break;
+
+        // =========================================================
+        // 20. ADMIN: EVALUASI FEEDBACK BOT (RLHF CLOSED LOOP)
+        // =========================================================
+        case 'admin_get_feedback_eval':
+            if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
+                sendResponse(false, 'Akses tidak diizinkan.');
+            }
+
+            try {
+                // Ambil daftar balasan bot yang mendapat feedback negatif (-1) beserta pertanyaan pengunjung sebelumnya
+                $stmt_eval = $pdo->query("
+                    SELECT m.id, m.session_id, m.message as bot_reply, m.feedback_rating, m.created_at,
+                           (SELECT m2.message FROM live_chat_messages m2 WHERE m2.session_id = m.session_id AND m2.id < m.id AND m2.sender_type IN ('guest', 'user') ORDER BY m2.id DESC LIMIT 1) as user_question
+                    FROM live_chat_messages m
+                    WHERE m.sender_type = 'bot' AND m.feedback_rating = -1
+                    ORDER BY m.id DESC LIMIT 25
+                ");
+                $evalList = $stmt_eval->fetchAll(PDO::FETCH_ASSOC);
+
+                $totalLikes = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_messages WHERE sender_type = 'bot' AND feedback_rating = 1")->fetchColumn();
+                $totalDislikes = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_messages WHERE sender_type = 'bot' AND feedback_rating = -1")->fetchColumn();
+
+                sendResponse(true, 'Data evaluasi feedback bot berhasil dimuat.', [
+                    'eval_items'     => $evalList,
+                    'total_likes'    => $totalLikes,
+                    'total_dislikes' => $totalDislikes,
+                    'csrf_token'     => $_SESSION['csrf_token']
+                ]);
+            } catch (Exception $e) {
+                sendResponse(false, 'Gagal memuat evaluasi feedback.');
+            }
+            break;
+
         default:
             sendResponse(false, 'Aksi tidak dikenal.');
     }
-} catch (Exception $e) {
+} catch (\Throwable $e) {
     sendResponse(false, 'Terjadi kesalahan pada server: ' . $e->getMessage());
 }
 

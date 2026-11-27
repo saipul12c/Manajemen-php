@@ -1,6 +1,10 @@
 <?php
-session_start();
 require_once __DIR__ . "/../config/database.php";
+if (function_exists('initSecureSession')) {
+    initSecureSession();
+} else {
+    session_start();
+}
 
 requireLogin();
 
@@ -98,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_action']) && $_P
             $fileRes = saveSecureUpload(
                 $_FILES['signature_file'],
                 'signatures',
-                ['png', 'svg', 'webp', 'jpg', 'jpeg'],
+                ['png', 'webp', 'jpg', 'jpeg'],
                 [],
                 2 * 1024 * 1024,
                 "teacher_{$user_id}"
@@ -179,8 +183,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_action']) && $_P
             $message = "Sesi kunci rahasia 2FA telah kedaluwarsa. Silakan muat ulang halaman.";
             $message_type = "error";
         } elseif (verifyTotpCode($temp_secret, $totp_code)) {
+            $encrypted_secret = function_exists('encryptSecret') ? encryptSecret($temp_secret) : $temp_secret;
             $stmt_2fa = $pdo->prepare("UPDATE users SET two_factor_secret = ?, two_factor_enabled = 1, two_factor_confirmed_at = NOW() WHERE id = ?");
-            $stmt_2fa->execute([$temp_secret, $user_id]);
+            $stmt_2fa->execute([$encrypted_secret, $user_id]);
             unset($_SESSION['temp_2fa_secret']);
 
             logActivity($pdo, 'ENABLE_2FA', "Mengaktifkan Two-Factor Authentication (2FA) Google Authenticator");

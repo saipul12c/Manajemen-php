@@ -8,6 +8,12 @@ declare(strict_types=1);
 session_start();
 require_once __DIR__ . "/../../config/database.php";
 
+// Jika pengunjung belum login, arahkan ke Katalog Terbuka Online (OPAC Publik)
+if (!isset($_SESSION['user_id'])) {
+    header("Location: ../../perpustakaan.php");
+    exit;
+}
+
 requireLogin();
 
 $user_id   = (int) $_SESSION['user_id'];
@@ -18,6 +24,22 @@ $is_librarian = in_array($user_role, ['administrator', 'staf'], true);
 
 $message = "";
 $message_type = "";
+
+// Handler AJAX untuk mengambil daftar ulasan buku
+if (isset($_GET['ajax_reviews']) && (int)$_GET['ajax_reviews'] > 0) {
+    header('Content-Type: application/json');
+    $b_id = (int)$_GET['ajax_reviews'];
+    $stmt_r_list = $pdo->prepare("
+        SELECT lr.*, u.name as reviewer_name, u.role as reviewer_role 
+        FROM library_reviews lr 
+        JOIN users u ON lr.user_id = u.id 
+        WHERE lr.book_id = ? 
+        ORDER BY lr.id DESC
+    ");
+    $stmt_r_list->execute([$b_id]);
+    echo json_encode($stmt_r_list->fetchAll());
+    exit;
+}
 
 // 1. TAMBAH BUKU BARU (Admin & Staf)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_book') {
@@ -37,6 +59,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $category       = trim($_POST['category'] ?? 'Umum');
         $stock_total    = max(1, (int)($_POST['stock_total'] ?? 1));
         $shelf_location = trim($_POST['shelf_location'] ?? 'Rak A-1');
+        $ddc_code       = trim($_POST['ddc_code'] ?? '000');
+        $call_number    = trim($_POST['call_number'] ?? '');
         $description    = trim($_POST['description'] ?? '');
         $ebook_file     = trim($_POST['ebook_file'] ?? '');
 
@@ -66,13 +90,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                 $stmt = $pdo->prepare("
                     INSERT INTO library_books 
-                    (code, isbn, title, author, publisher, year, category, stock_total, stock_available, shelf_location, cover_image, ebook_file, description)
+                    (code, isbn, title, author, publisher, year, category, stock_total, stock_available, shelf_location, ddc_code, call_number, cover_image, ebook_file, description)
                     VALUES
-                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
                 $stmt->execute([
                     $code, $isbn, $title, $author, $publisher, $year, $category,
-                    $stock_total, $stock_total, $shelf_location, $cover_image, $ebook_file, $description
+                    $stock_total, $stock_total, $shelf_location, $ddc_code, $call_number, $cover_image, $ebook_file, $description
                 ]);
 
                 logActivity($pdo, 'CREATE_BOOK', "Menambahkan buku baru: $title ($code)");
@@ -106,6 +130,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $category       = trim($_POST['category'] ?? 'Umum');
         $stock_total    = max(1, (int)($_POST['stock_total'] ?? 1));
         $shelf_location = trim($_POST['shelf_location'] ?? 'Rak A-1');
+        $ddc_code       = trim($_POST['ddc_code'] ?? '000');
+        $call_number    = trim($_POST['call_number'] ?? '');
         $description    = trim($_POST['description'] ?? '');
         $ebook_file     = trim($_POST['ebook_file'] ?? '');
 
@@ -122,12 +148,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt_up = $pdo->prepare("
                     UPDATE library_books 
                     SET code = ?, isbn = ?, title = ?, author = ?, publisher = ?, year = ?, category = ?, 
-                        stock_total = ?, stock_available = ?, shelf_location = ?, ebook_file = ?, description = ?
+                        stock_total = ?, stock_available = ?, shelf_location = ?, ddc_code = ?, call_number = ?, ebook_file = ?, description = ?
                     WHERE id = ?
                 ");
                 $stmt_up->execute([
                     $code, $isbn, $title, $author, $publisher, $year, $category,
-                    $stock_total, $new_available, $shelf_location, $ebook_file, $description, $book_id
+                    $stock_total, $new_available, $shelf_location, $ddc_code, $call_number, $ebook_file, $description, $book_id
                 ]);
 
                 // Upload update sampul buku jika ada
@@ -187,6 +213,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
+// 4. REVIEW & RATING BUKU (Siswa, Guru, Staf)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_review') {
+    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+        $message = "Token keamanan tidak valid.";
+        $message_type = "error";
+    } else {
+        $book_id = (int)($_POST['book_id'] ?? 0);
+        $rating = max(1, min(5, (int)($_POST['rating'] ?? 5)));
+        $review_text = trim($_POST['review_text'] ?? '');
+
+        if ($book_id <= 0 || empty($review_text)) {
+            $message = "Ulasan dan rating buku tidak boleh kosong.";
+            $message_type = "error";
+        } else {
+            try {
+                $stmt_rev = $pdo->prepare("
+                    INSERT INTO library_reviews (book_id, user_id, rating, review_text)
+                    VALUES (?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE rating = VALUES(rating), review_text = VALUES(review_text), created_at = CURRENT_TIMESTAMP
+                ");
+                $stmt_rev->execute([$book_id, $user_id, $rating, $review_text]);
+
+                // Update aggregate rating di library_books
+                $pdo->prepare("
+                    UPDATE library_books 
+                    SET rating_avg = (SELECT ROUND(AVG(rating), 2) FROM library_reviews WHERE book_id = ?),
+                        rating_count = (SELECT COUNT(*) FROM library_reviews WHERE book_id = ?)
+                    WHERE id = ?
+                ")->execute([$book_id, $book_id, $book_id]);
+
+                logActivity($pdo, 'SUBMIT_BOOK_REVIEW', "Memberikan ulasan bintang $rating untuk buku ID $book_id");
+                $message = "Terima kasih! Ulasan dan rating buku Anda berhasil disimpan.";
+                $message_type = "success";
+            } catch (Exception $e) {
+                $message = "Gagal menyimpan ulasan: " . $e->getMessage();
+                $message_type = "error";
+            }
+        }
+    }
+}
+
 // Filter & Pencarian
 $filter_cat = trim($_GET['cat'] ?? '');
 $search_q   = trim($_GET['q'] ?? '');
@@ -210,8 +277,24 @@ if (!empty($search_q)) {
 
 $where_clause = !empty($sql_where) ? "WHERE " . implode(" AND ", $sql_where) : "";
 
-// Data Buku
-$stmt_b = $pdo->prepare("SELECT * FROM library_books $where_clause ORDER BY id DESC");
+// Konfigurasi Paginasi Server-Side Katalog Buku
+$limit = in_array((int)($_GET['limit'] ?? 24), [12, 24, 48, 96], true) ? (int)$_GET['limit'] : 24;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$offset = ($page - 1) * $limit;
+
+// 1. Hitung Total Data dengan Parameterized COUNT
+$stmt_count = $pdo->prepare("SELECT COUNT(*) FROM library_books $where_clause");
+$stmt_count->execute($sql_params);
+$total_books_found = (int)$stmt_count->fetchColumn();
+$total_pages = max(1, (int)ceil($total_books_found / $limit));
+
+if ($page > $total_pages && $total_books_found > 0) {
+    $page = $total_pages;
+    $offset = ($page - 1) * $limit;
+}
+
+// 2. Data Buku Terpaginasi
+$stmt_b = $pdo->prepare("SELECT * FROM library_books $where_clause ORDER BY id DESC LIMIT " . (int)$limit . " OFFSET " . (int)$offset);
 $stmt_b->execute($sql_params);
 $books = $stmt_b->fetchAll();
 
@@ -223,6 +306,18 @@ $stat_total_books  = (int)$pdo->query("SELECT COUNT(*) FROM library_books")->fet
 $stat_total_copies = (int)$pdo->query("SELECT COALESCE(SUM(stock_total), 0) FROM library_books")->fetchColumn();
 $stat_available    = (int)$pdo->query("SELECT COALESCE(SUM(stock_available), 0) FROM library_books")->fetchColumn();
 $stat_borrowed     = (int)$pdo->query("SELECT COUNT(*) FROM library_loans WHERE status = 'dipinjam'")->fetchColumn();
+
+// Duta Literasi (Top 5 Peminjam Buku Paling Rajin)
+$top_readers = $pdo->query("
+    SELECT u.id, u.name, u.role, u.nisn, c.name as class_name, COUNT(l.id) as total_borrowed
+    FROM library_loans l
+    JOIN users u ON l.user_id = u.id
+    LEFT JOIN classes c ON u.class_id = c.id
+    WHERE u.role IN ('siswa', 'guru')
+    GROUP BY u.id, u.name, u.role, u.nisn, c.name
+    ORDER BY total_borrowed DESC
+    LIMIT 5
+")->fetchAll();
 
 include __DIR__ . "/../includes/header.php";
 ?>
@@ -242,10 +337,14 @@ include __DIR__ . "/../includes/header.php";
             <p class="text-sm text-slate-400 mt-1">Eksplorasi ribuan koleksi buku teks pelajaran, karya sastra fiksi, ensiklopedia referensi, dan materi bacaan digital.</p>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="document.getElementById('modalTopReaders').classList.remove('hidden')" 
+                    class="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-amber-300 transition flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-trophy text-amber-400"></i> Duta Literasi
+            </button>
             <a href="loans.php" 
                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-arrows-rotate"></i> Sirkulasi & Peminjaman <?= $stat_borrowed > 0 ? "($stat_borrowed)" : "" ?>
+                <i class="fa-solid fa-arrows-rotate"></i> Sirkulasi <?= $stat_borrowed > 0 ? "($stat_borrowed)" : "" ?>
             </a>
             <?php if ($is_librarian): ?>
                 <button onclick="openCreateModal()" 
@@ -371,6 +470,21 @@ include __DIR__ . "/../includes/header.php";
                             <?php endif; ?>
                         </p>
 
+                        <!-- Rating & Review Summary -->
+                        <div class="flex items-center gap-1.5 mt-1.5 text-xs">
+                            <div class="flex items-center text-amber-400">
+                                <?php 
+                                $r_val = (float)($b['rating_avg'] ?? 0);
+                                for ($st = 1; $st <= 5; $st++): ?>
+                                    <i class="fa-solid fa-star <?= ($st <= round($r_val)) ? 'text-amber-400' : 'text-slate-700' ?> text-[10px]"></i>
+                                <?php endfor; ?>
+                            </div>
+                            <span class="font-bold text-white text-[11px]"><?= ($r_val > 0) ? number_format($r_val, 1) : 'Baru' ?></span>
+                            <button type="button" onclick="openReviewModal(<?= (int)$b['id'] ?>, <?= htmlspecialchars(json_encode($b['title']), ENT_QUOTES) ?>)" class="text-teal-400 hover:underline text-[11px] cursor-pointer">
+                                (<?= (int)($b['rating_count'] ?? 0) ?> ulasan)
+                            </button>
+                        </div>
+
                         <!-- Description snippet -->
                         <?php if (!empty($b['description'])): ?>
                             <p class="text-xs text-slate-400 mt-2.5 line-clamp-2 leading-relaxed">
@@ -386,6 +500,16 @@ include __DIR__ . "/../includes/header.php";
                             <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-slate-300 border border-white/5 flex items-center gap-1.5">
                                 <i class="fa-solid fa-location-dot text-blue-400"></i> <?= htmlspecialchars($b['shelf_location'] ?: 'Rak A-1') ?>
                             </span>
+                            <?php if (!empty($b['ddc_code']) && $b['ddc_code'] !== '000'): ?>
+                                <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-teal-300 border border-white/5 font-mono text-[10px]" title="Klasifikasi DDC">
+                                    DDC: <?= htmlspecialchars($b['ddc_code']) ?>
+                                </span>
+                            <?php endif; ?>
+                            <?php if (!empty($b['call_number'])): ?>
+                                <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-indigo-300 border border-white/5 font-mono text-[10px]" title="Nomor Panggil Buku">
+                                    <?= htmlspecialchars($b['call_number']) ?>
+                                </span>
+                            <?php endif; ?>
                             <?php if (!empty($b['isbn'])): ?>
                                 <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-slate-400 border border-white/5 font-mono text-[10px]">
                                     ISBN: <?= htmlspecialchars($b['isbn']) ?>
@@ -396,13 +520,19 @@ include __DIR__ . "/../includes/header.php";
 
                     <!-- Footer Action Buttons -->
                     <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-between gap-2">
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center gap-1.5 flex-wrap">
                             <?php if (!empty($b['ebook_file'])): ?>
-                                <button type="button" onclick="openEbookReader(<?= htmlspecialchars(json_encode($b['title']), ENT_QUOTES) ?>, <?= htmlspecialchars(json_encode($b['ebook_file']), ENT_QUOTES) ?>)"
+                                <a href="reader.php?book_id=<?= $b['id'] ?>" 
                                    class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5 cursor-pointer">
                                     <i class="fa-solid fa-book-open"></i> Baca E-Book
-                                </button>
+                                </a>
                             <?php endif; ?>
+
+                            <button type="button" onclick="openReviewModal(<?= (int)$b['id'] ?>, <?= htmlspecialchars(json_encode($b['title']), ENT_QUOTES) ?>)"
+                                    class="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition flex items-center gap-1 cursor-pointer"
+                                    title="Beri Rating & Baca Ulasan">
+                                <i class="fa-solid fa-star text-amber-400"></i> <span class="hidden sm:inline">Ulasan</span>
+                            </button>
 
                             <a href="loans.php?book_id=<?= $b['id'] ?>" 
                                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 transition inline-flex items-center gap-1">
@@ -446,6 +576,81 @@ include __DIR__ . "/../includes/header.php";
                     </div>
                 </div>
             <?php endforeach; ?>
+        <?php endif; ?>
+    </div>
+
+<?php
+// Helper tautan paginasi katalog buku
+function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int $limit): string {
+    $params = ['page' => $p, 'limit' => $limit];
+    if ($filter_cat !== '') $params['cat'] = $filter_cat;
+    if ($search_q !== '') $params['q'] = $search_q;
+    return 'books.php?' . http_build_query($params);
+}
+?>
+
+    <!-- Paginasi Server-Side Katalog Buku -->
+    <div class="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur shadow-lg">
+        <div class="text-xs text-slate-400">
+            Menampilkan <strong class="text-white"><?= $total_books_found > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_books_found, $offset + $limit)) ?></strong> dari <strong class="text-white"><?= number_format($total_books_found) ?></strong> judul buku
+            <?php if ($total_pages > 1): ?>
+                <span class="text-slate-500 ml-1">(Hal. <strong class="text-teal-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
+            <?php endif; ?>
+        </div>
+
+        <?php if ($total_pages > 1): ?>
+            <div class="inline-flex items-center gap-1.5 flex-wrap justify-center">
+                <!-- Tombol Prev -->
+                <?php if ($page > 1): ?>
+                    <a href="<?= getBookPaginationUrl($page - 1, $filter_cat, $search_q, $limit) ?>" 
+                       class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                    </a>
+                <?php else: ?>
+                    <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                    </span>
+                <?php endif; ?>
+
+                <!-- Windowing Numbers -->
+                <?php 
+                $start_p = max(1, $page - 2);
+                $end_p   = min($total_pages, $page + 2);
+
+                if ($start_p > 1): ?>
+                    <a href="<?= getBookPaginationUrl(1, $filter_cat, $search_q, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">1</a>
+                    <?php if ($start_p > 2): ?>
+                        <span class="px-1 text-xs text-slate-500">...</span>
+                    <?php endif; ?>
+                <?php endif; ?>
+
+                <?php for ($p = $start_p; $p <= $end_p; $p++): ?>
+                    <?php if ($p === $page): ?>
+                        <span class="rounded-xl bg-teal-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-teal-500/25"><?= $p ?></span>
+                    <?php else: ?>
+                        <a href="<?= getBookPaginationUrl($p, $filter_cat, $search_q, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $p ?></a>
+                    <?php endif; ?>
+                <?php endfor; ?>
+
+                <?php if ($end_p < $total_pages): ?>
+                    <?php if ($end_p < $total_pages - 1): ?>
+                        <span class="px-1 text-xs text-slate-500">...</span>
+                    <?php endif; ?>
+                    <a href="<?= getBookPaginationUrl($total_pages, $filter_cat, $search_q, $limit) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $total_pages ?></a>
+                <?php endif; ?>
+
+                <!-- Tombol Next -->
+                <?php if ($page < $total_pages): ?>
+                    <a href="<?= getBookPaginationUrl($page + 1, $filter_cat, $search_q, $limit) ?>" 
+                       class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                        Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                <?php else: ?>
+                    <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                        Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </span>
+                <?php endif; ?>
+            </div>
         <?php endif; ?>
     </div>
 
@@ -535,6 +740,18 @@ include __DIR__ . "/../includes/header.php";
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1">Lokasi Rak Buku *</label>
                     <input type="text" name="shelf_location" value="Rak A-1" required placeholder="Contoh: Rak Sains B-2"
+                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kode DDC (Dewey Decimal)</label>
+                    <input type="text" name="ddc_code" value="000" placeholder="Contoh: 530 (Fisika)"
+                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Panggil (Call Number)</label>
+                    <input type="text" name="call_number" placeholder="Contoh: 530 BAM f"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
@@ -649,6 +866,18 @@ include __DIR__ . "/../includes/header.php";
                 </div>
 
                 <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kode DDC (Dewey Decimal)</label>
+                    <input type="text" name="ddc_code" id="editDdc" value="000" placeholder="Contoh: 530"
+                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Panggil (Call Number)</label>
+                    <input type="text" name="call_number" id="editCallNumber" placeholder="Contoh: 530 BAM f"
+                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
+                </div>
+
+                <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1">Tautan E-Book (Opsional)</label>
                     <input type="url" name="ebook_file" id="editEbook" placeholder="https://..."
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
@@ -697,6 +926,8 @@ function openEditModal(data) {
     document.getElementById('editCategory').value = data.category;
     document.getElementById('editStockTotal').value = data.stock_total;
     document.getElementById('editShelf').value = data.shelf_location || '';
+    document.getElementById('editDdc').value = data.ddc_code || '000';
+    document.getElementById('editCallNumber').value = data.call_number || '';
     document.getElementById('editEbook').value = data.ebook_file || '';
     document.getElementById('editDescription').value = data.description || '';
     document.getElementById('editModal').classList.remove('hidden');
@@ -882,6 +1113,195 @@ function toggleEbookFullscreen() {
     } else {
         document.exitFullscreen().catch(err => console.error(err));
     }
+}
+</script>
+
+<!-- MODAL REVIEW & ULASAN BUKU -->
+<div id="reviewModal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="relative w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 my-8">
+        <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
+            <div>
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <i class="fa-solid fa-star text-amber-400"></i> Ulasan & Rating Buku
+                </h3>
+                <p id="reviewModalBookTitle" class="text-xs text-teal-400 font-semibold line-clamp-1 mt-0.5">Judul Buku</p>
+            </div>
+            <button onclick="closeReviewModal()" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-white/10 transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <!-- Form Tulis Ulasan -->
+        <form method="POST" action="books.php" class="space-y-3 pb-4 border-b border-white/10">
+            <?= csrfField() ?>
+            <input type="hidden" name="action" value="submit_review">
+            <input type="hidden" name="book_id" id="reviewBookId">
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Beri Bintang (1 - 5):</label>
+                <div class="flex items-center gap-2">
+                    <div id="starPicker" class="flex items-center gap-1.5 cursor-pointer text-xl text-amber-400">
+                        <i class="fa-solid fa-star" data-val="1" onclick="setRating(1)"></i>
+                        <i class="fa-solid fa-star" data-val="2" onclick="setRating(2)"></i>
+                        <i class="fa-solid fa-star" data-val="3" onclick="setRating(3)"></i>
+                        <i class="fa-solid fa-star" data-val="4" onclick="setRating(4)"></i>
+                        <i class="fa-solid fa-star" data-val="5" onclick="setRating(5)"></i>
+                    </div>
+                    <span id="ratingLabel" class="text-xs font-bold text-amber-300 ml-2">5 / 5 (Sangat Baik)</span>
+                    <input type="hidden" name="rating" id="reviewRatingInput" value="5">
+                </div>
+            </div>
+
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Resensi / Ulasan Anda *</label>
+                <textarea name="review_text" rows="2.5" required placeholder="Tuliskan kesan, intisari, atau rekomendasi buku ini untuk pembaca lain..."
+                          class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition"></textarea>
+            </div>
+
+            <div class="flex justify-end">
+                <button type="submit" class="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 text-xs font-bold shadow-md transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-paper-plane"></i> Kirim Ulasan
+                </button>
+            </div>
+        </form>
+
+        <!-- Daftar Ulasan Pembaca Lain -->
+        <div class="mt-4">
+            <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Ulasan Pembaca:</h4>
+            <div id="reviewsListContainer" class="space-y-2.5 max-h-56 overflow-y-auto pr-1">
+                <div class="text-xs text-slate-400 text-center py-4">Memuat ulasan pembaca...</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MODAL DUTA LITERASI (TOP PEMBACA) -->
+<div id="modalTopReaders" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="relative w-full max-w-md rounded-3xl border border-amber-500/30 bg-gradient-to-b from-slate-900 to-slate-950 p-6 sm:p-8 shadow-2xl text-slate-100 my-8">
+        <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
+            <div class="flex items-center gap-2.5">
+                <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
+                    <i class="fa-solid fa-trophy text-lg"></i>
+                </div>
+                <div>
+                    <h3 class="text-lg font-black text-white">Leaderboard Duta Literasi</h3>
+                    <p class="text-xs text-amber-400 font-semibold">Top Peminjam & Pembaca Teraktif</p>
+                </div>
+            </div>
+            <button onclick="document.getElementById('modalTopReaders').classList.add('hidden')" class="rounded-lg p-1 text-slate-400 hover:text-white transition">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <div class="space-y-3">
+            <?php if (empty($top_readers)): ?>
+                <div class="text-center py-8 text-xs text-slate-400">
+                    Belum ada data sirkulasi peminjaman untuk klasifikasi Duta Literasi.
+                </div>
+            <?php else: ?>
+                <?php foreach ($top_readers as $idx => $tr): 
+                    $medal_color = match($idx) {
+                        0 => 'bg-amber-500/20 text-amber-400 border-amber-500/40',
+                        1 => 'bg-slate-300/20 text-slate-200 border-slate-300/40',
+                        2 => 'bg-amber-700/20 text-amber-500 border-amber-700/40',
+                        default => 'bg-slate-800 text-slate-400 border-white/5'
+                    };
+                ?>
+                    <div class="flex items-center justify-between p-3 rounded-2xl border border-white/5 bg-white/[0.02] hover:bg-white/5 transition">
+                        <div class="flex items-center gap-3">
+                            <div class="flex h-8 w-8 items-center justify-center rounded-xl font-black text-xs border <?= $medal_color ?>">
+                                #<?= $idx + 1 ?>
+                            </div>
+                            <div>
+                                <div class="text-xs font-bold text-white"><?= htmlspecialchars($tr['name']) ?></div>
+                                <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mt-0.5">
+                                    <span class="uppercase font-semibold text-teal-400"><?= htmlspecialchars($tr['role']) ?></span>
+                                    <?php if (!empty($tr['class_name'])): ?>
+                                        <span>• <?= htmlspecialchars($tr['class_name']) ?></span>
+                                    <?php endif; ?>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <span class="text-xs font-black text-amber-400"><?= (int)$tr['total_borrowed'] ?></span>
+                            <span class="block text-[9px] text-slate-400">buku dibaca</span>
+                        </div>
+                    </div>
+                <?php endforeach; ?>
+            <?php endif; ?>
+        </div>
+
+        <div class="mt-5 pt-3 border-t border-white/10 text-center">
+            <p class="text-[11px] text-slate-400 italic">"Membaca adalah jendela dunia. Tingkatkan frekuensi literasi Anda setiap pekan!"</p>
+        </div>
+    </div>
+</div>
+
+<script>
+function openReviewModal(bookId, bookTitle) {
+    document.getElementById('reviewBookId').value = bookId;
+    document.getElementById('reviewModalBookTitle').textContent = bookTitle;
+    document.getElementById('reviewModal').classList.remove('hidden');
+
+    // Fetch daftar ulasan via AJAX
+    const container = document.getElementById('reviewsListContainer');
+    container.innerHTML = '<div class="text-xs text-slate-400 text-center py-4"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Memuat ulasan...</div>';
+
+    fetch(`books.php?ajax_reviews=${bookId}`)
+        .then(r => r.json())
+        .then(data => {
+            if (!data || data.length === 0) {
+                container.innerHTML = '<div class="text-xs text-slate-500 text-center py-4 italic">Belum ada ulasan untuk buku ini. Jadilah yang pertama memberikan review!</div>';
+            } else {
+                container.innerHTML = data.map(rev => `
+                    <div class="p-3 rounded-xl bg-slate-950 border border-white/5 space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold text-white">${escapeHtml(rev.reviewer_name)}</span>
+                            <div class="text-amber-400 text-[10px]">
+                                ${'★'.repeat(rev.rating)}${'☆'.repeat(5 - rev.rating)}
+                            </div>
+                        </div>
+                        <p class="text-xs text-slate-300 leading-relaxed">${escapeHtml(rev.review_text)}</p>
+                        <div class="text-[9px] text-slate-500">${rev.created_at}</div>
+                    </div>
+                `).join('');
+            }
+        })
+        .catch(err => {
+            container.innerHTML = '<div class="text-xs text-rose-400 text-center py-4">Gagal memuat ulasan.</div>';
+        });
+}
+
+function closeReviewModal() {
+    document.getElementById('reviewModal').classList.add('hidden');
+}
+
+function setRating(val) {
+    document.getElementById('reviewRatingInput').value = val;
+    const labels = {
+        1: '1 / 5 (Kurang)',
+        2: '2 / 5 (Cukup)',
+        3: '3 / 5 (Lumayan)',
+        4: '4 / 5 (Bagus)',
+        5: '5 / 5 (Sangat Baik)'
+    };
+    document.getElementById('ratingLabel').textContent = labels[val] || (val + ' / 5');
+    
+    const stars = document.querySelectorAll('#starPicker i');
+    stars.forEach(s => {
+        const starVal = parseInt(s.getAttribute('data-val'));
+        if (starVal <= val) {
+            s.className = "fa-solid fa-star text-amber-400";
+        } else {
+            s.className = "fa-regular fa-star text-slate-600";
+        }
+    });
+}
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const map = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' };
+    return text.replace(/[&<>"']/g, m => map[m]);
 }
 </script>
 

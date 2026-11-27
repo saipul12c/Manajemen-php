@@ -44,6 +44,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     recorded_by = VALUES(recorded_by)
             ");
 
+            $wa_queue = [];
+
             foreach ($statuses as $student_id => $st) {
                 $st_val = in_array($st, ['hadir', 'terlambat', 'sakit', 'izin', 'alpa'], true) ? $st : 'hadir';
                 $note_val = trim($notes[$student_id] ?? '');
@@ -108,17 +110,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             } else {
                                 $wa_msg = "Yth. Bpk/Ibu " . $p_info['parent_name'] . ", ananda " . $p_info['student_name'] . " hari ini (" . date('d M Y', strtotime($attendance_date)) . ") tercatat " . strtoupper($st_val) . " pada KBM sekolah" . ($note_val ? " (Catatan: $note_val)" : "") . ". Mohon konfirmasi atau hubungi wali kelas. Terima kasih.";
                             }
-                            sendWhatsAppNotification($pdo, $p_info['parent_phone'], $p_info['parent_name'], $wa_msg, 'presensi');
+                            // Tampung ke antrean memori sementara agar tidak mengunci transaksi database
+                            $wa_queue[] = [
+                                'phone' => $p_info['parent_phone'],
+                                'name' => $p_info['parent_name'],
+                                'msg' => $wa_msg
+                            ];
                         }
                     } catch (Exception $e_wa) {
-                        // Jangan hentikan transaksi presensi jika kirim WA error
+                        // Jangan hentikan transaksi presensi jika query persiapan WA error
                     }
                 }
             }
 
+            // Commit transaksi database terlebih dahulu agar baris tabel tidak ter-lock
             $pdo->commit();
             $message = "Presensi tanggal " . date('d M Y', strtotime($attendance_date)) . " berhasil disimpan!";
             $message_type = "success";
+
+            // Eksekusi pengiriman WA di luar transaksi database
+            foreach ($wa_queue as $wq) {
+                try {
+                    sendWhatsAppNotification($pdo, $wq['phone'], $wq['name'], $wq['msg'], 'presensi');
+                } catch (Exception $e_send) {}
+            }
         } catch (Exception $e) {
             $pdo->rollBack();
             $message = "Gagal menyimpan presensi: " . $e->getMessage();
@@ -135,14 +150,29 @@ $selected_date = $_GET['date'] ?? date('Y-m-d');
 $active_tab = $_GET['tab'] ?? 'input'; // 'input' atau 'rekap'
 $selected_month = $_GET['month'] ?? date('m');
 $selected_year = $_GET['year'] ?? date('Y');
+$selected_class_id = isset($_GET['class_id']) && $_GET['class_id'] !== '' ? (int)$_GET['class_id'] : 0;
+
+// Daftar semua kelas untuk filter presensi
+$all_classes = $pdo->query("SELECT id, name FROM classes ORDER BY name ASC")->fetchAll();
 
 $students = [];
 $daily_attendance = [];
 $monthly_recap = [];
 
 if ($can_manage) {
-    // Ambil semua siswa
-    $stmt_students = $pdo->query("SELECT id, name, email, phone FROM users WHERE role = 'siswa' ORDER BY name ASC");
+    // Ambil siswa dengan filter kelas opsional
+    $sql_students = "SELECT u.id, u.name, u.email, u.phone, u.class_id, c.name as class_name 
+                     FROM users u 
+                     LEFT JOIN classes c ON u.class_id = c.id 
+                     WHERE u.role = 'siswa' AND (u.status = 'aktif' OR u.status IS NULL)";
+    $params_students = [];
+    if ($selected_class_id > 0) {
+        $sql_students .= " AND u.class_id = ?";
+        $params_students[] = $selected_class_id;
+    }
+    $sql_students .= " ORDER BY c.name ASC, u.name ASC";
+    $stmt_students = $pdo->prepare($sql_students);
+    $stmt_students->execute($params_students);
     $students = $stmt_students->fetchAll();
 
     // Presensi pada tanggal terpilih
@@ -156,11 +186,12 @@ if ($can_manage) {
     }
 
     // Rekapitulasi bulanan
-    $stmt_recap = $pdo->prepare("
+    $sql_recap = "
         SELECT 
             u.id as student_id,
             u.name as student_name,
             u.email as student_email,
+            c.name as class_name,
             COUNT(CASE WHEN sa.status = 'hadir' THEN 1 END) as total_hadir,
             COUNT(CASE WHEN sa.status = 'terlambat' THEN 1 END) as total_terlambat,
             COUNT(CASE WHEN sa.status = 'sakit' THEN 1 END) as total_sakit,
@@ -168,13 +199,19 @@ if ($can_manage) {
             COUNT(CASE WHEN sa.status = 'alpa' THEN 1 END) as total_alpa,
             COUNT(sa.id) as total_recorded
         FROM users u
+        LEFT JOIN classes c ON u.class_id = c.id
         LEFT JOIN student_attendance sa ON u.id = sa.student_id 
             AND MONTH(sa.date) = ? AND YEAR(sa.date) = ?
-        WHERE u.role = 'siswa'
-        GROUP BY u.id, u.name, u.email
-        ORDER BY u.name ASC
-    ");
-    $stmt_recap->execute([$selected_month, $selected_year]);
+        WHERE u.role = 'siswa' AND (u.status = 'aktif' OR u.status IS NULL)
+    ";
+    $params_recap = [$selected_month, $selected_year];
+    if ($selected_class_id > 0) {
+        $sql_recap .= " AND u.class_id = ?";
+        $params_recap[] = $selected_class_id;
+    }
+    $sql_recap .= " GROUP BY u.id, u.name, u.email, c.name ORDER BY c.name ASC, u.name ASC";
+    $stmt_recap = $pdo->prepare($sql_recap);
+    $stmt_recap->execute($params_recap);
     $monthly_recap = $stmt_recap->fetchAll();
 } else {
     // -------------------------------------------------------------
@@ -321,6 +358,14 @@ if (!function_exists('hariIndo')) {
                        value="<?= htmlspecialchars($selected_date) ?>" 
                        onchange="this.form.submit()"
                        class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
+                <select name="class_id" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                    <option value="0">-- Semua Rombel / Kelas --</option>
+                    <?php foreach ($all_classes as $cls): ?>
+                        <option value="<?= $cls['id'] ?>" <?= $selected_class_id === (int)$cls['id'] ? 'selected' : '' ?>>
+                            Kelas <?= htmlspecialchars($cls['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
                 <span class="text-xs font-medium text-slate-400 bg-white/5 border border-white/10 px-3 py-2 rounded-xl">
                     <?= hariIndo($selected_date) ?>, <?= date('d M Y', strtotime($selected_date)) ?>
                 </span>
@@ -342,7 +387,7 @@ if (!function_exists('hariIndo')) {
     </div>
 
     <!-- Form Input Presensi -->
-    <form method="POST" action="attendance.php?tab=input&date=<?= htmlspecialchars($selected_date) ?>">
+    <form method="POST" action="attendance.php?tab=input&date=<?= htmlspecialchars($selected_date) ?>&class_id=<?= $selected_class_id ?>">
         <?= csrfField() ?>
         <input type="hidden" name="action" value="save_attendance">
         <input type="hidden" name="attendance_date" value="<?= htmlspecialchars($selected_date) ?>">
@@ -477,6 +522,17 @@ if (!function_exists('hariIndo')) {
                 <input type="hidden" name="tab" value="rekap">
                 <label class="text-sm font-semibold text-slate-300">Pilih Periode:</label>
                 
+                <select name="class_id" 
+                        onchange="this.form.submit()" 
+                        class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                    <option value="0">-- Semua Rombel / Kelas --</option>
+                    <?php foreach ($all_classes as $cls): ?>
+                        <option value="<?= $cls['id'] ?>" <?= $selected_class_id === (int)$cls['id'] ? 'selected' : '' ?>>
+                            Kelas <?= htmlspecialchars($cls['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+
                 <select name="month" 
                         onchange="this.form.submit()" 
                         class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">

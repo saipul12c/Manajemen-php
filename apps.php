@@ -347,7 +347,7 @@ $nav_active = 'apps';
                         <!-- Tombol Aksi -->
                         <div class="pt-6 space-y-2.5 relative z-10 border-t border-white/5 mt-5">
                             <!-- Buka / Pasang PWA -->
-                            <a href="perpustakaan.php" 
+                            <a href="dashboard/perpustakaan/books.php" 
                                class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-amber-600/25 transition">
                                 <i class="fa-solid fa-rocket"></i>
                                 <span>Buka / Pasang di Browser</span>
@@ -355,7 +355,7 @@ $nav_active = 'apps';
 
                             <!-- Scan QR di HP -->
                             <button type="button" 
-                                    onclick="showAppQrModal('E-Perpustakaan Digital', '<?= $root_app_url ?>/perpustakaan.php', '#d97706', 'Perpustakaan')"
+                                    onclick="showAppQrModal('E-Perpustakaan Digital', '<?= $root_app_url ?>/dashboard/perpustakaan/books.php', '#d97706', 'Perpustakaan')"
                                     class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer">
                                 <i class="fa-solid fa-qrcode text-amber-400"></i>
                                 <span>Scan QR Pasang di HP</span>

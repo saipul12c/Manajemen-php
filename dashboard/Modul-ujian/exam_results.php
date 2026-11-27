@@ -240,23 +240,166 @@ if ($can_view_all && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acti
     exit;
 }
 
-// Jika Guru/Admin: Ambil seluruh submission siswa
+// -------------------------------------------------------------
+// AKSI GURU / ADMIN: KONTROL PENGAWAS (BUKA KUNCI / RESET / PAKSA SUBMIT / RILIS TOKEN)
+// -------------------------------------------------------------
+$is_authorized_proctor = isExamProctor($pdo, $exam_id, $user_id);
+
+if ($can_view_all && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array($_POST['action'], ['proctor_unlock', 'proctor_reset', 'proctor_force_submit', 'release_token'], true)) {
+    if (!$is_authorized_proctor) {
+        header("Location: exam_results.php?id=$exam_id&tab=proctor&error=unauthorized_proctor");
+        exit;
+    }
+    if (!validateCsrfToken()) {
+        header("Location: exam_results.php?id=$exam_id&tab=proctor&error=invalid_csrf");
+        exit;
+    }
+
+    if ($_POST['action'] === 'release_token') {
+        $new_tok = strtoupper(substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6));
+        $pdo->prepare("UPDATE exams SET token = ? WHERE id = ?")->execute([$new_tok, $exam_id]);
+        $pdo->prepare("UPDATE exam_proctors SET proctor_token = ?, token_released_at = NOW() WHERE exam_id = ? AND teacher_id = ?")
+            ->execute([$new_tok, $exam_id, $user_id]);
+        header("Location: exam_results.php?id=$exam_id&tab=proctor&msg=token_released&token=" . urlencode($new_tok));
+        exit;
+    }
+
+    $target_stu_id = (int)($_POST['student_id'] ?? 0);
+    if ($target_stu_id > 0) {
+        if ($is_ppdb_exam) {
+            // Aksi Khusus Seleksi Calon Siswa Baru (PPDB)
+            if ($_POST['action'] === 'proctor_reset') {
+                $pdo->prepare("UPDATE ppdb_registrations SET cbt_status = 'belum', cbt_answers = NULL, cbt_doubt_answers = NULL, cbt_start_time = NULL, cbt_score = NULL WHERE id = ?")
+                    ->execute([$target_stu_id]);
+                header("Location: exam_results.php?id=$exam_id&tab=proctor&msg=proctor_reset");
+                exit;
+            } elseif ($_POST['action'] === 'proctor_force_submit') {
+                $pdo->prepare("UPDATE ppdb_registrations SET cbt_status = 'selesai' WHERE id = ?")
+                    ->execute([$target_stu_id]);
+                header("Location: exam_results.php?id=$exam_id&tab=proctor&msg=proctor_force_submitted");
+                exit;
+            }
+        } else {
+            // Aksi Ujian Siswa Sekolah Reguler
+            if ($_POST['action'] === 'proctor_unlock') {
+                $pdo->prepare("UPDATE exam_student_sessions SET status = 'ongoing', violation_count = 0, last_heartbeat = NOW() WHERE exam_id = ? AND student_id = ?")
+                    ->execute([$exam_id, $target_stu_id]);
+                $pdo->prepare("UPDATE exam_submissions SET is_locked = 0, violation_count = 0 WHERE exam_id = ? AND student_id = ?")
+                    ->execute([$exam_id, $target_stu_id]);
+                header("Location: exam_results.php?id=$exam_id&tab=proctor&msg=proctor_unlocked");
+                exit;
+            } elseif ($_POST['action'] === 'proctor_reset') {
+                $dur = (int)$exam['duration_minutes'];
+                $new_start = date('Y-m-d H:i:s');
+                $new_end = ($dur > 0) ? date('Y-m-d H:i:s', strtotime("+{$dur} minutes")) : date('Y-m-d 23:59:59');
+                $pdo->prepare("UPDATE exam_student_sessions SET status = 'ongoing', violation_count = 0, start_time = ?, end_time = ?, last_heartbeat = NOW() WHERE exam_id = ? AND student_id = ?")
+                    ->execute([$new_start, $new_end, $exam_id, $target_stu_id]);
+                $pdo->prepare("DELETE FROM exam_submissions WHERE exam_id = ? AND student_id = ?")
+                    ->execute([$exam_id, $target_stu_id]);
+                header("Location: exam_results.php?id=$exam_id&tab=proctor&msg=proctor_reset");
+                exit;
+            } elseif ($_POST['action'] === 'proctor_force_submit') {
+                $pdo->prepare("UPDATE exam_student_sessions SET status = 'force_submitted', last_heartbeat = NOW() WHERE exam_id = ? AND student_id = ?")
+                    ->execute([$exam_id, $target_stu_id]);
+                header("Location: exam_results.php?id=$exam_id&tab=proctor&msg=proctor_force_submitted");
+                exit;
+            }
+        }
+    }
+}
+
+// Jika Guru/Admin: Ambil seluruh submission siswa/pendaftar & data sesi langsung pengawas
 $all_submissions = [];
+$live_sessions = [];
 $avg_score = 0;
 $highest_score = 0;
 $lowest_score = 100;
 $pass_count = 0;
 
 if ($can_view_all) {
-    $stmt_all = $pdo->prepare("
-        SELECT es.*, u.name as student_name, u.email as student_email 
-        FROM exam_submissions es 
-        JOIN users u ON es.student_id = u.id 
-        WHERE es.exam_id = ? 
-        ORDER BY es.score DESC, es.submitted_at ASC
-    ");
-    $stmt_all->execute([$exam_id]);
-    $all_submissions = $stmt_all->fetchAll();
+    if ($is_ppdb_exam) {
+        // Ambil data nilai calon siswa baru dari tabel ppdb_registrations
+        $stmt_all = $pdo->prepare("
+            SELECT pr.id, pr.full_name as student_name, pr.email as student_email, pr.registration_no,
+                   pr.chosen_major, pr.track_type, pr.exam_room, pr.exam_session,
+                   pr.cbt_score as score, pr.selection_score, pr.cbt_answers as answers,
+                   pr.cbt_status, pr.status as ppdb_status, pr.updated_at as submitted_at,
+                   0 as violation_count, 0 as is_locked, 0 as is_remedial, 0 as remedial_granted,
+                   (SELECT COUNT(*) FROM exam_questions WHERE exam_id = ?) as total_questions,
+                   pr.id as student_id
+            FROM ppdb_registrations pr
+            WHERE (pr.cbt_exam_id = ? OR (pr.cbt_score IS NOT NULL AND pr.cbt_status = 'selesai'))
+            ORDER BY pr.cbt_score DESC, pr.updated_at ASC
+        ");
+        $stmt_all->execute([$exam_id, $exam_id]);
+        $raw_subs = $stmt_all->fetchAll();
+
+        $all_submissions = [];
+        foreach ($raw_subs as $rs) {
+            $ans_map = json_decode($rs['answers'] ?? '{}', true) ?: [];
+            $corr_cnt = 0;
+            foreach ($questions as $q_item) {
+                $qid = (int)$q_item['id'];
+                $s_ans = strtoupper(trim((string)($ans_map[$qid] ?? '')));
+                $c_key = strtoupper(trim((string)($q_item['correct_answer'] ?? '')));
+                if ($s_ans !== '' && $s_ans === $c_key) {
+                    $corr_cnt++;
+                }
+            }
+            $rs['total_correct'] = $corr_cnt;
+            $all_submissions[] = $rs;
+        }
+
+        // Ambil pemantauan sesi PPDB langsung
+        $stmt_sess = $pdo->prepare("
+            SELECT pr.id as student_id, pr.full_name as student_name, pr.email as student_email,
+                   CONCAT(pr.registration_no, ' • ', pr.chosen_major) as class_name,
+                   pr.cbt_answers as current_answers, pr.cbt_doubt_answers as current_doubts,
+                   CASE 
+                       WHEN pr.cbt_status = 'selesai' THEN 'submitted'
+                       WHEN pr.cbt_status = 'sedang_mengerjakan' THEN 'ongoing'
+                       ELSE 'pending'
+                   END as status,
+                   0 as violation_count,
+                   pr.cbt_start_time as start_time,
+                   DATE_ADD(pr.cbt_start_time, INTERVAL ? MINUTE) as end_time,
+                   pr.updated_at as last_heartbeat,
+                   '127.0.0.1' as ip_address
+            FROM ppdb_registrations pr
+            WHERE (pr.cbt_exam_id = ? OR pr.cbt_status IN ('sedang_mengerjakan', 'selesai'))
+            ORDER BY pr.updated_at DESC
+        ");
+        $dur_mins = (int)($exam['duration_minutes'] ?: 45);
+        $stmt_sess->execute([$dur_mins, $exam_id]);
+        $live_sessions = $stmt_sess->fetchAll();
+    } else {
+        // Query Ujian Siswa Sekolah Reguler
+        $stmt_all = $pdo->prepare("
+            SELECT es.*, u.name as student_name, u.email as student_email 
+            FROM exam_submissions es 
+            JOIN users u ON es.student_id = u.id 
+            WHERE es.exam_id = ? 
+            ORDER BY es.score DESC, es.submitted_at ASC
+        ");
+        $stmt_all->execute([$exam_id]);
+        $all_submissions = $stmt_all->fetchAll();
+
+        // Ambil data pemantauan sesi siswa secara real-time dari tabel exam_student_sessions
+        try {
+            $stmt_sess = $pdo->prepare("
+                SELECT ess.*, u.name as student_name, u.email as student_email, c.name as class_name 
+                FROM exam_student_sessions ess 
+                JOIN users u ON ess.student_id = u.id 
+                LEFT JOIN classes c ON u.class_id = c.id 
+                WHERE ess.exam_id = ? 
+                ORDER BY ess.last_heartbeat DESC
+            ");
+            $stmt_sess->execute([$exam_id]);
+            $live_sessions = $stmt_sess->fetchAll();
+        } catch (Exception $e_ls) {
+            $live_sessions = [];
+        }
+    }
 
     if (!empty($all_submissions)) {
         $total_score_sum = 0;
@@ -359,13 +502,23 @@ require_once __DIR__ . "/../includes/header.php";
 
         <div class="flex flex-wrap items-center gap-2.5">
             <?php if (in_array($user_role, ['guru', 'administrator', 'staf'], true)): ?>
-                <a href="exam_print.php?id=<?= $exam['id'] ?>" target="_blank"
-                   class="rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3.5 py-2 text-xs font-bold text-blue-300 transition flex items-center gap-1.5 shadow-sm">
-                    <i class="fa-solid fa-print"></i> Cetak Berita Acara & Nilai
-                </a>
+                <div class="inline-flex rounded-xl border border-blue-500/30 bg-blue-500/10 p-0.5 shadow-sm">
+                    <a href="exam_print.php?id=<?= $exam['id'] ?>&mode=bap" target="_blank"
+                       class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-blue-300 hover:bg-blue-500/20 transition flex items-center gap-1.5" title="Cetak Berita Acara Ruangan (Standar Dinas)">
+                        <i class="fa-solid fa-file-signature"></i> BAP Ruangan
+                    </a>
+                    <a href="exam_print.php?id=<?= $exam['id'] ?>&mode=presensi" target="_blank"
+                       class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-blue-300 hover:bg-blue-500/20 transition flex items-center gap-1.5 border-l border-blue-500/20" title="Cetak Daftar Hadir Fisik (Presensi Zig-zag)">
+                        <i class="fa-solid fa-users-viewfinder"></i> Daftar Hadir
+                    </a>
+                    <a href="exam_print.php?id=<?= $exam['id'] ?>&mode=rekap" target="_blank"
+                       class="rounded-lg px-2.5 py-1.5 text-xs font-bold text-blue-300 hover:bg-blue-500/20 transition flex items-center gap-1.5 border-l border-blue-500/20" title="Cetak Rekap Nilai & Analisis">
+                        <i class="fa-solid fa-chart-simple"></i> Nilai
+                    </a>
+                </div>
                 <a href="exam_export.php?id=<?= $exam['id'] ?>" 
-                   class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs font-bold text-emerald-300 transition flex items-center gap-1.5 shadow-sm">
-                    <i class="fa-solid fa-file-arrow-down"></i> Unduh CSV / Excel
+                   class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-2 text-xs font-bold text-emerald-300 transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-file-arrow-down"></i> Unduh Excel
                 </a>
                 <a href="exam_questions.php?id=<?= $exam['id'] ?>" 
                    class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-white transition flex items-center gap-1.5">
@@ -443,6 +596,26 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-300 flex items-center gap-2">
             <i class="fa-solid fa-circle-check text-emerald-400 text-base"></i> 
             <span>Sukses! Tugas Remedial E-Learning berhasil diterbitkan untuk <?= (int)($_GET['cnt'] ?? 0) ?> peserta didik di bawah KKM. Izin remedial ujian telah diaktifkan dan notifikasi WhatsApp otomatis dikirimkan.</span>
+        </div>
+    <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'proctor_unlocked'): ?>
+        <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-300 flex items-center gap-2">
+            <i class="fa-solid fa-lock-open text-emerald-400 text-base"></i> Kunci sesi ujian siswa berhasil dibuka. Siswa dapat melanjutkan pengerjaan.
+        </div>
+    <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'proctor_reset'): ?>
+        <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-semibold text-amber-300 flex items-center gap-2">
+            <i class="fa-solid fa-arrows-rotate text-amber-400 text-base"></i> Sesi ujian siswa berhasil direset. Siswa dapat memulai kembali ujian dari awal.
+        </div>
+    <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'proctor_force_submitted'): ?>
+        <div class="rounded-2xl border border-purple-500/30 bg-purple-500/10 p-4 text-xs font-semibold text-purple-300 flex items-center gap-2">
+            <i class="fa-solid fa-inbox text-purple-400 text-base"></i> Status pengerjaan siswa berhasil diubah menjadi paksa kumpul (force submit).
+        </div>
+    <?php elseif (isset($_GET['msg']) && $_GET['msg'] === 'token_released'): ?>
+        <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-xs font-semibold text-emerald-300 flex items-center gap-2">
+            <i class="fa-solid fa-key text-emerald-400 text-base"></i> Token ujian ruangan berhasil dirilis: <strong class="font-mono text-sm text-white bg-black/40 px-2 py-0.5 rounded border border-emerald-400"><?= htmlspecialchars($_GET['token'] ?? '') ?></strong>. Bagikan kode ini kepada peserta di dalam ruangan ujian.
+        </div>
+    <?php elseif (isset($_GET['error']) && $_GET['error'] === 'unauthorized_proctor'): ?>
+        <div class="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 text-xs font-semibold text-rose-300 flex items-center gap-2">
+            <i class="fa-solid fa-shield-xmark text-rose-400 text-base"></i> Akses Ditolak: Anda tidak terdaftar dalam SK penugasan pengawas untuk ujian ini. Tindakan kontrol pengawas hanya dapat dilakukan oleh Pengawas Ruang resmi atau Administrator.
         </div>
     <?php elseif (isset($_GET['error']) && $_GET['error'] === 'no_remedial_students'): ?>
         <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs font-semibold text-amber-300 flex items-center gap-2">
@@ -847,274 +1020,713 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
         <?php endif; ?>
     <?php endif; ?>
-    <?php endif; ?>
 
-    <!-- TAMPILAN GURU / ADMIN / STAF: STATISTIK & REKAP KELAS -->
+    <!-- TAMPILAN GURU / ADMIN / STAF: TABS KONSOL & ANALISIS -->
     <?php if ($can_view_all): ?>
-        
-        <!-- Summary Stats Grid -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
-            <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5">
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total Peserta</span>
-                <span class="text-2xl sm:text-3xl font-extrabold text-white block mt-1">
-                    <?= count($all_submissions) ?> Siswa
-                </span>
+        <?php
+            $active_tab = in_array($_GET['tab'] ?? '', ['scores', 'proctor', 'analysis'], true) ? $_GET['tab'] : 'scores';
+            $fail_count = count($all_submissions) - $pass_count;
+            
+            // Hitung sesi pengawas
+            $ongoing_sessions_cnt = 0;
+            $locked_sessions_cnt = 0;
+            $submitted_sessions_cnt = 0;
+            $offline_sessions_cnt = 0;
+            foreach ($live_sessions as $ls) {
+                if ($ls['status'] === 'locked') $locked_sessions_cnt++;
+                elseif (in_array($ls['status'], ['submitted', 'force_submitted'], true)) $submitted_sessions_cnt++;
+                else {
+                    $ongoing_sessions_cnt++;
+                    $hb_diff = !empty($ls['last_heartbeat']) ? (time() - strtotime($ls['last_heartbeat'])) : 999;
+                    if ($hb_diff > 45) $offline_sessions_cnt++;
+                }
+            }
+        ?>
+
+        <!-- NAVIGASI TAB MENU GURU & PENGAWAS -->
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 pb-4">
+            <div class="flex items-center gap-2 overflow-x-auto">
+                <button type="button" onclick="switchTeacherTab('scores')" id="tab-btn-scores"
+                        class="teacher-tab-btn rounded-2xl px-4 py-2.5 text-xs font-bold transition inline-flex items-center gap-2 cursor-pointer <?= $active_tab === 'scores' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/25' : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white' ?>">
+                    <i class="fa-solid fa-list-check"></i>
+                    <span>Rekap Nilai Siswa</span>
+                    <span class="rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-mono"><?= count($all_submissions) ?></span>
+                </button>
+
+                <button type="button" onclick="switchTeacherTab('proctor')" id="tab-btn-proctor"
+                        class="teacher-tab-btn rounded-2xl px-4 py-2.5 text-xs font-bold transition inline-flex items-center gap-2 cursor-pointer <?= $active_tab === 'proctor' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/25' : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white' ?>">
+                    <i class="fa-solid fa-desktop"></i>
+                    <span>Konsol Pengawas Langsung</span>
+                    <?php if ($locked_sessions_cnt > 0): ?>
+                        <span class="rounded-full bg-rose-500 text-white px-2 py-0.5 text-[10px] font-black animate-pulse">
+                            <?= $locked_sessions_cnt ?> Terkunci
+                        </span>
+                    <?php else: ?>
+                        <span class="rounded-full bg-black/30 px-2 py-0.5 text-[10px] font-mono"><?= count($live_sessions) ?></span>
+                    <?php endif; ?>
+                </button>
+
+                <button type="button" onclick="switchTeacherTab('analysis')" id="tab-btn-analysis"
+                        class="teacher-tab-btn rounded-2xl px-4 py-2.5 text-xs font-bold transition inline-flex items-center gap-2 cursor-pointer <?= $active_tab === 'analysis' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/25' : 'bg-white/5 text-slate-400 hover:bg-white/10 hover:text-white' ?>">
+                    <i class="fa-solid fa-chart-pie"></i>
+                    <span>Analisis Butir Soal & Psikometri</span>
+                    <span class="rounded-full bg-indigo-500/30 text-indigo-300 px-2 py-0.5 text-[10px] font-mono"><?= count($questions) ?> Soal</span>
+                </button>
             </div>
 
-            <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5">
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Rata-Rata Nilai</span>
-                <span class="text-2xl sm:text-3xl font-extrabold text-blue-400 block mt-1">
-                    <?= number_format($avg_score, 1) ?>
-                </span>
-            </div>
-
-            <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5">
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Nilai Tertinggi</span>
-                <span class="text-2xl sm:text-3xl font-extrabold text-emerald-400 block mt-1">
-                    <?= number_format($highest_score, 0) ?>
-                </span>
-            </div>
-
-            <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5">
-                <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Tingkat Kelulusan</span>
-                <span class="text-2xl sm:text-3xl font-extrabold text-purple-400 block mt-1">
-                    <?= count($all_submissions) > 0 ? number_format(($pass_count / count($all_submissions)) * 100, 0) : 0 ?>%
-                </span>
-                <span class="text-[11px] text-slate-400 block mt-0.5"><?= $pass_count ?> Siswa Lulus KKM (<?= $exam['passing_grade'] ?>)</span>
+            <div class="text-xs text-slate-400 flex items-center gap-2">
+                <span class="flex h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
+                <span>Standar CBT Terpadu</span>
             </div>
         </div>
 
-        <?php 
-        $fail_count = count($all_submissions) - $pass_count;
-        ?>
-        <?php if ($fail_count > 0): ?>
-            <!-- Smart Action Card: Terbitkan Tugas Remedial E-Learning Otomatis -->
-            <div class="rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 p-5 sm:p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                <div class="flex items-start gap-3.5">
-                    <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-400 text-xl border border-amber-500/30">
-                        <i class="fa-solid fa-bolt-lightning"></i>
+        <!-- ============================================================== -->
+        <!-- TAB 1: REKAPITULASI NILAI SISWA -->
+        <!-- ============================================================== -->
+        <div id="tab-content-scores" class="teacher-tab-content space-y-6 <?= $active_tab === 'scores' ? '' : 'hidden' ?>">
+            <!-- Summary Stats Grid -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Total Peserta</span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-white block mt-1">
+                        <?= count($all_submissions) ?> Siswa
                     </span>
-                    <div>
-                        <div class="flex items-center gap-2">
-                            <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30 uppercase tracking-wider">
-                                <i class="fa-solid fa-link"></i> Smart Bridge CBT &rarr; E-Learning
-                            </span>
-                            <span class="text-xs text-rose-300 font-bold"><?= $fail_count ?> Peserta Didik di Bawah KKM (<?= $exam['passing_grade'] ?>)</span>
+                </div>
+
+                <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Rata-Rata Nilai</span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-blue-400 block mt-1">
+                        <?= number_format($avg_score, 1) ?>
+                    </span>
+                </div>
+
+                <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Nilai Tertinggi</span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-emerald-400 block mt-1">
+                        <?= number_format($highest_score, 0) ?>
+                    </span>
+                </div>
+
+                <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Tingkat Kelulusan</span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-purple-400 block mt-1">
+                        <?= count($all_submissions) > 0 ? number_format(($pass_count / count($all_submissions)) * 100, 0) : 0 ?>%
+                    </span>
+                    <span class="text-[11px] text-slate-400 block mt-0.5"><?= $pass_count ?> Siswa Lulus KKM (<?= $exam['passing_grade'] ?>)</span>
+                </div>
+            </div>
+
+            <?php if ($fail_count > 0 && !$is_ppdb_exam): ?>
+                <!-- Smart Action Card: Terbitkan Tugas Remedial E-Learning Otomatis (Hanya Ujian Siswa Reguler) -->
+                <div class="rounded-3xl border border-amber-500/30 bg-gradient-to-r from-amber-950/40 via-slate-900 to-slate-900 p-5 sm:p-6 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                    <div class="flex items-start gap-3.5">
+                        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-400 text-xl border border-amber-500/30">
+                            <i class="fa-solid fa-bolt-lightning"></i>
+                        </span>
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30 uppercase tracking-wider">
+                                    <i class="fa-solid fa-link"></i> Smart Bridge CBT &rarr; E-Learning
+                                </span>
+                                <span class="text-xs text-rose-300 font-bold"><?= $fail_count ?> Peserta Didik di Bawah KKM (<?= $exam['passing_grade'] ?>)</span>
+                            </div>
+                            <h4 class="text-base font-bold text-white mt-1">Terbitkan Tugas Pengayaan / Remedial Otomatis</h4>
+                            <p class="text-xs text-slate-300 mt-0.5 max-w-2xl leading-relaxed">
+                                Hubungkan hasil evaluasi ini dengan modul E-Learning secara instan. Sistem akan membuat entri tugas terstruktur, mengizinkan pengerjaan ulang, serta mengirimkan notifikasi WhatsApp kepada siswa dan orang tua.
+                            </p>
                         </div>
-                        <h4 class="text-base font-bold text-white mt-1">Terbitkan Tugas Pengayaan / Remedial Otomatis</h4>
-                        <p class="text-xs text-slate-300 mt-0.5 max-w-2xl leading-relaxed">
-                            Hubungkan hasil evaluasi ini dengan modul E-Learning secara instan. Sistem akan membuat entri tugas terstruktur, mengizinkan pengerjaan ulang, serta mengirimkan notifikasi WhatsApp kepada siswa dan orang tua.
+                    </div>
+                    <button type="button" onclick="document.getElementById('remedialModal').classList.remove('hidden')" 
+                            class="shrink-0 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 px-5 py-2.5 text-xs font-black shadow-lg shadow-amber-500/25 transition cursor-pointer">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i>
+                        <span>⚡ Terbitkan Remedial (<?= $fail_count ?> Siswa)</span>
+                    </button>
+                </div>
+            <?php endif; ?>
+
+            <!-- Tabel Rekapitulasi Nilai Siswa / Calon Siswa PPDB -->
+            <div class="rounded-3xl border border-white/10 bg-slate-900/80 overflow-hidden shadow-xl">
+                <div class="p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <?= $is_ppdb_exam ? '<i class="fa-solid fa-graduation-cap text-amber-400"></i> Rekap Nilai Seleksi Calon Siswa Baru (PPDB Online)' : '<i class="fa-solid fa-chart-simple text-blue-400"></i> Daftar Nilai Peserta Didik' ?> (<?= count($all_submissions) ?>)
+                    </h3>
+                    <?php if (!empty($all_submissions)): ?>
+                        <a href="exam_export.php?id=<?= $exam['id'] ?>" 
+                           class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition">
+                            <i class="fa-solid fa-file-arrow-down"></i> Unduh Rekap Nilai (.CSV)
+                        </a>
+                    <?php endif; ?>
+                </div>
+
+                <?php if (empty($all_submissions)): ?>
+                    <div class="p-12 text-center text-sm text-slate-400">
+                        <?= $is_ppdb_exam ? 'Belum ada pendaftar PPDB yang menyelesaikan ujian CBT seleksi ini.' : 'Belum ada siswa yang menyelesaikan modul ujian/latihan ini.' ?>
+                    </div>
+                <?php else: ?>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-300">
+                            <?php if ($is_ppdb_exam): ?>
+                                <!-- HEADER & BARIS KHUSUS UJIAN PPDB (TERISOLASI) -->
+                                <thead class="bg-amber-500/10 text-xs uppercase tracking-wider text-amber-300 border-b border-amber-500/20">
+                                    <tr>
+                                        <th class="py-3.5 px-4 font-semibold">No</th>
+                                        <th class="py-3.5 px-4 font-semibold">Calon Siswa Baru</th>
+                                        <th class="py-3.5 px-4 font-semibold">Peminatan / Jalur</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Jawaban Benar</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Skor CBT PPDB</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Skor Seleksi Gabungan</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Status PPDB</th>
+                                        <th class="py-3.5 px-4 font-semibold">Waktu Selesai</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-white/5">
+                                    <?php foreach ($all_submissions as $idx => $sub): ?>
+                                        <tr class="hover:bg-white/5 transition">
+                                            <td class="py-3.5 px-4 font-bold text-slate-400"><?= $idx + 1 ?></td>
+                                            <td class="py-3.5 px-4 font-bold text-white">
+                                                <?= htmlspecialchars($sub['student_name']) ?>
+                                                <div class="text-[11px] font-mono text-emerald-400 font-normal">
+                                                    <?= htmlspecialchars($sub['registration_no'] ?? '-') ?>
+                                                </div>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-xs text-slate-300">
+                                                <span class="block font-semibold"><?= htmlspecialchars($sub['chosen_major'] ?? 'Umum') ?></span>
+                                                <span class="text-[10px] text-amber-300 uppercase tracking-wider"><?= htmlspecialchars($sub['track_type'] ?? 'Reguler') ?></span>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-center font-medium"><?= $sub['total_correct'] ?> / <?= $sub['total_questions'] ?></td>
+                                            <td class="py-3.5 px-4 text-center font-mono font-black text-emerald-400 text-base">
+                                                <?= number_format((float)$sub['score'], 1) ?>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-center font-mono font-bold text-purple-300 text-sm">
+                                                <?= !empty($sub['selection_score']) ? number_format((float)$sub['selection_score'], 1) : '-' ?>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-center">
+                                                <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
+                                                    <i class="fa-solid fa-circle-check text-emerald-400 text-xs"></i> Diverifikasi
+                                                </span>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-xs text-slate-400">
+                                                <?= !empty($sub['submitted_at']) ? date('d M Y, H:i', strtotime($sub['submitted_at'])) : '-' ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            <?php else: ?>
+                                <!-- HEADER & BARIS UJIAN SISWA SEKOLAH REGULER -->
+                                <thead class="bg-white/5 text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
+                                    <tr>
+                                        <th class="py-3.5 px-4 font-semibold">No</th>
+                                        <th class="py-3.5 px-4 font-semibold">Nama Siswa</th>
+                                        <th class="py-3.5 px-4 font-semibold">Email</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Jawaban Benar</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Skor Nilai</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Status KKM</th>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Integritas Proctoring</th>
+                                        <?php if ($has_essay_questions): ?>
+                                            <th class="py-3.5 px-4 font-semibold text-center">Koreksi Esai</th>
+                                        <?php endif; ?>
+                                        <th class="py-3.5 px-4 font-semibold text-center">Aksi Remedial</th>
+                                        <th class="py-3.5 px-4 font-semibold">Waktu Pengumpulan</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-white/5">
+                                    <?php foreach ($all_submissions as $idx => $sub): ?>
+                                        <?php 
+                                            $score_num = (float) $sub['score'];
+                                            $pass = ($score_num >= $exam['passing_grade']);
+                                            $is_remed = !empty($sub['is_remedial']) && (int)$sub['is_remedial'] === 1;
+                                            $granted = !empty($sub['remedial_granted']) && (int)$sub['remedial_granted'] === 1;
+                                            $essay_done = !empty($sub['essay_graded']) && (int)$sub['essay_graded'] === 1;
+                                            $v_cnt = (int)($sub['violation_count'] ?? 0);
+                                            $is_lock = !empty($sub['is_locked']) && (int)$sub['is_locked'] === 1;
+                                        ?>
+                                        <tr class="hover:bg-white/5 transition">
+                                            <td class="py-3.5 px-4 font-bold text-slate-400"><?= $idx + 1 ?></td>
+                                            <td class="py-3.5 px-4 font-bold text-white">
+                                                <?= htmlspecialchars($sub['student_name']) ?>
+                                                <?php if ($is_remed): ?>
+                                                    <span class="inline-flex items-center rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 text-[10px] font-bold ml-1">
+                                                        Remedial
+                                                    </span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-xs text-slate-400"><?= htmlspecialchars($sub['student_email']) ?></td>
+                                            <td class="py-3.5 px-4 text-center font-medium"><?= $sub['total_correct'] ?> / <?= $sub['total_questions'] ?></td>
+                                            <td class="py-3.5 px-4 text-center">
+                                                <div class="flex flex-col items-center">
+                                                    <span class="text-base font-black <?= $pass ? 'text-emerald-400' : 'text-rose-400' ?>">
+                                                        <?= number_format($score_num, 0) ?>
+                                                    </span>
+                                                    <?php if ($is_remed && $sub['previous_score'] !== null): ?>
+                                                        <span class="text-[10px] text-slate-500 line-through">
+                                                            Semula: <?= number_format($sub['previous_score'], 0) ?>
+                                                        </span>
+                                                    <?php endif; ?>
+                                                </div>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-center">
+                                                <span class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border <?= $pass ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300' ?>">
+                                                    <?= $pass ? '<i class="fa-solid fa-circle-check text-emerald-400"></i> Lulus' : '<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> Remedial' ?>
+                                                </span>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                                                <?php if ($is_lock || $v_cnt >= 3): ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[11px] font-bold">
+                                                        <i class="fa-solid fa-lock text-rose-400"></i> Terkunci (<?= $v_cnt ?>x)
+                                                    </span>
+                                                <?php elseif ($v_cnt > 0): ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-bold">
+                                                        <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> <?= $v_cnt ?>x Warning
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold">
+                                                        <i class="fa-solid fa-shield-check text-emerald-400"></i> Bersih
+                                                    </span>
+                                                <?php endif; ?>
+                                            </td>
+                                            <?php if ($has_essay_questions): ?>
+                                                <td class="py-3.5 px-4 text-center">
+                                                    <button type="button" 
+                                                            onclick="openEssayGradingModal(<?= htmlspecialchars(json_encode([
+                                                                'id' => (int)$sub['id'],
+                                                                'student_name' => $sub['student_name'],
+                                                                'answers' => json_decode($sub['answers'] ?? '{}', true),
+                                                                'essay_scores' => json_decode($sub['essay_scores'] ?? '{}', true),
+                                                                'score' => (float)$sub['score']
+                                                            ])) ?>)"
+                                                            class="inline-flex items-center gap-1.5 rounded-xl <?= $essay_done ? 'border border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20' : 'bg-purple-600 hover:bg-purple-500 text-white shadow-md shadow-purple-500/20 font-bold' ?> px-3 py-1.5 text-xs transition cursor-pointer">
+                                                        <i class="fa-solid <?= $essay_done ? 'fa-check' : 'fa-pen-to-square' ?>"></i>
+                                                        <span><?= $essay_done ? 'Edit Nilai' : 'Koreksi Esai' ?></span>
+                                                    </button>
+                                                </td>
+                                            <?php endif; ?>
+                                            <td class="py-3.5 px-4 text-center">
+                                                <?php if ($granted): ?>
+                                                    <div class="flex items-center justify-center gap-1.5">
+                                                        <span class="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/20 px-2 py-1 text-[11px] font-bold text-amber-300">
+                                                            <i class="fa-solid fa-arrows-rotate fa-spin mr-1"></i> Menunggu Ujian
+                                                        </span>
+                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>" class="inline" onsubmit="return confirm('Batalkan izin remedial untuk siswa ini?');">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="revoke_remedial">
+                                                            <input type="hidden" name="sub_id" value="<?= $sub['id'] ?>">
+                                                            <button type="submit" 
+                                                                title="Batalkan Izin" 
+                                                                class="rounded-lg bg-white/5 hover:bg-rose-500/20 hover:text-rose-300 px-2 py-1 text-xs text-slate-400 transition cursor-pointer">
+                                                                <i class="fa-solid fa-xmark"></i>
+                                                            </button>
+                                                        </form>
+                                                    </div>
+                                                <?php else: ?>
+                                                    <?php if (!$pass): ?>
+                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>" class="inline" onsubmit="return confirm('Berikan izin remedial untuk siswa <?= addslashes($sub['student_name']) ?>?');">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="grant_remedial">
+                                                            <input type="hidden" name="sub_id" value="<?= $sub['id'] ?>">
+                                                            <button type="submit" 
+                                                                class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600/80 hover:bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition shadow-sm cursor-pointer">
+                                                                <i class="fa-solid fa-arrows-rotate"></i> Izinkan Remedial
+                                                            </button>
+                                                        </form>
+                                                    <?php else: ?>
+                                                        <span class="text-xs text-slate-500 font-medium">-</span>
+                                                    <?php endif; ?>
+                                                <?php endif; ?>
+                                            </td>
+                                            <td class="py-3.5 px-4 text-xs text-slate-400">
+                                                <?= date('d M Y, H:i', strtotime($sub['submitted_at'])) ?>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            <?php endif; ?>
+                        </table>
+                    </div>
+                <?php endif; ?>
+            </div>
+        </div>
+
+        <!-- ============================================================== -->
+        <!-- TAB 2: KONSOL PENGAWAS LANGSUNG (LIVE PROCTORING CONSOLE) -->
+        <!-- ============================================================== -->
+        <div id="tab-content-proctor" class="teacher-tab-content space-y-6 <?= $active_tab === 'proctor' ? '' : 'hidden' ?>">
+            <!-- Proctor Overview Cards -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                <div class="rounded-3xl border border-emerald-500/20 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-emerald-400 font-semibold flex items-center gap-1.5">
+                        <span class="flex h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span> Sesi Sedang Berjalan
+                    </span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-white block mt-1">
+                        <?= $ongoing_sessions_cnt ?> Siswa
+                    </span>
+                    <span class="text-[11px] text-slate-400 block mt-0.5">Aktif mengerjakan soal di layar</span>
+                </div>
+
+                <div class="rounded-3xl border border-rose-500/20 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-rose-400 font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-lock text-xs"></i> Terkunci (Lockdown)
+                    </span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-rose-300 block mt-1">
+                        <?= $locked_sessions_cnt ?> Siswa
+                    </span>
+                    <span class="text-[11px] text-slate-400 block mt-0.5">Perlu intervensi buka kunci guru</span>
+                </div>
+
+                <div class="rounded-3xl border border-blue-500/20 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-blue-400 font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-circle-check text-xs"></i> Selesai / Terkirim
+                    </span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-blue-300 block mt-1">
+                        <?= $submitted_sessions_cnt ?> Siswa
+                    </span>
+                    <span class="text-[11px] text-slate-400 block mt-0.5">Lembar jawaban masuk database</span>
+                </div>
+
+                <div class="rounded-3xl border border-amber-500/20 bg-slate-900/60 p-5 shadow-lg">
+                    <span class="text-xs uppercase tracking-wider text-amber-400 font-semibold flex items-center gap-1.5">
+                        <i class="fa-solid fa-wifi text-xs"></i> Gangguan / Offline
+                    </span>
+                    <span class="text-2xl sm:text-3xl font-extrabold text-amber-300 block mt-1">
+                        <?= $offline_sessions_cnt ?> Siswa
+                    </span>
+                    <span class="text-[11px] text-slate-400 block mt-0.5">Detak &gt; 45 dtk tanpa koneksi</span>
+                </div>
+            </div>
+
+            <?php if (!$is_authorized_proctor): ?>
+                <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs text-amber-300 flex items-center gap-2.5 shadow-md">
+                    <i class="fa-solid fa-eye text-amber-400 text-base shrink-0"></i>
+                    <div>
+                        <strong class="font-bold text-white block">Mode Pratinjau Pengawas (Read-Only)</strong>
+                        <span>Anda melihat konsol ini sebagai dewan guru/staf umum. Tindakan kontrol pengawas (Buka Kunci, Reset Sesi, Rilis Token, Paksa Selesai) hanya dapat dilakukan oleh Pengawas Ruang resmi yang terdaftar dalam SK Penugasan atau Administrator.</span>
+                    </div>
+                </div>
+            <?php endif; ?>
+
+            <!-- Token Rilis Ujian Ruangan -->
+            <?php $curr_token = !empty($exam['token']) ? $exam['token'] : '-'; ?>
+            <div class="rounded-3xl border border-purple-500/30 bg-gradient-to-r from-purple-950/40 via-slate-900 to-slate-900 p-5 shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+                <div class="flex items-start sm:items-center gap-3.5">
+                    <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-purple-500/20 text-purple-400 text-xl border border-purple-500/30">
+                        <i class="fa-solid fa-key"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2 flex-wrap">
+                            <span class="rounded-full bg-purple-500/20 px-2.5 py-0.5 text-[10px] font-bold text-purple-300 border border-purple-500/30 uppercase tracking-wider">
+                                Token Ruang CBT Aktif
+                            </span>
+                            <?php if (!empty($exam['is_ppdb'])): ?>
+                                <span class="rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 border border-amber-500/30 uppercase tracking-wider">
+                                    <i class="fa-solid fa-graduation-cap mr-1"></i> Terhubung Seleksi PPDB Online
+                                </span>
+                            <?php endif; ?>
+                        </div>
+                        <h4 class="text-base font-bold text-white mt-1">Kode Akses Peserta Ruangan</h4>
+                        <p class="text-xs text-slate-400 mt-0.5">
+                            Tuliskan kode ini di papan tulis kelas untuk peserta yang masuk melalui portal stasiun <strong class="text-blue-400">cbt.php</strong>.
                         </p>
                     </div>
                 </div>
-                <button type="button" onclick="document.getElementById('remedialModal').classList.remove('hidden')" 
-                        class="shrink-0 inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 px-5 py-2.5 text-xs font-black shadow-lg shadow-amber-500/25 transition cursor-pointer">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i>
-                    <span>⚡ Terbitkan Remedial (<?= $fail_count ?> Siswa)</span>
-                </button>
+                <div class="flex items-center gap-3 w-full sm:w-auto justify-between sm:justify-end">
+                    <div class="flex items-center gap-2 bg-slate-950/90 border border-purple-500/40 rounded-2xl px-4 py-2 shadow-inner">
+                        <span class="text-xs text-slate-400 font-bold uppercase tracking-wider">TOKEN:</span>
+                        <span class="text-2xl font-black font-mono tracking-widest text-emerald-400"><?= htmlspecialchars($curr_token) ?></span>
+                    </div>
+                    <?php if ($is_authorized_proctor): ?>
+                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor">
+                            <?= csrfField() ?>
+                            <input type="hidden" name="action" value="release_token">
+                            <button type="submit" class="rounded-2xl bg-purple-600 hover:bg-purple-500 text-white font-bold px-3.5 py-2.5 text-xs shadow-lg shadow-purple-500/20 transition cursor-pointer inline-flex items-center gap-1.5" title="Generate & Rilis Token Baru">
+                                <i class="fa-solid fa-arrows-rotate"></i>
+                                <span>Rilis Baru</span>
+                            </button>
+                        </form>
+                    <?php endif; ?>
+                </div>
             </div>
-        <?php endif; ?>
 
-        <!-- Tabel Rekapitulasi Nilai Siswa -->
-        <div class="rounded-3xl border border-white/10 bg-slate-900/80 overflow-hidden shadow-xl">
-            <div class="p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-chart-simple text-blue-400"></i> Daftar Nilai Peserta Didik (<?= count($all_submissions) ?>)
-                </h3>
-                <?php if (!empty($all_submissions)): ?>
-                    <a href="exam_export.php?id=<?= $exam['id'] ?>" 
-                       class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-md shadow-emerald-500/20 transition">
-                        <i class="fa-solid fa-file-arrow-down"></i> Unduh Rekap Nilai (.CSV)
-                    </a>
+            <!-- Header Kontrol Pengawas & Auto Refresh -->
+            <div class="rounded-3xl border border-white/10 bg-slate-900/80 p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-shield-halved text-emerald-400"></i> Pemantauan Real-Time Ruang Ujian
+                    </h3>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Pantau aktivitas siswa, progress jawaban tersimpan, sisa waktu, detak heartbeat, dan lakukan tindakan pemulihan jika terjadi gangguan perangkat.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2.5 shrink-0">
+                    <button type="button" onclick="location.reload()" 
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3.5 py-2 text-xs font-bold text-white transition cursor-pointer">
+                        <i class="fa-solid fa-arrows-rotate"></i> Refresh Manual
+                    </button>
+                    <button type="button" id="autoRefreshBtn" onclick="toggleAutoRefresh()" 
+                            class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/30 px-3.5 py-2 text-xs font-bold text-blue-300 transition cursor-pointer">
+                        <span class="flex h-2 w-2 rounded-full bg-blue-400 animate-pulse"></span>
+                        <span id="autoRefreshText">Auto-Refresh (15s)</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tabel Pemantauan Sesi Siswa Langsung -->
+            <div class="rounded-3xl border border-white/10 bg-slate-900/80 overflow-hidden shadow-xl">
+                <?php if (empty($live_sessions)): ?>
+                    <div class="p-12 text-center text-sm text-slate-400">
+                        <i class="fa-solid fa-users-slash text-3xl text-slate-600 block mb-2"></i>
+                        Belum ada sesi siswa yang memulai pengerjaan modul ujian ini.
+                    </div>
+                <?php else: ?>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-300">
+                            <thead class="bg-white/5 text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
+                                <tr>
+                                    <th class="py-3.5 px-4 font-semibold">No</th>
+                                    <th class="py-3.5 px-4 font-semibold">Peserta Didik</th>
+                                    <th class="py-3.5 px-4 font-semibold text-center">Status Sesi</th>
+                                    <th class="py-3.5 px-4 font-semibold text-center">Progres Terjawab</th>
+                                    <th class="py-3.5 px-4 font-semibold text-center">Sisa Waktu</th>
+                                    <th class="py-3.5 px-4 font-semibold text-center">Integritas / Pelanggaran</th>
+                                    <th class="py-3.5 px-4 font-semibold text-center">Detak Jantung (Heartbeat)</th>
+                                    <th class="py-3.5 px-4 font-semibold text-center">Aksi Pengawas</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y divide-white/5">
+                                <?php foreach ($live_sessions as $s_idx => $sess): ?>
+                                    <?php
+                                        $s_status = $sess['status'];
+                                        $ans_arr = json_decode($sess['current_answers'] ?? '{}', true) ?: [];
+                                        $dbt_arr = json_decode($sess['current_doubts'] ?? '[]', true) ?: [];
+                                        $answered_cnt = count($ans_arr);
+                                        $doubt_cnt = count($dbt_arr);
+                                        $total_q_cnt = count($questions);
+                                        $v_count = (int)($sess['violation_count'] ?? 0);
+
+                                        // Hitung sisa waktu server
+                                        $end_ts = !empty($sess['end_time']) ? strtotime($sess['end_time']) : 0;
+                                        $now_ts = time();
+                                        $rem_sec = max(0, $end_ts - $now_ts);
+                                        $rem_min = floor($rem_sec / 60);
+                                        $rem_sec_sub = $rem_sec % 60;
+
+                                        // Status heartbeat
+                                        $last_hb_ts = !empty($sess['last_heartbeat']) ? strtotime($sess['last_heartbeat']) : 0;
+                                        $hb_diff = $last_hb_ts > 0 ? ($now_ts - $last_hb_ts) : 999;
+                                        $is_online = ($hb_diff <= 45 && in_array($s_status, ['ongoing', 'locked'], true));
+                                    ?>
+                                    <tr class="hover:bg-white/5 transition">
+                                        <td class="py-3.5 px-4 font-bold text-slate-400"><?= $s_idx + 1 ?></td>
+                                        <td class="py-3.5 px-4">
+                                            <div class="font-bold text-white"><?= htmlspecialchars($sess['student_name']) ?></div>
+                                            <div class="text-[11px] text-slate-400 flex items-center gap-2 mt-0.5">
+                                                <span><?= htmlspecialchars($sess['class_name'] ?? 'Kelas -') ?></span>
+                                                <span>&bull;</span>
+                                                <span class="font-mono text-slate-500"><?= htmlspecialchars($sess['student_email']) ?></span>
+                                            </div>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center">
+                                            <?php if ($s_status === 'locked'): ?>
+                                                <span class="inline-flex items-center gap-1.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1 text-xs font-bold animate-pulse">
+                                                    <i class="fa-solid fa-lock"></i> Terkunci
+                                                </span>
+                                            <?php elseif ($s_status === 'submitted'): ?>
+                                                <span class="inline-flex items-center gap-1.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30 px-3 py-1 text-xs font-bold">
+                                                    <i class="fa-solid fa-circle-check"></i> Selesai
+                                                </span>
+                                            <?php elseif ($s_status === 'force_submitted'): ?>
+                                                <span class="inline-flex items-center gap-1.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 px-3 py-1 text-xs font-bold">
+                                                    <i class="fa-solid fa-inbox"></i> Paksa Selesai
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 text-xs font-bold">
+                                                    <span class="flex h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span> Mengerjakan
+                                                </span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center">
+                                            <div class="flex flex-col items-center">
+                                                <span class="font-mono font-bold text-white text-xs">
+                                                    <?= $answered_cnt ?> / <?= $total_q_cnt ?>
+                                                </span>
+                                                <div class="w-20 bg-slate-800 h-1.5 rounded-full mt-1 overflow-hidden">
+                                                    <div class="h-full bg-blue-500" style="width: <?= $total_q_cnt > 0 ? round(($answered_cnt / $total_q_cnt) * 100) : 0 ?>%"></div>
+                                                </div>
+                                                <?php if ($doubt_cnt > 0): ?>
+                                                    <span class="text-[10px] text-amber-400 mt-0.5"><i class="fa-regular fa-flag"></i> <?= $doubt_cnt ?> Ragu</span>
+                                                <?php endif; ?>
+                                            </div>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center font-mono text-xs">
+                                            <?php if (in_array($s_status, ['submitted', 'force_submitted'], true)): ?>
+                                                <span class="text-slate-500">-</span>
+                                            <?php elseif ($rem_sec <= 0): ?>
+                                                <span class="text-rose-400 font-bold">Waktu Habis</span>
+                                            <?php else: ?>
+                                                <span class="text-emerald-400 font-bold"><?= sprintf('%02d:%02d', $rem_min, $rem_sec_sub) ?></span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center">
+                                            <div class="flex flex-col items-center">
+                                                <?php if ($v_count > 0): ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold">
+                                                        <i class="fa-solid fa-triangle-exclamation"></i> <?= $v_count ?>x Pindah Tab
+                                                    </span>
+                                                <?php else: ?>
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold">
+                                                        <i class="fa-solid fa-shield-check"></i> Patuh (0x)
+                                                    </span>
+                                                <?php endif; ?>
+                                                <span class="text-[10px] text-slate-500 font-mono mt-0.5">IP: <?= htmlspecialchars($sess['ip_address'] ?? '127.0.0.1') ?></span>
+                                            </div>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center">
+                                            <?php if ($is_online): ?>
+                                                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-400">
+                                                    <span class="flex h-2 w-2 rounded-full bg-emerald-400"></span> <?= $hb_diff ?>s lalu
+                                                </span>
+                                            <?php else: ?>
+                                                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-slate-500">
+                                                    <i class="fa-solid fa-circle text-[8px] text-slate-600"></i> <?= $last_hb_ts > 0 ? round($hb_diff) . 's lalu' : 'Offline' ?>
+                                                </span>
+                                            <?php endif; ?>
+                                        </td>
+                                        <td class="py-3.5 px-4 text-center whitespace-nowrap">
+                                            <?php if ($is_authorized_proctor): ?>
+                                                <div class="flex items-center justify-center gap-1.5">
+                                                    <?php if ($s_status === 'locked'): ?>
+                                                        <!-- Buka Kunci Siswa -->
+                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('Buka kunci ujian untuk siswa <?= addslashes($sess['student_name']) ?>?');">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="proctor_unlock">
+                                                            <input type="hidden" name="student_id" value="<?= $sess['student_id'] ?>">
+                                                            <button type="submit" 
+                                                                    class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1.5 text-xs font-bold text-white transition shadow-sm cursor-pointer inline-flex items-center gap-1">
+                                                                <i class="fa-solid fa-lock-open"></i> Buka Kunci
+                                                            </button>
+                                                        </form>
+                                                    <?php endif; ?>
+
+                                                    <?php if ($s_status === 'ongoing'): ?>
+                                                        <!-- Paksa Kumpulkan -->
+                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('Paksa pengumpulan lembar ujian untuk siswa <?= addslashes($sess['student_name']) ?> sekarang?');">
+                                                            <?= csrfField() ?>
+                                                            <input type="hidden" name="action" value="proctor_force_submit">
+                                                            <input type="hidden" name="student_id" value="<?= $sess['student_id'] ?>">
+                                                            <button type="submit" 
+                                                                    title="Paksa Kumpulkan Lembar Jawaban"
+                                                                    class="rounded-xl bg-amber-600/80 hover:bg-amber-600 px-2.5 py-1.5 text-xs font-bold text-white transition shadow-sm cursor-pointer inline-flex items-center gap-1">
+                                                                <i class="fa-solid fa-inbox"></i> Kumpulkan
+                                                            </button>
+                                                        </form>
+                                                    <?php endif; ?>
+
+                                                    <!-- Reset Sesi Ujian (Crash PC / Error) -->
+                                                    <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('PERINGATAN: Reset sesi akan menghapus riwayat jawaban dan memberikan waktu ujian baru dari awal untuk siswa <?= addslashes($sess['student_name']) ?>. Lanjutkan?');">
+                                                        <?= csrfField() ?>
+                                                        <input type="hidden" name="action" value="proctor_reset">
+                                                        <input type="hidden" name="student_id" value="<?= $sess['student_id'] ?>">
+                                                        <button type="submit" 
+                                                                title="Reset Sesi (PC Crash / Ganti Komputer)"
+                                                                class="rounded-xl bg-white/5 hover:bg-rose-500/20 hover:text-rose-300 border border-white/5 px-2.5 py-1.5 text-xs font-bold text-slate-400 transition cursor-pointer inline-flex items-center gap-1">
+                                                            <i class="fa-solid fa-arrows-rotate"></i> Reset Sesi
+                                                        </button>
+                                                    </form>
+                                                </div>
+                                            <?php else: ?>
+                                                <span class="text-xs text-slate-500 italic"><i class="fa-solid fa-lock text-[10px] mr-1"></i>Hanya Pengawas SK</span>
+                                            <?php endif; ?>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
                 <?php endif; ?>
             </div>
-
-            <?php if (empty($all_submissions)): ?>
-                <div class="p-12 text-center text-sm text-slate-400">
-                    Belum ada siswa yang menyelesaikan modul ujian/latihan ini.
-                </div>
-            <?php else: ?>
-                <div class="overflow-x-auto">
-                    <table class="w-full text-left text-sm text-slate-300">
-                        <thead class="bg-white/5 text-xs uppercase tracking-wider text-slate-400 border-b border-white/10">
-                            <tr>
-                                <th class="py-3.5 px-4 font-semibold">No</th>
-                                <th class="py-3.5 px-4 font-semibold">Nama Siswa</th>
-                                <th class="py-3.5 px-4 font-semibold">Email</th>
-                                <th class="py-3.5 px-4 font-semibold text-center">Jawaban Benar</th>
-                                <th class="py-3.5 px-4 font-semibold text-center">Skor Nilai</th>
-                                <th class="py-3.5 px-4 font-semibold text-center">Status KKM</th>
-                                <th class="py-3.5 px-4 font-semibold text-center">Integritas Proctoring</th>
-                                <?php if ($has_essay_questions): ?>
-                                    <th class="py-3.5 px-4 font-semibold text-center">Koreksi Esai</th>
-                                <?php endif; ?>
-                                <th class="py-3.5 px-4 font-semibold text-center">Aksi Remedial</th>
-                                <th class="py-3.5 px-4 font-semibold">Waktu Pengumpulan</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-white/5">
-                            <?php foreach ($all_submissions as $idx => $sub): ?>
-                                <?php 
-                                    $score_num = (float) $sub['score'];
-                                    $pass = ($score_num >= $exam['passing_grade']);
-                                    $is_remed = !empty($sub['is_remedial']) && (int)$sub['is_remedial'] === 1;
-                                    $granted = !empty($sub['remedial_granted']) && (int)$sub['remedial_granted'] === 1;
-                                    $essay_done = !empty($sub['essay_graded']) && (int)$sub['essay_graded'] === 1;
-                                    $v_cnt = (int)($sub['violation_count'] ?? 0);
-                                    $is_lock = !empty($sub['is_locked']) && (int)$sub['is_locked'] === 1;
-                                ?>
-                                <tr class="hover:bg-white/5 transition">
-                                    <td class="py-3.5 px-4 font-bold text-slate-400"><?= $idx + 1 ?></td>
-                                    <td class="py-3.5 px-4 font-bold text-white">
-                                        <?= htmlspecialchars($sub['student_name']) ?>
-                                        <?php if ($is_remed): ?>
-                                            <span class="inline-flex items-center rounded-md bg-purple-500/20 text-purple-300 border border-purple-500/30 px-1.5 py-0.2 text-[10px] font-bold ml-1">
-                                                Remedial
-                                            </span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="py-3.5 px-4 text-xs text-slate-400"><?= htmlspecialchars($sub['student_email']) ?></td>
-                                    <td class="py-3.5 px-4 text-center font-medium"><?= $sub['total_correct'] ?> / <?= $sub['total_questions'] ?></td>
-                                    <td class="py-3.5 px-4 text-center">
-                                        <div class="flex flex-col items-center">
-                                            <span class="text-base font-black <?= $pass ? 'text-emerald-400' : 'text-rose-400' ?>">
-                                                <?= number_format($score_num, 0) ?>
-                                            </span>
-                                            <?php if ($is_remed && $sub['previous_score'] !== null): ?>
-                                                <span class="text-[10px] text-slate-500 line-through">
-                                                    Semula: <?= number_format($sub['previous_score'], 0) ?>
-                                                </span>
-                                            <?php endif; ?>
-                                        </div>
-                                    </td>
-                                    <td class="py-3.5 px-4 text-center">
-                                        <span class="inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border <?= $pass ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300' ?>">
-                                            <?= $pass ? '<i class="fa-solid fa-circle-check text-emerald-400"></i> Lulus' : '<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> Remedial' ?>
-                                        </span>
-                                    </td>
-                                    <td class="py-3.5 px-4 text-center whitespace-nowrap">
-                                        <?php if ($is_lock || $v_cnt >= 3): ?>
-                                            <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[11px] font-bold">
-                                                <i class="fa-solid fa-lock text-rose-400"></i> Terkunci (<?= $v_cnt ?>x)
-                                            </span>
-                                        <?php elseif ($v_cnt > 0): ?>
-                                            <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[11px] font-bold">
-                                                <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> <?= $v_cnt ?>x Warning
-                                            </span>
-                                        <?php else: ?>
-                                            <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-2 py-0.5 text-[11px] font-bold">
-                                                <i class="fa-solid fa-shield-check text-emerald-400"></i> Bersih
-                                            </span>
-                                        <?php endif; ?>
-                                    </td>
-                                    <?php if ($has_essay_questions): ?>
-                                        <td class="py-3.5 px-4 text-center">
-                                            <button type="button" 
-                                                    onclick="openEssayGradingModal(<?= htmlspecialchars(json_encode([
-                                                        'id' => (int)$sub['id'],
-                                                        'student_name' => $sub['student_name'],
-                                                        'answers' => json_decode($sub['answers'] ?? '{}', true),
-                                                        'essay_scores' => json_decode($sub['essay_scores'] ?? '{}', true),
-                                                        'score' => (float)$sub['score']
-                                                    ])) ?>)"
-                                                    class="inline-flex items-center gap-1.5 rounded-xl <?= $essay_done ? 'border border-purple-500/30 bg-purple-500/10 text-purple-300 hover:bg-purple-500/20' : 'bg-purple-600 hover:bg-purple-500 text-white shadow-md shadow-purple-500/20 font-bold' ?> px-3 py-1.5 text-xs transition cursor-pointer">
-                                                <i class="fa-solid <?= $essay_done ? 'fa-check' : 'fa-pen-to-square' ?>"></i>
-                                                <span><?= $essay_done ? 'Edit Nilai' : 'Koreksi Esai' ?></span>
-                                            </button>
-                                        </td>
-                                    <?php endif; ?>
-                                    <td class="py-3.5 px-4 text-center">
-                                        <?php if ($granted): ?>
-                                            <div class="flex items-center justify-center gap-1.5">
-                                                <span class="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/20 px-2 py-1 text-[11px] font-bold text-amber-300">
-                                                    <i class="fa-solid fa-arrows-rotate fa-spin mr-1"></i> Menunggu Ujian
-                                                </span>
-                                                <form method="POST" action="exam_results.php?id=<?= $exam_id ?>" class="inline" onsubmit="return confirm('Batalkan izin remedial untuk siswa ini?');">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="revoke_remedial">
-                                                    <input type="hidden" name="sub_id" value="<?= $sub['id'] ?>">
-                                                    <button type="submit" 
-                                                        title="Batalkan Izin" 
-                                                        class="rounded-lg bg-white/5 hover:bg-rose-500/20 hover:text-rose-300 px-2 py-1 text-xs text-slate-400 transition cursor-pointer">
-                                                        <i class="fa-solid fa-xmark"></i>
-                                                    </button>
-                                                </form>
-                                            </div>
-                                        <?php else: ?>
-                                            <?php if (!$pass): ?>
-                                                <form method="POST" action="exam_results.php?id=<?= $exam_id ?>" class="inline" onsubmit="return confirm('Berikan izin remedial untuk siswa <?= addslashes($sub['student_name']) ?>?');">
-                                                    <?= csrfField() ?>
-                                                    <input type="hidden" name="action" value="grant_remedial">
-                                                    <input type="hidden" name="sub_id" value="<?= $sub['id'] ?>">
-                                                    <button type="submit" 
-                                                        class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600/80 hover:bg-blue-600 px-3 py-1.5 text-xs font-bold text-white transition shadow-sm cursor-pointer">
-                                                        <i class="fa-solid fa-arrows-rotate"></i> Izinkan Remedial
-                                                    </button>
-                                                </form>
-                                            <?php else: ?>
-                                                <span class="text-xs text-slate-500 font-medium">-</span>
-                                            <?php endif; ?>
-                                        <?php endif; ?>
-                                    </td>
-                                    <td class="py-3.5 px-4 text-xs text-slate-400">
-                                        <?= date('d M Y, H:i', strtotime($sub['submitted_at'])) ?>
-                                    </td>
-                                </tr>
-                            <?php endforeach; ?>
-                        </tbody>
-                    </table>
-                </div>
-            <?php endif; ?>
         </div>
 
         <!-- ============================================================== -->
-        <!-- MODUL TAMBAHAN GURU: ANALISIS BUTIR SOAL (ITEM ANALYSIS) -->
+        <!-- TAB 3: ANALISIS BUTIR SOAL & PSIKOMETRI STANDAR KEMENDIKBUD -->
         <!-- ============================================================== -->
-        <div class="rounded-3xl border border-white/10 bg-slate-900/80 overflow-hidden shadow-xl mt-6">
-            <div class="p-5 border-b border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="tab-content-analysis" class="teacher-tab-content space-y-6 <?= $active_tab === 'analysis' ? '' : 'hidden' ?>">
+            <div class="rounded-3xl border border-white/10 bg-slate-900/80 p-5 shadow-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-chart-pie text-indigo-400"></i> Analisis Butir Soal & Daya Pembeda
+                        <i class="fa-solid fa-square-poll-vertical text-indigo-400"></i> Psikometri & Analisis Butir Soal (Klasik / Kelompok 27%)
                     </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">Statistik tingkat kesukaran, rasio jawaban benar/salah, dan efektivitas pilihan pengecoh (distraktor).</p>
+                    <p class="text-xs text-slate-400 mt-0.5">
+                        Menghitung Indeks Kesukaran (\(P\)), Daya Pembeda (\(D\)) perbandingan Kelompok Atas vs Kelompok Bawah (27%), efektivitas pengecoh (distraktor), dan rekomendasi tindak lanjut pedagogis.
+                    </p>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="text-xs px-2.5 py-1 rounded-full bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 font-semibold">
-                        <?= count($questions) ?> Butir Soal
+                    <span class="text-xs px-3 py-1.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300 font-bold">
+                        <i class="fa-solid fa-database mr-1"></i> Data: <?= count($all_submissions) ?> Lembar Jawaban
                     </span>
                 </div>
             </div>
 
             <?php if (empty($all_submissions)): ?>
-                <div class="p-8 text-center text-slate-400 text-xs">
-                    Belum ada siswa yang menyelesaikan ujian ini, analisis butir soal akan tampil otomatis setelah ada pengerjaan siswa.
+                <div class="rounded-3xl border border-white/10 bg-slate-900/40 p-12 text-center text-slate-400 text-sm">
+                    <i class="fa-solid fa-chart-line text-slate-600 text-3xl block mb-2"></i>
+                    Belum ada siswa yang menyelesaikan ujian ini. Analisis psikometri butir soal akan dikalkulasi otomatis begitu siswa mulai mengumpulkan lembar jawaban.
                 </div>
             <?php else: ?>
-                <div class="p-5 space-y-4">
-                    <?php 
+                <?php
+                    // Pengelompokan Kelompok Atas (Upper 27%) dan Kelompok Bawah (Lower 27%)
                     $total_sub_count = count($all_submissions);
+                    $n_27 = max(1, (int)round($total_sub_count * 0.27));
+
+                    $sorted_subs = $all_submissions;
+                    usort($sorted_subs, fn($a, $b) => (float)$b['score'] <=> (float)$a['score']);
+
+                    $upper_cohort = array_slice($sorted_subs, 0, $n_27);
+                    $lower_cohort = array_slice($sorted_subs, -$n_27);
+                ?>
+
+                <div class="space-y-4">
+                    <?php 
                     foreach ($questions as $q_idx => $q): 
                         $qid = (int)$q['id'];
                         $qtype = $q['question_type'] ?? 'multiple_choice';
-                        $correct_key = strtoupper($q['correct_answer'] ?? '');
+                        $correct_key = strtoupper(trim((string)($q['correct_answer'] ?? '')));
+                        $max_pts = !empty($q['max_score']) ? (float)$q['max_score'] : 10;
                         
-                        $count_a = 0; $count_b = 0; $count_c = 0; $count_d = 0;
+                        $count_opts = ['A' => 0, 'B' => 0, 'C' => 0, 'D' => 0, 'E' => 0];
+                        $count_upper_opts = ['A' => 0, 'B' => 0, 'C' => 0, 'D' => 0, 'E' => 0];
+                        $count_lower_opts = ['A' => 0, 'B' => 0, 'C' => 0, 'D' => 0, 'E' => 0];
                         $correct_count = 0;
+                        $upper_correct = 0;
+                        $lower_correct = 0;
                         $essay_total_points = 0;
                         $essay_graded_count = 0;
 
+                        // Perhitungan populasi total
                         foreach ($all_submissions as $sub_item) {
                             $ans_map = json_decode($sub_item['answers'] ?? '{}', true);
                             $essay_map = json_decode($sub_item['essay_scores'] ?? '{}', true);
 
                             if ($qtype === 'multiple_choice') {
-                                $ch = strtoupper($ans_map[$qid] ?? '');
-                                if ($ch === 'A') $count_a++;
-                                elseif ($ch === 'B') $count_b++;
-                                elseif ($ch === 'C') $count_c++;
-                                elseif ($ch === 'D') $count_d++;
-
-                                if ($ch === $correct_key) {
+                                $ch = strtoupper(trim((string)($ans_map[$qid] ?? '')));
+                                if (isset($count_opts[$ch])) $count_opts[$ch]++;
+                                if ($ch === $correct_key) $correct_count++;
+                            } elseif ($qtype === 'true_false') {
+                                $u_ans = strtoupper(trim((string)($ans_map[$qid] ?? '')));
+                                if ($u_ans === 'BENAR') $u_ans = 'B';
+                                if ($u_ans === 'SALAH') $u_ans = 'S';
+                                $c_key = ($correct_key === 'BENAR' || $correct_key === 'B') ? 'B' : 'S';
+                                if ($u_ans === $c_key) $correct_count++;
+                            } elseif ($qtype === 'multiple_choice_complex') {
+                                $user_parts = is_array($ans_map[$qid] ?? '') ? $ans_map[$qid] : explode(',', (string)($ans_map[$qid] ?? ''));
+                                $user_parts = array_filter(array_map('trim', array_map('strtoupper', $user_parts)));
+                                sort($user_parts);
+                                $c_parts = array_filter(array_map('trim', array_map('strtoupper', explode(',', $correct_key))));
+                                sort($c_parts);
+                                if (implode(',', $user_parts) === implode(',', $c_parts) && !empty($user_parts)) {
+                                    $correct_count++;
+                                }
+                            } elseif ($qtype === 'matching') {
+                                $s_pairs = is_array($ans_map[$qid] ?? null) ? $ans_map[$qid] : json_decode($ans_map[$qid] ?? '[]', true);
+                                $k_pairs = json_decode($q['correct_answer'] ?? '[]', true);
+                                if (!empty($s_pairs) && json_encode($s_pairs) === json_encode($k_pairs)) {
                                     $correct_count++;
                                 }
                             } else {
@@ -1125,86 +1737,277 @@ require_once __DIR__ . "/../includes/header.php";
                             }
                         }
 
-                        // Perhitungan Indeks Kesukaran (P)
-                        if ($qtype === 'multiple_choice') {
-                            $p_index = $total_sub_count > 0 ? ($correct_count / $total_sub_count) : 0;
-                        } else {
-                            $max_p = (float)($q['max_score'] ?: 10);
-                            $avg_pts = $essay_graded_count > 0 ? ($essay_total_points / $essay_graded_count) : 0;
-                            $p_index = $max_p > 0 ? ($avg_pts / $max_p) : 0;
+                        // Perhitungan Kelompok Atas (Upper 27%)
+                        foreach ($upper_cohort as $u_sub) {
+                            $ans_map = json_decode($u_sub['answers'] ?? '{}', true);
+                            if ($qtype === 'multiple_choice') {
+                                $ch = strtoupper(trim((string)($ans_map[$qid] ?? '')));
+                                if (isset($count_upper_opts[$ch])) $count_upper_opts[$ch]++;
+                                if ($ch === $correct_key) $upper_correct++;
+                            } elseif ($qtype === 'true_false') {
+                                $u_ans = strtoupper(trim((string)($ans_map[$qid] ?? '')));
+                                if ($u_ans === 'BENAR') $u_ans = 'B';
+                                if ($u_ans === 'SALAH') $u_ans = 'S';
+                                $c_key = ($correct_key === 'BENAR' || $correct_key === 'B') ? 'B' : 'S';
+                                if ($u_ans === $c_key) $upper_correct++;
+                            } else {
+                                $sc = (float)($u_sub['score'] ?? 0);
+                                if ($sc >= $exam['passing_grade']) $upper_correct++;
+                            }
                         }
 
-                        // Kategori Kesukaran
+                        // Perhitungan Kelompok Bawah (Lower 27%)
+                        foreach ($lower_cohort as $l_sub) {
+                            $ans_map = json_decode($l_sub['answers'] ?? '{}', true);
+                            if ($qtype === 'multiple_choice') {
+                                $ch = strtoupper(trim((string)($ans_map[$qid] ?? '')));
+                                if (isset($count_lower_opts[$ch])) $count_lower_opts[$ch]++;
+                                if ($ch === $correct_key) $lower_correct++;
+                            } elseif ($qtype === 'true_false') {
+                                $u_ans = strtoupper(trim((string)($ans_map[$qid] ?? '')));
+                                if ($u_ans === 'BENAR') $u_ans = 'B';
+                                if ($u_ans === 'SALAH') $u_ans = 'S';
+                                $c_key = ($correct_key === 'BENAR' || $correct_key === 'B') ? 'B' : 'S';
+                                if ($u_ans === $c_key) $lower_correct++;
+                            } else {
+                                $sc = (float)($l_sub['score'] ?? 0);
+                                if ($sc >= $exam['passing_grade']) $lower_correct++;
+                            }
+                        }
+
+                        // Indeks Tingkat Kesukaran (P)
+                        if ($qtype === 'essay') {
+                            $avg_pts = $essay_graded_count > 0 ? ($essay_total_points / $essay_graded_count) : 0;
+                            $p_index = $max_pts > 0 ? ($avg_pts / $max_pts) : 0;
+                        } else {
+                            $p_index = $total_sub_count > 0 ? ($correct_count / $total_sub_count) : 0;
+                        }
+
+                        // Indeks Daya Pembeda (D)
+                        if ($total_sub_count >= 4 && $n_27 > 0) {
+                            $d_index = ($upper_correct - $lower_correct) / $n_27;
+                        } else {
+                            $d_index = null;
+                        }
+
+                        // Klasifikasi Tingkat Kesukaran (P)
                         if ($p_index >= 0.70) {
                             $diff_label = "Mudah";
-                            $diff_color = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
+                            $diff_badge = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
                         } elseif ($p_index >= 0.30) {
                             $diff_label = "Sedang (Ideal)";
-                            $diff_color = "bg-blue-500/10 text-blue-400 border-blue-500/30";
+                            $diff_badge = "bg-blue-500/10 text-blue-400 border-blue-500/30";
                         } else {
                             $diff_label = "Sukar";
-                            $diff_color = "bg-rose-500/10 text-rose-400 border-rose-500/30";
+                            $diff_badge = "bg-rose-500/10 text-rose-400 border-rose-500/30";
+                        }
+
+                        // Klasifikasi Daya Pembeda (D)
+                        if ($d_index === null) {
+                            $disc_label = "Data Terbatas (<4 Siswa)";
+                            $disc_badge = "bg-slate-500/10 text-slate-400 border-slate-500/30";
+                            $rekomendasi = "Perlu data pengerjaan minimal 4 siswa untuk menghitung daya pembeda valid.";
+                            $rekom_style = "border-slate-500/20 bg-slate-500/5 text-slate-300";
+                        } elseif ($d_index >= 0.40) {
+                            $disc_label = "Sangat Baik (D >= 0.40)";
+                            $disc_badge = "bg-emerald-500/10 text-emerald-300 border-emerald-500/30";
+                            $rekomendasi = "Kualitas soal sangat baik & mampu membedakan siswa kelompok atas vs bawah. Sangat layak disimpan ke Bank Soal.";
+                            $rekom_style = "border-emerald-500/30 bg-emerald-500/10 text-emerald-200";
+                        } elseif ($d_index >= 0.30) {
+                            $disc_label = "Baik (0.30 - 0.39)";
+                            $disc_badge = "bg-blue-500/10 text-blue-300 border-blue-500/30";
+                            $rekomendasi = "Daya pembeda baik. Butir soal dapat digunakan kembali tanpa revisi signifikan.";
+                            $rekom_style = "border-blue-500/30 bg-blue-500/10 text-blue-200";
+                        } elseif ($d_index >= 0.20) {
+                            $disc_label = "Cukup (0.20 - 0.29)";
+                            $disc_badge = "bg-amber-500/10 text-amber-300 border-amber-500/30";
+                            $rekomendasi = "Perlu revisi minor pada opsi pilihan pengecoh (distraktor) agar lebih efektif membedakan siswa.";
+                            $rekom_style = "border-amber-500/30 bg-amber-500/10 text-amber-200";
+                        } else {
+                            $disc_label = "Jelek / Negatif (D < 0.20)";
+                            $disc_badge = "bg-rose-500/10 text-rose-300 border-rose-500/30";
+                            if ($d_index < 0) {
+                                $rekomendasi = "PERINGATAN: Daya pembeda negatif! Kelompok bawah menjawab benar lebih banyak daripada kelompok atas. Periksa potensi kunci jawaban tertukar atau pertanyaan bias.";
+                            } else {
+                                $rekomendasi = "Daya pembeda sangat rendah. Butir soal disarankan direvisi total atau dikeluarkan dari instrumen evaluasi.";
+                            }
+                            $rekom_style = "border-rose-500/30 bg-rose-500/10 text-rose-200";
                         }
                     ?>
-                        <div class="rounded-2xl border border-white/5 bg-slate-950/50 p-4 space-y-3">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div class="flex items-center gap-2">
-                                    <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-white/5 text-white font-mono font-bold text-xs">
+                        <div class="rounded-3xl border border-white/5 bg-slate-900/60 p-5 space-y-4 shadow-lg">
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-white/5 pb-3">
+                                <div class="flex items-center gap-2.5">
+                                    <span class="flex h-7 w-7 items-center justify-center rounded-xl bg-white/10 text-white font-mono font-bold text-xs">
                                         <?= $q_idx + 1 ?>
                                     </span>
-                                    <span class="text-xs font-bold text-white">
-                                        Soal No. <?= $q_idx + 1 ?> (<?= $qtype === 'essay' ? 'Esai / Uraian' : 'Pilihan Ganda' ?>)
-                                    </span>
+                                    <div>
+                                        <span class="text-xs font-bold text-white block">
+                                            Butir Soal No. <?= $q_idx + 1 ?>
+                                        </span>
+                                        <span class="text-[10px] text-slate-400 capitalize">
+                                            <?= str_replace('_', ' ', $qtype) ?> &bull; Bobot: <?= $max_pts ?> Poin
+                                        </span>
+                                    </div>
                                 </div>
-                                <div class="flex items-center gap-2">
-                                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border <?= $diff_color ?>">
-                                        Tingkat: <?= $diff_label ?> (Indeks: <?= number_format($p_index, 2) ?>)
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="text-[11px] font-bold px-3 py-1 rounded-full border <?= $diff_badge ?>">
+                                        Kesukaran \(P\): <?= $diff_label ?> (<?= number_format($p_index, 2) ?>)
+                                    </span>
+                                    <span class="text-[11px] font-bold px-3 py-1 rounded-full border <?= $disc_badge ?>">
+                                        Daya Pembeda \(D\): <?= $d_index !== null ? number_format($d_index, 2) : '-' ?> (<?= $disc_label ?>)
                                     </span>
                                 </div>
                             </div>
 
-                            <p class="text-xs text-slate-300 font-medium leading-relaxed">
+                            <p class="text-xs text-slate-200 leading-relaxed font-medium">
                                 <?= htmlspecialchars($q['question_text']) ?>
                             </p>
 
                             <?php if ($qtype === 'multiple_choice'): ?>
-                                <!-- Visual Bar Distribusi Opsi Jawaban -->
-                                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 text-[11px]">
-                                    <?php 
-                                    $options_stat = [
-                                        'A' => ['val' => $q['option_a'], 'cnt' => $count_a],
-                                        'B' => ['val' => $q['option_b'], 'cnt' => $count_b],
-                                        'C' => ['val' => $q['option_c'], 'cnt' => $count_c],
-                                        'D' => ['val' => $q['option_d'], 'cnt' => $count_d]
+                                <!-- Visual Bar & Evaluasi Distraktor Pilihan A-E -->
+                                <?php
+                                    $raw_options = [
+                                        'A' => $q['option_a'],
+                                        'B' => $q['option_b'],
+                                        'C' => $q['option_c'],
+                                        'D' => $q['option_d']
                                     ];
-                                    foreach ($options_stat as $opt_k => $opt_d):
-                                        $is_key = ($opt_k === $correct_key);
-                                        $pct = $total_sub_count > 0 ? round(($opt_d['cnt'] / $total_sub_count) * 100) : 0;
-                                        $card_style = $is_key ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/5 bg-white/5 text-slate-400';
-                                    ?>
-                                        <div class="p-2.5 rounded-xl border <?= $card_style ?> relative overflow-hidden">
-                                            <div class="flex items-center justify-between font-bold mb-1">
-                                                <span><?= $opt_k ?><?= $is_key ? ' (Kunci)' : '' ?></span>
-                                                <span><?= $opt_d['cnt'] ?> siswa (<?= $pct ?>%)</span>
+                                    if (!empty($q['option_e'])) {
+                                        $raw_options['E'] = $q['option_e'];
+                                    }
+                                ?>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 pt-1 text-xs">
+                                    <?php foreach ($raw_options as $opt_k => $opt_val): ?>
+                                        <?php
+                                            $is_key = ($opt_k === $correct_key);
+                                            $total_pick = $count_opts[$opt_k];
+                                            $pct = $total_sub_count > 0 ? round(($total_pick / $total_sub_count) * 100) : 0;
+                                            
+                                            $u_pick = $count_upper_opts[$opt_k];
+                                            $l_pick = $count_lower_opts[$opt_k];
+
+                                            $card_bg = $is_key ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-white/5 bg-slate-950/60 text-slate-300';
+                                            
+                                            // Evaluasi Distraktor
+                                            $distractor_warning = '';
+                                            if (!$is_key) {
+                                                if ($total_pick === 0 && $total_sub_count >= 5) {
+                                                    $distractor_warning = 'Tidak berfungsi (0% pemilih)';
+                                                } elseif ($u_pick > $l_pick && $total_sub_count >= 4) {
+                                                    $distractor_warning = 'Menyesatkan kelompok atas';
+                                                }
+                                            }
+                                        ?>
+                                        <div class="p-3 rounded-2xl border <?= $card_bg ?> space-y-1.5 relative">
+                                            <div class="flex items-center justify-between font-bold text-xs">
+                                                <span class="flex items-center gap-1">
+                                                    <?= $opt_k ?>. <?= $is_key ? '<span class="text-[10px] bg-emerald-500/30 text-emerald-200 px-1.5 py-0.2 rounded font-black">KUNCI</span>' : '' ?>
+                                                </span>
+                                                <span class="font-mono text-[11px]"><?= $total_pick ?> (<?= $pct ?>%)</span>
                                             </div>
-                                            <p class="truncate text-[10px] opacity-80"><?= htmlspecialchars($opt_d['val']) ?></p>
-                                            <div class="w-full bg-black/30 h-1.5 rounded-full mt-2 overflow-hidden">
+                                            <p class="truncate text-[11px] text-slate-400 font-normal"><?= htmlspecialchars($opt_val) ?></p>
+                                            
+                                            <div class="w-full bg-black/40 h-1.5 rounded-full overflow-hidden">
                                                 <div class="h-full <?= $is_key ? 'bg-emerald-400' : 'bg-slate-500' ?>" style="width: <?= $pct ?>%"></div>
                                             </div>
+
+                                            <div class="flex items-center justify-between text-[10px] text-slate-400 pt-1 border-t border-white/5 font-mono">
+                                                <span>Atas: <?= $u_pick ?></span>
+                                                <span>Bawah: <?= $l_pick ?></span>
+                                            </div>
+
+                                            <?php if ($distractor_warning): ?>
+                                                <div class="rounded-md bg-rose-500/20 text-rose-300 text-[10px] px-1.5 py-0.5 font-bold mt-1 text-center border border-rose-500/30">
+                                                    <i class="fa-solid fa-triangle-exclamation"></i> <?= $distractor_warning ?>
+                                                </div>
+                                            <?php endif; ?>
                                         </div>
                                     <?php endforeach; ?>
                                 </div>
-                            <?php else: ?>
-                                <div class="p-3 rounded-xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-300 flex items-center justify-between">
+                            <?php elseif ($qtype === 'essay'): ?>
+                                <div class="p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-300 flex items-center justify-between">
                                     <span>Rata-rata Skor Esai Diperoleh Siswa:</span>
-                                    <strong class="text-white font-mono"><?= number_format($avg_pts ?? 0, 1) ?> / <?= $q['max_score'] ?> Poin</strong>
+                                    <strong class="text-white font-mono text-sm"><?= number_format($avg_pts ?? 0, 1) ?> / <?= $max_pts ?> Poin (<?= number_format($p_index * 100, 0) ?>%)</strong>
+                                </div>
+                            <?php else: ?>
+                                <div class="p-3 rounded-2xl bg-white/5 border border-white/5 text-xs text-slate-300 flex items-center justify-between">
+                                    <span>Tingkat Ketepatan Jawaban Benar Siswa:</span>
+                                    <strong class="text-white font-mono text-sm"><?= $correct_count ?> / <?= $total_sub_count ?> Siswa (<?= number_format($p_index * 100, 0) ?>%)</strong>
                                 </div>
                             <?php endif; ?>
+
+                            <!-- Kotak Rekomendasi Pedagogis Guru -->
+                            <div class="rounded-2xl border p-3 text-xs flex items-start gap-2.5 <?= $rekom_style ?>">
+                                <i class="fa-solid fa-lightbulb text-sm mt-0.5 shrink-0"></i>
+                                <div>
+                                    <strong class="block font-bold">Rekomendasi Tindak Lanjut Guru:</strong>
+                                    <span class="leading-relaxed"><?= $rekomendasi ?></span>
+                                </div>
+                            </div>
                         </div>
                     <?php endforeach; ?>
                 </div>
             <?php endif; ?>
         </div>
+
+        <!-- JAVASCRIPT KONSOL GURU & PENGAWAS -->
+        <script>
+            function switchTeacherTab(tabName) {
+                document.querySelectorAll('.teacher-tab-content').forEach(el => el.classList.add('hidden'));
+                document.querySelectorAll('.teacher-tab-btn').forEach(btn => {
+                    btn.classList.remove('bg-blue-600', 'text-white', 'shadow-lg', 'shadow-blue-500/25');
+                    btn.classList.add('bg-white/5', 'text-slate-400', 'hover:bg-white/10', 'hover:text-white');
+                });
+                
+                const targetContent = document.getElementById('tab-content-' + tabName);
+                const targetBtn = document.getElementById('tab-btn-' + tabName);
+                if (targetContent) targetContent.classList.remove('hidden');
+                if (targetBtn) {
+                    targetBtn.classList.add('bg-blue-600', 'text-white', 'shadow-lg', 'shadow-blue-500/25');
+                    targetBtn.classList.remove('bg-white/5', 'text-slate-400', 'hover:bg-white/10', 'hover:text-white');
+                }
+
+                // Update URL parameter tanpa reload halaman
+                const url = new URL(window.location);
+                url.searchParams.set('tab', tabName);
+                window.history.replaceState({}, '', url);
+            }
+
+            // Auto refresh handler untuk Live Proctoring
+            let proctorAutoRefresh = null;
+            let autoRefreshSeconds = 15;
+
+            function toggleAutoRefresh() {
+                const btn = document.getElementById('autoRefreshBtn');
+                const text = document.getElementById('autoRefreshText');
+                if (proctorAutoRefresh) {
+                    clearInterval(proctorAutoRefresh);
+                    proctorAutoRefresh = null;
+                    if (btn) btn.className = "inline-flex items-center gap-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-3.5 py-2 text-xs font-bold text-slate-400 transition cursor-pointer";
+                    if (text) text.innerText = "Auto-Refresh (Mati)";
+                } else {
+                    autoRefreshSeconds = 15;
+                    proctorAutoRefresh = setInterval(() => {
+                        autoRefreshSeconds--;
+                        if (autoRefreshSeconds <= 0) {
+                            location.reload();
+                        } else if (text) {
+                            text.innerText = `Auto-Refresh (${autoRefreshSeconds}s)`;
+                        }
+                    }, 1000);
+                    if (btn) btn.className = "inline-flex items-center gap-1.5 rounded-xl bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/30 px-3.5 py-2 text-xs font-bold text-blue-300 transition cursor-pointer";
+                }
+            }
+
+            // Jalankan auto refresh otomatis hanya saat membuka tab pengawas
+            document.addEventListener('DOMContentLoaded', () => {
+                const urlParams = new URLSearchParams(window.location.search);
+                const tab = urlParams.get('tab');
+                if (tab === 'proctor') {
+                    toggleAutoRefresh();
+                }
+            });
+        </script>
 
         <?php if ($has_essay_questions): ?>
             <?php 

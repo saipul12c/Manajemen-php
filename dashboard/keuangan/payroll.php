@@ -40,11 +40,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_manage) {
     // 1. Generate / Kalkulasi Otomatis Batch Payroll Bulan Terpilih
     if ($action === 'generate_batch') {
         $gen_month = $_POST['month_period'] ?? $filter_month;
+        $target_role = $_POST['target_role'] ?? 'all';
+        if (!in_array($target_role, ['all', 'guru', 'staf'], true)) {
+            $target_role = 'all';
+        }
+
         if (!preg_match('/^\d{4}-\d{2}$/', $gen_month)) {
             $error_message = "Format periode bulan tidak valid.";
         } else {
-            // Ambil seluruh guru aktif
-            $stmt_teachers = $pdo->query("SELECT id, name, phone FROM users WHERE role = 'guru' ORDER BY id ASC");
+            // Ambil data pegawai (guru / staf)
+            if ($target_role === 'guru') {
+                $stmt_teachers = $pdo->query("SELECT id, name, phone, role FROM users WHERE role = 'guru' ORDER BY id ASC");
+            } elseif ($target_role === 'staf') {
+                $stmt_teachers = $pdo->query("SELECT id, name, phone, role FROM users WHERE role = 'staf' ORDER BY id ASC");
+            } else {
+                $stmt_teachers = $pdo->query("SELECT id, name, phone, role FROM users WHERE role IN ('guru', 'staf') ORDER BY role DESC, id ASC");
+            }
             $teachers = $stmt_teachers->fetchAll();
 
             $generated_count = 0;
@@ -52,6 +63,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_manage) {
 
             foreach ($teachers as $t) {
                 $t_id = (int)$t['id'];
+                $t_role = $t['role'] ?? 'guru';
 
                 // Cek apakah sudah ada payroll di bulan ini
                 $stmt_check = $pdo->prepare("SELECT id, status FROM teacher_payrolls WHERE teacher_id = ? AND month_period = ?");
@@ -63,22 +75,33 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_manage) {
                     continue;
                 }
 
-                // Cek apakah wali kelas
-                $stmt_hr = $pdo->prepare("SELECT COUNT(*) FROM classes WHERE homeroom_teacher_id = ?");
-                $stmt_hr->execute([$t_id]);
-                $is_homeroom = ((int)$stmt_hr->fetchColumn()) > 0;
-                $pos_allowance = $is_homeroom ? $homeroom_allowance : 0.00;
+                $journal_count = 0;
+                $teaching_hours = 0;
+                $total_teaching_honor = 0.00;
+                $pos_allowance = 0.00;
+                $is_homeroom = false;
 
-                // Hitung jam mengajar riil dari teaching_journals (termasuk jam tugas inval guru pengganti)
-                $stmt_j = $pdo->prepare("
-                    SELECT COUNT(*) FROM teaching_journals 
-                    WHERE ((teacher_id = ? AND status = 'terlaksana') OR (substitute_teacher_id = ? AND status = 'inval'))
-                      AND DATE_FORMAT(date, '%Y-%m') = ?
-                ");
-                $stmt_j->execute([$t_id, $t_id, $gen_month]);
-                $journal_count = (int)$stmt_j->fetchColumn();
-                $teaching_hours = $journal_count * 2; // Standar 2 JP per tatap muka KBM
-                $total_teaching_honor = $teaching_hours * $teaching_rate_hour;
+                if ($t_role === 'guru') {
+                    // Cek apakah wali kelas
+                    $stmt_hr = $pdo->prepare("SELECT COUNT(*) FROM classes WHERE homeroom_teacher_id = ?");
+                    $stmt_hr->execute([$t_id]);
+                    $is_homeroom = ((int)$stmt_hr->fetchColumn()) > 0;
+                    $pos_allowance = $is_homeroom ? $homeroom_allowance : 0.00;
+
+                    // Hitung jam mengajar riil dari teaching_journals (termasuk jam tugas inval guru pengganti)
+                    $stmt_j = $pdo->prepare("
+                        SELECT COUNT(*) FROM teaching_journals 
+                        WHERE ((teacher_id = ? AND status = 'terlaksana') OR (substitute_teacher_id = ? AND status = 'inval'))
+                          AND DATE_FORMAT(date, '%Y-%m') = ?
+                    ");
+                    $stmt_j->execute([$t_id, $t_id, $gen_month]);
+                    $journal_count = (int)$stmt_j->fetchColumn();
+                    $teaching_hours = $journal_count * 2; // Standar 2 JP per tatap muka KBM
+                    $total_teaching_honor = $teaching_hours * $teaching_rate_hour;
+                } else {
+                    // Staf Tata Usaha / Tendik: Tunjangan tugas operasional sekolah standar
+                    $pos_allowance = 500000.00;
+                }
 
                 // Hitung penalti absensi dari teacher_attendance (kolom teacher_id)
                 $stmt_att = $pdo->prepare("
@@ -95,19 +118,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $can_manage) {
 
                 // Buat kode payroll unik
                 $clean_month = str_replace('-', '', $gen_month);
-                $code = "PAY-" . $clean_month . "-" . str_pad($t_id, 3, '0', STR_PAD_LEFT);
+                $prefix = ($t_role === 'staf') ? 'TU' : 'PAY';
+                $code = $prefix . "-" . $clean_month . "-" . str_pad($t_id, 3, '0', STR_PAD_LEFT);
 
                 $stmt_ins = $pdo->prepare("
                     INSERT INTO teacher_payrolls 
                     (payroll_code, teacher_id, month_period, base_salary, position_allowance, teaching_hours, teaching_rate_per_hour, total_teaching_honor, attendance_deductions, net_salary, status, payment_method, notes, created_by)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft', 'Transfer Bank', ?, ?)
                 ");
-                $notes = "Auto-generated: " . $journal_count . " Jurnal Mengajar (" . $teaching_hours . " JP), " . ($is_homeroom ? 'Wali Kelas, ' : '') . $penalties . " Catatan Presensi.";
+                if ($t_role === 'staf') {
+                    $notes = "Auto-generated Staf TU: Gaji Pokok + Tunjangan Tenaga Kependidikan, " . $penalties . " Catatan Presensi.";
+                } else {
+                    $notes = "Auto-generated: " . $journal_count . " Jurnal Mengajar (" . $teaching_hours . " JP), " . ($is_homeroom ? 'Wali Kelas, ' : '') . $penalties . " Catatan Presensi.";
+                }
                 $stmt_ins->execute([$code, $t_id, $gen_month, $base_sal, $pos_allowance, $teaching_hours, $teaching_rate_hour, $total_teaching_honor, $attendance_deductions, $net_salary, $notes, $user_id]);
                 $generated_count++;
             }
 
-            $success_message = "Kalkulasi payroll berhasil! {$generated_count} data guru dihitung, {$skipped_count} data dilewati (sudah dibuat).";
+            $success_message = "Kalkulasi payroll berhasil! {$generated_count} data pegawai (Guru & Staf) dihitung, {$skipped_count} data dilewati (sudah dibuat).";
         }
     }
 
@@ -334,7 +362,7 @@ if (!empty($filter_status) && in_array($filter_status, ['draft', 'disetujui', 'd
 $where_sql = $where_clauses ? "WHERE " . implode(" AND ", $where_clauses) : "";
 
 $query = "
-    SELECT p.*, u.name as teacher_name, u.email as teacher_email, u.phone as teacher_phone,
+    SELECT p.*, u.name as teacher_name, u.email as teacher_email, u.phone as teacher_phone, u.role as employee_role,
            c.name as homeroom_class
     FROM teacher_payrolls p
     JOIN users u ON p.teacher_id = u.id
@@ -365,13 +393,13 @@ $stmt_stats = $pdo->prepare("
 $stmt_stats->execute($stat_params);
 $stats = $stmt_stats->fetch();
 
-// Daftar guru untuk dropdown filter (admin & staf)
+// Daftar pegawai GTK untuk dropdown filter (admin & staf)
 $teachers_dropdown = [];
 if ($can_manage) {
-    $teachers_dropdown = $pdo->query("SELECT id, name FROM users WHERE role = 'guru' ORDER BY name ASC")->fetchAll();
+    $teachers_dropdown = $pdo->query("SELECT id, name, role FROM users WHERE role IN ('guru', 'staf') ORDER BY role DESC, name ASC")->fetchAll();
 }
 
-$page_title = "Penggajian & Honor Guru (Payroll)";
+$page_title = "Penggajian GTK (Guru & Tendik)";
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -727,14 +755,23 @@ require_once __DIR__ . "/../includes/header.php";
                 <input type="month" name="month_period" value="<?= htmlspecialchars($filter_month) ?>" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500">
             </div>
 
+            <div>
+                <label class="block text-xs font-semibold text-slate-300 mb-1">Target Pegawai yang Dihitung</label>
+                <select name="target_role" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none focus:border-purple-500">
+                    <option value="all">Semua Pegawai GTK (Guru & Staf TU)</option>
+                    <option value="guru">Guru Pendidik Saja</option>
+                    <option value="staf">Staf Tata Usaha & Tendik Saja</option>
+                </select>
+            </div>
+
             <div class="rounded-xl border border-purple-500/20 bg-purple-950/20 p-3.5 text-xs text-purple-200 space-y-2">
                 <div class="font-bold flex items-center gap-1.5 text-purple-300">
                     <i class="fa-solid fa-wand-magic-sparkles"></i> Logika Kalkulasi Otomatis:
                 </div>
                 <ul class="list-disc list-inside space-y-1 text-purple-200/90 text-[11px]">
                     <li><strong>Gaji Pokok:</strong> Standar Rp <?= number_format($base_salary_default, 0, ',', '.') ?>.</li>
-                    <li><strong>Tunjangan Wali Kelas:</strong> Otomatis ditambahkan Rp <?= number_format($homeroom_allowance, 0, ',', '.') ?> jika guru ditugaskan sebagai wali kelas aktif.</li>
-                    <li><strong>Honor Mengajar:</strong> Mengakumulasikan seluruh entri Jurnal Mengajar (2 JP/entri) dikali tarif Rp <?= number_format($teaching_rate_hour, 0, ',', '.') ?>/jam.</li>
+                    <li><strong>Tunjangan Jabatan:</strong> Otomatis Rp <?= number_format($homeroom_allowance, 0, ',', '.') ?> untuk Wali Kelas (Guru) atau Tunjangan Tugas Operasional Sekolah (Staf TU).</li>
+                    <li><strong>Honor Mengajar:</strong> Khusus guru: Mengakumulasikan seluruh entri Jurnal KBM (2 JP/entri) dikali tarif Rp <?= number_format($teaching_rate_hour, 0, ',', '.') ?>/jam.</li>
                     <li><strong>Potongan Presensi:</strong> Pemotongan otomatis Rp 50.000 untuk setiap ketidakhadiran tanpa izin atau presensi di luar radius GPS sekolah.</li>
                 </ul>
             </div>

@@ -413,45 +413,82 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // -------------------------------------------------------------
-// 7. AMBIL DATA TAGIHAN & PEMBAYARAN
+// 7. AMBIL DATA TAGIHAN & PEMBAYARAN + Server-Side Pagination
 // -------------------------------------------------------------
 $classes = $pdo->query("SELECT id, name FROM classes ORDER BY name ASC")->fetchAll();
-$all_students = $pdo->query("SELECT id, name, nisn, class_id FROM users WHERE role = 'siswa' ORDER BY name ASC")->fetchAll();
+// Batasi muatan dropdown siswa maksimal 200 data aktif terurut nama agar tidak membengkakkan memori HTML
+$all_students = $pdo->query("SELECT id, name, nisn, class_id FROM users WHERE role = 'siswa' AND (status = 'aktif' OR status IS NULL) ORDER BY name ASC LIMIT 200")->fetchAll();
 
 $filter_status = $_GET['status'] ?? '';
 $filter_class = isset($_GET['class_id']) && $_GET['class_id'] !== '' ? (int)$_GET['class_id'] : null;
+$limit = in_array((int)($_GET['limit'] ?? 20), [10, 20, 50, 100], true) ? (int)$_GET['limit'] : 20;
+$page = max(1, (int)($_GET['page'] ?? 1));
+$offset = ($page - 1) * $limit;
 
+// Klausa Where Dinamis
+$where_bills = ["1=1"];
+$params_bills = [];
+
+if (!$can_manage) {
+    // Siswa & Orang Tua hanya melihat tagihan milik siswa yang bersangkutan
+    $where_bills[] = "b.student_id = ?";
+    $params_bills[] = $target_student_id ?: 0;
+} else {
+    if ($filter_status !== '') {
+        $where_bills[] = "b.status = ?";
+        $params_bills[] = $filter_status;
+    }
+    if ($filter_class !== null) {
+        $where_bills[] = "u.class_id = ?";
+        $params_bills[] = $filter_class;
+    }
+}
+
+$where_bills_sql = implode(" AND ", $where_bills);
+
+// 1. Hitung Agregat Statistik Keuangan & Total Baris Sekaligus via SQL (1 Query Berkecepatan Tinggi)
+$sql_stats = "
+    SELECT 
+        COUNT(*) as total_count,
+        COALESCE(SUM(b.amount), 0) as total_amount,
+        COALESCE(SUM(CASE WHEN b.status = 'lunas' THEN b.amount ELSE 0 END), 0) as paid_amount,
+        COALESCE(SUM(CASE WHEN b.status != 'lunas' THEN b.amount ELSE 0 END), 0) as unpaid_amount
+    FROM student_bills b
+    JOIN users u ON b.student_id = u.id
+    LEFT JOIN classes c ON u.class_id = c.id
+    WHERE $where_bills_sql
+";
+$stmt_stats = $pdo->prepare($sql_stats);
+$stmt_stats->execute($params_bills);
+$stats_data = $stmt_stats->fetch();
+
+$total_bills_count = (int)($stats_data['total_count'] ?? 0);
+$stat_total_bills  = (float)($stats_data['total_amount'] ?? 0);
+$stat_paid_bills   = (float)($stats_data['paid_amount'] ?? 0);
+$stat_unpaid_bills = (float)($stats_data['unpaid_amount'] ?? 0);
+$total_pages       = max(1, (int)ceil($total_bills_count / $limit));
+
+if ($page > $total_pages && $total_bills_count > 0) {
+    $page = $total_pages;
+    $offset = ($page - 1) * $limit;
+}
+
+// 2. Ambil Potongan Data Tagihan Terpaginasi
 $sql_bills = "
     SELECT b.*, u.name as student_name, u.nisn, c.name as class_name,
            (SELECT p.id FROM bill_payments p WHERE p.bill_id = b.id AND p.status = 'diterima' LIMIT 1) as verified_payment_id
     FROM student_bills b
     JOIN users u ON b.student_id = u.id
     LEFT JOIN classes c ON u.class_id = c.id
-    WHERE 1=1
+    WHERE $where_bills_sql
+    ORDER BY FIELD(b.status, 'menunggu_verifikasi', 'belum_lunas', 'lunas'), b.due_date ASC
+    LIMIT " . (int)$limit . " OFFSET " . (int)$offset . "
 ";
-$params_bills = [];
-
-if (!$can_manage) {
-    // Siswa & Orang Tua hanya melihat tagihan milik siswa yang bersangkutan
-    $sql_bills .= " AND b.student_id = ?";
-    $params_bills[] = $target_student_id ?: 0;
-} else {
-    if ($filter_status !== '') {
-        $sql_bills .= " AND b.status = ?";
-        $params_bills[] = $filter_status;
-    }
-    if ($filter_class !== null) {
-        $sql_bills .= " AND u.class_id = ?";
-        $params_bills[] = $filter_class;
-    }
-}
-
-$sql_bills .= " ORDER BY FIELD(b.status, 'menunggu_verifikasi', 'belum_lunas', 'lunas'), b.due_date ASC";
 $stmt_b_list = $pdo->prepare($sql_bills);
 $stmt_b_list->execute($params_bills);
 $bills = $stmt_b_list->fetchAll();
 
-// Pembayaran pending menunggu verifikasi (khusus Admin & Staf)
+// Pembayaran pending menunggu verifikasi (khusus Admin & Staf, dibatasi 50 data teratas)
 $pending_verifications = [];
 if ($can_manage) {
     $stmt_pv = $pdo->query("
@@ -462,21 +499,9 @@ if ($can_manage) {
         LEFT JOIN classes c ON u.class_id = c.id
         WHERE p.status = 'menunggu'
         ORDER BY p.id ASC
+        LIMIT 50
     ");
     $pending_verifications = $stmt_pv->fetchAll();
-}
-
-// Statistik Ringkas Keuangan
-$stat_total_bills = 0;
-$stat_paid_bills = 0;
-$stat_unpaid_bills = 0;
-foreach ($bills as $b) {
-    if ($b['status'] === 'lunas') {
-        $stat_paid_bills += (float)$b['amount'];
-    } else {
-        $stat_unpaid_bills += (float)$b['amount'];
-    }
-    $stat_total_bills += (float)$b['amount'];
 }
 
 $page_title = "Manajemen Keuangan & SPP";
@@ -522,7 +547,7 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="text-xl sm:text-2xl font-bold text-white mt-1">
                 <?= formatRupiah($stat_total_bills) ?>
             </div>
-            <p class="text-xs text-slate-500 mt-1"><?= count($bills) ?> tagihan siswa</p>
+            <p class="text-xs text-slate-500 mt-1"><?= number_format($total_bills_count) ?> tagihan siswa</p>
         </div>
 
         <div class="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-4 backdrop-blur">
@@ -678,9 +703,22 @@ require_once __DIR__ . "/../includes/header.php";
                     <?php endforeach; ?>
                 </select>
 
+                <select name="limit" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none" title="Jumlah data per halaman">
+                    <option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10 / hal</option>
+                    <option value="20" <?= $limit === 20 ? 'selected' : '' ?>>20 / hal</option>
+                    <option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 / hal</option>
+                    <option value="100" <?= $limit === 100 ? 'selected' : '' ?>>100 / hal</option>
+                </select>
+
                 <button type="submit" class="rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer">
                     Terapkan
                 </button>
+
+                <?php if ($filter_status !== '' || $filter_class !== null || $limit !== 20): ?>
+                    <a href="payments.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-400 transition">
+                        Reset
+                    </a>
+                <?php endif; ?>
             </form>
         </div>
     <?php endif; ?>
@@ -689,7 +727,9 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="rounded-2xl border border-white/10 bg-slate-900/50 shadow-lg backdrop-blur overflow-hidden">
         <div class="border-b border-white/10 px-5 py-4 flex items-center justify-between">
             <h3 class="text-base font-bold text-white">Daftar Tagihan Biaya Pendidikan</h3>
-            <span class="text-xs text-slate-400">Menampilkan <?= count($bills) ?> data</span>
+            <span class="text-xs text-slate-400">
+                Menampilkan <?= $total_bills_count > 0 ? ($offset + 1) : 0 ?> - <?= min($total_bills_count, $offset + $limit) ?> dari <?= number_format($total_bills_count) ?> data
+            </span>
         </div>
 
         <div class="overflow-x-auto">
@@ -795,6 +835,79 @@ require_once __DIR__ . "/../includes/header.php";
             </table>
         </div>
     </div>
+
+<?php
+// Helper untuk URL paginasi tagihan
+function getBillPaginationUrl(int $p, string $filter_status, ?int $filter_class, int $limit, int $target_student_id = 0): string {
+    $params = ['page' => $p, 'limit' => $limit];
+    if ($filter_status !== '') $params['status'] = $filter_status;
+    if ($filter_class !== null) $params['class_id'] = $filter_class;
+    if ($target_student_id > 0) $params['student_id'] = $target_student_id;
+    return 'payments.php?' . http_build_query($params);
+}
+?>
+
+    <?php if ($total_pages > 1): ?>
+        <div class="mt-4 flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur shadow-lg">
+            <div class="text-xs text-slate-400">
+                Menampilkan <strong class="text-white"><?= $total_bills_count > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_bills_count, $offset + $limit)) ?></strong> dari <strong class="text-white"><?= number_format($total_bills_count) ?></strong> total tagihan
+                <span class="text-slate-500 ml-1">(Hal. <strong class="text-blue-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
+            </div>
+
+            <div class="inline-flex items-center gap-1.5 flex-wrap justify-center">
+                <!-- Tombol Prev -->
+                <?php if ($page > 1): ?>
+                    <a href="<?= getBillPaginationUrl($page - 1, $filter_status, $filter_class, $limit, (int)($target_student_id ?? 0)) ?>" 
+                       class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                    </a>
+                <?php else: ?>
+                    <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                    </span>
+                <?php endif; ?>
+
+                <!-- Windowing Numbers -->
+                <?php 
+                $start_p = max(1, $page - 2);
+                $end_p   = min($total_pages, $page + 2);
+
+                if ($start_p > 1): ?>
+                    <a href="<?= getBillPaginationUrl(1, $filter_status, $filter_class, $limit, (int)($target_student_id ?? 0)) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">1</a>
+                    <?php if ($start_p > 2): ?>
+                        <span class="px-1 text-xs text-slate-500">...</span>
+                    <?php endif; ?>
+                <?php endif; ?>
+
+                <?php for ($p = $start_p; $p <= $end_p; $p++): ?>
+                    <?php if ($p === $page): ?>
+                        <span class="rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-500/25"><?= $p ?></span>
+                    <?php else: ?>
+                        <a href="<?= getBillPaginationUrl($p, $filter_status, $filter_class, $limit, (int)($target_student_id ?? 0)) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $p ?></a>
+                    <?php endif; ?>
+                <?php endfor; ?>
+
+                <?php if ($end_p < $total_pages): ?>
+                    <?php if ($end_p < $total_pages - 1): ?>
+                        <span class="px-1 text-xs text-slate-500">...</span>
+                    <?php endif; ?>
+                    <a href="<?= getBillPaginationUrl($total_pages, $filter_status, $filter_class, $limit, (int)($target_student_id ?? 0)) ?>" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition"><?= $total_pages ?></a>
+                <?php endif; ?>
+
+                <!-- Tombol Next -->
+                <?php if ($page < $total_pages): ?>
+                    <a href="<?= getBillPaginationUrl($page + 1, $filter_status, $filter_class, $limit, (int)($target_student_id ?? 0)) ?>" 
+                       class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
+                        Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </a>
+                <?php else: ?>
+                    <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
+                        Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                    </span>
+                <?php endif; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 
 </div>
 

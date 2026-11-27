@@ -1,0 +1,56 @@
+name: Permintaan Fitur
+description: Usulkan fitur baru atau peningkatan untuk Manajemen-PHP
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Punya ide untuk membuat **Manajemen-PHP** menjadi lebih baik? Silakan jelaskan usulan Anda di bawah ini!
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Masalah atau Kebutuhan yang Ingin Diselesaikan
+      description: Jelaskan kendala operasional sekolah atau kebutuhan yang melatarbelakangi fitur ini.
+      placeholder: Contoh - Staf TU kesulitan merekap keterlambatan siswa per semester secara otomatis...
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Solusi yang Diusulkan
+      description: Jelaskan fitur atau alur kerja yang Anda bayangkan.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: module
+    attributes:
+      label: Role / Modul Terkait
+      options:
+        - Administrator
+        - Akademik & Kurikulum Merdeka
+        - Keuangan & SPP
+        - Perpustakaan
+        - PPDB Online
+        - CBT / Ujian Online
+        - Presensi / RFID
+        - Alumni & Tracer Study
+        - Mobile App / PWA
+        - Lainnya
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatif yang Dipertimbangkan (Opsional)
+      description: Apakah ada cara lain atau solusi sementara yang pernah dicoba?
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Konteks Tambahan (Opsional)
+      description: Tambahkan referensi, mockup, atau contoh format laporan resmi jika ada.

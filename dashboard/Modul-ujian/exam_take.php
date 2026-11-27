@@ -179,11 +179,21 @@ $stmt_sub = $pdo->prepare("SELECT * FROM exam_submissions WHERE exam_id = ? AND 
 $stmt_sub->execute([$exam_id, $user_id]);
 $existing_submission = $stmt_sub->fetch();
 
+$is_kiosk = !empty($_SESSION['cbt_kiosk_mode']) || isset($_GET['kiosk']);
+if ($is_kiosk) {
+    $_SESSION['cbt_kiosk_mode'] = true;
+}
+
 $is_remedial_attempt = false;
 if ($existing_submission) {
     if (!empty($existing_submission['remedial_granted']) && (int)$existing_submission['remedial_granted'] === 1) {
         $is_remedial_attempt = true;
     } else {
+        if (!empty($_SESSION['cbt_kiosk_mode'])) {
+            session_destroy();
+            header("Location: ../../cbt.php?already_taken=1");
+            exit;
+        }
         header("Location: exam_results.php?id=$exam_id&already_taken=1");
         exit;
     }
@@ -323,12 +333,101 @@ if ($is_token_required && !$is_unlocked) {
 }
 
 // -------------------------------------------------------------
+// VERIFIKASI & INISIALISASI SESI PENGERJAAN SERVER (CBT SESSION)
+// Mencegah pemalsuan waktu di browser & melacak status proctoring secara real-time
+// -------------------------------------------------------------
+$stmt_chk_sess = $pdo->prepare("SELECT * FROM exam_student_sessions WHERE exam_id = ? AND student_id = ?");
+$stmt_chk_sess->execute([$exam_id, $user_id]);
+$current_session = $stmt_chk_sess->fetch();
+
+$duration_minutes = (int) $exam['duration_minutes'];
+$is_timed = ($duration_minutes > 0);
+$now_dt = date('Y-m-d H:i:s');
+
+if (!$current_session) {
+    $sess_token = bin2hex(random_bytes(16));
+    $calc_end = $is_timed ? date('Y-m-d H:i:s', strtotime("+{$duration_minutes} minutes")) : date('Y-m-d 23:59:59', strtotime('+7 days'));
+
+    $stmt_new_sess = $pdo->prepare("
+        INSERT INTO exam_student_sessions (exam_id, student_id, session_token, start_time, end_time, status, ip_address, user_agent)
+        VALUES (?, ?, ?, ?, ?, 'ongoing', ?, ?)
+    ");
+    $stmt_new_sess->execute([$exam_id, $user_id, $sess_token, $now_dt, $calc_end, getClientIp(), substr($_SERVER['HTTP_USER_AGENT'] ?? '', 0, 250)]);
+
+    $stmt_chk_sess->execute([$exam_id, $user_id]);
+    $current_session = $stmt_chk_sess->fetch();
+} else {
+    if ($is_remedial_attempt && in_array($current_session['status'], ['submitted', 'force_submitted'], true)) {
+        $calc_end = $is_timed ? date('Y-m-d H:i:s', strtotime("+{$duration_minutes} minutes")) : date('Y-m-d 23:59:59', strtotime('+7 days'));
+        $pdo->prepare("UPDATE exam_student_sessions SET status = 'ongoing', start_time = ?, end_time = ?, violation_count = 0 WHERE id = ?")
+            ->execute([$now_dt, $calc_end, $current_session['id']]);
+        $current_session['status'] = 'ongoing';
+        $current_session['end_time'] = $calc_end;
+        $current_session['violation_count'] = 0;
+    }
+}
+
+// Cek apakah status sesi terkunci oleh sistem karena batas pelanggaran tab terlampaui
+if ($current_session['status'] === 'locked') {
+    $page_title = "Ujian Terkunci - " . $exam['title'];
+    require_once __DIR__ . "/../includes/header.php";
+    ?>
+    <div class="max-w-lg mx-auto my-12 rounded-3xl border border-rose-500/50 bg-slate-900/95 p-8 text-center shadow-2xl space-y-5">
+        <div class="inline-flex h-20 w-20 items-center justify-center rounded-3xl bg-rose-500/10 border border-rose-500/30 text-3xl text-rose-400">
+            <i class="fa-solid fa-lock"></i>
+        </div>
+        <div class="space-y-2">
+            <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3.5 py-1 text-xs font-bold text-rose-300">
+                Ujian Terkunci oleh Pengawas
+            </span>
+            <h1 class="text-2xl font-black text-white"><?= htmlspecialchars($exam['title']) ?></h1>
+            <p class="text-xs text-slate-300 leading-relaxed">
+                Lembar ujian Anda telah terkunci karena sistem mendeteksi perpindahan tab atau pelanggaran jendela melebihi batas toleransi (3 kali).
+            </p>
+            <p class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
+                Silakan hubungi Guru Pengawas di ruangan lab komputer Anda. Pengawas dapat membuka kunci (Unlock) ujian Anda secara langsung dari Dasbor Monitoring Pengawas.
+            </p>
+        </div>
+        <div class="pt-2 flex justify-center gap-3">
+            <a href="exam_take.php?id=<?= $exam_id ?>" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2.5 text-xs font-bold text-white transition">
+                <i class="fa-solid fa-rotate-right"></i> Cek & Muat Ulang
+            </a>
+            <a href="exams.php" class="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 px-5 py-2.5 text-xs font-bold text-white transition">
+                <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Ujian
+            </a>
+        </div>
+    </div>
+    <?php
+    require_once __DIR__ . "/../includes/footer.php";
+    exit;
+}
+
+// Cek apakah sesi sudah disubmit sebelumnya (dan bukan remedial)
+if (($current_session['status'] === 'submitted' || $current_session['status'] === 'force_submitted') && !$is_remedial_attempt) {
+    header("Location: exam_results.php?id=$exam_id&already_taken=1");
+    exit;
+}
+
+// Hitung sisa waktu server presisi
+$server_now_ts = time();
+$server_end_ts = strtotime($current_session['end_time']);
+$server_remaining_seconds = $is_timed ? max(0, $server_end_ts - $server_now_ts) : 999999;
+
+// -------------------------------------------------------------
 // PROSES PENGUMPULAN JAWABAN (SUBMIT EXAM & REMEDIAL)
-// Standar 5 Tipe Soal: PG Tunggal (A-E), PG Kompleks (AKM), Benar/Salah, Isian Singkat, & Esai
+// Standar Tipe Soal: PG Tunggal (A-E), PG Kompleks (AKM), Menjodohkan, Benar/Salah, Isian Singkat, & Esai
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_answers') {
     if (!validateCsrfToken()) {
         header("Location: exam_take.php?id=$exam_id&error=csrf_invalid");
+        exit;
+    }
+    if ($is_token_required && !$is_unlocked) {
+        header("Location: exam_take.php?id=$exam_id&error=token_required");
+        exit;
+    }
+    if ($is_timed && (time() > ($server_end_ts + 30))) {
+        header("Location: exam_take.php?id=$exam_id&error=time_expired");
         exit;
     }
     $submitted_answers = $_POST['answers'] ?? [];
@@ -365,9 +464,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             sort($correct_parts);
             $correct_ans = implode(',', $correct_parts);
 
-            if ($user_ans !== '' && $user_ans === $correct_ans) {
-                $total_correct++;
-                $earned_score += $max_pts;
+            $scoring_type = $exam['scoring_type'] ?? 'partial_credit';
+            if ($scoring_type === 'partial_credit') {
+                $total_correct_keys = count($correct_parts);
+                if ($total_correct_keys > 0) {
+                    $matched = count(array_intersect($user_parts, $correct_parts));
+                    $wrong = count(array_diff($user_parts, $correct_parts));
+                    $fraction = max(0, ($matched - $wrong) / $total_correct_keys);
+                    $awarded = round($fraction * $max_pts, 2);
+                    $earned_score += $awarded;
+                    if ($fraction >= 1.0) {
+                        $total_correct++;
+                    }
+                }
+            } else {
+                if ($user_ans !== '' && $user_ans === $correct_ans) {
+                    $total_correct++;
+                    $earned_score += $max_pts;
+                }
+            }
+        } elseif ($q_type === 'matching') {
+            // Menjodohkan (Matching AKM)
+            $raw_user = $submitted_answers[$qid] ?? [];
+            if (is_array($raw_user)) {
+                $user_pairs = [];
+                foreach ($raw_user as $pk => $pv) {
+                    if ($pv !== '') $user_pairs[] = strtoupper(trim($pk)) . ':' . trim($pv);
+                }
+                sort($user_pairs);
+                $user_ans = implode(',', $user_pairs);
+            } else {
+                $user_ans = trim((string)$raw_user);
+            }
+            $answer_records[$qid] = $user_ans;
+
+            $correct_pairs = array_filter(array_map('trim', explode(',', (string)$q['correct_answer'])));
+            $total_pairs = count($correct_pairs);
+            if ($total_pairs > 0) {
+                $user_pair_arr = array_filter(array_map('trim', explode(',', $user_ans)));
+                $matches = count(array_intersect($user_pair_arr, $correct_pairs));
+                $fraction = $matches / $total_pairs;
+                $awarded = round($fraction * $max_pts, 2);
+                $earned_score += $awarded;
+                if ($fraction >= 1.0) {
+                    $total_correct++;
+                }
             }
         } elseif ($q_type === 'true_false') {
             // Benar (B) / Salah (S)
@@ -422,6 +563,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $is_locked = 1;
     }
 
+    // Tandai sesi di exam_student_sessions sebagai submitted
+    $pdo->prepare("UPDATE exam_student_sessions SET status = 'submitted', last_heartbeat = NOW() WHERE exam_id = ? AND student_id = ?")
+        ->execute([$exam_id, $user_id]);
+
     if ($is_remedial_attempt && $existing_submission) {
         // Mode Remedial: Simpan nilai lama ke previous_score, update nilai baru, reset remedial_granted
         $orig_score = ($existing_submission['previous_score'] !== null) ? $existing_submission['previous_score'] : $existing_submission['score'];
@@ -444,6 +589,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         ");
         $stmt_upd->execute([$score, $total_correct, $total_q, $answers_json, $essay_scores_json, $essay_graded, $orig_score, $violation_count, $is_locked, $existing_submission['id']]);
 
+        if (!empty($_SESSION['cbt_kiosk_mode'])) {
+            session_destroy();
+            header("Location: ../../cbt.php?completed=1&type=student");
+            exit;
+        }
+
         header("Location: exam_results.php?id=$exam_id&remedial_submitted=1" . ($is_locked ? '&locked=1' : ''));
         exit;
     } else {
@@ -463,6 +614,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 submitted_at = CURRENT_TIMESTAMP
         ");
         $stmt_ins->execute([$exam_id, $user_id, $score, $total_correct, $total_q, $answers_json, $essay_scores_json, $essay_graded, $violation_count, $is_locked]);
+
+        if (!empty($_SESSION['cbt_kiosk_mode'])) {
+            session_destroy();
+            header("Location: ../../cbt.php?completed=1&type=student");
+            exit;
+        }
 
         header("Location: exam_results.php?id=$exam_id&submitted=1" . ($is_locked ? '&locked=1' : ''));
         exit;
@@ -798,6 +955,76 @@ $is_timed = ($duration_minutes > 0);
                                 </div>
                             </div>
 
+                        <?php elseif ($q_type === 'matching'): ?>
+                            <!-- Soal Menjodohkan (Matching Pasangan Respon AKM) -->
+                            <div class="space-y-3 pt-1">
+                                <div class="rounded-xl border border-teal-500/30 bg-teal-500/10 p-2.5 text-xs text-teal-300 flex items-center gap-2">
+                                    <i class="fa-solid fa-link text-teal-400"></i>
+                                    <span><strong>Model Asesmen Menjodohkan (AKM):</strong> Pasangkan setiap premis di kolom kiri dengan respon pilihan yang tepat di kolom kanan.</span>
+                                </div>
+                                <?php
+                                $raw_pairs = [];
+                                foreach (['A', 'B', 'C', 'D', 'E'] as $m_let) {
+                                    $f_val = trim((string)($q['option_' . strtolower($m_let)] ?? ''));
+                                    if ($f_val !== '') {
+                                        $raw_pairs[$m_let] = $f_val;
+                                    }
+                                }
+                                $premises = [];
+                                $responses_pool = [];
+                                foreach ($raw_pairs as $m_let => $pair_text) {
+                                    if (strpos($pair_text, '=') !== false) {
+                                        list($prem, $resp) = explode('=', $pair_text, 2);
+                                    } elseif (strpos($pair_text, ':') !== false) {
+                                        list($prem, $resp) = explode(':', $pair_text, 2);
+                                    } else {
+                                        $prem = $pair_text;
+                                        $resp = 'Respon ' . $m_let;
+                                    }
+                                    $premises[$m_let] = trim($prem);
+                                    $responses_pool[$m_let] = trim($resp);
+                                }
+                                $shuffled_resp_keys = array_keys($responses_pool);
+                                if (!empty($exam['shuffle_options'])) {
+                                    mt_srand($exam_id * 7771 + $user_id * 13 + $qid);
+                                    for ($ri = count($shuffled_resp_keys) - 1; $ri > 0; $ri--) {
+                                        $rj = mt_rand(0, $ri);
+                                        $rtmp = $shuffled_resp_keys[$ri];
+                                        $shuffled_resp_keys[$ri] = $shuffled_resp_keys[$rj];
+                                        $shuffled_resp_keys[$rj] = $rtmp;
+                                    }
+                                    mt_srand();
+                                }
+                                ?>
+                                <div class="space-y-3">
+                                    <?php foreach ($premises as $p_key => $p_text): ?>
+                                        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 p-3.5 rounded-2xl border border-white/10 bg-slate-950">
+                                            <div class="flex items-center gap-3">
+                                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-500/20 text-xs font-black text-teal-300 font-mono">
+                                                    <?= $p_key ?>
+                                                </span>
+                                                <span class="font-size-target text-sm font-medium text-white">
+                                                    <?= htmlspecialchars($p_text) ?>
+                                                </span>
+                                            </div>
+                                            <div class="sm:w-72">
+                                                <select name="answers[<?= $qid ?>][<?= $p_key ?>]" 
+                                                        id="matching-<?= $qid ?>-<?= $p_key ?>"
+                                                        onchange="onMatchingChange(<?= $idx + 1 ?>, <?= $qid ?>)"
+                                                        class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white focus:border-teal-500 focus:outline-none">
+                                                    <option value="">-- Pilih Pasangan --</option>
+                                                    <?php foreach ($shuffled_resp_keys as $r_idx => $r_key): ?>
+                                                        <option value="<?= $r_key ?>">
+                                                            <?= ($r_idx + 1) ?>. <?= htmlspecialchars($responses_pool[$r_key]) ?>
+                                                        </option>
+                                                    <?php endforeach; ?>
+                                                </select>
+                                            </div>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+
                         <?php elseif ($q_type === 'multiple_choice_complex'): ?>
                             <!-- Pilihan Ganda Kompleks (AKM Multi-select Checkbox) -->
                             <div class="space-y-3 pt-1">
@@ -807,26 +1034,53 @@ $is_timed = ($duration_minutes > 0);
                                 </div>
                                 <div class="space-y-2.5">
                                     <?php 
-                                    $options = [
+                                    $raw_options = [
                                         'A' => $q['option_a'],
                                         'B' => $q['option_b'],
                                         'C' => $q['option_c'],
                                         'D' => $q['option_d'],
                                     ];
                                     if (!empty($q['option_e'])) {
-                                        $options['E'] = $q['option_e'];
+                                        $raw_options['E'] = $q['option_e'];
+                                    }
+                                    $display_options = [];
+                                    if (!empty($exam['shuffle_options'])) {
+                                        mt_srand($exam_id * 31337 + $user_id * 17 + $qid);
+                                        $keys = array_keys($raw_options);
+                                        for ($si = count($keys) - 1; $si > 0; $si--) {
+                                            $sj = mt_rand(0, $si);
+                                            $stmp = $keys[$si]; $keys[$si] = $keys[$sj]; $keys[$sj] = $stmp;
+                                        }
+                                        mt_srand();
+                                        $disp_letters = ['A', 'B', 'C', 'D', 'E'];
+                                        foreach ($keys as $ki => $orig_k) {
+                                            $display_options[$disp_letters[$ki]] = [
+                                                'orig_key' => $orig_k,
+                                                'text'     => $raw_options[$orig_k]
+                                            ];
+                                        }
+                                    } else {
+                                        foreach ($raw_options as $orig_k => $opt_text) {
+                                            $display_options[$orig_k] = [
+                                                'orig_key' => $orig_k,
+                                                'text'     => $opt_text
+                                            ];
+                                        }
                                     }
                                     ?>
-                                    <?php foreach ($options as $key => $opt_text): ?>
+                                    <?php foreach ($display_options as $disp_key => $opt_data): 
+                                        $orig_key = $opt_data['orig_key'];
+                                        $opt_text = $opt_data['text'];
+                                    ?>
                                         <label class="flex items-center gap-3.5 rounded-2xl border border-white/5 bg-white/5 p-3.5 sm:p-4 hover:border-indigo-500/50 hover:bg-indigo-500/5 transition cursor-pointer group">
                                             <input type="checkbox" 
                                                    name="answers[<?= $qid ?>][]" 
-                                                   id="opt-complex-<?= $qid ?>-<?= $key ?>"
-                                                   value="<?= $key ?>" 
+                                                   id="opt-complex-<?= $qid ?>-<?= $orig_key ?>"
+                                                   value="<?= $orig_key ?>" 
                                                    class="h-4 w-4 text-indigo-600 bg-slate-800 border-white/20 rounded focus:ring-indigo-500 cursor-pointer"
                                                    onchange="onComplexAnswerChange(<?= $idx + 1 ?>, <?= $qid ?>)">
                                             <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-xs font-black text-slate-300 group-hover:bg-indigo-600 group-hover:text-white transition font-mono">
-                                                <?= $key ?>
+                                                <?= $disp_key ?>
                                             </span>
                                             <span class="font-size-target text-slate-200 group-hover:text-white transition">
                                                 <?= htmlspecialchars($opt_text) ?>
@@ -840,26 +1094,53 @@ $is_timed = ($duration_minutes > 0);
                             <!-- Pilihan Ganda Tunggal (Opsi A - E) -->
                             <div class="space-y-2.5 pt-1">
                                 <?php 
-                                $options = [
+                                $raw_options = [
                                     'A' => $q['option_a'],
                                     'B' => $q['option_b'],
                                     'C' => $q['option_c'],
                                     'D' => $q['option_d'],
                                 ];
                                 if (!empty($q['option_e'])) {
-                                    $options['E'] = $q['option_e'];
+                                    $raw_options['E'] = $q['option_e'];
+                                }
+                                $display_options = [];
+                                if (!empty($exam['shuffle_options'])) {
+                                    mt_srand($exam_id * 31337 + $user_id * 17 + $qid);
+                                    $keys = array_keys($raw_options);
+                                    for ($si = count($keys) - 1; $si > 0; $si--) {
+                                        $sj = mt_rand(0, $si);
+                                        $stmp = $keys[$si]; $keys[$si] = $keys[$sj]; $keys[$sj] = $stmp;
+                                    }
+                                    mt_srand();
+                                    $disp_letters = ['A', 'B', 'C', 'D', 'E'];
+                                    foreach ($keys as $ki => $orig_k) {
+                                        $display_options[$disp_letters[$ki]] = [
+                                            'orig_key' => $orig_k,
+                                            'text'     => $raw_options[$orig_k]
+                                        ];
+                                    }
+                                } else {
+                                    foreach ($raw_options as $orig_k => $opt_text) {
+                                        $display_options[$orig_k] = [
+                                            'orig_key' => $orig_k,
+                                            'text'     => $opt_text
+                                        ];
+                                    }
                                 }
                                 ?>
-                                <?php foreach ($options as $key => $opt_text): ?>
+                                <?php foreach ($display_options as $disp_key => $opt_data): 
+                                    $orig_key = $opt_data['orig_key'];
+                                    $opt_text = $opt_data['text'];
+                                ?>
                                     <label class="flex items-center gap-3.5 rounded-2xl border border-white/5 bg-white/5 p-3.5 sm:p-4 hover:border-blue-500/50 hover:bg-blue-500/5 transition cursor-pointer group">
                                         <input type="radio" 
                                                name="answers[<?= $qid ?>]" 
-                                               id="opt-<?= $qid ?>-<?= $key ?>"
-                                               value="<?= $key ?>" 
+                                               id="opt-<?= $qid ?>-<?= $orig_key ?>"
+                                               value="<?= $orig_key ?>" 
                                                class="h-4 w-4 text-blue-600 bg-slate-800 border-white/20 focus:ring-blue-500 cursor-pointer"
-                                               onchange="onAnswerSelected(<?= $idx + 1 ?>, <?= $qid ?>, '<?= $key ?>')">
+                                               onchange="onAnswerSelected(<?= $idx + 1 ?>, <?= $qid ?>, '<?= $orig_key ?>')">
                                         <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-xs font-black text-slate-300 group-hover:bg-blue-600 group-hover:text-white transition font-mono">
-                                            <?= $key ?>
+                                            <?= $disp_key ?>
                                         </span>
                                         <span class="font-size-target text-slate-200 group-hover:text-white transition">
                                             <?= htmlspecialchars($opt_text) ?>
@@ -1004,6 +1285,10 @@ $is_timed = ($duration_minutes > 0);
     const TOTAL_QUESTIONS = <?= $total_q ?>;
     const DRAFT_KEY = `exam_draft_${EXAM_ID}_${USER_ID}`;
     const VIOLATION_KEY = `exam_violations_${EXAM_ID}_${USER_ID}`;
+    const SERVER_SAVED_ANSWERS = <?= json_encode(json_decode($current_session['current_answers'] ?? '{}', true) ?: new stdClass()) ?>;
+    const SERVER_SAVED_DOUBTS = <?= json_encode(json_decode($current_session['current_doubts'] ?? '{}', true) ?: new stdClass()) ?>;
+    const SERVER_REMAINING_SECONDS = <?= (int)$server_remaining_seconds ?>;
+    const SESSION_STATUS = <?= json_encode($current_session['status']) ?>;
 
     const examForm = document.getElementById('examForm');
     const cheatModal = document.getElementById('cheatWarningModal');
@@ -1011,9 +1296,10 @@ $is_timed = ($duration_minutes > 0);
     const autosaveBadge = document.getElementById('autosaveBadge');
 
     let currentSlideIndex = 0; // 0-based index
-    let answersState = {}; // { qid: 'A' or ['A', 'C'] or 'text' }
+    let answersState = {}; // { qid: 'A' or ['A', 'C'] or 'text' or {A: '1', B: '2'} }
     let doubtsState = {};   // { index1Based: true }
     let lastViolationTime = 0;
+    let serverSyncTimeout = null;
 
     // 0. Ukuran Font Switcher (SD s/d SMA)
     function setFontSize(size) {
@@ -1110,65 +1396,87 @@ $is_timed = ($duration_minutes > 0);
         showQuestionSlide(currentSlideIndex);
     }
 
-    // 2. Inisialisasi & Pulihkan Autosave dari LocalStorage
+    // 2. Inisialisasi & Pulihkan Autosave (Hybrid LocalStorage & Database Cloud Sync)
     function initAutosave() {
-        const saved = localStorage.getItem(DRAFT_KEY);
+        let saved = localStorage.getItem(DRAFT_KEY);
+        let parsed = null;
+
         if (saved) {
             try {
-                const parsed = JSON.parse(saved);
-                answersState = parsed.answers || {};
-                doubtsState = parsed.doubts || {};
+                parsed = JSON.parse(saved);
+            } catch (e) {
+                parsed = null;
+            }
+        }
 
-                // Restore jawaban radio, checkbox complex, short answer, & essay
-                for (const [qid, val] of Object.entries(answersState)) {
-                    if (Array.isArray(val)) {
-                        // Complex multiple choice
-                        val.forEach(k => {
-                            const chk = document.getElementById(`opt-complex-${qid}-${k}`);
-                            if (chk) chk.checked = true;
-                        });
-                    } else {
-                        // Radio
-                        const radio = document.getElementById(`opt-${qid}-${val}`);
-                        if (radio) radio.checked = true;
+        // Jika localStorage kosong, ambil cadangan dari server database sesi siswa
+        if (!parsed || !parsed.answers || Object.keys(parsed.answers).length === 0) {
+            if (SERVER_SAVED_ANSWERS && Object.keys(SERVER_SAVED_ANSWERS).length > 0) {
+                parsed = {
+                    answers: SERVER_SAVED_ANSWERS,
+                    doubts: SERVER_SAVED_DOUBTS || {}
+                };
+            }
+        }
 
-                        // Short answer
-                        const shortBox = document.getElementById(`short-${qid}`);
-                        if (shortBox) shortBox.value = val;
+        if (parsed) {
+            answersState = parsed.answers || {};
+            doubtsState = parsed.doubts || {};
 
-                        // Essay
-                        const essayBox = document.getElementById(`essay-${qid}`);
-                        if (essayBox) essayBox.value = val;
+            // Restore jawaban ke elemen form (radio, checkbox, text, select matching)
+            for (const [qid, val] of Object.entries(answersState)) {
+                if (Array.isArray(val)) {
+                    // Complex multiple choice
+                    val.forEach(k => {
+                        const chk = document.getElementById(`opt-complex-${qid}-${k}`);
+                        if (chk) chk.checked = true;
+                    });
+                } else if (typeof val === 'object' && val !== null) {
+                    // Matching (Menjodohkan)
+                    for (const [pKey, rKey] of Object.entries(val)) {
+                        const sel = document.getElementById(`matching-${qid}-${pKey}`);
+                        if (sel) sel.value = rKey;
                     }
-                }
+                } else {
+                    // Radio
+                    const radio = document.getElementById(`opt-${qid}-${val}`);
+                    if (radio) radio.checked = true;
 
-                // Restore status ragu-ragu
-                for (const [idx, isDoubt] of Object.entries(doubtsState)) {
-                    const doubtBox = document.getElementById(`doubt-${idx}`);
-                    if (doubtBox) {
-                        doubtBox.checked = isDoubt;
-                    }
-                }
+                    // Short answer
+                    const shortBox = document.getElementById(`short-${qid}`);
+                    if (shortBox) shortBox.value = val;
 
-                // Flash badge pulih
+                    // Essay
+                    const essayBox = document.getElementById(`essay-${qid}`);
+                    if (essayBox) essayBox.value = val;
+                }
+            }
+
+            // Restore status ragu-ragu
+            for (const [idx, isDoubt] of Object.entries(doubtsState)) {
+                const doubtBox = document.getElementById(`doubt-${idx}`);
+                if (doubtBox) {
+                    doubtBox.checked = isDoubt;
+                }
+            }
+
+            // Flash badge pulih
+            if (autosaveBadge) {
                 autosaveBadge.classList.remove('text-emerald-400');
                 autosaveBadge.classList.add('text-blue-400');
-                autosaveBadge.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i><span>Draft Dipulihkan</span>';
+                autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-down mr-1"></i><span>Jawaban Dipulihkan</span>';
                 setTimeout(() => {
-                    autosaveBadge.innerHTML = '<i class="fa-solid fa-floppy-disk mr-1"></i><span>Autosave Aktif</span>';
+                    autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-emerald-400"></i><span>Cloud Sync Aktif</span>';
                     autosaveBadge.classList.remove('text-blue-400');
                     autosaveBadge.classList.add('text-emerald-400');
                 }, 3000);
-
-            } catch (e) {
-                console.error("Gagal membaca draft ujian:", e);
             }
         }
         updatePaletteAndCounters();
         showQuestionSlide(0);
     }
 
-    // 3. Simpan ke LocalStorage
+    // 3. Simpan ke LocalStorage & Sinkronisasi Cloud Server Asinkron
     function saveDraft() {
         const payload = {
             answers: answersState,
@@ -1177,9 +1485,56 @@ $is_timed = ($duration_minutes > 0);
         };
         localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
 
-        // Animasi autosave badge
-        autosaveBadge.classList.add('opacity-40');
-        setTimeout(() => autosaveBadge.classList.remove('opacity-40'), 250);
+        if (autosaveBadge) {
+            autosaveBadge.classList.add('opacity-40');
+            setTimeout(() => autosaveBadge.classList.remove('opacity-40'), 250);
+        }
+
+        // Kirim sinkronisasi ke server (Debounced 500ms)
+        syncToServerDebounced();
+    }
+
+    function syncToServerDebounced() {
+        clearTimeout(serverSyncTimeout);
+        serverSyncTimeout = setTimeout(() => {
+            fetch('exam_autosave.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': <?= json_encode(generateCsrfToken()) ?>
+                },
+                body: JSON.stringify({
+                    action: 'save_progress',
+                    exam_id: EXAM_ID,
+                    answers: answersState,
+                    doubts: doubtsState,
+                    current_question_index: currentSlideIndex + 1,
+                    violation_count: parseInt(sessionStorage.getItem(VIOLATION_KEY) || "0")
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.status === 'time_expired') {
+                    alert("Waktu pengerjaan ujian telah berakhir di server. Seluruh lembar jawaban Anda otomatis dikumpulkan.");
+                    localStorage.removeItem(DRAFT_KEY);
+                    sessionStorage.removeItem(VIOLATION_KEY);
+                    examForm.submit();
+                } else if (data.status === 'session_terminated') {
+                    alert("Sesi ujian Anda telah ditutup atau diubah oleh Pengawas.");
+                    window.location.href = `exam_results.php?id=${EXAM_ID}`;
+                } else if (data.status === 'success') {
+                    if (data.remaining_seconds !== undefined && typeof timeRemaining !== 'undefined') {
+                        timeRemaining = Math.min(timeRemaining, data.remaining_seconds);
+                    }
+                    if (autosaveBadge) {
+                        autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-emerald-400"></i><span>Tersimpan di Cloud</span>';
+                    }
+                }
+            })
+            .catch(err => {
+                console.warn("Autosave offline fallback:", err);
+            });
+        }, 500);
     }
 
     // 4. Handler Jawaban Radio (Pilihan Ganda & Benar/Salah)
@@ -1205,7 +1560,26 @@ $is_timed = ($duration_minutes > 0);
         updatePaletteAndCounters();
     }
 
-    // 4c. Handler Jawaban Isian Singkat & Esai
+    // 4c. Handler Menjodohkan (Matching AKM)
+    function onMatchingChange(questionIndex, questionId) {
+        const selects = document.querySelectorAll(`select[name^="answers[${questionId}]"]`);
+        const pairs = {};
+        selects.forEach(sel => {
+            const match = sel.name.match(/answers\[\d+\]\[([^\]]+)\]/);
+            if (match && sel.value) {
+                pairs[match[1]] = sel.value;
+            }
+        });
+        if (Object.keys(pairs).length > 0) {
+            answersState[questionId] = pairs;
+        } else {
+            delete answersState[questionId];
+        }
+        saveDraft();
+        updatePaletteAndCounters();
+    }
+
+    // 4d. Handler Jawaban Isian Singkat & Esai
     function onTextInput(questionIndex, questionId, text) {
         if (text && text.trim() !== '') {
             answersState[questionId] = text;
@@ -1424,13 +1798,41 @@ $is_timed = ($duration_minutes > 0);
     initAutosave();
     const initViolations = parseInt(sessionStorage.getItem(VIOLATION_KEY) || "0");
     updateProctorBadge(initViolations);
+
+    // Heartbeat Interval (15 detik): Sinkronisasi Jam Server & Pantauan Pengawas
+    setInterval(() => {
+        fetch('exam_autosave.php', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-CSRF-TOKEN': <?= json_encode(generateCsrfToken()) ?>
+            },
+            body: JSON.stringify({
+                action: 'heartbeat',
+                exam_id: EXAM_ID
+            })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if (data.session_status === 'force_submitted' || data.status === 'time_expired') {
+                alert("Waktu ujian telah berakhir atau dipaksa kumpulkan oleh Guru Pengawas.");
+                localStorage.removeItem(DRAFT_KEY);
+                sessionStorage.removeItem(VIOLATION_KEY);
+                examForm.submit();
+            } else if (data.session_status === 'locked') {
+                triggerLockdown();
+            } else if (data.remaining_seconds !== undefined && typeof timeRemaining !== 'undefined') {
+                timeRemaining = Math.min(timeRemaining, data.remaining_seconds);
+            }
+        })
+        .catch(() => {});
+    }, 15000);
 </script>
 
 <?php if ($is_timed): ?>
 <script>
-    // Live Countdown Timer in JavaScript
-    const totalMinutes = <?= $duration_minutes ?>;
-    let timeRemaining = totalMinutes * 60; // seconds
+    // Live Countdown Timer disinkronkan presisi dengan Server Deadline
+    let timeRemaining = SERVER_REMAINING_SECONDS; // seconds from server session
     const countdownEl = document.getElementById('countdownDisplay');
 
     function updateTimer() {

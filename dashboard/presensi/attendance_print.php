@@ -14,6 +14,7 @@ $school_info = getSchoolSettings($pdo);
 $selected_month = $_GET['month'] ?? date('m');
 $selected_year  = $_GET['year'] ?? date('Y');
 $selected_class = isset($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
+$selected_type  = ($_GET['type'] ?? 'siswa') === 'gtk' ? 'gtk' : 'siswa';
 
 $months = [
     '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
@@ -33,48 +34,85 @@ if ($selected_class > 0) {
     }
 }
 
-// Query data rekap presensi per siswa
-$sql = "
-    SELECT 
-        u.id as student_id,
-        u.name as student_name,
-        u.nisn,
-        u.gender,
-        c.name as class_name,
-        COUNT(CASE WHEN sa.status = 'hadir' THEN 1 END) as total_hadir,
-        COUNT(CASE WHEN sa.status = 'sakit' THEN 1 END) as total_sakit,
-        COUNT(CASE WHEN sa.status = 'izin' THEN 1 END) as total_izin,
-        COUNT(CASE WHEN sa.status = 'alpa' THEN 1 END) as total_alpa,
-        COUNT(sa.id) as total_days
-    FROM users u
-    LEFT JOIN classes c ON u.class_id = c.id
-    LEFT JOIN student_attendance sa ON u.id = sa.student_id 
-        AND MONTH(sa.date) = ? AND YEAR(sa.date) = ?
-    WHERE u.role = 'siswa'
-";
-$params = [$selected_month, $selected_year];
+if ($selected_type === 'gtk') {
+    $sql = "
+        SELECT 
+            u.id as teacher_id,
+            u.name as teacher_name,
+            u.email,
+            u.role,
+            COUNT(CASE WHEN ta.status = 'hadir' THEN 1 END) as total_hadir,
+            COUNT(CASE WHEN ta.status = 'terlambat' THEN 1 END) as total_terlambat,
+            COUNT(CASE WHEN ta.status = 'izin' THEN 1 END) as total_izin,
+            COUNT(CASE WHEN ta.status = 'sakit' THEN 1 END) as total_sakit,
+            COUNT(CASE WHEN ta.status = 'cuti' THEN 1 END) as total_cuti,
+            COUNT(ta.id) as total_days
+        FROM users u
+        LEFT JOIN teacher_attendance ta ON u.id = ta.teacher_id 
+            AND MONTH(ta.date) = ? AND YEAR(ta.date) = ?
+        WHERE u.role IN ('guru', 'staf')
+        GROUP BY u.id, u.name, u.email, u.role
+        ORDER BY u.role DESC, u.name ASC
+    ";
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute([$selected_month, $selected_year]);
+    $report_rows = $stmt->fetchAll();
 
-if ($selected_class > 0) {
-    $sql .= " AND u.class_id = ?";
-    $params[] = $selected_class;
+    $tot_hadir = 0; $tot_terlambat = 0; $tot_izin = 0; $tot_sakit = 0; $tot_cuti = 0; $tot_records = 0;
+    foreach ($report_rows as $r) {
+        $tot_hadir += (int)$r['total_hadir'];
+        $tot_terlambat += (int)$r['total_terlambat'];
+        $tot_izin  += (int)$r['total_izin'];
+        $tot_sakit += (int)$r['total_sakit'];
+        $tot_cuti  += (int)$r['total_cuti'];
+        $tot_records += (int)$r['total_days'];
+    }
+    $effective_present = $tot_hadir + $tot_terlambat;
+    $school_att_rate = $tot_records > 0 ? round(($effective_present / $tot_records) * 100, 1) : 100.0;
+} else {
+    // Query data rekap presensi per siswa
+    $sql = "
+        SELECT 
+            u.id as student_id,
+            u.name as student_name,
+            u.nisn,
+            u.gender,
+            c.name as class_name,
+            COUNT(CASE WHEN sa.status = 'hadir' THEN 1 END) as total_hadir,
+            COUNT(CASE WHEN sa.status = 'sakit' THEN 1 END) as total_sakit,
+            COUNT(CASE WHEN sa.status = 'izin' THEN 1 END) as total_izin,
+            COUNT(CASE WHEN sa.status = 'alpa' THEN 1 END) as total_alpa,
+            COUNT(sa.id) as total_days
+        FROM users u
+        LEFT JOIN classes c ON u.class_id = c.id
+        LEFT JOIN student_attendance sa ON u.id = sa.student_id 
+            AND MONTH(sa.date) = ? AND YEAR(sa.date) = ?
+        WHERE u.role = 'siswa'
+    ";
+    $params = [$selected_month, $selected_year];
+
+    if ($selected_class > 0) {
+        $sql .= " AND u.class_id = ?";
+        $params[] = $selected_class;
+    }
+
+    $sql .= " GROUP BY u.id, u.name, u.nisn, u.gender, c.name ORDER BY c.name ASC, u.name ASC";
+
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $report_rows = $stmt->fetchAll();
+
+    // Total statistik
+    $tot_hadir = 0; $tot_sakit = 0; $tot_izin = 0; $tot_alpa = 0; $tot_records = 0;
+    foreach ($report_rows as $r) {
+        $tot_hadir += (int)$r['total_hadir'];
+        $tot_sakit += (int)$r['total_sakit'];
+        $tot_izin  += (int)$r['total_izin'];
+        $tot_alpa  += (int)$r['total_alpa'];
+        $tot_records += (int)$r['total_days'];
+    }
+    $school_att_rate = $tot_records > 0 ? round(($tot_hadir / $tot_records) * 100, 1) : 100.0;
 }
-
-$sql .= " GROUP BY u.id, u.name, u.nisn, u.gender, c.name ORDER BY c.name ASC, u.name ASC";
-
-$stmt = $pdo->prepare($sql);
-$stmt->execute($params);
-$report_rows = $stmt->fetchAll();
-
-// Total statistik
-$tot_hadir = 0; $tot_sakit = 0; $tot_izin = 0; $tot_alpa = 0; $tot_records = 0;
-foreach ($report_rows as $r) {
-    $tot_hadir += (int)$r['total_hadir'];
-    $tot_sakit += (int)$r['total_sakit'];
-    $tot_izin  += (int)$r['total_izin'];
-    $tot_alpa  += (int)$r['total_alpa'];
-    $tot_records += (int)$r['total_days'];
-}
-$school_att_rate = $tot_records > 0 ? round(($tot_hadir / $tot_records) * 100, 1) : 100.0;
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -344,7 +382,7 @@ $school_att_rate = $tot_records > 0 ? round(($tot_hadir / $tot_records) * 100, 1
 
         <!-- Judul Dokumen -->
         <div class="doc-title">
-            <h3>LAPORAN REKAPITULASI PRESENSI SISWA</h3>
+            <h3>LAPORAN REKAPITULASI PRESENSI <?= $selected_type === 'gtk' ? 'GURU & TENAGA KEPENDIDIKAN (GTK)' : 'SISWA' ?></h3>
             <p>Periode Bulan: <?= htmlspecialchars($month_name . ' ' . $selected_year) ?></p>
         </div>
 
@@ -353,36 +391,50 @@ $school_att_rate = $tot_records > 0 ? round(($tot_hadir / $tot_records) * 100, 1
             <tr>
                 <td style="width: 15%;">Tahun Ajaran</td>
                 <td style="width: 35%;">: <strong><?= htmlspecialchars($school_info['academic_year'] ?? '2026/2027 Ganjil') ?></strong></td>
-                <td style="width: 15%;">Rombel / Kelas</td>
-                <td style="width: 35%;">: <strong><?= htmlspecialchars($class_name_filter) ?></strong></td>
+                <td style="width: 15%;"><?= $selected_type === 'gtk' ? 'Kategori' : 'Rombel / Kelas' ?></td>
+                <td style="width: 35%;">: <strong><?= $selected_type === 'gtk' ? 'Pendidik & Tenaga Kependidikan' : htmlspecialchars($class_name_filter) ?></strong></td>
             </tr>
             <tr>
                 <td>Tanggal Unduh</td>
                 <td>: <?= date('d F Y') ?></td>
-                <td>Total Siswa</td>
-                <td>: <strong><?= count($report_rows) ?> Siswa</strong></td>
+                <td><?= $selected_type === 'gtk' ? 'Total Pegawai' : 'Total Siswa' ?></td>
+                <td>: <strong><?= count($report_rows) ?> <?= $selected_type === 'gtk' ? 'Orang' : 'Siswa' ?></strong></td>
             </tr>
         </table>
 
         <!-- Tabel Rekapitulasi -->
         <table class="rekap-table">
             <thead>
-                <tr>
-                    <th style="width: 5%;">No</th>
-                    <th style="width: 32%;">Nama Siswa</th>
-                    <th style="width: 15%;">NISN</th>
-                    <th style="width: 12%;">Kelas</th>
-                    <th style="width: 7%;">Hadir</th>
-                    <th style="width: 7%;">Sakit</th>
-                    <th style="width: 7%;">Izin</th>
-                    <th style="width: 7%;">Alpa</th>
-                    <th style="width: 8%;">% Hadir</th>
-                </tr>
+                <?php if ($selected_type === 'gtk'): ?>
+                    <tr>
+                        <th style="width: 5%;">No</th>
+                        <th style="width: 30%;">Nama Guru / Pegawai</th>
+                        <th style="width: 18%;">Role / Jabatan</th>
+                        <th style="width: 8%;">Hadir</th>
+                        <th style="width: 8%;">Terlambat</th>
+                        <th style="width: 8%;">Izin</th>
+                        <th style="width: 8%;">Sakit</th>
+                        <th style="width: 7%;">Cuti</th>
+                        <th style="width: 8%;">% Hadir</th>
+                    </tr>
+                <?php else: ?>
+                    <tr>
+                        <th style="width: 5%;">No</th>
+                        <th style="width: 32%;">Nama Siswa</th>
+                        <th style="width: 15%;">NISN</th>
+                        <th style="width: 12%;">Kelas</th>
+                        <th style="width: 7%;">Hadir</th>
+                        <th style="width: 7%;">Sakit</th>
+                        <th style="width: 7%;">Izin</th>
+                        <th style="width: 7%;">Alpa</th>
+                        <th style="width: 8%;">% Hadir</th>
+                    </tr>
+                <?php endif; ?>
             </thead>
             <tbody>
                 <?php if (empty($report_rows)): ?>
                     <tr>
-                        <td colspan="9" class="text-center" style="padding: 20px;">
+                        <td colspan="<?= $selected_type === 'gtk' ? '9' : '9' ?>" class="text-center" style="padding: 20px;">
                             Tidak ada data presensi pada periode bulan <?= htmlspecialchars($month_name . ' ' . $selected_year) ?>.
                         </td>
                     </tr>
@@ -390,12 +442,34 @@ $school_att_rate = $tot_records > 0 ? round(($tot_hadir / $tot_records) * 100, 1
                     <?php 
                     $no = 1;
                     foreach ($report_rows as $row): 
-                        $hadir = (int)$row['total_hadir'];
-                        $sakit = (int)$row['total_sakit'];
-                        $izin  = (int)$row['total_izin'];
-                        $alpa  = (int)$row['total_alpa'];
-                        $tot   = (int)$row['total_days'];
-                        $pct   = $tot > 0 ? round(($hadir / $tot) * 100, 1) : 100.0;
+                        if ($selected_type === 'gtk') {
+                            $hadir = (int)$row['total_hadir'];
+                            $terlambat = (int)$row['total_terlambat'];
+                            $izin  = (int)$row['total_izin'];
+                            $sakit = (int)$row['total_sakit'];
+                            $cuti  = (int)$row['total_cuti'];
+                            $tot   = (int)$row['total_days'];
+                            $pct   = $tot > 0 ? round((($hadir + $terlambat) / $tot) * 100, 1) : 100.0;
+                    ?>
+                        <tr>
+                            <td class="text-center"><?= $no++ ?></td>
+                            <td><strong><?= htmlspecialchars($row['teacher_name']) ?></strong></td>
+                            <td class="text-center"><?= ucfirst(htmlspecialchars($row['role'])) ?></td>
+                            <td class="text-center"><?= $hadir ?></td>
+                            <td class="text-center"><?= $terlambat ?></td>
+                            <td class="text-center"><?= $izin ?></td>
+                            <td class="text-center"><?= $sakit ?></td>
+                            <td class="text-center"><?= $cuti ?></td>
+                            <td class="text-center font-bold"><?= number_format($pct, 1) ?>%</td>
+                        </tr>
+                    <?php 
+                        } else {
+                            $hadir = (int)$row['total_hadir'];
+                            $sakit = (int)$row['total_sakit'];
+                            $izin  = (int)$row['total_izin'];
+                            $alpa  = (int)$row['total_alpa'];
+                            $tot   = (int)$row['total_days'];
+                            $pct   = $tot > 0 ? round(($hadir / $tot) * 100, 1) : 100.0;
                     ?>
                         <tr>
                             <td class="text-center"><?= $no++ ?></td>
@@ -408,28 +482,48 @@ $school_att_rate = $tot_records > 0 ? round(($tot_hadir / $tot_records) * 100, 1
                             <td class="text-center" style="<?= $alpa > 0 ? 'font-weight:bold; color:#b91c1c;' : '' ?>"><?= $alpa ?></td>
                             <td class="text-center font-bold"><?= number_format($pct, 1) ?>%</td>
                         </tr>
-                    <?php endforeach; ?>
+                    <?php 
+                        }
+                    endforeach; ?>
                 <?php endif; ?>
             </tbody>
             <tfoot>
-                <tr style="background: #f8fafc; font-weight: bold;">
-                    <td colspan="4" class="text-center">TOTAL KESELURUHAN</td>
-                    <td class="text-center"><?= $tot_hadir ?></td>
-                    <td class="text-center"><?= $tot_sakit ?></td>
-                    <td class="text-center"><?= $tot_izin ?></td>
-                    <td class="text-center"><?= $tot_alpa ?></td>
-                    <td class="text-center"><?= number_format($school_att_rate, 1) ?>%</td>
-                </tr>
+                <?php if ($selected_type === 'gtk'): ?>
+                    <tr style="background: #f8fafc; font-weight: bold;">
+                        <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
+                        <td class="text-center"><?= $tot_hadir ?></td>
+                        <td class="text-center"><?= $tot_terlambat ?></td>
+                        <td class="text-center"><?= $tot_izin ?></td>
+                        <td class="text-center"><?= $tot_sakit ?></td>
+                        <td class="text-center"><?= $tot_cuti ?></td>
+                        <td class="text-center"><?= number_format($school_att_rate, 1) ?>%</td>
+                    </tr>
+                <?php else: ?>
+                    <tr style="background: #f8fafc; font-weight: bold;">
+                        <td colspan="4" class="text-center">TOTAL KESELURUHAN</td>
+                        <td class="text-center"><?= $tot_hadir ?></td>
+                        <td class="text-center"><?= $tot_sakit ?></td>
+                        <td class="text-center"><?= $tot_izin ?></td>
+                        <td class="text-center"><?= $tot_alpa ?></td>
+                        <td class="text-center"><?= number_format($school_att_rate, 1) ?>%</td>
+                    </tr>
+                <?php endif; ?>
             </tfoot>
         </table>
 
         <!-- Ringkasan Statistik -->
         <div class="summary-box">
-            <strong>Catatan Ringkasan Kehadiran:</strong>
+            <strong>Catatan Ringkasan Kehadiran <?= $selected_type === 'gtk' ? 'Pendidik & Tenaga Kependidikan' : 'Siswa' ?>:</strong>
             <ul style="margin-left: 18px; margin-top: 4px;">
-                <li>Rata-rata Tingkat Kehadiran Sekolah: <strong><?= number_format($school_att_rate, 1) ?>%</strong></li>
-                <li>Akumulasi Hari Sakit: <strong><?= $tot_sakit ?></strong> kali | Izin: <strong><?= $tot_izin ?></strong> kali | Alpa: <strong><?= $tot_alpa ?></strong> kali</li>
-                <li>Laporan ini sah digunakan sebagai arsip evaluasi ketertiban siswa oleh Bagian Bimbingan Konseling dan Dinas Pendidikan.</li>
+                <li>Rata-rata Tingkat Kehadiran: <strong><?= number_format($school_att_rate, 1) ?>%</strong></li>
+                <?php if ($selected_type === 'gtk'): ?>
+                    <li>Akumulasi Hadir Tepat: <strong><?= $tot_hadir ?></strong> kali | Terlambat: <strong><?= $tot_terlambat ?></strong> kali | Izin/Cuti: <strong><?= $tot_izin + $tot_cuti ?></strong> kali</li>
+                    <li>Laporan ini sah digunakan sebagai arsip evaluasi kinerja pegawai oleh Kepala Sekolah dan Yayasan / Dinas Pendidikan.</li>
+                <?php else: ?>
+                    <li>Akumulasi Hari Sakit: <strong><?= $tot_sakit ?></strong> kali | Izin: <strong><?= $tot_izin ?></strong> kali | Alpa: <strong><?= $tot_alpa ?></strong> kali</li>
+                    <li>Laporan ini sah digunakan sebagai arsip evaluasi ketertiban siswa oleh Bagian Bimbingan Konseling dan Dinas Pendidikan.</li>
+                <?php endif; ?>
+            </ul>
             </ul>
         </div>
 

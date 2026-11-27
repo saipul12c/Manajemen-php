@@ -332,6 +332,16 @@ function getCategoryColor(string $cat): array {
                     Eksplorasi koleksi literasi, baca e-book secara online, beri rating & ulasan komunitas, serta lakukan reservasi/booking buku secara mandiri sebelum ke perpustakaan.
                 </p>
 
+                <!-- Status Akses Terbuka & Ketentuan Peminjaman -->
+                <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5 text-xs">
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-semibold shadow-sm">
+                        <i class="fa-solid fa-lock-open text-emerald-400"></i> Terbuka untuk Umum Tanpa Perlu Login
+                    </span>
+                    <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 font-semibold shadow-sm">
+                        <i class="fa-solid fa-id-card text-indigo-400"></i> Peminjaman Fisik & Booking Wajib Akun Resmi
+                    </span>
+                </div>
+
                 <!-- Search Input Bar Hero -->
                 <form action="perpustakaan.php" method="GET" class="mt-8 max-w-2xl mx-auto">
                     <?php if (!empty($filter_category)): ?>
@@ -609,12 +619,13 @@ function getCategoryColor(string $cat): array {
                                             </button>
                                         <?php endif; ?>
                                     <?php else: ?>
-                                        <a href="auth/login.php" 
-                                           title="Masuk untuk meminjam atau booking buku ini"
-                                           class="rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 px-3 py-2 text-xs font-bold text-indigo-300 transition flex items-center justify-center gap-1 shrink-0">
+                                        <button type="button" 
+                                                onclick="promptGuestLogin('<?= htmlspecialchars(addslashes($b['title'])) ?>')"
+                                                title="Klik untuk meminjam atau booking buku (Wajib Login)"
+                                                class="rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 px-3 py-2 text-xs font-bold text-indigo-300 transition flex items-center justify-center gap-1 shrink-0 cursor-pointer">
                                             <i class="fa-solid fa-arrow-right-to-bracket"></i>
                                             <span>Pinjam</span>
-                                        </a>
+                                        </button>
                                     <?php endif; ?>
                                 </div>
 
@@ -841,6 +852,41 @@ function getCategoryColor(string $cat): array {
                 </button>
             </div>
 
+        </div>
+    </div>
+
+    <!-- ================= MODAL LOGIN REQUIRED UNTUK PEMINJAMAN ================= -->
+    <div id="loginRequiredModal" class="fixed inset-0 z-50 hidden bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4">
+        <div class="relative w-full max-w-md rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-7 shadow-2xl text-slate-100 text-center space-y-4">
+            
+            <button onclick="closeLoginRequiredModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition h-8 w-8 rounded-full bg-white/5 flex items-center justify-center cursor-pointer">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+
+            <div class="h-16 w-16 mx-auto rounded-2xl bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 flex items-center justify-center text-3xl shadow-inner">
+                <i class="fa-solid fa-lock"></i>
+            </div>
+
+            <div>
+                <span class="inline-block rounded-full bg-indigo-500/10 px-3 py-1 text-[11px] font-bold text-indigo-300 border border-indigo-500/30 mb-2">
+                    Akses Terbuka & Ketentuan Layanan
+                </span>
+                <h3 class="text-lg font-extrabold text-white">Login Diperlukan untuk Meminjam</h3>
+                <p id="loginRequiredBookTitle" class="text-xs text-indigo-300 font-semibold mt-1 truncate"></p>
+                <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                    Katalog dan modul baca e-book perpustakaan dapat diakses secara online oleh semua orang tanpa perlu login. Namun untuk meminjam buku fisik atau reservasi mandiri, Anda wajib masuk dengan akun Siswa atau Guru resmi sekolah.
+                </p>
+            </div>
+
+            <div class="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
+                <a href="auth/login.php" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-arrow-right-to-bracket"></i>
+                    <span>Masuk ke Akun Sekarang</span>
+                </a>
+                <button type="button" onclick="closeLoginRequiredModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold text-slate-300 transition cursor-pointer">
+                    Lanjut Jelajah
+                </button>
+            </div>
         </div>
     </div>
 
@@ -1087,10 +1133,14 @@ function getCategoryColor(string $cat): array {
                 actionCont.appendChild(btnReserve);
             }
         <?php else: ?>
-            const btnLogin = document.createElement('a');
-            btnLogin.href = 'auth/login.php';
-            btnLogin.className = 'rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5';
+            const btnLogin = document.createElement('button');
+            btnLogin.type = 'button';
+            btnLogin.className = 'rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5 cursor-pointer';
             btnLogin.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Login untuk Booking / Pinjam';
+            btnLogin.onclick = () => {
+                closeBookDetailModal();
+                promptGuestLogin(book.title);
+            };
             actionCont.appendChild(btnLogin);
         <?php endif; ?>
 
@@ -1161,6 +1211,21 @@ function getCategoryColor(string $cat): array {
         document.body.classList.remove('overflow-hidden');
     }
 
+    // 4b. Modal Peringatan Login untuk Tamu / Pengunjung Umum
+    function promptGuestLogin(bookTitle = '') {
+        const elTitle = document.getElementById('loginRequiredBookTitle');
+        if (elTitle) {
+            elTitle.textContent = bookTitle ? `Koleksi: "${bookTitle}"` : '';
+        }
+        document.getElementById('loginRequiredModal').classList.remove('hidden');
+        document.body.classList.add('overflow-hidden');
+    }
+
+    function closeLoginRequiredModal() {
+        document.getElementById('loginRequiredModal').classList.add('hidden');
+        document.body.classList.remove('overflow-hidden');
+    }
+
     function openCancelReservationModal(resId, bookTitle) {
         if (confirm(`Apakah Anda yakin ingin membatalkan pemesanan/booking untuk buku "${bookTitle}"?`)) {
             const form = document.createElement('form');
@@ -1170,7 +1235,7 @@ function getCategoryColor(string $cat): array {
             const csrfInput = document.createElement('input');
             csrfInput.type = 'hidden';
             csrfInput.name = 'csrf_token';
-            csrfInput.value = '<?= csrfToken() ?>';
+            csrfInput.value = '<?= generateCsrfToken() ?>';
             form.appendChild(csrfInput);
 
             const actionInput = document.createElement('input');

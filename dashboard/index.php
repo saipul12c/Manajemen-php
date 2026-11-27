@@ -1,9 +1,14 @@
 <?php
-session_start();
+require_once __DIR__ . "/../config/database.php";
+if (function_exists('initSecureSession')) {
+    initSecureSession();
+} else {
+    session_start();
+}
 
 // -07 fix: Handle Logout via POST with CSRF validation
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'logout') {
-    if (isset($_SESSION['csrf_token']) && isset($_POST['csrf_token']) && hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])) {
+    if (validateCsrfToken()) {
         session_unset();
         session_destroy();
         header("Location: ../index.php");
@@ -12,7 +17,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 }
 
 // Verifikasi Wajib Login
-require_once __DIR__ . "/../config/database.php";
 requireLogin();
 
 // Handle konfirmasi baca pengumuman darurat dari pop-up modal (Fase 1 & Fase 2)
@@ -25,6 +29,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt_ack->execute([$ack_id, $curr_uid]);
             logActivity($pdo, 'ack_announcement', "Konfirmasi baca pengumuman darurat ID: $ack_id");
             header("Location: index.php?msg=ack_success");
+            exit;
+        }
+    }
+}
+
+// Handle Sakelar Cepat dari Master Control Cockpit (Khusus Administrator)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    if (isset($_SESSION['user_role']) && $_SESSION['user_role'] === 'administrator' && validateCsrfToken()) {
+        if ($_POST['action'] === 'admin_quick_toggle_ai') {
+            $curr_ai = (getSchoolSettings($pdo)['livechat_ai_enabled'] ?? '1') === '1' ? '0' : '1';
+            updateSchoolSetting($pdo, 'livechat_ai_enabled', $curr_ai);
+            logActivity($pdo, 'TOGGLE_AI', 'Mengubah status Sentinel AI menjadi ' . ($curr_ai === '1' ? 'Aktif' : 'Nonaktif'));
+            header("Location: index.php?msg=" . ($curr_ai === '1' ? 'ai_enabled' : 'ai_disabled'));
+            exit;
+        } elseif ($_POST['action'] === 'admin_quick_toggle_ppdb') {
+            $curr_ppdb = (getSchoolSettings($pdo)['ppdb_status'] ?? 'buka') === 'buka' ? 'tutup' : 'buka';
+            updateSchoolSetting($pdo, 'ppdb_status', $curr_ppdb);
+            logActivity($pdo, 'TOGGLE_PPDB', 'Mengubah status pendaftaran PPDB menjadi ' . strtoupper($curr_ppdb));
+            header("Location: index.php?msg=" . ($curr_ppdb === 'buka' ? 'ppdb_opened' : 'ppdb_closed'));
             exit;
         }
     }
@@ -120,6 +143,17 @@ $total_requests_pending = 0;
 $total_assignments = 0;
 $total_exams = 0;
 
+$cockpit_settings = [];
+$cockpit_ai_enabled = true;
+$cockpit_ai_provider = 'hybrid';
+$cockpit_ppdb_status = 'buka';
+$cockpit_ppdb_quota = 150;
+$cockpit_ppdb_registered = 0;
+$cockpit_ppdb_remaining = 150;
+$cockpit_active_apis = 0;
+$cockpit_db_version = 'MySQL';
+$cockpit_today_audit = 0;
+
 if ($user_role === 'administrator') {
     try {
         $total_users = (int) $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
@@ -132,20 +166,149 @@ if ($user_role === 'administrator') {
         $total_requests_pending = (int) $pdo->query("SELECT COUNT(*) FROM service_requests WHERE status = 'menunggu'")->fetchColumn();
         $total_assignments = (int) $pdo->query("SELECT COUNT(*) FROM assignments")->fetchColumn();
         $total_exams = (int) $pdo->query("SELECT COUNT(*) FROM exams")->fetchColumn();
+
+        // Data Cockpit Master Admin
+        $cockpit_settings = getSchoolSettings($pdo);
+        $cockpit_ai_enabled = ($cockpit_settings['livechat_ai_enabled'] ?? '1') === '1';
+        $cockpit_ai_provider = $cockpit_settings['livechat_ai_provider'] ?? 'hybrid';
+        $cockpit_ppdb_status = $cockpit_settings['ppdb_status'] ?? 'buka';
+        $cockpit_ppdb_quota = (int)($cockpit_settings['ppdb_quota'] ?? 150);
+
+        try {
+            $cockpit_ppdb_registered = (int)$pdo->query("SELECT COUNT(*) FROM ppdb_registrations")->fetchColumn();
+        } catch (Exception $e) {}
+        $cockpit_ppdb_remaining = max(0, $cockpit_ppdb_quota - $cockpit_ppdb_registered);
+
+        try {
+            $cockpit_active_apis = (int)$pdo->query("SELECT COUNT(*) FROM external_apis WHERE is_active = 1")->fetchColumn();
+        } catch (Exception $e) {}
+
+        try {
+            $cockpit_db_version = $pdo->getAttribute(PDO::ATTR_SERVER_VERSION);
+        } catch (Exception $e) {}
+
+        try {
+            $cockpit_today_audit = (int)$pdo->query("SELECT COUNT(*) FROM audit_logs WHERE DATE(created_at) = CURRENT_DATE()")->fetchColumn();
+        } catch (Exception $e) {}
     } catch (PDOException $e) {}
 }
 
 // 3. Data Khusus Staf
 $pending_requests = [];
+$staf_recent_processed_requests = [];
+$staf_pending_ppdb = [];
+$staf_recent_mail = [];
+$staf_active_loans = [];
+$staf_active_visitors_cnt = 0;
+$staf_total_visitors_today = 0;
+$staf_active_loans_cnt = 0;
+$staf_unread_contacts_cnt = 0;
+
 if ($user_role === 'staf') {
-    $stmt_staf_req = $pdo->query("
-        SELECT r.*, u.name as applicant_name, u.role as applicant_role 
-        FROM service_requests r 
-        JOIN users u ON r.user_id = u.id 
-        WHERE r.status = 'menunggu' 
-        ORDER BY r.id DESC LIMIT 4
-    ");
-    $pending_requests = $stmt_staf_req->fetchAll();
+    // 1. Permohonan surat menunggu
+    try {
+        $stmt_staf_req = $pdo->query("
+            SELECT r.*, u.name as applicant_name, u.role as applicant_role 
+            FROM service_requests r 
+            JOIN users u ON r.user_id = u.id 
+            WHERE r.status = 'menunggu' 
+            ORDER BY r.id DESC LIMIT 8
+        ");
+        $pending_requests = $stmt_staf_req->fetchAll();
+    } catch (Exception $e) {}
+
+    // Permohonan surat yang baru selesai diproses (riwayat cepat)
+    try {
+        $staf_recent_processed_requests = $pdo->query("
+            SELECT r.*, u.name as applicant_name, u.role as applicant_role 
+            FROM service_requests r 
+            JOIN users u ON r.user_id = u.id 
+            WHERE r.status = 'selesai' 
+            ORDER BY r.id DESC LIMIT 3
+        ")->fetchAll();
+    } catch (Exception $e) {}
+
+    // 2. Pendaftar PPDB menunggu verifikasi
+    try {
+        $staf_pending_ppdb = $pdo->query("
+            SELECT id, registration_number, full_name, track, previous_school, created_at, status 
+            FROM ppdb_registrations 
+            WHERE status = 'menunggu_verifikasi' 
+            ORDER BY id DESC LIMIT 6
+        ")->fetchAll();
+    } catch (Exception $e) {}
+
+    // 3. Agenda surat masuk & keluar terbaru
+    try {
+        $staf_recent_mail = $pdo->query("
+            SELECT id, mail_type, agenda_no, reference_no, sender_or_recipient, subject, mail_date, disposition_instruction, disposition_target 
+            FROM mail_archives 
+            ORDER BY id DESC LIMIT 6
+        ")->fetchAll();
+    } catch (Exception $e) {}
+
+    // 4. Peminjaman sarpras aktif
+    try {
+        $staf_active_loans = $pdo->query("
+            SELECT l.*, i.item_name, i.item_code, i.room_location 
+            FROM inventory_loans l
+            JOIN inventory_items i ON l.item_id = i.id
+            WHERE l.status = 'dipinjam'
+            ORDER BY l.loan_date DESC LIMIT 5
+        ")->fetchAll();
+        $staf_active_loans_cnt = (int)$pdo->query("SELECT COUNT(*) FROM inventory_loans WHERE status = 'dipinjam'")->fetchColumn();
+    } catch (Exception $e) {}
+
+    // 5. Buku tamu kedinasan hari ini
+    try {
+        $staf_active_visitors_cnt = (int)$pdo->query("SELECT COUNT(*) FROM school_visitors WHERE visit_date = CURDATE() AND status = 'aktif'")->fetchColumn();
+        $staf_total_visitors_today = (int)$pdo->query("SELECT COUNT(*) FROM school_visitors WHERE visit_date = CURDATE()")->fetchColumn();
+    } catch (Exception $e) {}
+
+    // 6. Pesan kontak tamu belum dibaca
+    try {
+        $staf_unread_contacts_cnt = (int)$pdo->query("SELECT COUNT(*) FROM contact_messages WHERE status = 'baru'")->fetchColumn();
+    } catch (Exception $e) {}
+
+    // 7. Pengajuan Cuti Menunggu Verifikasi
+    $staf_pending_leaves_cnt = 0;
+    $staf_pending_leaves_list = [];
+    try {
+        $staf_pending_leaves_cnt = (int)$pdo->query("SELECT COUNT(*) FROM staff_leaves WHERE status = 'menunggu'")->fetchColumn();
+        $staf_pending_leaves_list = $pdo->query("
+            SELECT l.*, u.name as employee_name, u.role as employee_role 
+            FROM staff_leaves l
+            JOIN users u ON l.user_id = u.id
+            WHERE l.status = 'menunggu'
+            ORDER BY l.id DESC LIMIT 5
+        ")->fetchAll();
+    } catch (Exception $e) {}
+
+    // 8. Tiket Kerusakan Fasilitas Sekolah
+    $staf_open_tickets_cnt = 0;
+    $staf_open_tickets_list = [];
+    try {
+        $staf_open_tickets_cnt = (int)$pdo->query("SELECT COUNT(*) FROM facility_maintenance_tickets WHERE status IN ('menunggu', 'diproses')")->fetchColumn();
+        $staf_open_tickets_list = $pdo->query("
+            SELECT t.*, u.name as reporter_name 
+            FROM facility_maintenance_tickets t
+            JOIN users u ON t.reporter_id = u.id
+            WHERE t.status IN ('menunggu', 'diproses')
+            ORDER BY t.created_at DESC LIMIT 5
+        ")->fetchAll();
+    } catch (Exception $e) {}
+
+    // 9. Stok ATK Menipis / Kritis
+    $staf_low_stock_atk_cnt = 0;
+    $staf_low_stock_atk_list = [];
+    try {
+        $staf_low_stock_atk_cnt = (int)$pdo->query("SELECT COUNT(*) FROM inventory_consumables WHERE current_stock <= min_stock")->fetchColumn();
+        $staf_low_stock_atk_list = $pdo->query("
+            SELECT * FROM inventory_consumables 
+            WHERE current_stock <= min_stock 
+            ORDER BY current_stock ASC LIMIT 5
+        ")->fetchAll();
+    } catch (Exception $e) {}
 }
 
 // 4. Data Khusus Guru
@@ -1070,6 +1233,82 @@ try {
     </div>
 <?php endif; ?>
 
+<!-- ============================================================== -->
+<!-- WIDGET KHUSUS STAF: RADAR OPERASIONAL TATA USAHA (TU KPI) -->
+<!-- ============================================================== -->
+<?php if ($user_role === 'staf'): ?>
+    <div class="mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <!-- 1. Permohonan Surat Menunggu -->
+        <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex items-center justify-between shadow-lg">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl <?= count($pending_requests) > 0 ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400' ?>">
+                    <i class="fa-solid fa-envelope-open-text text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Antrean Surat</p>
+                    <p class="text-sm font-bold text-white mt-0.5">
+                        <span class="<?= count($pending_requests) > 0 ? 'text-amber-400' : 'text-emerald-400' ?>"><?= count($pending_requests) ?> Permohonan</span>
+                    </p>
+                </div>
+            </div>
+            <a href="surat/requests.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Layanan Surat">
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
+        </div>
+
+        <!-- 2. Verifikasi PPDB Siswa Baru -->
+        <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex items-center justify-between shadow-lg">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl <?= $dash_ppdb_pending > 0 ? 'bg-purple-500/20 text-purple-400 animate-pulse' : 'bg-blue-500/20 text-blue-400' ?>">
+                    <i class="fa-solid fa-graduation-cap text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Verifikasi PPDB</p>
+                    <p class="text-sm font-bold text-white mt-0.5"><?= $dash_ppdb_pending ?> Calon Siswa</p>
+                </div>
+            </div>
+            <a href="admin/ppdb.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka PPDB">
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
+        </div>
+
+        <!-- 3. Buku Tamu Kedinasan PTSP -->
+        <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex items-center justify-between shadow-lg">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
+                    <i class="fa-solid fa-address-book text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Buku Tamu PTSP</p>
+                    <p class="text-sm font-bold text-white mt-0.5">
+                        <span class="text-white"><?= $staf_total_visitors_today ?> Tamu</span>
+                        <span class="text-xs text-emerald-400 font-normal">(<?= $staf_active_visitors_cnt ?> Aktif)</span>
+                    </p>
+                </div>
+            </div>
+            <a href="admin/guest_book.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Buku Tamu">
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
+        </div>
+
+        <!-- 4. Peminjaman Sarpras & Aset -->
+        <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex items-center justify-between shadow-lg">
+            <div class="flex items-center gap-3">
+                <span class="flex h-11 w-11 items-center justify-center rounded-xl bg-teal-500/20 text-teal-400">
+                    <i class="fa-solid fa-boxes-stacked text-lg"></i>
+                </span>
+                <div>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pinjam Sarpras</p>
+                    <p class="text-sm font-bold text-white mt-0.5"><?= $staf_active_loans_cnt ?> Unit Dipinjam</p>
+                </div>
+            </div>
+            <a href="sarpras/inventory.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Sarpras">
+                <i class="fa-solid fa-arrow-right text-xs"></i>
+            </a>
+        </div>
+    </div>
+<?php endif; ?>
+
 <!-- Section Title: Modul Akses Cepat -->
 <div class="flex items-center justify-between mb-4">
     <div class="flex items-center gap-2">
@@ -1323,12 +1562,27 @@ try {
 </div>
 <?php endif; ?>
 
-<!-- Flash Message Konfirmasi Baca -->
+<!-- Flash Message Konfirmasi Baca & Sakelar Cockpit -->
 <?php if (isset($_GET['msg']) && $_GET['msg'] === 'ack_success'): ?>
     <div class="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300 flex items-center justify-between">
         <div class="flex items-center gap-3">
             <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
             <span>Terima kasih! Pengumuman mendesak telah Anda konfirmasi sebagai sudah dibaca & dipahami.</span>
+        </div>
+        <button onclick="this.parentElement.remove()" class="text-xs opacity-70 hover:opacity-100 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+<?php elseif (isset($_GET['msg']) && in_array($_GET['msg'], ['ai_enabled', 'ai_disabled', 'ppdb_opened', 'ppdb_closed'], true)): ?>
+    <div class="mb-6 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-4 text-sm text-indigo-300 flex items-center justify-between shadow-lg">
+        <div class="flex items-center gap-3">
+            <i class="fa-solid fa-circle-check text-indigo-400 text-lg"></i>
+            <span class="font-medium">
+                <?php
+                if ($_GET['msg'] === 'ai_enabled') echo "Respon Otomatis Sentinel AI 24/7 berhasil diaktifkan secara global.";
+                elseif ($_GET['msg'] === 'ai_disabled') echo "Sentinel AI dinonaktifkan sementara. Pesan live chat pengunjung akan langsung dialihkan ke operator staf.";
+                elseif ($_GET['msg'] === 'ppdb_opened') echo "Pendaftaran PPDB Online berhasil dibuka kembali untuk umum.";
+                elseif ($_GET['msg'] === 'ppdb_closed') echo "Pendaftaran PPDB Online berhasil ditutup.";
+                ?>
+            </span>
         </div>
         <button onclick="this.parentElement.remove()" class="text-xs opacity-70 hover:opacity-100 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
     </div>
@@ -1390,6 +1644,206 @@ try {
 <!-- 1. TAMPILAN KHUSUS: ADMINISTRATOR -->
 <!-- ========================================================= -->
 <?php if ($user_role === 'administrator'): ?>
+
+    <!-- ===================================================== -->
+    <!-- MASTER CONTROL COCKPIT (PUSAT KENDALI SUPER ADMIN) -->
+    <!-- ===================================================== -->
+    <div class="mb-8 rounded-3xl border border-indigo-500/30 bg-gradient-to-br from-slate-900/95 via-indigo-950/20 to-slate-900/90 p-5 sm:p-6 shadow-2xl backdrop-blur-xl relative overflow-hidden">
+        <!-- Ambient Background Glows -->
+        <div class="absolute -top-24 -right-24 w-60 h-60 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+        <div class="absolute -bottom-24 -left-24 w-60 h-60 bg-teal-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+        <!-- Cockpit Header -->
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-white/10 relative z-10">
+            <div class="flex items-start sm:items-center gap-3.5">
+                <div class="h-11 w-11 rounded-2xl bg-gradient-to-tr from-indigo-600 via-blue-600 to-teal-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 shrink-0">
+                    <i class="fa-solid fa-sliders text-lg"></i>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight">Pusat Kendali Sistem (Master Command Cockpit)</h2>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Super Administrator</span>
+                    </div>
+                    <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
+                        Sakelar operasional terpusat, pengawasan kecerdasan buatan, gerbang pendaftaran, dan kesehatan infrastruktur sekolah.
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 shrink-0">
+                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-semibold">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Sistem Siaga Normal</span>
+                </span>
+                <a href="admin/settings.php" class="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-gear text-xs text-slate-400"></i>
+                    <span>Setelan Penuh</span>
+                </a>
+            </div>
+        </div>
+
+        <!-- Cockpit 4-Card Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5 relative z-10">
+            
+            <!-- 1. Sakelar Sentinel AI -->
+            <div class="p-4 rounded-2xl bg-slate-950/70 border <?= $cockpit_ai_enabled ? 'border-teal-500/30 hover:border-teal-500/50' : 'border-white/10 hover:border-white/20' ?> transition duration-200 flex flex-col justify-between group">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-robot text-teal-400 text-xs"></i> Sentinel AI
+                        </span>
+                        <?php if ($cockpit_ai_enabled): ?>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
+                                <span class="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse"></span> Aktif 24/7
+                            </span>
+                        <?php else: ?>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-white/10">
+                                Nonaktif
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <h3 class="text-sm font-extrabold text-white">Respon Live Chat</h3>
+                    <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                        Mode: <strong class="text-teal-300 uppercase"><?= htmlspecialchars($cockpit_ai_provider) ?></strong> • Auto Q&A
+                    </p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+                    <form method="POST" action="index.php" class="inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="admin_quick_toggle_ai">
+                        <button type="submit" onclick="return confirm('<?= $cockpit_ai_enabled ? 'Nonaktifkan balasan otomatis AI secara global?' : 'Aktifkan kembali balasan otomatis AI secara global?' ?>')" 
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer <?= $cockpit_ai_enabled ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30' : 'bg-teal-600 hover:bg-teal-500 text-white' ?>">
+                            <i class="fa-solid <?= $cockpit_ai_enabled ? 'fa-pause' : 'fa-play' ?> text-[10px] mr-1"></i>
+                            <?= $cockpit_ai_enabled ? 'Matikan AI' : 'Nyalakan AI' ?>
+                        </button>
+                    </form>
+                    <a href="admin/live_chat.php" class="text-[11px] text-teal-400 hover:text-teal-300 font-semibold flex items-center gap-1">
+                        <span>Ruang AI</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 2. Sakelar PPDB Online -->
+            <div class="p-4 rounded-2xl bg-slate-950/70 border <?= $cockpit_ppdb_status === 'buka' ? 'border-emerald-500/30 hover:border-emerald-500/50' : 'border-rose-500/30 hover:border-rose-500/50' ?> transition duration-200 flex flex-col justify-between group">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-graduation-cap text-emerald-400 text-xs"></i> PPDB Online
+                        </span>
+                        <?php if ($cockpit_ppdb_status === 'buka'): ?>
+                            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Dibuka
+                            </span>
+                        <?php else: ?>
+                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
+                                Ditutup
+                            </span>
+                        <?php endif; ?>
+                    </div>
+                    <h3 class="text-sm font-extrabold text-white"><?= htmlspecialchars($cockpit_settings['ppdb_wave_name'] ?? 'Gelombang 1') ?></h3>
+                    <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                        Sisa Kuota: <strong class="text-emerald-300"><?= $cockpit_ppdb_remaining ?></strong> dari <?= $cockpit_ppdb_quota ?>
+                    </p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+                    <form method="POST" action="index.php" class="inline">
+                        <?= csrfField() ?>
+                        <input type="hidden" name="action" value="admin_quick_toggle_ppdb">
+                        <button type="submit" onclick="return confirm('<?= $cockpit_ppdb_status === 'buka' ? 'Tutup pendaftaran PPDB Online sekarang?' : 'Buka kembali pendaftaran PPDB Online untuk umum?' ?>')" 
+                                class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer <?= $cockpit_ppdb_status === 'buka' ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30' : 'bg-emerald-600 hover:bg-emerald-500 text-white' ?>">
+                            <i class="fa-solid <?= $cockpit_ppdb_status === 'buka' ? 'fa-lock' : 'fa-lock-open' ?> text-[10px] mr-1"></i>
+                            <?= $cockpit_ppdb_status === 'buka' ? 'Tutup PPDB' : 'Buka PPDB' ?>
+                        </button>
+                    </form>
+                    <a href="admin/ppdb.php" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1">
+                        <span>Seleksi</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 3. Integrasi API & WhatsApp Gateway -->
+            <div class="p-4 rounded-2xl bg-slate-950/70 border border-cyan-500/25 hover:border-cyan-500/40 transition duration-200 flex flex-col justify-between group">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-cloud-arrow-up text-cyan-400 text-xs"></i> Gateway & API
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
+                            <?= $cockpit_active_apis ?> API Aktif
+                        </span>
+                    </div>
+                    <h3 class="text-sm font-extrabold text-white">Integrasi Eksternal</h3>
+                    <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                        WA (Fonnte) • Midtrans • Gemini AI
+                    </p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+                    <a href="admin/wa_gateway.php" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition flex items-center gap-1">
+                        <i class="fa-brands fa-whatsapp text-xs"></i> Blast WA
+                    </a>
+                    <a href="admin/external_apis.php" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1">
+                        <span>Atur Kredensial</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                    </a>
+                </div>
+            </div>
+
+            <!-- 4. Basis Data & Disaster Recovery -->
+            <div class="p-4 rounded-2xl bg-slate-950/70 border border-purple-500/25 hover:border-purple-500/40 transition duration-200 flex flex-col justify-between group">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+                            <i class="fa-solid fa-database text-purple-400 text-xs"></i> Basis Data
+                        </span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">
+                            <?= htmlspecialchars(substr($cockpit_db_version, 0, 10)) ?>
+                        </span>
+                    </div>
+                    <h3 class="text-sm font-extrabold text-white">Kesehatan DB & Audit</h3>
+                    <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
+                        <?= $cockpit_today_audit ?> aktivitas terekam hari ini
+                    </p>
+                </div>
+
+                <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
+                    <a href="admin/backup.php" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 transition flex items-center gap-1">
+                        <i class="fa-solid fa-hard-drive text-xs"></i> Backup DB
+                    </a>
+                    <a href="admin/audit_logs.php" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1">
+                        <span>Audit Log</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                    </a>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Cockpit Quick Super Actions Ribbon -->
+        <div class="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 relative z-10 text-xs">
+            <span class="text-slate-400 font-medium flex items-center gap-1.5">
+                <i class="fa-solid fa-bolt text-amber-400"></i>
+                <span class="font-bold text-slate-200">Aksi Cepat Super Administrator:</span>
+            </span>
+            <div class="flex flex-wrap items-center gap-2">
+                <a href="admin/users.php?action=new" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
+                    <i class="fa-solid fa-user-plus text-blue-400"></i> Tambah Akun
+                </a>
+                <a href="surat/letter_registry.php" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
+                    <i class="fa-solid fa-hashtag text-cyan-400"></i> Register Nomor Surat
+                </a>
+                <a href="admin/classes.php" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
+                    <i class="fa-solid fa-school text-indigo-400"></i> Rombel & Wali
+                </a>
+                <a href="admin/promotion.php" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
+                    <i class="fa-solid fa-arrows-up-to-line text-emerald-400"></i> Rollover Kelas
+                </a>
+                <a href="informasi/announcements.php?action=new" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
+                    <i class="fa-solid fa-bullhorn text-amber-400"></i> Buat Pengumuman
+                </a>
+            </div>
+        </div>
+    </div>
 
     <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
         <!-- 1. Total Pengguna -->
@@ -1537,84 +1991,838 @@ try {
     </div>
 
 <!-- ========================================================= -->
-<!-- 2. TAMPILAN KHUSUS: STAF -->
+<!-- 2. TAMPILAN KHUSUS: STAF (RUANG KERJA TATA USAHA TERPADU) -->
 <!-- ========================================================= -->
 <?php elseif ($user_role === 'staf'): ?>
 
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <!-- Permohonan Surat Menunggu -->
-        <div class="lg:col-span-2 rounded-3xl border border-white/10 bg-white/5 p-6">
-            <div class="flex items-center justify-between mb-4">
-                <div>
-                    <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-file-lines text-amber-400"></i> Permohonan Surat yang Butuh Diproses
-                    </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">Surat yang baru diajukan oleh siswa atau orang tua.</p>
-                </div>
-                <a href="surat/requests.php" class="text-xs font-semibold text-amber-400 hover:text-amber-300">
-                    Buka Semua (<?= count($pending_requests) ?>) →
-                </a>
-            </div>
-
-            <?php if (empty($pending_requests)): ?>
-                <div class="p-8 text-center text-slate-400 text-xs flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-circle-check text-emerald-400"></i> Semua permohonan surat sudah diproses. Tidak ada antrean baru.
-                </div>
-            <?php else: ?>
-                <div class="space-y-3">
-                    <?php foreach ($pending_requests as $req): ?>
-                        <div class="p-4 rounded-2xl bg-slate-900/60 border border-white/5 flex items-center justify-between gap-4">
-                            <div>
-                                <h4 class="text-sm font-semibold text-white"><?= htmlspecialchars($req['request_type']) ?></h4>
-                                <p class="text-xs text-slate-400">Pemohon: <strong class="text-slate-300"><?= htmlspecialchars($req['applicant_name']) ?></strong> (<?= htmlspecialchars(getRoleLabel($req['applicant_role'])) ?>)</p>
-                            </div>
-                            <!-- -08 fix: Form POST dengan CSRF untuk quick update status surat -->
+        <!-- Kolom Kiri Staf (2 Kolom): Ruang Kerja Terpadu & PTSP -->
+        <div class="lg:col-span-2 space-y-6">
+            <!-- 1. Ruang Kerja Terpadu Tata Usaha (Sistem Tab Cerdas) -->
+            <div class="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur">
+                <!-- Header: Judul, Deskripsi & Status Live Antrean -->
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/5">
+                    <div class="flex items-center gap-3.5">
+                        <div class="h-11 w-11 rounded-2xl bg-gradient-to-br from-amber-500/25 to-amber-600/10 border border-amber-500/30 text-amber-400 flex items-center justify-center text-lg shadow-lg shadow-amber-500/10 shrink-0">
+                            <i class="fa-solid fa-briefcase"></i>
+                        </div>
+                        <div>
                             <div class="flex items-center gap-2">
-                                <form method="POST" action="surat/requests.php" class="inline">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="update_request_status">
-                                    <input type="hidden" name="update_id" value="<?= $req['id'] ?>">
-                                    <input type="hidden" name="new_status" value="diproses">
-                                    <button type="submit" class="rounded-lg bg-blue-600 hover:bg-blue-500 px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer">
-                                        Proses
-                                    </button>
-                                </form>
-                                <form method="POST" action="surat/requests.php" class="inline">
-                                    <?= csrfField() ?>
-                                    <input type="hidden" name="action" value="update_request_status">
-                                    <input type="hidden" name="update_id" value="<?= $req['id'] ?>">
-                                    <input type="hidden" name="new_status" value="selesai">
-                                    <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer">
-                                        Selesai
-                                    </button>
-                                </form>
+                                <h3 class="text-base font-bold text-white tracking-tight">Ruang Kerja Terpadu Tata Usaha</h3>
+                                <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20 hidden sm:inline-flex items-center gap-1">
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Layanan TU
+                                </span>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-0.5">Pusat antrean surat, verifikasi calon siswa PPDB, kearsipan dinas, cuti GTK, dan sarana prasarana.</p>
+                        </div>
+                    </div>
+
+                    <!-- Dynamic Live Queue Pill -->
+                    <?php 
+                        $tu_total_queue = count($pending_requests) + count($staf_pending_ppdb) + $staf_pending_leaves_cnt + ($staf_open_tickets_cnt + $staf_low_stock_atk_cnt);
+                    ?>
+                    <div class="shrink-0 self-start sm:self-auto">
+                        <?php if ($tu_total_queue > 0): ?>
+                            <div class="px-3 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-300 text-xs font-semibold flex items-center gap-2 shadow-sm">
+                                <span class="relative flex h-2 w-2">
+                                    <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
+                                    <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
+                                </span>
+                                <span><strong><?= $tu_total_queue ?></strong> Tugas Menunggu</span>
+                            </div>
+                        <?php else: ?>
+                            <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 text-xs font-semibold flex items-center gap-2 shadow-sm">
+                                <i class="fa-solid fa-circle-check text-emerald-400"></i>
+                                <span>Semua Antrean Bersih</span>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+
+                <!-- Dedicated Full-Width Tab Navigation Bar -->
+                <div class="mt-4 p-1.5 rounded-2xl bg-slate-950/80 border border-white/10 flex items-center gap-1.5 overflow-x-auto custom-scrollbar mb-6">
+                    <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_surat', this)" 
+                            class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 bg-blue-600 text-white shadow-md shadow-blue-500/20 cursor-pointer text-xs font-semibold" 
+                            data-tab-group="staf_tu" data-tab-target="tab_staf_surat">
+                        <i class="fa-solid fa-envelope-open-text text-xs"></i>
+                        <span>Surat</span>
+                        <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= count($pending_requests) > 0 ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-white/20 text-white' ?>" <?= count($pending_requests) > 0 ? 'data-has-alert="true"' : '' ?>><?= count($pending_requests) ?></span>
+                    </button>
+                    <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_ppdb', this)" 
+                            class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
+                            data-tab-group="staf_tu" data-tab-target="tab_staf_ppdb">
+                        <i class="fa-solid fa-graduation-cap text-xs"></i>
+                        <span>PPDB</span>
+                        <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= count($staf_pending_ppdb) > 0 ? 'bg-purple-500 text-white font-bold' : 'bg-white/10 text-slate-300' ?>" <?= count($staf_pending_ppdb) > 0 ? 'data-has-alert="true"' : '' ?>><?= count($staf_pending_ppdb) ?></span>
+                    </button>
+                    <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_agenda', this)" 
+                            class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
+                            data-tab-group="staf_tu" data-tab-target="tab_staf_agenda">
+                        <i class="fa-solid fa-box-archive text-xs"></i>
+                        <span>Agenda Surat</span>
+                        <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($staf_recent_mail) ?></span>
+                    </button>
+                    <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_sarpras', this)" 
+                            class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
+                            data-tab-group="staf_tu" data-tab-target="tab_staf_sarpras">
+                        <i class="fa-solid fa-boxes-stacked text-xs"></i>
+                        <span>Sarpras</span>
+                        <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= count($staf_active_loans) > 0 ? 'bg-teal-500 text-white font-bold' : 'bg-white/10 text-slate-300' ?>" <?= count($staf_active_loans) > 0 ? 'data-has-alert="true"' : '' ?>><?= count($staf_active_loans) ?></span>
+                    </button>
+                    <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_cuti', this)" 
+                            class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
+                            data-tab-group="staf_tu" data-tab-target="tab_staf_cuti">
+                        <i class="fa-solid fa-calendar-check text-xs"></i>
+                        <span>Cuti GTK</span>
+                        <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= $staf_pending_leaves_cnt > 0 ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-white/10 text-slate-300' ?>" <?= $staf_pending_leaves_cnt > 0 ? 'data-has-alert="true"' : '' ?>><?= $staf_pending_leaves_cnt ?></span>
+                    </button>
+                    <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_tiket', this)" 
+                            class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
+                            data-tab-group="staf_tu" data-tab-target="tab_staf_tiket">
+                        <i class="fa-solid fa-screwdriver-wrench text-xs"></i>
+                        <span>Tiket & ATK</span>
+                        <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= ($staf_open_tickets_cnt + $staf_low_stock_atk_cnt) > 0 ? 'bg-rose-500 text-white font-bold' : 'bg-white/10 text-slate-300' ?>" <?= ($staf_open_tickets_cnt + $staf_low_stock_atk_cnt) > 0 ? 'data-has-alert="true"' : '' ?>><?= $staf_open_tickets_cnt + $staf_low_stock_atk_cnt ?></span>
+                    </button>
+                </div>
+
+                <!-- TAB 1: PERMOHONAN SURAT MENUNGGU -->
+                <div id="tab_staf_surat" class="tab-panel-staf_tu space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="h-6 w-6 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-envelope-open-text"></i></span>
+                            <span class="truncate">Permohonan surat resmi dari siswa dan orang tua yang menunggu pemrosesan TU:</span>
+                        </div>
+                        <a href="surat/requests.php" class="font-bold text-blue-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
+                            <span>Kelola Persuratan</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+
+                    <?php if (empty($pending_requests)): ?>
+                        <div class="py-10 px-6 text-center rounded-2xl bg-slate-900/40 border border-white/5 border-dashed flex flex-col items-center justify-center">
+                            <div class="h-14 w-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-emerald-500/10">
+                                <i class="fa-solid fa-circle-check"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-white mb-1">Semua Permohonan Surat Selesai</h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4">Tidak ada antrean permohonan surat masuk yang menunggu tindakan saat ini. Seluruh berkas telah diproses oleh tim TU.</p>
+                            <div class="flex flex-wrap items-center justify-center gap-2.5">
+                                <a href="surat/requests.php" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-plus text-[11px]"></i> Terbitkan Surat Resmi
+                                </a>
+                                <a href="surat/letter_registry.php" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-semibold transition text-xs border border-white/10 flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-hashtag text-[11px]"></i> Buku Register Nomor
+                                </a>
+                                <a href="surat/archives.php" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-semibold transition text-xs border border-white/10 flex items-center gap-1.5 cursor-pointer">
+                                    <i class="fa-solid fa-box-archive text-[11px]"></i> Buku Agenda Surat
+                                </a>
                             </div>
                         </div>
-                    <?php endforeach; ?>
+
+                        <?php if (!empty($staf_recent_processed_requests)): ?>
+                            <div class="mt-4 pt-4 border-t border-white/5">
+                                <div class="flex items-center justify-between text-xs text-slate-400 mb-2.5">
+                                    <span class="font-bold text-slate-300 flex items-center gap-1.5">
+                                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i> Permohonan Surat Terakhir yang Selesai Diproses:
+                                    </span>
+                                    <a href="surat/requests.php" class="text-blue-400 hover:underline">Semua Arsip →</a>
+                                </div>
+                                <div class="space-y-2">
+                                    <?php foreach ($staf_recent_processed_requests as $spr): ?>
+                                        <div class="p-3 rounded-xl bg-slate-900/50 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs">
+                                            <div class="flex items-center gap-2.5 min-w-0">
+                                                <span class="h-6 w-6 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-[10px] shrink-0">
+                                                    <i class="fa-solid fa-check"></i>
+                                                </span>
+                                                <div class="min-w-0">
+                                                    <div class="font-bold text-white truncate"><?= htmlspecialchars($spr['request_type']) ?></div>
+                                                    <div class="text-[11px] text-slate-400 truncate">
+                                                        Pemohon: <span class="text-slate-300"><?= htmlspecialchars($spr['applicant_name']) ?></span> 
+                                                        • No: <span class="font-mono text-slate-300"><?= htmlspecialchars($spr['letter_number'] ?: 'Draft/Tanpa No') ?></span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold self-start sm:self-auto shrink-0">
+                                                Selesai
+                                            </span>
+                                        </div>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
+                        <?php endif; ?>
+
+                    <?php else: ?>
+                        <div class="space-y-2.5">
+                            <?php foreach ($pending_requests as $req): ?>
+                                <div class="p-4 rounded-2xl bg-slate-900/60 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-amber-500/25 transition">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($req['request_type']) ?></h4>
+                                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">Menunggu</span>
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-1">
+                                            Pemohon: <strong class="text-slate-200"><?= htmlspecialchars($req['applicant_name']) ?></strong> 
+                                            (<?= htmlspecialchars(getRoleLabel($req['applicant_role'])) ?>) 
+                                            • Target: <span class="text-slate-300 font-mono"><?= date('d/m/Y', strtotime($req['target_date'] ?? $req['created_at'])) ?></span>
+                                        </p>
+                                        <?php if (!empty($req['notes'])): ?>
+                                            <p class="text-[11px] text-slate-400 italic mt-1 bg-slate-950/40 px-2.5 py-1 rounded-lg border border-white/5 inline-block">"<?= htmlspecialchars($req['notes']) ?>"</p>
+                                        <?php endif; ?>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                                        <form method="POST" action="surat/requests.php" class="inline">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="update_request_status">
+                                            <input type="hidden" name="update_id" value="<?= $req['id'] ?>">
+                                            <input type="hidden" name="new_status" value="diproses">
+                                            <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer flex items-center gap-1.5 shadow-sm">
+                                                <i class="fa-solid fa-spinner text-[10px]"></i> Proses
+                                            </button>
+                                        </form>
+                                        <form method="POST" action="surat/requests.php" class="inline">
+                                            <?= csrfField() ?>
+                                            <input type="hidden" name="action" value="update_request_status">
+                                            <input type="hidden" name="update_id" value="<?= $req['id'] ?>">
+                                            <input type="hidden" name="new_status" value="selesai">
+                                            <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer flex items-center gap-1.5 shadow-sm">
+                                                <i class="fa-solid fa-check text-[10px]"></i> Selesai
+                                            </button>
+                                        </form>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
                 </div>
-            <?php endif; ?>
+
+                <!-- TAB 2: VERIFIKASI PPDB CALON SISWA -->
+                <div id="tab_staf_ppdb" class="tab-panel-staf_tu space-y-4 hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="h-6 w-6 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-graduation-cap"></i></span>
+                            <span class="truncate">Calon peserta didik baru PPDB Online yang menunggu verifikasi berkas:</span>
+                        </div>
+                        <a href="admin/ppdb.php" class="font-bold text-purple-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
+                            <span>Portal PPDB</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+
+                    <?php if (empty($staf_pending_ppdb)): ?>
+                        <div class="py-10 px-6 text-center rounded-2xl bg-slate-900/40 border border-white/5 border-dashed flex flex-col items-center justify-center">
+                            <div class="h-14 w-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-purple-500/10">
+                                <i class="fa-solid fa-user-graduate"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-white mb-1">Semua Berkas PPDB Terverifikasi</h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4">Seluruh berkas calon siswa baru telah selesai diverifikasi panitia atau belum ada pendaftar baru.</p>
+                            <div class="flex items-center justify-center gap-2.5">
+                                <a href="admin/ppdb.php" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold transition text-xs shadow-md shadow-purple-500/20 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-users text-[11px]"></i> Buka Data Calon Siswa
+                                </a>
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div class="space-y-2.5">
+                            <?php foreach ($staf_pending_ppdb as $p): ?>
+                                <div class="p-4 rounded-2xl bg-slate-900/60 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-purple-500/25 transition">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($p['full_name']) ?></h4>
+                                            <span class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30 font-semibold">
+                                                <?= htmlspecialchars($p['registration_number']) ?>
+                                            </span>
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-1">
+                                            Jalur: <strong class="text-slate-200 uppercase"><?= htmlspecialchars($p['track']) ?></strong> 
+                                            • Asal: <?= htmlspecialchars($p['previous_school'] ?: 'SMP / MTs Asal') ?>
+                                            • Tgl: <?= date('d M Y', strtotime($p['created_at'])) ?>
+                                        </p>
+                                    </div>
+                                    <a href="admin/ppdb.php?search=<?= urlencode($p['registration_number']) ?>" 
+                                       class="rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs font-semibold text-white transition self-start sm:self-auto shrink-0 flex items-center gap-1.5 shadow-sm">
+                                        <i class="fa-solid fa-clipboard-check text-[11px]"></i> Periksa Berkas
+                                    </a>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- TAB 3: BUKU AGENDA SURAT MASUK / KELUAR -->
+                <div id="tab_staf_agenda" class="tab-panel-staf_tu space-y-4 hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-box-archive"></i></span>
+                            <span class="truncate">Arsip surat masuk dan surat keluar resmi kedinasan sekolah:</span>
+                        </div>
+                        <a href="surat/archives.php" class="font-bold text-amber-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
+                            <span>Buku Agenda Lengkap</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+
+                    <?php if (empty($staf_recent_mail)): ?>
+                        <div class="py-10 px-6 text-center rounded-2xl bg-slate-900/40 border border-white/5 border-dashed flex flex-col items-center justify-center">
+                            <div class="h-14 w-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-amber-500/10">
+                                <i class="fa-solid fa-box-archive"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-white mb-1">Belum Ada Arsip Surat Tercatat</h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4">Buku agenda persuratan dinas masuk dan keluar belum memiliki catatan aktif.</p>
+                            <div class="flex items-center justify-center gap-2.5">
+                                <a href="surat/archives.php" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold transition text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-plus text-[11px]"></i> Catat Surat Pertama
+                                </a>
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div class="space-y-2.5">
+                            <?php foreach ($staf_recent_mail as $m): ?>
+                                <div class="p-4 rounded-2xl bg-slate-900/60 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-amber-500/25 transition">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full <?= $m['mail_type'] === 'masuk' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' ?>">
+                                                Surat <?= ucfirst($m['mail_type']) ?>
+                                            </span>
+                                            <span class="font-mono text-xs font-bold text-white"><?= htmlspecialchars($m['reference_no']) ?></span>
+                                        </div>
+                                        <h4 class="text-xs font-semibold text-slate-200 mt-1"><?= htmlspecialchars($m['subject']) ?></h4>
+                                        <p class="text-[11px] text-slate-400 mt-0.5">
+                                            <?= $m['mail_type'] === 'masuk' ? 'Dari:' : 'Tujuan:' ?> <strong class="text-slate-300"><?= htmlspecialchars($m['sender_or_recipient']) ?></strong>
+                                            • Tgl: <?= date('d M Y', strtotime($m['mail_date'])) ?>
+                                        </p>
+                                    </div>
+                                    <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
+                                        <?php if ($m['mail_type'] === 'masuk'): ?>
+                                            <a href="surat/disposition_print.php?id=<?= $m['id'] ?>" target="_blank" 
+                                               class="rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-3 py-1.5 text-xs font-semibold text-purple-300 transition flex items-center gap-1.5">
+                                                <i class="fa-solid fa-stamp text-[11px]"></i> Disposisi
+                                            </a>
+                                        <?php else: ?>
+                                            <a href="surat/expedition_print.php?id=<?= $m['id'] ?>" target="_blank" 
+                                               class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5" title="Cetak Lembar Tanda Terima Ekspedisi">
+                                                <i class="fa-solid fa-truck-fast text-[11px]"></i> Ekspedisi
+                                            </a>
+                                        <?php endif; ?>
+                                        <a href="surat/archives.php" class="rounded-xl bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">
+                                            Buka Agenda
+                                        </a>
+                                    </div>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- TAB 4: PINJAM SARPRAS AKTIF -->
+                <div id="tab_staf_sarpras" class="tab-panel-staf_tu space-y-4 hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-xs text-teal-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="h-6 w-6 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-boxes-stacked"></i></span>
+                            <span class="truncate">Aset sarana & prasarana yang sedang dipinjam civitas akademika:</span>
+                        </div>
+                        <a href="sarpras/inventory.php" class="font-bold text-teal-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
+                            <span>Buku Inventaris</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+
+                    <?php if (empty($staf_active_loans)): ?>
+                        <div class="py-10 px-6 text-center rounded-2xl bg-slate-900/40 border border-white/5 border-dashed flex flex-col items-center justify-center">
+                            <div class="h-14 w-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-teal-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-teal-500/10">
+                                <i class="fa-solid fa-boxes-stacked"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-white mb-1">Semua Aset Sarpras Aman di Tempat</h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4">Tidak ada barang inventaris, proyektor, atau perlengkapan sekolah yang sedang dipinjam saat ini.</p>
+                            <div class="flex items-center justify-center gap-2.5">
+                                <a href="sarpras/inventory.php" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold transition text-xs shadow-md shadow-teal-500/20 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-list-check text-[11px]"></i> Buka Sarana Prasarana
+                                </a>
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div class="space-y-2.5">
+                            <?php foreach ($staf_active_loans as $l): ?>
+                                <div class="p-4 rounded-2xl bg-slate-900/60 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-teal-500/25 transition">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($l['item_name']) ?></h4>
+                                            <span class="font-mono text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-white/10">
+                                                <?= htmlspecialchars($l['item_code']) ?>
+                                            </span>
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-1">
+                                            Peminjam: <strong class="text-slate-200"><?= htmlspecialchars($l['borrower_name']) ?></strong> 
+                                            (<?= htmlspecialchars($l['borrower_role'] ?? 'Umum') ?>)
+                                            • Tgl Pinjam: <?= date('d M Y', strtotime($l['loan_date'])) ?>
+                                            • Batas Kembali: <span class="text-amber-400 font-semibold"><?= date('d M Y', strtotime($l['expected_return_date'])) ?></span>
+                                        </p>
+                                    </div>
+                                    <a href="sarpras/inventory.php" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-3.5 py-2 text-xs font-semibold text-white transition self-start sm:self-auto shrink-0 flex items-center gap-1.5 shadow-sm">
+                                        <i class="fa-solid fa-rotate-left text-[11px]"></i> Pengembalian
+                                    </a>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- TAB 5: PENGAJUAN CUTI & IZIN GTK -->
+                <div id="tab_staf_cuti" class="tab-panel-staf_tu space-y-4 hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-calendar-check"></i></span>
+                            <span class="truncate">Pengajuan cuti dan izin guru/staf yang memerlukan persetujuan TU:</span>
+                        </div>
+                        <a href="presensi/staff_leave.php" class="font-bold text-amber-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
+                            <span>Manajemen Cuti Lengkap</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+
+                    <?php if (empty($staf_pending_leaves_list)): ?>
+                        <div class="py-10 px-6 text-center rounded-2xl bg-slate-900/40 border border-white/5 border-dashed flex flex-col items-center justify-center">
+                            <div class="h-14 w-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-emerald-500/10">
+                                <i class="fa-solid fa-calendar-check"></i>
+                            </div>
+                            <h4 class="text-sm font-bold text-white mb-1">Tidak Ada Pengajuan Cuti Menunggu</h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4">Seluruh pengajuan izin dan cuti guru maupun tenaga kependidikan telah ditinjau dan disetujui.</p>
+                            <div class="flex items-center justify-center gap-2.5">
+                                <a href="presensi/staff_leave.php" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold transition text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5">
+                                    <i class="fa-solid fa-list-check text-[11px]"></i> Buka Rekap Cuti
+                                </a>
+                            </div>
+                        </div>
+                    <?php else: ?>
+                        <div class="space-y-2.5">
+                            <?php foreach ($staf_pending_leaves_list as $sl): ?>
+                                <div class="p-4 rounded-2xl bg-slate-900/60 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 hover:border-amber-500/25 transition">
+                                    <div class="min-w-0">
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sl['employee_name']) ?></h4>
+                                            <span class="text-[10px] uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
+                                                Cuti <?= ucfirst($sl['leave_type']) ?>
+                                            </span>
+                                        </div>
+                                        <p class="text-xs text-slate-400 mt-1">
+                                            <?= date('d M Y', strtotime($sl['start_date'])) ?> s/d <?= date('d M Y', strtotime($sl['end_date'])) ?> 
+                                            (<strong><?= $sl['total_days'] ?></strong> hari) 
+                                            • <?= htmlspecialchars($sl['reason']) ?>
+                                        </p>
+                                    </div>
+                                    <a href="presensi/staff_leave.php" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white transition self-start sm:self-auto shrink-0 flex items-center gap-1.5 shadow-sm">
+                                        <i class="fa-solid fa-check-to-slot text-[11px]"></i> Tinjau Cuti
+                                    </a>
+                                </div>
+                            <?php endforeach; ?>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <!-- TAB 6: TIKET KERUSAKAN FASILITAS & PERINGATAN ATK -->
+                <div id="tab_staf_tiket" class="tab-panel-staf_tu space-y-5 hidden">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-200">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <span class="h-6 w-6 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-screwdriver-wrench"></i></span>
+                            <span class="truncate">Pemeliharaan fasilitas sekolah dan pemantauan stok ATK habis pakai:</span>
+                        </div>
+                        <a href="sarpras/maintenance_tickets.php" class="font-bold text-rose-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
+                            <span>Kelola Sarpras</span>
+                            <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                        </a>
+                    </div>
+
+                    <!-- Sub 1: Tiket Kerusakan Fasilitas -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-2.5">
+                            <span class="font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-wrench text-rose-400"></i> Tiket Kerusakan Fasilitas Sekolah:
+                            </span>
+                            <a href="sarpras/maintenance_tickets.php" class="font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1">
+                                <span>Semua Tiket</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </a>
+                        </div>
+                        <?php if (empty($staf_open_tickets_list)): ?>
+                            <div class="p-4 rounded-2xl bg-slate-900/40 border border-white/5 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-circle-check text-emerald-400"></i>
+                                <span>Tidak ada tiket kerusakan fasilitas terbuka. Seluruh fasilitas sekolah dalam kondisi baik.</span>
+                            </div>
+                        <?php else: ?>
+                            <div class="space-y-2">
+                                <?php foreach ($staf_open_tickets_list as $tkt): ?>
+                                    <div class="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                        <div class="min-w-0">
+                                            <div class="flex items-center gap-2 flex-wrap">
+                                                <span class="font-mono text-[10px] text-rose-400 font-bold bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20"><?= htmlspecialchars($tkt['ticket_code']) ?></span>
+                                                <span class="text-xs font-bold text-white"><?= htmlspecialchars($tkt['facility_name']) ?></span>
+                                                <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/20 uppercase font-semibold"><?= $tkt['urgency'] ?></span>
+                                            </div>
+                                            <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">Lokasi: <?= htmlspecialchars($tkt['location']) ?> - <?= htmlspecialchars($tkt['issue_description']) ?></p>
+                                        </div>
+                                        <a href="sarpras/maintenance_tickets.php" class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-semibold shrink-0 self-start sm:self-auto transition">
+                                            Tindak Lanjut →
+                                        </a>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+
+                    <!-- Sub 2: Peringatan Stok ATK Kritis -->
+                    <div>
+                        <div class="flex items-center justify-between text-xs text-slate-400 mb-2.5">
+                            <span class="font-bold text-white flex items-center gap-2">
+                                <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> Peringatan Stok ATK / Habis Pakai Menipis:
+                            </span>
+                            <a href="sarpras/consumables.php" class="font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
+                                <span>Kelola ATK</span>
+                                <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                            </a>
+                        </div>
+                        <?php if (empty($staf_low_stock_atk_list)): ?>
+                            <div class="p-4 rounded-2xl bg-slate-900/40 border border-white/5 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-circle-check text-emerald-400"></i>
+                                <span>Semua persediaan ATK aman di atas batas stok minimum.</span>
+                            </div>
+                        <?php else: ?>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <?php foreach ($staf_low_stock_atk_list as $atk): ?>
+                                    <div class="p-3 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-between">
+                                        <div class="min-w-0 pr-2">
+                                            <div class="text-xs font-bold text-amber-200 truncate"><?= htmlspecialchars($atk['item_name']) ?></div>
+                                            <div class="text-[10px] text-slate-400 font-mono"><?= htmlspecialchars($atk['item_code']) ?></div>
+                                        </div>
+                                        <div class="text-right shrink-0">
+                                            <span class="text-xs font-extrabold text-rose-400"><?= $atk['current_stock'] ?></span>
+                                            <span class="text-[10px] text-slate-400">/ min <?= $atk['min_stock'] ?> <?= htmlspecialchars($atk['unit']) ?></span>
+                                        </div>
+                                    </div>
+                                <?php endforeach; ?>
+                            </div>
+                        <?php endif; ?>
+                    </div>
+                </div>
+            </div> <!-- End of Ruang Kerja Terpadu Card -->
+
+            <!-- 2. Companion Card: Meja Pelayanan Terpadu Satu Pintu (PTSP) & Standar Administrasi TU -->
+            <div class="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5 pb-4 border-b border-white/5">
+                    <div class="flex items-center gap-3">
+                        <div class="h-10 w-10 rounded-2xl bg-teal-500/15 border border-teal-500/30 text-teal-400 flex items-center justify-center text-base shrink-0">
+                            <i class="fa-solid fa-id-card-clip"></i>
+                        </div>
+                        <div>
+                            <h4 class="text-sm font-bold text-white flex items-center gap-2">
+                                Meja Pelayanan Terpadu Satu Pintu (PTSP) & Administrasi
+                            </h4>
+                            <p class="text-xs text-slate-400 mt-0.5">Ringkasan operasional harian front office, buku register resmi, dan pelayanan publik sekolah.</p>
+                        </div>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-300 text-xs font-medium self-start sm:self-auto shrink-0 flex items-center gap-1.5">
+                        <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span> Loket Buka
+                    </span>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 mb-5">
+                    <!-- Stat 1: Buku Tamu Hari Ini -->
+                    <a href="admin/guest_book.php" class="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 transition group flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tamu Hari Ini</span>
+                            <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-address-book"></i></span>
+                        </div>
+                        <div>
+                            <div class="text-base font-bold text-white"><?= $staf_total_visitors_today ?> <span class="text-xs font-normal text-slate-400">Tamu</span></div>
+                            <div class="text-[11px] text-emerald-400 mt-0.5"><?= $staf_active_visitors_cnt ?> tamu aktif di sekolah</div>
+                        </div>
+                    </a>
+
+                    <!-- Stat 2: Register Nomor Surat -->
+                    <a href="surat/letter_registry.php" class="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-500/20 hover:border-cyan-400/40 transition group flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-semibold text-cyan-300 uppercase tracking-wider">Register Nomor</span>
+                            <span class="h-7 w-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-hashtag"></i></span>
+                        </div>
+                        <div>
+                            <div class="text-xs font-bold text-white">Logika Nomor Sah</div>
+                            <div class="text-[11px] text-cyan-200/70 mt-0.5">Master kode klasifikasi dinas</div>
+                        </div>
+                    </a>
+
+                    <!-- Stat 3: Pesan Tamu & Kontak -->
+                    <a href="admin/contact_messages.php" class="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-teal-500/30 transition group flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pesan Kontak</span>
+                            <span class="h-7 w-7 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-comments"></i></span>
+                        </div>
+                        <div>
+                            <div class="text-base font-bold text-white"><?= $staf_unread_contacts_cnt ?> <span class="text-xs font-normal text-slate-400">Baru</span></div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">Pertanyaan website masuk</div>
+                        </div>
+                    </a>
+
+                    <!-- Stat 4: Aset Dipinjam -->
+                    <a href="sarpras/inventory.php" class="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-indigo-500/30 transition group flex flex-col justify-between">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pinjam Sarpras</span>
+                            <span class="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-boxes-stacked"></i></span>
+                        </div>
+                        <div>
+                            <div class="text-base font-bold text-white"><?= $staf_active_loans_cnt ?> <span class="text-xs font-normal text-slate-400">Unit</span></div>
+                            <div class="text-[11px] text-slate-400 mt-0.5">Barang inventaris dipinjam</div>
+                        </div>
+                    </a>
+                </div>
+
+                <!-- Baris Tombol Aksi Cepat PTSP -->
+                <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-white/5 text-xs">
+                    <span class="text-slate-400 font-semibold mr-1 flex items-center gap-1.5">
+                        <i class="fa-solid fa-bolt text-amber-400"></i> Aksi Cepat:
+                    </span>
+                    <a href="admin/guest_book.php" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
+                        <i class="fa-solid fa-user-plus text-amber-400 text-[11px]"></i> Catat Tamu
+                    </a>
+                    <a href="surat/letter_registry.php" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
+                        <i class="fa-solid fa-barcode text-cyan-400 text-[11px]"></i> Registrasi Nomor
+                    </a>
+                    <a href="surat/expedition_print.php" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
+                        <i class="fa-solid fa-truck-fast text-emerald-400 text-[11px]"></i> Cetak Ekspedisi
+                    </a>
+                    <a href="sarpras/kir_print.php" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
+                        <i class="fa-solid fa-clipboard-list text-teal-400 text-[11px]"></i> Cetak KIR Ruang
+                    </a>
+                    <a href="admin/student_monthly_report.php" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
+                        <i class="fa-solid fa-file-invoice text-blue-400 text-[11px]"></i> Laporan Bulanan
+                    </a>
+                </div>
+            </div>
         </div>
 
-        <!-- Shortcut & Pengumuman -->
+        <!-- Sidebar Kanan Staf: Pintasan Cepat Layanan & Kontak -->
         <div class="space-y-6">
-            <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
-                <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
-                    <i class="fa-solid fa-bullhorn text-blue-400"></i> Buat Pengumuman Sekolah
-                </h3>
-                <p class="text-xs text-slate-400 mb-4">Terbitkan informasi resmi untuk guru, siswa, atau wali murid.</p>
-                <a href="informasi/announcements.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-center text-xs font-semibold text-white transition">
-                    <i class="fa-solid fa-plus"></i> Tulis Pengumuman Baru
-                </a>
+            <!-- Kartu Akses Cepat Staf TU -->
+            <div class="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur">
+                <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/5">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-bolt text-amber-400"></i> Pintasan Layanan TU
+                    </h3>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">17 Modul</span>
+                </div>
+                <div class="space-y-2 text-xs max-h-[660px] overflow-y-auto custom-scrollbar pr-1">
+                    <a href="admin/guest_book.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-address-book"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-amber-400 transition">Buku Tamu Kedinasan</div>
+                                <div class="text-[10px] text-slate-400">Front Office Resepsionis & PTSP</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="sarpras/inventory_labels.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-purple-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-xs"><i class="fa-solid fa-qrcode"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-purple-400 transition">Cetak Label QR Aset</div>
+                                <div class="text-[10px] text-slate-400">Stiker Inventaris Barang Sarpras</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="presensi/attendance_report.php?type=gtk" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-emerald-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-clipboard-user"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-emerald-400 transition">Rekap Presensi Pegawai</div>
+                                <div class="text-[10px] text-slate-400">Laporan Bulanan Guru & Staf (GTK)</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="surat/archives.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-blue-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-box-archive"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-blue-400 transition">Buku Agenda Surat</div>
+                                <div class="text-[10px] text-slate-400">Arsip Masuk/Keluar & Disposisi</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="surat/letter_registry.php" class="p-3 rounded-2xl bg-cyan-950/40 border border-cyan-500/30 hover:border-cyan-400 hover:bg-cyan-900/40 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs"><i class="fa-solid fa-hashtag"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-cyan-300 transition flex items-center gap-1.5">
+                                    <span>Buku Register Nomor Surat</span>
+                                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-mono font-bold">Master</span>
+                                </div>
+                                <div class="text-[10px] text-cyan-200/70">Kelola Nomor Semua Dokumen & Logika Sah</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-cyan-400 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="surat/expedition_print.php" target="_blank" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-emerald-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-truck-fast"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-emerald-400 transition">Buku Ekspedisi Surat</div>
+                                <div class="text-[10px] text-slate-400">Tanda Terima Surat Keluar Eksternal</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="sarpras/kir_print.php" target="_blank" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-teal-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs"><i class="fa-solid fa-clipboard-list"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-teal-400 transition">Cetak KIR Ruangan</div>
+                                <div class="text-[10px] text-slate-400">Kartu Inventaris Kelas / Lab / Kantor</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="admin/klapper.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-violet-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-violet-500/20 text-violet-400 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-down-a-z"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-violet-400 transition">Buku Klapper Kesiswaan</div>
+                                <div class="text-[10px] text-slate-400">Indeks A–Z & NISN Siswa Aktif</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="admin/student_monthly_report.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-blue-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-pie"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-blue-400 transition">Laporan Keadaan Siswa</div>
+                                <div class="text-[10px] text-slate-400">Form 1 Bulanan Dinas Pendidikan</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="admin/duk_gtk.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-id-badge"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-amber-400 transition">DUK Kepegawaian GTK</div>
+                                <div class="text-[10px] text-slate-400">Urut Kepangkatan & Golongan Guru</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="presensi/staff_leave.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-calendar-check"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-amber-400 transition">Manajemen Cuti GTK</div>
+                                <div class="text-[10px] text-slate-400">Persetujuan & Surat Cuti BKN</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="surat/sppd.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-blue-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-briefcase"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-blue-400 transition">SPPD & Perjalanan Dinas</div>
+                                <div class="text-[10px] text-slate-400">Penerbitan Surat Tugas & SBM</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="admin/student_master_book.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-indigo-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs"><i class="fa-solid fa-address-book"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-indigo-400 transition">Buku Induk Peserta Didik</div>
+                                <div class="text-[10px] text-slate-400">Master Profil Siswa & Cetak</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="admin/student_mutation.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-teal-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs"><i class="fa-solid fa-right-left"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-teal-400 transition">Buku Mutasi Siswa</div>
+                                <div class="text-[10px] text-slate-400">Pindah Masuk & Keluar Sekolah</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="admin/student_aid.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-purple-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-xs"><i class="fa-solid fa-hand-holding-dollar"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-purple-400 transition">Bantuan Kesiswaan / PIP</div>
+                                <div class="text-[10px] text-slate-400">Pencairan & Rekening SimPel</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="sarpras/consumables.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-emerald-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-emerald-400 transition">Barang Habis Pakai / ATK</div>
+                                <div class="text-[10px] text-slate-400">Pencatatan Masuk & Keluar ATK</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+
+                    <a href="sarpras/maintenance_tickets.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-rose-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
+                        <div class="flex items-center gap-2.5">
+                            <span class="h-7 w-7 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center text-xs"><i class="fa-solid fa-wrench"></i></span>
+                            <div>
+                                <div class="font-bold text-white group-hover:text-rose-400 transition">Tiket Kerusakan Fasilitas</div>
+                                <div class="text-[10px] text-slate-400">Helpdesk Sarana & Teknisi</div>
+                            </div>
+                        </div>
+                        <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
+                    </a>
+                </div>
             </div>
 
-            <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
-                <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-                    <i class="fa-solid fa-briefcase text-blue-400"></i> Layanan Tata Usaha
-                </h3>
-                <div class="space-y-2 text-xs text-slate-400">
-                    <div>• Pembuatan Surat Keterangan Aktif Siswa</div>
-                    <div>• Legalisir Rapor & Ijazah Digital</div>
-                    <div>• Pengarsipan Berkas Operasional Sekolah</div>
+            <!-- Kartu Pesan Tamu & Live Chat Respon -->
+            <div class="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base font-bold text-white flex items-center gap-2">
+                        <i class="fa-solid fa-headset text-teal-400"></i> Layanan Bantuan & Tamu
+                    </h3>
+                    <?php if ($staf_unread_contacts_cnt > 0): ?>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950">
+                            <?= $staf_unread_contacts_cnt ?> Pesan Baru
+                        </span>
+                    <?php endif; ?>
+                </div>
+                <p class="text-xs text-slate-400 mb-4">Pantau pertanyaan pengunjung website, wali murid, dan live chat operator.</p>
+                <div class="grid grid-cols-2 gap-2 text-xs">
+                    <a href="admin/contact_messages.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 text-center transition">
+                        <i class="fa-solid fa-envelope-open-text text-amber-400 text-base block mb-1"></i>
+                        <span class="font-bold text-white block">Pesan Kontak</span>
+                        <span class="text-[10px] text-slate-400"><?= $staf_unread_contacts_cnt ?> Menunggu</span>
+                    </a>
+                    <a href="admin/live_chat.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-teal-500/30 text-center transition">
+                        <i class="fa-solid fa-comments text-teal-400 text-base block mb-1"></i>
+                        <span class="font-bold text-white block">Live Chat Masuk</span>
+                        <span class="text-[10px] text-slate-400">Buka Sesi Chat →</span>
+                    </a>
                 </div>
             </div>
         </div>
@@ -2448,9 +3656,14 @@ try {
                         <p class="text-[11px] text-slate-400 mt-0.5">Semua fitur KBM, Ujian CBT, E-Rapor, Presensi, dan Perpustakaan aktif 100%.</p>
                     </div>
                 </div>
-                <a href="presensi/qr_card.php" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 transition shrink-0">
-                    <i class="fa-solid fa-id-card"></i> Kartu Pelajar
-                </a>
+                <div class="flex items-center gap-2">
+                    <a href="perpustakaan/member_card.php" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 text-teal-300 text-xs font-semibold hover:bg-teal-500/20 transition shrink-0">
+                        <i class="fa-solid fa-id-card-clip"></i> Kartu Perpus
+                    </a>
+                    <a href="presensi/qr_card.php" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 transition shrink-0">
+                        <i class="fa-solid fa-id-card"></i> Kartu Pelajar
+                    </a>
+                </div>
             </div>
         <?php endif; ?>
     <?php elseif (empty($std_class)): ?>
@@ -2739,6 +3952,9 @@ try {
                 </h3>
                 <p class="text-xs text-slate-400 mb-4">Akses dokumen akademik dan layanan permohonan surat tata usaha.</p>
                 <div class="space-y-2.5">
+                    <a href="perpustakaan/member_card.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-teal-500/30 bg-teal-500/15 hover:bg-teal-500/25 text-center text-xs font-bold text-teal-300 transition">
+                        <i class="fa-solid fa-id-card-clip"></i> Cetak Kartu Anggota Perpustakaan
+                    </a>
                     <a href="Modul-ujian/exam_card.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-purple-500/30 bg-purple-500/15 hover:bg-purple-500/25 text-center text-xs font-bold text-purple-300 transition">
                         <i class="fa-solid fa-id-card"></i> Cetak Kartu Peserta Ujian
                     </a>
@@ -2779,7 +3995,7 @@ try {
 
 <?php endif; ?>
 
-<!-- Script Tab Switcher Dashboard Multi-Role (KBM Guru, Siswa, & Orang Tua) -->
+<!-- Script Tab Switcher Dashboard Multi-Role (KBM Guru, Siswa, Orang Tua, & Staf TU) -->
 <script>
 function switchDashboardTab(group, targetId, btnEl) {
     if (!group || !targetId) return;
@@ -2801,7 +4017,7 @@ function switchDashboardTab(group, targetId, btnEl) {
             b.classList.remove('bg-blue-600', 'text-white', 'shadow-md', 'shadow-blue-500/20');
             b.classList.add('text-slate-400', 'hover:text-white', 'hover:bg-white/5');
             const bBadge = b.querySelector('.tab-badge');
-            if (bBadge) {
+            if (bBadge && !bBadge.dataset.hasAlert) {
                 bBadge.classList.remove('bg-white/20', 'text-white');
                 bBadge.classList.add('bg-white/10', 'text-slate-300');
             }
@@ -2810,7 +4026,7 @@ function switchDashboardTab(group, targetId, btnEl) {
         btnEl.classList.remove('text-slate-400', 'hover:text-white', 'hover:bg-white/5');
         btnEl.classList.add('bg-blue-600', 'text-white', 'shadow-md', 'shadow-blue-500/20');
         const activeBadge = btnEl.querySelector('.tab-badge');
-        if (activeBadge) {
+        if (activeBadge && !activeBadge.dataset.hasAlert) {
             activeBadge.classList.remove('bg-white/10', 'text-slate-300');
             activeBadge.classList.add('bg-white/20', 'text-white');
         }
@@ -2824,7 +4040,7 @@ function switchDashboardTab(group, targetId, btnEl) {
 
 // Pulihkan tab terakhir yang dibuka saat halaman dimuat
 document.addEventListener('DOMContentLoaded', () => {
-    ['guru_kbm', 'siswa_kbm', 'parent_kbm'].forEach(group => {
+    ['guru_kbm', 'siswa_kbm', 'parent_kbm', 'staf_tu'].forEach(group => {
         try {
             const savedTab = localStorage.getItem('dash_active_tab_' + group);
             if (savedTab) {

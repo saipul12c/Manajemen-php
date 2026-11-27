@@ -34,13 +34,23 @@ $school_info = getSchoolSettings($pdo);
 // Query Data Pokok Siswa & Buku Induk
 $stmt = $pdo->prepare("
     SELECT u.*, c.name as class_name, c.grade_level,
-           p.name as parent_name, p.phone as parent_phone, p.address as parent_address,
-           ppdb.birth_place, ppdb.birth_date, ppdb.gender, ppdb.religion, ppdb.previous_school,
-           ppdb.parent_job, ppdb.nik, ppdb.registration_no
+           COALESCE(smp.father_name, p.name) as parent_name, 
+           COALESCE(p.phone, u.phone) as parent_phone, 
+           COALESCE(p.address, u.address) as parent_address,
+           COALESCE(smp.birth_place, ppdb.birth_place, 'Jakarta') as birth_place, 
+           COALESCE(smp.birth_date, ppdb.birth_date) as birth_date, 
+           u.gender, 
+           COALESCE(smp.religion, ppdb.religion, 'Islam') as religion, 
+           COALESCE(smp.previous_school, ppdb.previous_school, '-') as previous_school,
+           COALESCE(smp.father_job, ppdb.parent_job, '-') as parent_job, 
+           COALESCE(smp.nik, ppdb.nik, '-') as nik, 
+           COALESCE(smp.registration_no, ppdb.registration_no, '-') as registration_no,
+           smp.no_kk, smp.no_akta, smp.father_name, smp.mother_name, smp.blood_type, smp.pip_recipient
     FROM users u
     LEFT JOIN classes c ON u.class_id = c.id
     LEFT JOIN parent_students ps ON u.id = ps.student_id
     LEFT JOIN users p ON ps.parent_id = p.id
+    LEFT JOIN student_master_profiles smp ON u.id = smp.student_id
     LEFT JOIN ppdb_registrations ppdb ON (u.email = ppdb.email OR (u.nisn IS NOT NULL AND u.nisn != '' AND u.nisn = ppdb.nisn))
     WHERE u.id = ?
 ");

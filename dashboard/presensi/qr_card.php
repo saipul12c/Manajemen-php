@@ -344,23 +344,18 @@ require_once __DIR__ . "/../includes/header.php";
                             
                             <!-- Stempel & TTD Dinamis -->
                             <div class="relative h-12 flex items-center justify-end my-0.5">
-                                <?php if ($show_stamp): ?>
-                                    <img src="<?= htmlspecialchars($web_stamp_path) ?>" alt="Stempel" 
-                                         class="absolute right-4 w-12 h-12 object-contain pointer-events-none opacity-85 rotate-[-8deg] z-0">
-                                <?php endif; ?>
-                                
                                 <?php if ($sig_mode === 'manual'): ?>
                                     <div class="h-10"></div>
-                                <?php elseif ($sig_mode === 'digital_qr'): ?>
-                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=48x48&margin=0&data=<?= urlencode($single_verify_url) ?>" 
-                                         alt="QR TTE" class="w-10 h-10 border border-white/20 p-0.5 rounded bg-white relative z-10">
-                                <?php else: // hybrid atau digital_image ?>
-                                    <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="TTD KS" 
-                                         class="h-11 max-w-[110px] object-contain relative z-10 brightness-110 drop-shadow">
-                                    <?php if ($sig_mode === 'hybrid'): ?>
-                                        <img src="https://api.qrserver.com/v1/create-qr-code/?size=36x36&margin=0&data=<?= urlencode($single_verify_url) ?>" 
-                                             alt="QR TTE" class="w-8 h-8 border border-white/20 p-0.5 rounded bg-white relative z-10 ml-1">
+                                <?php elseif ($sig_mode === 'digital_image'): ?>
+                                    <?php if ($show_stamp): ?>
+                                        <img src="<?= htmlspecialchars($web_stamp_path) ?>" alt="" onerror="this.style.display='none'"
+                                             class="absolute right-4 w-12 h-12 object-contain pointer-events-none opacity-85 rotate-[-8deg] z-0">
                                     <?php endif; ?>
+                                    <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="" onerror="this.style.display='none'"
+                                         class="h-11 max-w-[110px] object-contain relative z-10 brightness-110 drop-shadow">
+                                <?php else: // digital_qr & default (Cukup QR TTE Saja) ?>
+                                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=48x48&margin=0&data=<?= urlencode($single_verify_url) ?>" 
+                                         alt="QR TTE" onerror="this.style.display='none'" class="w-10 h-10 border border-white/20 p-0.5 rounded bg-white relative z-10">
                                 <?php endif; ?>
                             </div>
 
@@ -460,9 +455,9 @@ require_once __DIR__ . "/../includes/header.php";
                             <div class="flex items-center gap-1.5 text-right">
                                 <div class="relative h-8 w-16 flex items-center justify-end">
                                     <?php if ($show_stamp): ?>
-                                        <img src="<?= htmlspecialchars($web_stamp_path) ?>" alt="Stempel" class="absolute right-2 w-8 h-8 object-contain pointer-events-none opacity-85 rotate-[-8deg] z-0">
+                                        <img src="<?= htmlspecialchars($web_stamp_path) ?>" alt="" onerror="this.style.display='none'" class="absolute right-2 w-8 h-8 object-contain pointer-events-none opacity-85 rotate-[-8deg] z-0">
                                     <?php endif; ?>
-                                    <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="TTD KS" class="h-7 max-w-[60px] object-contain relative z-10 brightness-110">
+                                    <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="" onerror="this.style.display='none'" class="h-7 max-w-[60px] object-contain relative z-10 brightness-110">
                                 </div>
                                 <div class="text-right leading-tight">
                                     <span class="text-[6.5px] text-slate-400 block">Kepala Sekolah,</span>
