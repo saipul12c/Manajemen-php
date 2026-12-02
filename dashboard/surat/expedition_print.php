@@ -3,7 +3,6 @@
  * Cetak Lembar Buku Ekspedisi Surat Keluar Resmi Kedinasan
  * Standar Tata Usaha & Kearsipan Sekolah - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();

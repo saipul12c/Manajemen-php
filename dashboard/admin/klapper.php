@@ -3,7 +3,6 @@
  * Buku Klapper Kesiswaan (Indeks Alfabetis Peserta Didik A-Z)
  * Standar Tata Usaha & Kesiswaan Sekolah - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -55,6 +54,10 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
         $params_csv[] = "%$search%";
         $params_csv[] = "%$search%";
     }
+    if ($status_filter !== '' && $status_filter !== 'semua') {
+        $sql_csv .= " AND u.status = ?";
+        $params_csv[] = $status_filter;
+    }
     $sql_csv .= " ORDER BY u.name ASC";
     $stmt_csv = $pdo->prepare($sql_csv);
     $stmt_csv->execute($params_csv);
@@ -62,14 +65,14 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     while ($r = $stmt_csv->fetch()) {
         fputcsv($out, [
             $no++,
-            strtoupper(substr($r['name'], 0, 1)),
-            $r['name'],
-            $r['gender'] ?: '-',
-            $r['nisn'] ?: '-',
-            $r['nisn'] ?: '-',
-            $r['class_name'] ?? 'Belum ada kelas',
-            $r['phone'] ?: '-',
-            $r['address'] ?: '-',
+            sanitizeCsvCell(strtoupper(substr($r['name'], 0, 1))),
+            sanitizeCsvCell($r['name']),
+            sanitizeCsvCell($r['gender'] ?: '-'),
+            sanitizeCsvCell($r['nisn'] ?: '-'),
+            sanitizeCsvCell($r['nisn'] ?: '-'),
+            sanitizeCsvCell($r['class_name'] ?? 'Belum ada kelas'),
+            sanitizeCsvCell($r['phone'] ?: '-'),
+            sanitizeCsvCell($r['address'] ?: '-'),
             date('d/m/Y', strtotime($r['created_at']))
         ]);
     }
@@ -102,6 +105,10 @@ if ($search !== '') {
     $params[] = "%$search%";
     $params[] = "%$search%";
     $params[] = "%$search%";
+}
+if ($status_filter !== '' && $status_filter !== 'semua') {
+    $sql .= " AND u.status = ?";
+    $params[] = $status_filter;
 }
 
 $sql .= " ORDER BY u.name ASC";

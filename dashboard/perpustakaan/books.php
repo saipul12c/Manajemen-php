@@ -4,8 +4,6 @@
  * Menampilkan katalog koleksi buku cetak, modul digital (e-book), lokasi rak, dan ketersediaan stok.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 // Jika pengunjung belum login, arahkan ke Katalog Terbuka Online (OPAC Publik)

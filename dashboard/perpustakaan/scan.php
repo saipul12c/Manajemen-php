@@ -4,8 +4,6 @@
  * Memproses peminjaman dan pengembalian buku seketika menggunakan kamera scanner atau barcode reader.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -149,6 +147,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         try {
             $pdo->beginTransaction();
 
+            // Validasi kuota, keterlambatan, dan tunggakan denda anggota
+            $stmt_u = $pdo->prepare("SELECT role FROM users WHERE id = ? LIMIT 1");
+            $stmt_u->execute([$target_user_id]);
+            $borrower_role = $stmt_u->fetchColumn();
+            if (!$borrower_role) {
+                throw new Exception("Data anggota peminjam tidak ditemukan.");
+            }
+            $max_quota = in_array($borrower_role, ['guru', 'administrator', 'staf'], true) ? 5 : 3;
+
+            $stmt_act = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND status = 'dipinjam'");
+            $stmt_act->execute([$target_user_id]);
+            $active_count = (int)$stmt_act->fetchColumn();
+            if (($active_count + count($book_ids)) > $max_quota) {
+                throw new Exception("Melebihi batas maksimal kuota peminjaman ($max_quota buku). Aktif saat ini: $active_count buku.");
+            }
+
+            $stmt_ov = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND status = 'dipinjam' AND due_date < CURRENT_DATE()");
+            $stmt_ov->execute([$target_user_id]);
+            if ((int)$stmt_ov->fetchColumn() > 0) {
+                throw new Exception("Anggota masih memiliki buku pinjaman yang melewati jatuh tempo.");
+            }
+
+            $stmt_fn = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND fine_amount > 0 AND fine_status = 'belum_dibayar'");
+            $stmt_fn->execute([$target_user_id]);
+            if ((int)$stmt_fn->fetchColumn() > 0) {
+                throw new Exception("Anggota masih memiliki tunggakan denda perpustakaan yang belum dilunasi.");
+            }
+
             $today = date('Y-m-d');
             $due_date = date('Y-m-d', strtotime("+{$days_duration} days"));
 
@@ -273,20 +299,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             $today = date('Y-m-d');
             $due_date = $loan['due_date'];
-            $days_late = max(0, (int)(strtotime($today) - strtotime($due_date)) / (60 * 60 * 24));
+            $days_late = ($today > $due_date) ? (int)max(0, floor((strtotime($today) - strtotime($due_date)) / 86400)) : 0;
             $fine_amount = $days_late * 1000.00;
+            $fine_status = ($fine_amount > 0) ? 'belum_dibayar' : 'lunas';
 
             // Update peminjaman
             $stmt_up = $pdo->prepare("
                 UPDATE library_loans 
-                SET return_date = ?, fine_amount = ?, status = 'kembali' 
+                SET return_date = ?, fine_amount = ?, fine_status = ?, status = 'kembali' 
                 WHERE id = ?
             ");
-            $stmt_up->execute([$today, $fine_amount, $loan_id]);
+            $stmt_up->execute([$today, $fine_amount, $fine_status, $loan_id]);
 
             // Kembalikan stok buku
             $stmt_inc = $pdo->prepare("UPDATE library_books SET stock_available = stock_available + 1 WHERE id = ?");
             $stmt_inc->execute([$loan['book_id']]);
+
+            // Terbitkan tagihan denda ke student_bills jika terlambat
+            if ($fine_amount > 0) {
+                $stmt_bk_info = $pdo->prepare("SELECT title FROM library_books WHERE id = ?");
+                $stmt_bk_info->execute([$loan['book_id']]);
+                $book_title = $stmt_bk_info->fetchColumn() ?: 'Buku Perpustakaan';
+
+                $stmt_bill = $pdo->prepare("
+                    INSERT INTO student_bills (student_id, title, amount, due_date, month_period, status, notes)
+                    VALUES (?, ?, ?, DATE_ADD(CURRENT_DATE(), INTERVAL 7 DAY), ?, 'belum_lunas', ?)
+                ");
+                $bill_title = "Denda Perpustakaan: " . mb_substr((string)$book_title, 0, 80);
+                $bill_notes = "Denda keterlambatan pengembalian buku (ID Pinjam #$loan_id, terlambat $days_late hari)";
+                $stmt_bill->execute([$loan['user_id'], $bill_title, $fine_amount, date('F Y'), $bill_notes]);
+            }
 
             $pdo->commit();
 

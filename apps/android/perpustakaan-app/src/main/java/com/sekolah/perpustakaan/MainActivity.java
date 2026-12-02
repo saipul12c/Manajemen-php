@@ -48,17 +48,39 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                view.loadUrl(url);
+                if (url == null) return true;
+                Uri target = Uri.parse(url);
+                Uri allowed = Uri.parse(APP_URL);
+                String scheme = target.getScheme();
+                if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                        && allowed.getHost() != null
+                        && allowed.getHost().equalsIgnoreCase(target.getHost())) {
+                    return false;
+                }
+                Toast.makeText(MainActivity.this, "Navigasi ke domain eksternal tidak diizinkan.", Toast.LENGTH_SHORT).show();
                 return true;
             }
         });
 
         webView.setWebChromeClient(new WebChromeClient() {
-            // Izin akses kamera pemindai barcode
+            // Izin akses kamera pemindai barcode hanya untuk origin resmi aplikasi
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    runOnUiThread(() -> request.grant(request.getResources()));
+                    Uri origin = request.getOrigin();
+                    Uri allowed = Uri.parse(APP_URL);
+                    boolean isTrustedOrigin = origin != null
+                            && allowed.getHost() != null
+                            && allowed.getHost().equalsIgnoreCase(origin.getHost())
+                            && allowed.getScheme() != null
+                            && allowed.getScheme().equalsIgnoreCase(origin.getScheme());
+                    runOnUiThread(() -> {
+                        if (isTrustedOrigin) {
+                            request.grant(request.getResources());
+                        } else {
+                            request.deny();
+                        }
+                    });
                 }
             }
 

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -207,6 +206,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 // Handle Pergantian / Upload Thumbnail
                 $thumbnail_sql = "";
                 $params_upd = [];
+                $upload_failed = false;
+                $new_thumb_file = null;
 
                 if (isset($_FILES['thumbnail']) && $_FILES['thumbnail']['error'] === UPLOAD_ERR_OK) {
                     $uploadRes = saveSecureUpload(
@@ -218,7 +219,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         'news'
                     );
                     if ($uploadRes['success']) {
-                        // Hapus file lama jika ada
+                        $new_thumb_file = $uploadRes['filename'];
+                    } else {
+                        $message = $uploadRes['error'];
+                        $message_type = "error";
+                        $upload_failed = true;
+                    }
+                }
+
+                if (!$upload_failed) {
+                    if ($new_thumb_file !== null) {
                         if (!empty($existing['thumbnail'])) {
                             $oldFile = basename($existing['thumbnail']);
                             if (file_exists($upload_dir . $oldFile)) {
@@ -226,57 +236,54 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             }
                         }
                         $thumbnail_sql = ", thumbnail = ?";
-                        $params_upd[] = $uploadRes['filename'];
-                    } else {
-                        $message = $uploadRes['error'];
-                        $message_type = "error";
-                    }
-                }
-
-                // Handle Hapus Foto Cover
-                if (isset($_POST['remove_thumbnail']) && $_POST['remove_thumbnail'] === '1') {
-                    if (!empty($existing['thumbnail']) && file_exists($upload_dir . $existing['thumbnail'])) {
-                        @unlink($upload_dir . $existing['thumbnail']);
-                    }
-                    $thumbnail_sql = ", thumbnail = NULL";
-                }
-
-                if (empty($excerpt)) {
-                    $plain = strip_tags($content);
-                    $excerpt = mb_substr($plain, 0, 160) . (mb_strlen($plain) > 160 ? '...' : '');
-                }
-
-                $slug = generateNewsSlug($title, $pdo, $news_id);
-
-                $sql = "
-                    UPDATE news 
-                    SET title = ?, slug = ?, excerpt = ?, content = ?, category = ?, status = ?, is_featured = ?, book_id = ?, event_id = ?, counseling_id = ?
-                        $thumbnail_sql
-                        $rejection_note_sql
-                        $approval_sql
-                    WHERE id = ?
-                ";
-                $base_params = [$title, $slug, $excerpt, $content, $category, $status, $is_featured, $book_id, $event_id, $counseling_id];
-                $all_params = array_merge($base_params, $params_upd, [$news_id]);
-
-                $pdo->prepare($sql)->execute($all_params);
-                logActivity($pdo, 'edit_news', "Memperbarui berita ID: $news_id - $title (Status: $status)");
-
-                if ($is_guru && $status === 'pending') {
-                    // Notifikasi internal pesan untuk semua administrator
-                    try {
-                        $admins = $pdo->query("SELECT id FROM users WHERE role = 'administrator'")->fetchAll(PDO::FETCH_COLUMN);
-                        $notif_txt = "Guru " . ($_SESSION['user_name'] ?? 'Pendidik') . " baru saja memperbarui & mengajukan artikel berita: \"" . $title . "\". Silakan tinjau dan setujui di menu Berita Sekolah.";
-                        $stmt_msg = $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)");
-                        foreach ($admins as $aid) {
-                            $stmt_msg->execute([$user_id, (int)$aid, $notif_txt]);
+                        $params_upd[] = $new_thumb_file;
+                    } elseif (isset($_POST['remove_thumbnail']) && $_POST['remove_thumbnail'] === '1') {
+                        if (!empty($existing['thumbnail'])) {
+                            $oldFile = basename($existing['thumbnail']);
+                            if (file_exists($upload_dir . $oldFile)) {
+                                @unlink($upload_dir . $oldFile);
+                            }
                         }
-                    } catch (Exception $e_notif) {}
-                    $message = "Perubahan berita berhasil disimpan dan diajukan kembali ke Staf/Administrator.";
-                } else {
-                    $message = "Berita berhasil diperbarui.";
+                        $thumbnail_sql = ", thumbnail = NULL";
+                    }
+
+                    if (empty($excerpt)) {
+                        $plain = strip_tags($content);
+                        $excerpt = mb_substr($plain, 0, 160) . (mb_strlen($plain) > 160 ? '...' : '');
+                    }
+
+                    $slug = generateNewsSlug($title, $pdo, $news_id);
+
+                    $sql = "
+                        UPDATE news 
+                        SET title = ?, slug = ?, excerpt = ?, content = ?, category = ?, status = ?, is_featured = ?, book_id = ?, event_id = ?, counseling_id = ?
+                            $thumbnail_sql
+                            $rejection_note_sql
+                            $approval_sql
+                        WHERE id = ?
+                    ";
+                    $base_params = [$title, $slug, $excerpt, $content, $category, $status, $is_featured, $book_id, $event_id, $counseling_id];
+                    $all_params = array_merge($base_params, $params_upd, [$news_id]);
+
+                    $pdo->prepare($sql)->execute($all_params);
+                    logActivity($pdo, 'edit_news', "Memperbarui berita ID: $news_id - $title (Status: $status)");
+
+                    if ($is_guru && $status === 'pending') {
+                        // Notifikasi internal pesan untuk semua administrator
+                        try {
+                            $admins = $pdo->query("SELECT id FROM users WHERE role = 'administrator'")->fetchAll(PDO::FETCH_COLUMN);
+                            $notif_txt = "Guru " . ($_SESSION['user_name'] ?? 'Pendidik') . " baru saja memperbarui & mengajukan artikel berita: \"" . $title . "\". Silakan tinjau dan setujui di menu Berita Sekolah.";
+                            $stmt_msg = $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)");
+                            foreach ($admins as $aid) {
+                                $stmt_msg->execute([$user_id, (int)$aid, $notif_txt]);
+                            }
+                        } catch (Exception $e_notif) {}
+                        $message = "Perubahan berita berhasil disimpan dan diajukan kembali ke Staf/Administrator.";
+                    } else {
+                        $message = "Berita berhasil diperbarui.";
+                    }
+                    $message_type = "success";
                 }
-                $message_type = "success";
             }
         }
     }
@@ -386,7 +393,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $message_type = "error";
         } else {
             $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-            $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+            $host = getSafeHttpHost();
             $dir_path = dirname(dirname($_SERVER['SCRIPT_NAME']));
             $news_url = "{$proto}://{$host}" . str_replace('\\', '/', rtrim($dir_path, '/\\')) . "/../berita.php?id=" . $news_b['id'];
 
@@ -426,7 +433,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 5. ACTION: TOGGLE FEATURED / BERITA UTAMA (Khusus Staf & Admin)
 // -------------------------------------------------------------
 if (isset($_GET['toggle_featured']) && $can_manage_all) {
-    if (!isset($_GET['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', (string)$_GET['csrf_token'])) {
+    if (!validateCsrfToken($_GET['csrf_token'] ?? '', false)) {
         header("Location: news.php?error=invalid_csrf");
         exit;
     }
@@ -1046,7 +1053,7 @@ require_once __DIR__ . "/../includes/header.php";
 
                             <!-- Toggle Featured (Admin & Staf) -->
                             <?php if ($can_manage_all): ?>
-                                <a href="news.php?toggle_featured=<?= $item['id'] ?>" 
+                                <a href="news.php?toggle_featured=<?= $item['id'] ?>&csrf_token=<?= htmlspecialchars(generateCsrfToken(false), ENT_QUOTES, 'UTF-8') ?>" 
                                    class="p-2 rounded-xl text-xs transition <?= $item['is_featured'] ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30' : 'bg-white/5 text-slate-400 hover:text-amber-400 hover:bg-white/10' ?>" 
                                    title="<?= $item['is_featured'] ? 'Hapus dari Berita Utama' : 'Jadikan Berita Utama' ?>">
                                     <i class="fa-solid fa-star"></i>
@@ -1519,19 +1526,20 @@ document.addEventListener('DOMContentLoaded', function() {
         if (urlParams.get('book_id')) document.getElementById('formBookId').value = urlParams.get('book_id');
         if (urlParams.get('event_id')) document.getElementById('formEventId').value = urlParams.get('event_id');
         if (urlParams.get('counseling_id')) document.getElementById('formCounselingId').value = urlParams.get('counseling_id');
+        const escUrlHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
         if (urlParams.get('content') && quillNewsEditor) {
-            quillNewsEditor.root.innerHTML = urlParams.get('content');
+            quillNewsEditor.setText(urlParams.get('content'));
         } else if (urlParams.get('source') === 'prestasi' && quillNewsEditor) {
-            const stTitle = urlParams.get('title') || 'Prestasi Siswa';
-            const stExcerpt = urlParams.get('excerpt') || '';
+            const stTitle = escUrlHtml(urlParams.get('title') || 'Prestasi Siswa');
+            const stExcerpt = escUrlHtml(urlParams.get('excerpt') || '');
             quillNewsEditor.root.innerHTML = `<p>Keluarga besar sekolah dengan bangga menyampaikan apresiasi dan selamat setinggi-tingginya atas capaian membanggakan: <strong>${stTitle}</strong>.</p><p>${stExcerpt}</p><p>Prestasi ini merupakan buah dari dedikasi, kerja keras, bimbingan para guru pembina, serta dukungan penuh orang tua. Sekolah senantiasa berkomitmen untuk memfasilitasi dan mendorong seluruh peserta didik agar mampu mengukir prestasi terbaik di bidang akademik maupun non-akademik.</p><blockquote>&ldquo;Semoga capaian prestasi ini menjadi inspirasi dan pemacu semangat bagi seluruh siswa-siswi lainnya untuk terus berkarya, berprestasi, dan mengharumkan nama sekolah.&rdquo;</blockquote><p>Selamat dan sukses selalu!</p>`;
         } else if (urlParams.get('source') === 'book' && quillNewsEditor) {
-            const bTitle = urlParams.get('title') || 'Resensi Buku';
-            const bExcerpt = urlParams.get('excerpt') || '';
+            const bTitle = escUrlHtml(urlParams.get('title') || 'Resensi Buku');
+            const bExcerpt = escUrlHtml(urlParams.get('excerpt') || '');
             quillNewsEditor.root.innerHTML = `<p>Dalam rangka memperkaya wawasan literasi civitas akademika sekolah, berikut adalah ulasan dan rekomendasi buku pilihan yang kini dapat diakses di Perpustakaan Sekolah: <strong>${bTitle}</strong>.</p><p>${bExcerpt}</p><p>Buku ini menyajikan gagasan yang kaya dan sangat direkomendasikan bagi peserta didik serta dewan guru untuk dibaca dan dijadikan bahan pengembangan diri. Silakan kunjungi Perpustakaan Sekolah atau akses modul digital yang tersedia untuk membaca selengkapnya.</p>`;
         } else if (urlParams.get('source') === 'calendar' && quillNewsEditor) {
-            const evTitle = urlParams.get('title') || 'Liputan Acara';
-            const evExcerpt = urlParams.get('excerpt') || '';
+            const evTitle = escUrlHtml(urlParams.get('title') || 'Liputan Acara');
+            const evExcerpt = escUrlHtml(urlParams.get('excerpt') || '');
             quillNewsEditor.root.innerHTML = `<p>Telah terlaksana dengan sukses dan lancar agenda resmi kegiatan sekolah: <strong>${evTitle}</strong>.</p><p>${evExcerpt}</p><p>Seluruh civitas akademika terlibat aktif dan antusias dalam menyukseskan rangkaian kegiatan ini. Terima kasih kepada seluruh panitia pelaksana, dewan guru, staf, serta para siswa yang telah berpartisipasi dengan penuh semangat.</p>`;
         }
     }

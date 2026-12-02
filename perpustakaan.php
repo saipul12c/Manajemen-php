@@ -8,11 +8,6 @@
  * 3. In-Browser PDF/E-Book Reader interaktif.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info  = getSchoolSettings($pdo);
@@ -28,6 +23,10 @@ $message_type = "";
 // 1. HANDLE POST ACTIONS (Reservasi, Batalkan, Submit Ulasan)
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
+    if (function_exists('isDbConnected') && !isDbConnected()) {
+        $message = "Fitur reservasi dan ulasan perpustakaan dinonaktifkan sementara karena koneksi database terputus.";
+        $message_type = "error";
+    } else {
     
     // ACTION: RESERVASI / BOOKING BUKU MANDIRI
     if ($_POST['action'] === 'reserve_book') {
@@ -114,9 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $message_type = "error";
             } else {
                 $stmt_rev = $pdo->prepare("
-                    INSERT INTO library_reviews (book_id, user_id, rating, review, created_at)
+                    INSERT INTO library_reviews (book_id, user_id, rating, review_text, created_at)
                     VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-                    ON DUPLICATE KEY UPDATE rating = VALUES(rating), review = VALUES(review), created_at = CURRENT_TIMESTAMP
+                    ON DUPLICATE KEY UPDATE rating = VALUES(rating), review_text = VALUES(review_text), created_at = CURRENT_TIMESTAMP
                 ");
                 $stmt_rev->execute([$book_id, $user_id, $rating, $review]);
                 logActivity($pdo, 'SUBMIT_BOOK_REVIEW', "User ID #$user_id memberikan rating $rating bintang untuk buku ID #$book_id");
@@ -125,6 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $message_type = "success";
             }
         }
+    }
     }
 }
 
@@ -1067,10 +1067,10 @@ function getCategoryColor(string $cat): array {
         const stockBadge = document.getElementById('modalStockBadge');
         if (parseInt(book.stock_available) > 0) {
             stockBadge.className = 'inline-block rounded-lg px-2.5 py-0.5 text-[11px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-            stockBadge.textContent = '● Tersedia untuk Dipinjam';
+            stockBadge.textContent = 'â— Tersedia untuk Dipinjam';
         } else {
             stockBadge.className = 'inline-block rounded-lg px-2.5 py-0.5 text-[11px] font-bold border border-rose-500/30 bg-rose-500/10 text-rose-300';
-            stockBadge.textContent = '● Sedang Dipinjam Habis';
+            stockBadge.textContent = 'â— Sedang Dipinjam Habis';
         }
 
         // Rating Badge
@@ -1164,7 +1164,7 @@ function getCategoryColor(string $cat): array {
                     <div class="flex items-center justify-between text-xs">
                         <div class="flex items-center gap-2">
                             <div class="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-600/30 text-indigo-300 font-bold text-xs uppercase">
-                                ${rv.reviewer_name ? rv.reviewer_name.charAt(0) : 'U'}
+                                ${escapeHtml(rv.reviewer_name ? rv.reviewer_name.charAt(0) : 'U')}
                             </div>
                             <div>
                                 <strong class="text-white">${escapeHtml(rv.reviewer_name || 'Pembaca')}</strong>
@@ -1173,7 +1173,7 @@ function getCategoryColor(string $cat): array {
                         </div>
                         <div class="flex items-center gap-1">${starsHtml}</div>
                     </div>
-                    <p class="text-xs text-slate-300 leading-relaxed pl-9">${escapeHtml(rv.review)}</p>
+                    <p class="text-xs text-slate-300 leading-relaxed pl-9">${escapeHtml(rv.review_text ?? rv.review ?? '')}</p>
                 `;
                 listCont.appendChild(item);
             });

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -33,7 +32,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $category     = trim($_POST['category'] ?? 'ATK & Operasional Kantor');
         $title        = trim($_POST['title'] ?? '');
         $expense_date = !empty($_POST['expense_date']) ? $_POST['expense_date'] : date('Y-m-d');
-        $amount       = (float)str_replace(['.', ','], ['', '.'], $_POST['amount'] ?? 0);
+        $rawAmount    = trim((string)($_POST['amount'] ?? '0'));
+        if (strpos($rawAmount, ',') !== false && strpos($rawAmount, '.') !== false) {
+            $rawAmount = str_replace('.', '', $rawAmount);
+            $rawAmount = str_replace(',', '.', $rawAmount);
+        } elseif (strpos($rawAmount, ',') !== false) {
+            $rawAmount = str_replace(',', '.', $rawAmount);
+        }
+        $amount       = (float)$rawAmount;
         $recipient    = trim($_POST['recipient'] ?? '');
         $notes        = trim($_POST['notes'] ?? '');
         $receipt_doc  = null;
@@ -59,7 +65,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
         }
 
-        if ($title === '' || $amount <= 0 || $recipient === '') {
+        if ($message_type === 'error') {
+            // Biarkan pesan error upload tampil tanpa melanjutkan insert
+        } elseif ($title === '' || $amount <= 0 || $recipient === '') {
             $message = "Uraian pengeluaran, nominal biaya, dan nama penerima/toko wajib diisi.";
             $message_type = "error";
         } else {

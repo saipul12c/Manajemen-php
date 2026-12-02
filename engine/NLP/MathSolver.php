@@ -119,37 +119,42 @@ class MathSolver
     }
 
     /**
-     * Hitung persentase: "15% dari 250000", "diskon 20% dari 500000"
+     * Normalisasi string angka lokal Indonesia/Inggris menjadi float
+     */
+    protected static function parseLocalizedNumber(string $raw): float
+    {
+        $s = trim($raw);
+        if (strpos($s, ',') !== false && strpos($s, '.') !== false) {
+            // 1.250.000,50 -> 1250000.50 (atau 1,250.50 -> 1250.50)
+            if (strrpos($s, ',') > strrpos($s, '.')) {
+                $s = str_replace('.', '', $s);
+                $s = str_replace(',', '.', $s);
+            } else {
+                $s = str_replace(',', '', $s);
+            }
+        } elseif (strpos($s, ',') !== false) {
+            // 1,5 -> 1.5; 250,000 -> 250000 jika tepat 3 digit di belakang koma dan bukan desimal kecil? Anggap koma tunggal sebagai desimal kecuali multi-koma
+            if (substr_count($s, ',') > 1) {
+                $s = str_replace(',', '', $s);
+            } else {
+                $s = str_replace(',', '.', $s);
+            }
+        } elseif (substr_count($s, '.') > 1 || preg_match('/^\d{1,3}(?:\.\d{3})+$/', $s)) {
+            // 250.000 atau 1.500.000 -> pemisah ribuan Indonesia
+            $s = str_replace('.', '', $s);
+        }
+        return (float)$s;
+    }
+
+    /**
+     * Hitung persentase: "diskon 20% dari 500000" atau "15% dari 250000"
      */
     protected static function solvePercentage(string $text): ?array
     {
-        // Misal: "15% dari 250000" atau "15 persen dari 250.000"
-        if (preg_match('/(\d+(?:[\.,]\d+)?)\s*(?:%|persen)\s*dari\s*(?:rp\.?\s*)?([\d\.,]+)/i', $text, $matches)) {
-            $p = (float)str_replace(',', '.', $matches[1]);
-            $numClean = preg_replace('/[^\d]/', '', $matches[2]);
-            $base = (float)$numClean;
-
-            if ($base > 0) {
-                $result = ($p / 100) * $base;
-                $formattedResult = number_format($result, 2, ',', '.');
-                $formattedBase = number_format($base, 0, ',', '.');
-
-                return [
-                    'thought' => "Menghitung persentase: {$p}% dari {$formattedBase}. Rumus: ({$p} / 100) * {$base} = {$result}.",
-                    'reply'   => "🧮 **Hasil Perhitungan Persentase:**\n\n" .
-                                 "- **Persentase:** {$p}%\n" .
-                                 "- **Nilai Dasar:** {$formattedBase}\n" .
-                                 "- **Rumus:** `({$p} / 100) × {$formattedBase}`\n" .
-                                 "- **Hasil Akhir:** **{$formattedResult}**",
-                    'type'    => 'percentage'
-                ];
-            }
-        }
-
-        // Misal: "diskon 20% dari 500000" -> hitung potongan dan harga akhir
+        // Prioritaskan pola diskon terlebih dahulu agar tidak tertangkap pola persentase umum
         if (preg_match('/diskon\s*(\d+(?:[\.,]\d+)?)\s*(?:%|persen)\s*dari\s*(?:rp\.?\s*)?([\d\.,]+)/i', $text, $matches)) {
             $discount = (float)str_replace(',', '.', $matches[1]);
-            $price = (float)preg_replace('/[^\d]/', '', $matches[2]);
+            $price = self::parseLocalizedNumber($matches[2]);
 
             if ($price > 0) {
                 $discountAmount = ($discount / 100) * $price;
@@ -162,6 +167,29 @@ class MathSolver
                                  "- **Besar Diskon:** {$discount}% (Hemat Rp " . number_format($discountAmount, 0, ',', '.') . ")\n" .
                                  "- **Harga yang Harus Dibayar:** **Rp " . number_format($finalPrice, 0, ',', '.') . "**",
                     'type'    => 'discount'
+                ];
+            }
+        }
+
+        // Misal: "15% dari 250000" atau "15 persen dari 250.000"
+        if (preg_match('/(\d+(?:[\.,]\d+)?)\s*(?:%|persen)\s*dari\s*(?:rp\.?\s*)?([\d\.,]+)/i', $text, $matches)) {
+            $p = (float)str_replace(',', '.', $matches[1]);
+            $base = self::parseLocalizedNumber($matches[2]);
+
+            if ($base > 0) {
+                $result = ($p / 100) * $base;
+                $formattedResult = number_format($result, 2, ',', '.');
+                $formattedBase = number_format($base, 2, ',', '.');
+                $formattedBase = rtrim(rtrim($formattedBase, '0'), ',');
+
+                return [
+                    'thought' => "Menghitung persentase: {$p}% dari {$formattedBase}. Rumus: ({$p} / 100) * {$base} = {$result}.",
+                    'reply'   => "🧮 **Hasil Perhitungan Persentase:**\n\n" .
+                                 "- **Persentase:** {$p}%\n" .
+                                 "- **Nilai Dasar:** {$formattedBase}\n" .
+                                 "- **Rumus:** `({$p} / 100) × {$formattedBase}`\n" .
+                                 "- **Hasil Akhir:** **{$formattedResult}**",
+                    'type'    => 'percentage'
                 ];
             }
         }
@@ -233,7 +261,9 @@ class MathSolver
         $expr = preg_replace('/\b(?:kurang|dikurangi|kurangi|kurangkan)\b/iu', '-', $expr);
         $expr = preg_replace('/\b(?:dengan)\b/iu', ' ', $expr);
         $expr = preg_replace('/\b(?:pangkat)\b/iu', '^', $expr);
-        $expr = preg_replace('/\s*[xX]\s*/', '*', $expr); // 5 x 4 -> 5 * 4
+        $expr = preg_replace('/(?<=\d|\))\s*[xX]\s*(?=\d|\()/', '*', $expr); // 5 x 4 -> 5 * 4 tanpa merusak huruf x di dalam kata
+        // Konversi koma desimal (misal 1,5 -> 1.5) sebelum sanitasi
+        $expr = preg_replace('/(\d),(\d+)/', '$1.$2', $expr);
 
         // Deteksi "akar 81" atau "akar dari 81" atau "sqrt(81)"
         if (preg_match('/(?:akar|sqrt)(?:\s+dari)?\s*(\d+(?:[\.,]\d+)?)/iu', $expr, $m)) {
@@ -302,9 +332,6 @@ class MathSolver
             $ch = $expr[$i];
 
             if ($ch === ' ' || $ch === "\t") {
-                if ($numBuffer === '-') {
-                    continue; // pertahankan tanda minus menunggu digit
-                }
                 if ($numBuffer !== '') {
                     $tokens[] = (float)$numBuffer;
                     $numBuffer = '';
@@ -315,15 +342,16 @@ class MathSolver
             if (ctype_digit($ch) || $ch === '.') {
                 $numBuffer .= $ch;
             } else {
-                if ($numBuffer !== '' && $numBuffer !== '-') {
+                if ($numBuffer !== '') {
                     $tokens[] = (float)$numBuffer;
                     $numBuffer = '';
                 }
 
                 if (in_array($ch, ['+', '-', '*', '/', '^', '(', ')'], true)) {
-                    // Deteksi angka negatif (misal "-5" atau "( - 3 )")
-                    if ($ch === '-' && (empty($tokens) || end($tokens) === '(' || in_array(end($tokens), ['+', '-', '*', '/', '^'], true))) {
-                        $numBuffer = '-';
+                    // Deteksi unary minus (misal "-5", "-(5+3)", "2 * -3") -> gunakan operator unary '~'
+                    $prev = empty($tokens) ? null : end($tokens);
+                    if ($ch === '-' && ($prev === null || $prev === '(' || in_array($prev, ['+', '-', '*', '/', '^', '~'], true))) {
+                        $tokens[] = '~';
                         continue;
                     }
                     $tokens[] = $ch;
@@ -331,7 +359,7 @@ class MathSolver
             }
         }
 
-        if ($numBuffer !== '' && $numBuffer !== '-') {
+        if ($numBuffer !== '') {
             $tokens[] = (float)$numBuffer;
         }
 
@@ -342,7 +370,7 @@ class MathSolver
         // Shunting-yard algorithm untuk konversi Infix ke Postfix (RPN)
         $outputQueue = [];
         $operatorStack = [];
-        $precedence = ['+' => 1, '-' => 1, '*' => 2, '/' => 2, '^' => 3];
+        $precedence = ['+' => 1, '-' => 1, '*' => 2, '/' => 2, '^' => 3, '~' => 4];
 
         foreach ($tokens as $token) {
             if (is_numeric($token)) {
@@ -358,7 +386,7 @@ class MathSolver
                 }
                 array_pop($operatorStack); // Buang '('
             } elseif (isset($precedence[$token])) {
-                $isRightAssoc = ($token === '^');
+                $isRightAssoc = ($token === '^' || $token === '~');
                 while (!empty($operatorStack)) {
                     $top = end($operatorStack);
                     if ($top !== '(' && isset($precedence[$top])) {
@@ -390,6 +418,11 @@ class MathSolver
         foreach ($outputQueue as $token) {
             if (is_numeric($token)) {
                 $evalStack[] = $token;
+            } elseif ($token === '~') {
+                if (count($evalStack) < 1) {
+                    return null;
+                }
+                $evalStack[] = -array_pop($evalStack);
             } else {
                 if (count($evalStack) < 2) {
                     return null;

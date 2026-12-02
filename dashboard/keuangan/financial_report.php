@@ -3,7 +3,6 @@
  * Laporan Keuangan & Rekapitulasi Pembayaran SPP / Tagihan Siswa
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -37,7 +36,17 @@ $sql = "
     FROM student_bills b
     JOIN users u ON b.student_id = u.id
     LEFT JOIN classes c ON u.class_id = c.id
-    LEFT JOIN bill_payments p ON p.bill_id = b.id AND p.status = 'diterima'
+    LEFT JOIN (
+        SELECT bp.bill_id,
+               SUM(bp.amount_paid) AS amount_paid,
+               SUBSTRING_INDEX(GROUP_CONCAT(bp.payment_method ORDER BY bp.id DESC SEPARATOR ','), ',', 1) AS payment_method,
+               MAX(bp.payment_date) AS payment_date,
+               MAX(bp.verified_at) AS verified_at,
+               CAST(SUBSTRING_INDEX(GROUP_CONCAT(bp.verified_by ORDER BY bp.id DESC SEPARATOR ','), ',', 1) AS UNSIGNED) AS verified_by
+        FROM bill_payments bp
+        WHERE bp.status = 'diterima'
+        GROUP BY bp.bill_id
+    ) p ON p.bill_id = b.id
     LEFT JOIN users vf ON p.verified_by = vf.id
     WHERE 1=1
 ";
@@ -267,7 +276,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <td class="px-4 py-4 text-center">
                                 <?php if ($b['status'] === 'lunas'): ?>
                                     <span class="inline-flex items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs font-bold text-emerald-300">
-                                        ● Lunas
+                                        â— Lunas
                                     </span>
                                 <?php elseif ($b['status'] === 'menunggu_verifikasi'): ?>
                                     <span class="inline-flex items-center gap-1 rounded-lg border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-300">

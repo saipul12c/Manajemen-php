@@ -628,9 +628,54 @@ if (!function_exists('isNavGroupOpen')) {
                                 <span class="flex h-7 w-7 items-center justify-center rounded-lg <?= $current_page === 'timetable.php' ? 'bg-blue-500/20 text-blue-400' : 'bg-white/5 text-slate-400 group-hover:text-slate-200' ?>">
                                     <i class="fa-solid fa-calendar-days text-xs"></i>
                                 </span>
-                                <span>Jadwal Pelajaran</span>
+                                <span><?= htmlspecialchars(__t('timetable')) ?></span>
                             </div>
                         </a>
+
+                        <?php if (in_array($user_role, ['administrator', 'staf', 'guru'], true)): ?>
+                        <a href="<?= $dash_url ?>akademik/timetable_auto.php" data-menu-item="auto scheduler jadwal otomatis anti bentrok" <?= $current_page === 'timetable_auto.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'timetable_auto.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-indigo-400">
+                                    <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+                                </span>
+                                <span>Auto-Scheduler Jadwal</span>
+                            </div>
+                        </a>
+                        <?php endif; ?>
+
+                        <a href="<?= $dash_url ?>akademik/live_classes.php" data-menu-item="kelas live video conference jitsi zoom meet daring" <?= $current_page === 'live_classes.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'live_classes.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-rose-400">
+                                    <i class="fa-solid fa-video text-xs"></i>
+                                </span>
+                                <span><?= htmlspecialchars(__t('live_classes')) ?></span>
+                            </div>
+                            <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/30">Live</span>
+                        </a>
+
+                        <a href="<?= $dash_url ?>akademik/pkl.php" data-menu-item="pkl prakerin smk industri dudi magang jurnal" <?= $current_page === 'pkl.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'pkl.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-amber-400">
+                                    <i class="fa-solid fa-industry text-xs"></i>
+                                </span>
+                                <span><?= htmlspecialchars(__t('pkl')) ?></span>
+                            </div>
+                        </a>
+
+                        <?php if (in_array($user_role, ['administrator', 'staf', 'guru'], true)): ?>
+                        <a href="<?= $dash_url ?>akademik/dapodik_sync.php" data-menu-item="dapodik erapor sinkronisasi ekspor impor csv kemendikbud" <?= $current_page === 'dapodik_sync.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'dapodik_sync.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-cyan-400">
+                                    <i class="fa-solid fa-arrows-rotate text-xs"></i>
+                                </span>
+                                <span><?= htmlspecialchars(__t('dapodik_sync')) ?></span>
+                            </div>
+                        </a>
+                        <?php endif; ?>
 
                         <a href="<?= $dash_url ?>presensi/attendance.php" data-menu-item="presensi kehadiran absensi alpa izin sakit" <?= in_array($current_page, ['attendance.php', 'attendance_report.php']) ? 'aria-current="page"' : '' ?>
                            class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= in_array($current_page, ['attendance.php', 'attendance_report.php']) ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
@@ -817,6 +862,27 @@ if (!function_exists('isNavGroupOpen')) {
                                 <span>Modul Ujian CBT</span>
                             </div>
                         </a>
+
+                        <?php if (in_array($user_role, ['administrator', 'guru'], true)): ?>
+                        <a href="<?= $dash_url ?>Modul-ujian/exam_import.php" data-menu-item="impor bank soal aiken csv cbt" <?= $current_page === 'exam_import.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'exam_import.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-rose-400">
+                                    <i class="fa-solid fa-file-import text-xs"></i>
+                                </span>
+                                <span>Impor Soal Massal</span>
+                            </div>
+                        </a>
+                        <a href="<?= $dash_url ?>Modul-ujian/exam_item_analysis.php" data-menu-item="analisis butir soal tingkat kesukaran daya beda cbt" <?= $current_page === 'exam_item_analysis.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'exam_item_analysis.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-cyan-400">
+                                    <i class="fa-solid fa-magnifying-glass-chart text-xs"></i>
+                                </span>
+                                <span>Analisis Butir Soal</span>
+                            </div>
+                        </a>
+                        <?php endif; ?>
                     </div>
                 </div>
 
@@ -837,6 +903,48 @@ if (!function_exists('isNavGroupOpen')) {
                                     <i class="fa-solid fa-wallet text-xs"></i>
                                 </span>
                                 <span>Keuangan & SPP</span>
+                            </div>
+                        </a>
+
+                        <a href="<?= $dash_url ?>keuangan/savings.php" data-menu-item="tabungan siswa dompet digital cashless kantin koperasi" <?= $current_page === 'savings.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'savings.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-emerald-400">
+                                    <i class="fa-solid fa-piggy-bank text-xs"></i>
+                                </span>
+                                <span><?= htmlspecialchars(__t('savings')) ?></span>
+                            </div>
+                        </a>
+
+                        <?php if (in_array($user_role, ['administrator', 'staf', 'siswa', 'orang_tua'], true)): ?>
+                        <a href="<?= $dash_url ?>keuangan/scholarships.php" data-menu-item="beasiswa subsidi keringanan cicilan spp" <?= $current_page === 'scholarships.php' ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'scholarships.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-purple-400">
+                                    <i class="fa-solid fa-hand-holding-heart text-xs"></i>
+                                </span>
+                                <span><?= htmlspecialchars(__t('scholarships')) ?></span>
+                            </div>
+                        </a>
+                        <?php endif; ?>
+
+                        <a href="<?= $dash_url ?>uks/index.php" data-menu-item="uks kesehatan medis alergi obat p3k" <?= ($parent_folder === 'uks') ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= ($parent_folder === 'uks') ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-rose-400">
+                                    <i class="fa-solid fa-kit-medical text-xs"></i>
+                                </span>
+                                <span><?= htmlspecialchars(__t('uks')) ?></span>
+                            </div>
+                        </a>
+
+                        <a href="<?= $dash_url ?>evoting/index.php" data-menu-item="evoting voting osis mpk pemilihan suara" <?= ($parent_folder === 'evoting') ? 'aria-current="page"' : '' ?>
+                           class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= ($parent_folder === 'evoting') ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
+                            <div class="flex items-center gap-2.5">
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-indigo-400">
+                                    <i class="fa-solid fa-check-to-slot text-xs"></i>
+                                </span>
+                                <span><?= htmlspecialchars(__t('evoting')) ?></span>
                             </div>
                         </a>
 
@@ -1175,6 +1283,17 @@ if (!function_exists('isNavGroupOpen')) {
                                     <span class="inline-flex items-center rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 border border-cyan-500/20">Auto-DB</span>
                                 </a>
 
+                                <a href="<?= $dash_url ?>../api/v1/docs.php" target="_blank" data-menu-item="rest api v1 swagger openapi jwt dokumentasi"
+                                   class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent">
+                                    <div class="flex items-center gap-2.5">
+                                        <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 text-cyan-400">
+                                            <i class="fa-solid fa-code text-xs"></i>
+                                        </span>
+                                        <span><?= htmlspecialchars(__t('api_docs')) ?></span>
+                                    </div>
+                                    <span class="inline-flex items-center rounded-md bg-cyan-500/15 px-1.5 py-0.5 text-[9px] font-bold text-cyan-300 border border-cyan-500/20">JWT</span>
+                                </a>
+
                                 <a href="<?= $dash_url ?>admin/backup.php" data-menu-item="backup restore database dump salinan sql" <?= $current_page === 'backup.php' ? 'aria-current="page"' : '' ?>
                                    class="group flex items-center justify-between rounded-xl px-3 py-2 transition-all <?= $current_page === 'backup.php' ? 'bg-blue-600/15 text-blue-400 font-semibold border-l-[3px] border-blue-500 shadow-sm shadow-blue-500/10' : 'text-slate-400 hover:text-slate-200 hover:bg-white/5 border-l-[3px] border-transparent' ?>">
                                     <div class="flex items-center gap-2.5">
@@ -1304,6 +1423,37 @@ if (!function_exists('isNavGroupOpen')) {
                             <span><?= $hari_ini ?>, <?= $tgl_ini ?></span>
                         </div>
 
+                        <!-- Language Switcher (i18n ID/EN) -->
+                        <?php
+                        $currLang = getCurrentLang();
+                        $langParamsId = array_merge($_GET, ['lang' => 'id']);
+                        $langParamsEn = array_merge($_GET, ['lang' => 'en']);
+                        ?>
+                        <div class="hidden sm:flex items-center rounded-xl border border-white/10 bg-white/5 p-0.5 text-[10px] font-bold">
+                            <a href="?<?= htmlspecialchars(http_build_query($langParamsId), ENT_QUOTES, 'UTF-8') ?>" class="px-2 py-1 rounded-lg transition <?= $currLang === 'id' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>">ID</a>
+                            <a href="?<?= htmlspecialchars(http_build_query($langParamsEn), ENT_QUOTES, 'UTF-8') ?>" class="px-2 py-1 rounded-lg transition <?= $currLang === 'en' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>">EN</a>
+                        </div>
+
+                        <!-- Web Push Notification Toggle -->
+                        <button type="button" onclick="enableWebPush()" title="<?= htmlspecialchars(__t('enable_push')) ?>"
+                                class="p-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-cyan-400 hover:text-cyan-300 transition cursor-pointer">
+                            <i class="fa-solid fa-satellite-dish text-sm"></i>
+                        </button>
+                        <script>
+                        function enableWebPush() {
+                            if (!('Notification' in window)) { alert('Browser tidak mendukung Web Push.'); return; }
+                            Notification.requestPermission().then(function(perm) {
+                                if (perm === 'granted') {
+                                    fetch('<?= $dash_url ?>../api/push_subscribe.php', {
+                                        method: 'POST',
+                                        headers: {'Content-Type': 'application/json'},
+                                        body: JSON.stringify({ endpoint: 'webpush://' + window.location.host + '/' + Date.now() })
+                                    }).then(() => alert('<?= htmlspecialchars(__t('push_enabled')) ?>'));
+                                }
+                            });
+                        }
+                        </script>
+
                         <!-- Lonceng Notifikasi Real-time In-App -->
                         <div class="relative" id="notifDropdownContainer">
                             <button type="button" onclick="toggleNotificationDropdown()"
@@ -1409,7 +1559,7 @@ if (!function_exists('isNavGroupOpen')) {
                         </a>
 
                         <!-- Quick Logout Button -->
-                        <form method="POST" action="<?= $dash_url ?>index.php" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin keluar?');">
+                        <form method="POST" action="<?= $dash_url ?>index.php" data-offline-allow="1" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin keluar?');">
                             <?= csrfField() ?>
                             <input type="hidden" name="action" value="logout">
                             <button type="submit" 
@@ -1427,3 +1577,15 @@ if (!function_exists('isNavGroupOpen')) {
 
             <!-- Main Page Content Starts Here -->
             <main class="flex-1 w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+            <?php if (function_exists('isDbConnected') && !isDbConnected()): ?>
+                <div class="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs sm:text-sm text-amber-200 flex items-start gap-3">
+                    <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300 mt-0.5">
+                        <i class="fa-solid fa-database"></i>
+                    </span>
+                    <div>
+                        <p class="font-bold text-amber-300">Koneksi Database Terputus — Mode Offline</p>
+                        <p class="text-xs text-amber-200/80 mt-0.5">Seluruh fitur, formulir, dan operasi data yang terkait dengan database dinonaktifkan sementara hingga koneksi database pulih kembali.</p>
+                    </div>
+                </div>
+                <?php if (function_exists('renderDbOfflineScript')) { renderDbOfflineScript('main'); } ?>
+            <?php endif; ?>

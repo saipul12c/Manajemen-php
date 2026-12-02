@@ -5,11 +5,6 @@
  * Diperlukan untuk berkas fisik daftar ulang bermaterai Rp 10.000.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/../config/database.php';
 
 $school_info = getSchoolSettings($pdo);
@@ -33,7 +28,7 @@ $stmt->execute([$reg_no]);
 $student = $stmt->fetch();
 
 if (!$student) {
-    die("Data pendaftaran dengan nomor {$reg_no} tidak ditemukan.");
+    die("Data pendaftaran dengan nomor " . htmlspecialchars($reg_no, ENT_QUOTES, 'UTF-8') . " tidak ditemukan.");
 }
 
 // Cek Hak Akses
@@ -53,7 +48,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || file
 $academic_year = !empty($school_info['academic_year']) ? $school_info['academic_year'] : (date('Y') . '/' . (date('Y') + 1));
 
 // URL verifikasi resmi & QR Code
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$host = getSafeHttpHost();
 $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
 $dir_path = dirname($_SERVER['PHP_SELF'] ?? '/');
 $verify_url = "{$proto}://{$host}" . rtrim($dir_path, '/\\') . "/ppdb_verify.php?token=" . urlencode($student['qr_token'] ?? '');

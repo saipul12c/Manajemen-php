@@ -10,6 +10,11 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+// Nonaktifkan Live Chat Widget sepenuhnya jika koneksi database terputus
+if (function_exists('isDbConnected') && !isDbConnected()) {
+    return;
+}
+
 // Deteksi status login
 $widget_is_logged_in = isset($_SESSION['user_id']);
 $widget_user_id      = $widget_is_logged_in ? (int)$_SESSION['user_id'] : 0;
@@ -860,9 +865,13 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         let attachmentHtml = '';
         if (msg.attachment_url) {
             const basePath = API_URL.replace(/api\/live_(?:support|chat)\.php.*$/, '');
-            const rawUrl = (msg.attachment_url.startsWith('http://') || msg.attachment_url.startsWith('https://') || msg.attachment_url.startsWith('/')) 
-                ? msg.attachment_url 
-                : (basePath + msg.attachment_url);
+            const rawAtt = String(msg.attachment_url).trim();
+            const isSafeHttpOrPath = /^(https?:\/\/|\/(?![\/\\]))/i.test(rawAtt) || (!/^[a-z][a-z0-9+.-]*:/i.test(rawAtt) && !rawAtt.startsWith('//'));
+            const rawUrl = !isSafeHttpOrPath
+                ? '#'
+                : ((rawAtt.startsWith('http://') || rawAtt.startsWith('https://') || rawAtt.startsWith('/'))
+                    ? rawAtt
+                    : (basePath + rawAtt));
             const safeAttUrl = escapeHtml(rawUrl);
             const isImg = /\.(jpg|jpeg|png|webp|gif)$/i.test(msg.attachment_url);
             if (isImg) {

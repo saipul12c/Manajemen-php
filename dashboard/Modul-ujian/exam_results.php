@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -27,6 +26,8 @@ if (!$exam) {
     header("Location: exams.php?error=notfound");
     exit;
 }
+
+$is_ppdb_exam = !empty($exam['is_ppdb']);
 
 $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'], 'badge' => 'border-slate-500 bg-slate-500/10 text-slate-300', 'icon' => '<i class="fa-solid fa-pen-to-square"></i>'];
 
@@ -92,8 +93,39 @@ if ($can_view_all && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acti
                 sort($correct_parts);
                 $correct_ans = implode(',', $correct_parts);
 
-                if ($user_ans !== '' && $user_ans === $correct_ans) {
-                    $earned_pg += $max_pts;
+                $scoring_type = $exam['scoring_type'] ?? 'partial_credit';
+                if ($scoring_type === 'partial_credit') {
+                    $total_correct_keys = count($correct_parts);
+                    if ($total_correct_keys > 0) {
+                        $matched = count(array_intersect($user_parts, $correct_parts));
+                        $wrong = count(array_diff($user_parts, $correct_parts));
+                        $fraction = max(0, ($matched - $wrong) / $total_correct_keys);
+                        $earned_pg += round($fraction * $max_pts, 2);
+                    }
+                } else {
+                    if ($user_ans !== '' && $user_ans === $correct_ans) {
+                        $earned_pg += $max_pts;
+                    }
+                }
+            } elseif ($q_type === 'matching') {
+                $raw_user = $sub_answers[$qid] ?? [];
+                if (is_array($raw_user)) {
+                    $user_pairs = [];
+                    foreach ($raw_user as $pk => $pv) {
+                        if ($pv !== '') $user_pairs[] = strtoupper(trim($pk)) . ':' . trim($pv);
+                    }
+                    sort($user_pairs);
+                    $user_ans = implode(',', $user_pairs);
+                } else {
+                    $user_ans = trim((string)$raw_user);
+                }
+                $correct_pairs = array_filter(array_map('trim', explode(',', (string)$q['correct_answer'])));
+                $total_pairs = count($correct_pairs);
+                if ($total_pairs > 0) {
+                    $user_pair_arr = array_filter(array_map('trim', explode(',', $user_ans)));
+                    $matches = count(array_intersect($user_pair_arr, $correct_pairs));
+                    $fraction = $matches / $total_pairs;
+                    $earned_pg += round($fraction * $max_pts, 2);
                 }
             } elseif ($q_type === 'true_false') {
                 $user_ans = strtoupper(trim((string)($sub_answers[$qid] ?? '')));
@@ -194,7 +226,7 @@ if ($can_view_all && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acti
 
     $student_names_list = implode(', ', array_map(fn($s) => $s['student_name'], $fail_students));
     $full_desc = ($instructions ? $instructions . "\n\n" : "") 
-        . "📌 Tugas Perbaikan Nilai (Remedial) untuk Modul Ujian: " . $exam['title'] . " (Standar KKM: " . $exam['passing_grade'] . ")\n"
+        . "[Tugas Perbaikan Nilai (Remedial)] untuk Modul Ujian: " . $exam['title'] . " (Standar KKM: " . $exam['passing_grade'] . ")\n"
         . "Dikhususkan untuk peserta didik: " . $student_names_list;
 
     // 1. Simpan tugas ke tabel assignments
@@ -219,11 +251,11 @@ if ($can_view_all && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['acti
         $stmt_p->execute([$fs['student_id']]);
         $parent = $stmt_p->fetch();
 
-        $wa_msg = "📢 *PEMBERITAHUAN TUGAS REMEDIAL KBM*\n\n"
+        $wa_msg = "*PEMBERITAHUAN TUGAS REMEDIAL KBM*\n\n"
             . "Yth. *" . $fs['student_name'] . "* " . ($parent ? "dan Bapak/Ibu (" . $parent['parent_name'] . ")" : "") . ",\n"
             . "Diberitahukan bahwa perolehan nilai evaluasi mata pelajaran *" . $exam['subject'] . "* (" . $exam['title'] . ") belum memenuhi KKM (Skor: " . number_format($fs['score'], 0) . " / Standar KKM: " . $exam['passing_grade'] . ").\n\n"
             . "Guru pengampu telah menerbitkan tugas perbaikan: *" . $remedial_title . "*.\n"
-            . "📅 Batas Waktu: *" . date('d M Y', strtotime($due_date)) . "*\n\n"
+            . "Batas Waktu: *" . date('d M Y', strtotime($due_date)) . "*\n\n"
             . "Silakan akses portal E-Learning dan menu Tugas untuk mempelajari materi perbaikan. Tetap semangat!";
 
         if (!empty($fs['student_phone']) && $fs['student_phone'] !== '-') {
@@ -1594,7 +1626,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <div class="flex items-center justify-center gap-1.5">
                                                     <?php if ($s_status === 'locked'): ?>
                                                         <!-- Buka Kunci Siswa -->
-                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('Buka kunci ujian untuk siswa <?= addslashes($sess['student_name']) ?>?');">
+                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('Buka kunci ujian untuk siswa <?= htmlspecialchars(addslashes($sess['student_name']), ENT_QUOTES, 'UTF-8') ?>?');">
                                                             <?= csrfField() ?>
                                                             <input type="hidden" name="action" value="proctor_unlock">
                                                             <input type="hidden" name="student_id" value="<?= $sess['student_id'] ?>">
@@ -1607,7 +1639,7 @@ require_once __DIR__ . "/../includes/header.php";
 
                                                     <?php if ($s_status === 'ongoing'): ?>
                                                         <!-- Paksa Kumpulkan -->
-                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('Paksa pengumpulan lembar ujian untuk siswa <?= addslashes($sess['student_name']) ?> sekarang?');">
+                                                        <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('Paksa pengumpulan lembar ujian untuk siswa <?= htmlspecialchars(addslashes($sess['student_name']), ENT_QUOTES, 'UTF-8') ?> sekarang?');">
                                                             <?= csrfField() ?>
                                                             <input type="hidden" name="action" value="proctor_force_submit">
                                                             <input type="hidden" name="student_id" value="<?= $sess['student_id'] ?>">
@@ -1620,7 +1652,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                     <?php endif; ?>
 
                                                     <!-- Reset Sesi Ujian (Crash PC / Error) -->
-                                                    <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('PERINGATAN: Reset sesi akan menghapus riwayat jawaban dan memberikan waktu ujian baru dari awal untuk siswa <?= addslashes($sess['student_name']) ?>. Lanjutkan?');">
+                                                    <form method="POST" action="exam_results.php?id=<?= $exam_id ?>&tab=proctor" onsubmit="return confirm('PERINGATAN: Reset sesi akan menghapus riwayat jawaban dan memberikan waktu ujian baru dari awal untuk siswa <?= htmlspecialchars(addslashes($sess['student_name']), ENT_QUOTES, 'UTF-8') ?>. Lanjutkan?');">
                                                         <?= csrfField() ?>
                                                         <input type="hidden" name="action" value="proctor_reset">
                                                         <input type="hidden" name="student_id" value="<?= $sess['student_id'] ?>">
@@ -1727,6 +1759,12 @@ require_once __DIR__ . "/../includes/header.php";
                                 $s_pairs = is_array($ans_map[$qid] ?? null) ? $ans_map[$qid] : json_decode($ans_map[$qid] ?? '[]', true);
                                 $k_pairs = json_decode($q['correct_answer'] ?? '[]', true);
                                 if (!empty($s_pairs) && json_encode($s_pairs) === json_encode($k_pairs)) {
+                                    $correct_count++;
+                                }
+                            } elseif ($qtype === 'short_answer') {
+                                $u_ans = trim((string)($ans_map[$qid] ?? ''));
+                                $valid_options = array_map(fn($v) => strtolower(trim((string)$v)), explode('|', (string)$q['correct_answer']));
+                                if ($u_ans !== '' && in_array(strtolower($u_ans), $valid_options, true)) {
                                     $correct_count++;
                                 }
                             } else {

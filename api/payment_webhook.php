@@ -33,7 +33,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_array($data) || empty($data)) {
 }
 
 // 1. Validasi Keamanan Signature HMAC (Wajib Dikonfigurasi demi Keamanan)
-$received_signature = $_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? $_SERVER['HTTP_X_MIDTRANS_SIGNATURE'] ?? ($data['signature'] ?? '');
+$received_signature = $_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? $_SERVER['HTTP_X_MIDTRANS_SIGNATURE'] ?? ($data['signature_key'] ?? $data['signature'] ?? '');
 $webhook_secret = trim(getSetting($pdo, 'payment_gateway_secret', ''));
 
 // Prioritas/Fallback: Periksa dari konfigurasi tabel external_apis (api_code = 'payment_gateway')
@@ -54,7 +54,7 @@ if (empty($webhook_secret)) {
     exit;
 }
 
-if (empty($received_signature)) {
+if (!is_string($received_signature) || empty($received_signature)) {
     http_response_code(401);
     echo json_encode([
         'status' => 'error',
@@ -63,7 +63,17 @@ if (empty($received_signature)) {
     exit;
 }
 
-$expected_signature = hash_hmac('sha256', $raw_input, $webhook_secret);
+$is_midtrans = !empty($_SERVER['HTTP_X_MIDTRANS_SIGNATURE']) || isset($data['signature_key']);
+if ($is_midtrans) {
+    $expected_signature = hash('sha512', ($data['order_id'] ?? '') . ($data['status_code'] ?? '') . ($data['gross_amount'] ?? '') . $webhook_secret);
+} elseif (empty($_SERVER['HTTP_X_CALLBACK_SIGNATURE']) && isset($data['signature'])) {
+    // Jika signature dikirim di dalam body JSON, kecualikan field signature saat menghitung HMAC payload
+    $payload_for_sig = $data;
+    unset($payload_for_sig['signature']);
+    $expected_signature = hash_hmac('sha256', (string)json_encode($payload_for_sig, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), $webhook_secret);
+} else {
+    $expected_signature = hash_hmac('sha256', $raw_input, $webhook_secret);
+}
 if (!hash_equals($expected_signature, $received_signature)) {
     http_response_code(403);
     echo json_encode([
@@ -204,6 +214,13 @@ if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
         }
 
         $pdo->commit();
+
+        broadcastExternalEvent($pdo, 'payment.settled', [
+            'bill_id' => $bill_id,
+            'trx_id' => $trx_id,
+            'channel' => $channel,
+            'amount' => (float)$bill['amount'],
+        ]);
     } catch (Exception $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

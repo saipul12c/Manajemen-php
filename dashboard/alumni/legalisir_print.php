@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -59,7 +58,7 @@ $ks_signers = getSchoolSigners($pdo)['headmaster'] ?? [];
 $city = $school['doc_city'] ?? 'Jakarta';
 
 // Base Web URL untuk validasi QR
-$base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+$base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . getSafeHttpHost();
 $base_dir = rtrim(dirname($_SERVER['PHP_SELF'] ?? ''), '/\\');
 $root_path = preg_replace('/\/dashboard.*$/', '', $base_dir);
 
@@ -167,15 +166,20 @@ $verify_url = $base_url . $root_path . "/verify_document.php?doc_type=LEGALISIR"
     </div>
 
     <?php if (!$is_approved): ?>
-        <!-- Peringatan jika belum disetujui -->
-        <div class="max-w-4xl w-full p-6 rounded-3xl border border-amber-500/30 bg-amber-950/30 text-amber-200 text-center mb-6">
-            <i class="fa-solid fa-clock-rotate-left text-3xl text-amber-400 mb-2"></i>
-            <h3 class="text-base font-bold text-white">Dokumen Masih Dalam Proses Verifikasi</h3>
-            <p class="text-xs text-amber-300/80 mt-1 max-w-md mx-auto">
-                Permohonan legalisir ini berstatus <strong><?= strtoupper($leg['status']) ?></strong> dan belum dibubuhi Tanda Tangan Elektronik resmi Kepala Sekolah. Silakan tunggu review dari staf Tata Usaha.
+        <!-- Blokir render dokumen TTE resmi jika belum disetujui -->
+        <div class="max-w-4xl w-full p-8 rounded-3xl border border-amber-500/30 bg-amber-950/30 text-amber-200 text-center mb-6">
+            <i class="fa-solid fa-clock-rotate-left text-4xl text-amber-400 mb-3"></i>
+            <h3 class="text-lg font-bold text-white">Dokumen Belum Disahkan / Tidak Dapat Dicetak</h3>
+            <p class="text-xs text-amber-300/80 mt-2 max-w-md mx-auto">
+                Permohonan legalisir ini berstatus <strong><?= htmlspecialchars(strtoupper($leg['status']), ENT_QUOTES, 'UTF-8') ?></strong> dan belum dibubuhi Tanda Tangan Elektronik resmi Kepala Sekolah. Lembar legalisir sah hanya diterbitkan setelah disetujui oleh staf Tata Usaha.
             </p>
+            <a href="legalisir.php" class="inline-flex items-center gap-2 mt-5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition">
+                <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Legalisir
+            </a>
         </div>
-    <?php endif; ?>
+    </body>
+    </html>
+    <?php exit; endif; ?>
 
     <!-- ========================================================= -->
     <!-- LEMBAR RESMI LEGALISIR ELEKTRONIK (A4 PRINTABLE SHEET)   -->

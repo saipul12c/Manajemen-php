@@ -1,16 +1,10 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info = getSchoolSettings($pdo);
 
-// Ambil pengumuman yang dipublikasikan dan masih aktif
-$announcements = [];
-$urgent_announcements = [];
-try {
+// Ambil pengumuman yang dipublikasikan dan masih aktif (dengan cache snapshot publik)
+$announcements = withPublicCache('public_announcements', function() use ($pdo) {
     $stmt_ann = $pdo->prepare("
         SELECT a.*, u.name as author_name, u.role as author_role
         FROM announcements a
@@ -21,20 +15,18 @@ try {
         LIMIT 12
     ");
     $stmt_ann->execute();
-    $announcements = $stmt_ann->fetchAll(PDO::FETCH_ASSOC);
+    return $stmt_ann->fetchAll(PDO::FETCH_ASSOC);
+}, []);
 
-    foreach ($announcements as $a) {
-        if ($a['is_pinned'] || in_array($a['category'], ['darurat', 'penting'])) {
-            $urgent_announcements[] = $a;
-        }
+$urgent_announcements = [];
+foreach ($announcements as $a) {
+    if (!empty($a['is_pinned']) || in_array($a['category'] ?? '', ['darurat', 'penting'])) {
+        $urgent_announcements[] = $a;
     }
-} catch (Exception $e) {
-    // Fallback silent
 }
 
-// Ambil agenda kegiatan sekolah mendatang
-$upcoming_events = [];
-try {
+// Ambil agenda kegiatan sekolah mendatang (dengan cache snapshot publik)
+$upcoming_events = withPublicCache('public_upcoming_events', function() use ($pdo) {
     $stmt_events = $pdo->prepare("
         SELECT * FROM calendar_events
         WHERE event_date >= CURRENT_DATE()
@@ -42,12 +34,11 @@ try {
         LIMIT 5
     ");
     $stmt_events->execute();
-    $upcoming_events = $stmt_events->fetchAll(PDO::FETCH_ASSOC);
-} catch (Exception $e) {}
+    return $stmt_events->fetchAll(PDO::FETCH_ASSOC);
+}, []);
 
-// Ambil berita terbaru yang dipublikasikan untuk landing page
-$index_news = [];
-try {
+// Ambil berita terbaru yang dipublikasikan untuk landing page (dengan cache snapshot publik)
+$index_news = withPublicCache('public_index_news', function() use ($pdo) {
     $stmt_idx_news = $pdo->prepare("
         SELECT n.*, u.name as author_name, u.role as author_role
         FROM news n
@@ -57,8 +48,8 @@ try {
         LIMIT 3
     ");
     $stmt_idx_news->execute();
-    $index_news = $stmt_idx_news->fetchAll(PDO::FETCH_ASSOC);
-} catch (Exception $e) {}
+    return $stmt_idx_news->fetchAll(PDO::FETCH_ASSOC);
+}, []);
 ?>
 <!DOCTYPE html>
 <html lang="id" class="scroll-smooth">
@@ -615,7 +606,7 @@ try {
                 <?php foreach ($index_news as $in_item): ?>
                     <?php 
                         $in_cat = NEWS_CATEGORIES[$in_item['category']] ?? ['label' => ucfirst($in_item['category']), 'badge' => 'border-slate-500/30 bg-slate-500/10 text-slate-300'];
-                        $in_thumb = !empty($in_item['thumbnail']) ? 'uploads/news/' . htmlspecialchars($in_item['thumbnail']) : null;
+                        $in_thumb = !empty($in_item['thumbnail']) ? htmlspecialchars(resolveAssetUrl($in_item['thumbnail']), ENT_QUOTES, 'UTF-8') : null;
                     ?>
                     <article class="glass-card rounded-3xl overflow-hidden flex flex-col justify-between hover:border-sky-500/40 hover:bg-slate-900/90 transition duration-300 group shadow-lg">
                         <div>
@@ -836,7 +827,13 @@ try {
             document.getElementById('modalAuthor').textContent = data.author_name || 'Admin Sekolah';
 
             // Content
-            document.getElementById('modalContent').innerHTML = data.content || '';
+            const escapeModalHtml = (str) => String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+            document.getElementById('modalContent').innerHTML = escapeModalHtml(data.content || '').replace(/\n/g, '<br>');
 
             // Attachment
             const attSection = document.getElementById('modalAttachmentSection');
@@ -845,7 +842,11 @@ try {
 
             if (data.attachment_url) {
                 attSection.classList.remove('hidden');
-                attLink.href = 'uploads/announcements/' + data.attachment_url;
+                const rawAtt = String(data.attachment_url).trim();
+                const normalizedAtt = rawAtt.replace(/^(\.\.\/|\.\/)+/, '');
+                attLink.href = /^(https?:\/\/|\/|uploads\/)/i.test(normalizedAtt)
+                    ? normalizedAtt
+                    : ('uploads/announcements/' + normalizedAtt);
                 attName.textContent = 'Unduh ' + data.attachment_url;
             } else {
                 attSection.classList.add('hidden');

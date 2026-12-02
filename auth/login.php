@@ -28,8 +28,15 @@ if (empty($wa_helpdesk)) {
 
 $message = "";
 $message_type = "";
+$is_db_online = !function_exists('isDbConnected') || isDbConnected();
 
-if (isset($_GET["registered"])) {
+if (!$is_db_online) {
+    $message = "Layanan login dan autentikasi dinonaktifkan sementara karena koneksi database terputus.";
+    $message_type = "error";
+} elseif (isset($_GET["error"])) {
+    $message = trim((string)$_GET["error"]);
+    $message_type = "error";
+} elseif (isset($_GET["registered"])) {
     $message = "Pendaftaran berhasil! Akun Anda telah aktif, silakan login.";
     $message_type = "success";
 } elseif (isset($_GET["reset"]) && $_GET["reset"] === "success") {
@@ -50,9 +57,10 @@ if (isset($_GET['cancel_2fa'])) {
 $is_2fa_step = (isset($_GET['step']) && $_GET['step'] === '2fa' && !empty($_SESSION['2fa_pending']) && !empty($_SESSION['2fa_user']));
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-
-    // Validasi token CSRF
-    if (!validateCsrfToken()) {
+    if (!$is_db_online) {
+        $message = "Layanan login dinonaktifkan sementara karena koneksi database terputus.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken()) {
         $message = "Token keamanan tidak valid atau telah kedaluwarsa. Silakan refresh halaman.";
         $message_type = "error";
     } else {
@@ -558,6 +566,12 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                             <span>Masuk ke Akun Portal</span>
                             <i class="fa-solid fa-arrow-right text-[11px]"></i>
                         </button>
+
+                        <a href="google_callback.php"
+                           class="w-full mt-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 py-2.5 text-xs font-semibold text-slate-200 transition flex items-center justify-center gap-2">
+                            <i class="fa-brands fa-google text-rose-400"></i>
+                            <span><?= htmlspecialchars(__t('login_google')) ?></span>
+                        </a>
                     </form>
                 <?php endif; ?>
 
@@ -617,5 +631,6 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
     }
 </script>
 
+<?php if (function_exists('renderDbOfflineScript')) { renderDbOfflineScript(); } ?>
 </body>
 </html>

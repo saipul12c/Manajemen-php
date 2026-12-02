@@ -3,7 +3,6 @@
  * Daftar Urut Kepangkatan (DUK) Guru & Tenaga Kependidikan (GTK)
  * Standar Tata Usaha Urusan Kepegawaian Sekolah - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -89,22 +88,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $file_ijazah = null;
             $file_sertifikat = null;
 
-            $dossier_dir = __DIR__ . '/../../uploads/gtk_dossier';
             if (isset($_FILES['file_sk_pangkat']) && $_FILES['file_sk_pangkat']['error'] === UPLOAD_ERR_OK) {
-                $up = saveSecureUpload($_FILES['file_sk_pangkat'], $dossier_dir, ['pdf', 'jpg', 'png'], 3145728, 'sk_pkt_' . $target_user_id);
-                if ($up['success']) $file_sk_pangkat = 'uploads/gtk_dossier/' . $up['filename'];
+                $up = saveSecureUpload($_FILES['file_sk_pangkat'], 'gtk_dossier', ['pdf', 'jpg', 'png'], [], 3145728, 'sk_pkt_' . $target_user_id);
+                if ($up['success']) $file_sk_pangkat = $up['path'];
             }
             if (isset($_FILES['file_sk_kgb']) && $_FILES['file_sk_kgb']['error'] === UPLOAD_ERR_OK) {
-                $up = saveSecureUpload($_FILES['file_sk_kgb'], $dossier_dir, ['pdf', 'jpg', 'png'], 3145728, 'sk_kgb_' . $target_user_id);
-                if ($up['success']) $file_sk_kgb = 'uploads/gtk_dossier/' . $up['filename'];
+                $up = saveSecureUpload($_FILES['file_sk_kgb'], 'gtk_dossier', ['pdf', 'jpg', 'png'], [], 3145728, 'sk_kgb_' . $target_user_id);
+                if ($up['success']) $file_sk_kgb = $up['path'];
             }
             if (isset($_FILES['file_ijazah']) && $_FILES['file_ijazah']['error'] === UPLOAD_ERR_OK) {
-                $up = saveSecureUpload($_FILES['file_ijazah'], $dossier_dir, ['pdf', 'jpg', 'png'], 3145728, 'ijazah_' . $target_user_id);
-                if ($up['success']) $file_ijazah = 'uploads/gtk_dossier/' . $up['filename'];
+                $up = saveSecureUpload($_FILES['file_ijazah'], 'gtk_dossier', ['pdf', 'jpg', 'png'], [], 3145728, 'ijazah_' . $target_user_id);
+                if ($up['success']) $file_ijazah = $up['path'];
             }
             if (isset($_FILES['file_sertifikat']) && $_FILES['file_sertifikat']['error'] === UPLOAD_ERR_OK) {
-                $up = saveSecureUpload($_FILES['file_sertifikat'], $dossier_dir, ['pdf', 'jpg', 'png'], 3145728, 'serdik_' . $target_user_id);
-                if ($up['success']) $file_sertifikat = 'uploads/gtk_dossier/' . $up['filename'];
+                $up = saveSecureUpload($_FILES['file_sertifikat'], 'gtk_dossier', ['pdf', 'jpg', 'png'], [], 3145728, 'serdik_' . $target_user_id);
+                if ($up['success']) $file_sertifikat = $up['path'];
             }
 
             $stmt_upsert = $pdo->prepare("
@@ -233,18 +231,18 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     foreach ($gtk_list as $g) {
         fputcsv($out, [
             $no++,
-            $g['name'],
-            $g['nip'] ?: ($g['user_nisn'] ?: '-'),
-            $g['nuptk'] ?: '-',
-            $g['rank_group'] ?: 'Penata Muda (III/a)',
-            $g['tmt_rank'] ?: '-',
-            $g['position'] ?: ($g['role'] === 'guru' ? 'Guru Mata Pelajaran' : 'Tenaga Administrasi TU'),
-            $g['tmt_position'] ?: '-',
-            $g['education_level'] ?: 'S1',
-            $g['major'] ?: 'Pendidikan',
-            $g['employment_status'] ?: 'GTY',
-            strtoupper($g['certification_status'] ?: 'sudah'),
-            $g['phone'] ?: '-'
+            sanitizeCsvCell($g['name']),
+            sanitizeCsvCell($g['nip'] ?: ($g['user_nisn'] ?: '-')),
+            sanitizeCsvCell($g['nuptk'] ?: '-'),
+            sanitizeCsvCell($g['rank_group'] ?: 'Penata Muda (III/a)'),
+            sanitizeCsvCell($g['tmt_rank'] ?: '-'),
+            sanitizeCsvCell($g['position'] ?: ($g['role'] === 'guru' ? 'Guru Mata Pelajaran' : 'Tenaga Administrasi TU')),
+            sanitizeCsvCell($g['tmt_position'] ?: '-'),
+            sanitizeCsvCell($g['education_level'] ?: 'S1'),
+            sanitizeCsvCell($g['major'] ?: 'Pendidikan'),
+            sanitizeCsvCell($g['employment_status'] ?: 'GTY'),
+            sanitizeCsvCell(strtoupper($g['certification_status'] ?: 'sudah')),
+            sanitizeCsvCell($g['phone'] ?: '-')
         ]);
     }
     fclose($out);
@@ -444,7 +442,7 @@ require_once __DIR__ . "/../includes/header.php";
                             </td>
                             <td class="p-3 text-right no-print">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <button onclick='openEditGtkModal(<?= json_encode($g) ?>)' 
+                                    <button onclick="openEditGtkModal(<?= htmlspecialchars(json_encode($g), ENT_QUOTES, 'UTF-8') ?>)" 
                                             class="rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition cursor-pointer flex items-center gap-1" title="Edit Profil Kepegawaian & DUK">
                                         <i class="fa-solid fa-pen-to-square"></i> Edit DUK
                                     </button>

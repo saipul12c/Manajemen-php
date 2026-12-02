@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator']);
@@ -230,7 +229,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <h3 class="text-base font-bold text-white">Inventaris Tabel Basis Data</h3>
                 <p class="text-xs text-slate-400">Pilih tabel tertentu untuk diekspor ke format Excel / CSV</p>
             </div>
-            <span class="text-xs text-slate-400 font-mono">Database: <strong>website_login</strong></span>
+            <span class="text-xs text-slate-400 font-mono">Database: <strong><?= htmlspecialchars($dbname) ?></strong></span>
         </div>
 
         <div class="overflow-x-auto">

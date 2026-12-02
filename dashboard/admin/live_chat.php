@@ -5,8 +5,6 @@
  * obrolan langsung dari pengunjung publik (sebelum login) serta civitas sekolah (sesudah login).
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator', 'staf']);
@@ -377,7 +375,7 @@ require_once __DIR__ . "/../includes/header.php";
                         💳 Biaya SPP
                     </button>
                     <button type="button" onclick="insertCannedResponse('Layanan kantor Tata Usaha beroperasi hari Senin s.d. Jumat pukul 07.30 - 15.30 WIB.')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-teal-300 border border-white/10 transition cursor-pointer text-[11px]">
-                        ⏰ Jam Kerja TU
+                        â° Jam Kerja TU
                     </button>
                     <button type="button" onclick="insertCannedResponse('Sama-sama, senang bisa membantu Anda. Jika ada pertanyaan lain, jangan ragu untuk menghubungi kami kembali!')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-teal-300 border border-white/10 transition cursor-pointer text-[11px]">
                         ✅ Salam Penutup
@@ -679,11 +677,11 @@ require_once __DIR__ . "/../includes/header.php";
                     <span class="text-[10px] text-slate-500 font-semibold mr-1">Contoh Cepat:</span>
                     <button type="button" onclick="setAiTestQuery('Bagaimana syarat dan alur PPDB online?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">📋 Info PPDB</button>
                     <button type="button" onclick="setAiTestQuery('Berapa rincian biaya SPP dan metode pembayarannya?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">💳 Tagihan SPP</button>
-                    <button type="button" onclick="setAiTestQuery('Kapan jam operasional pelayanan kantor TU?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">⏰ Jam TU</button>
+                    <button type="button" onclick="setAiTestQuery('Kapan jam operasional pelayanan kantor TU?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">â° Jam TU</button>
                     <button type="button" onclick="setAiTestQuery('Hitung 250000 * 3')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">🧮 Matematika</button>
-                    <button type="button" onclick="setAiTestQuery('Saya merasa sangat lelah dan sedih hari ini')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">❤️ Empati Afektif</button>
+                    <button type="button" onclick="setAiTestQuery('Saya merasa sangat lelah dan sedih hari ini')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">â¤ï¸ Empati Afektif</button>
                     <button type="button" onclick="setAiTestQuery('Bagaimana alur pendaftaran PPDB online dan berapa rincian biaya SPP serta jam buka pelayanan TU?')" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-[10px] text-indigo-300 transition font-medium">🔀 Kalimat Majemuk (Multi-Intent)</button>
-                    <button type="button" onclick="setAiTestQuery('Uang gedung mahal tapi fasilitas kelas banyak yang rusak')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-[10px] text-rose-300 transition font-medium">⚠️ Komplain & Sarkasme</button>
+                    <button type="button" onclick="setAiTestQuery('Uang gedung mahal tapi fasilitas kelas banyak yang rusak')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-[10px] text-rose-300 transition font-medium">⚠ï¸ Komplain & Sarkasme</button>
                 </div>
 
                 <!-- Input Simulasi -->

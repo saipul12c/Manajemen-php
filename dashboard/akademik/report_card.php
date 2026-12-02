@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -832,7 +831,7 @@ if (!$is_staff_or_teacher && !$clearance['is_cleared']) {
                                     <?= number_format($rg['na'], 1) ?>
                                 </td>
                                 <td class="px-2.5 py-2.5 text-center font-bold"><?= $rg['predikat'] ?></td>
-                                <td class="px-4 py-2.5 text-[11px] text-slate-300 leading-relaxed"><?= $rg['deskripsi'] ?></td>
+                                <td class="px-4 py-2.5 text-[11px] text-slate-300 leading-relaxed"><?= htmlspecialchars((string)$rg['deskripsi'], ENT_QUOTES, 'UTF-8') ?></td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

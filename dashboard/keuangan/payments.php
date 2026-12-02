@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -220,6 +219,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             logActivity($pdo, 'VERIFY_PAYMENT', "Verifikasi pembayaran ID $payment_id ($new_status)");
 
+            if ($decision === 'terima') {
+                broadcastExternalEvent($pdo, 'payment.verified', [
+                    'bill_id' => $payment['bill_id'],
+                    'payment_id' => $payment_id,
+                    'amount' => (float)$payment['amount_paid'],
+                ]);
+            }
+
             // Notifikasi WhatsApp ke Orang Tua jika Pembayaran Diterima
             if ($decision === 'terima') {
                 try {
@@ -283,6 +290,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $pdo->commit();
 
                 logActivity($pdo, 'CASH_PAYMENT', "Pembayaran tunai tagihan ID $bill_id senilai " . $bill['amount']);
+
+                broadcastExternalEvent($pdo, 'payment.verified', [
+                    'bill_id' => $bill_id,
+                    'method' => 'tunai',
+                    'amount' => (float)$bill['amount'],
+                ]);
 
                 // Notifikasi WhatsApp ke Orang Tua untuk Pembayaran Tunai Loket
                 try {
@@ -1267,7 +1280,7 @@ function handlePaymentMethodChange(method) {
 
     if (infoBank) infoBank.classList.add('hidden');
     if (infoQris) infoQris.classList.add('hidden');
-    if (infoTunai) infoTunai.classList.remove('hidden');
+    if (infoTunai) infoTunai.classList.add('hidden');
 
     if (method === 'tunai') {
         if (infoTunai) infoTunai.classList.remove('hidden');

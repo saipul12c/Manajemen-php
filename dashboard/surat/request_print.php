@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -1370,8 +1369,8 @@ function tglIndo($date_str, $bulan_indo) {
                 $applicant_name = $req['applicant_name'] ?? '';
                 $doc_type_code = $req['request_type'] ?? 'SURAT_KETERANGAN';
                 $headmaster_nip = $school_info['headmaster_nip'] ?? '';
-                $letter_hash = strtoupper(substr(md5($letter_number . $headmaster_nip . 'SEKOLAH_AUTH_TTE'), 0, 16));
-                $base_verify_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . $root_path . '/verify_document.php?doc_type=' . urlencode($doc_type_code) . '&doc_num=' . urlencode($letter_number) . '&student_name=' . urlencode($applicant_name) . '&hash=' . $letter_hash;
+                $letter_hash = generateDocumentHmac($letter_number . '|' . $headmaster_nip, 16);
+                $base_verify_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . getSafeHttpHost() . $root_path . '/verify_document.php?doc_type=' . urlencode($doc_type_code) . '&doc_num=' . urlencode($letter_number) . '&student_name=' . urlencode($applicant_name) . '&hash=' . $letter_hash;
                 ?>
                 <a href="<?= htmlspecialchars($base_verify_url) ?>" target="_blank" title="Scan / Klik untuk Verifikasi Resmi">
                     <img src="https://api.qrserver.com/v1/create-qr-code/?size=95x95&margin=0&data=<?= urlencode($base_verify_url) ?>" 

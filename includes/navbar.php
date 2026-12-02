@@ -24,6 +24,7 @@ $school_name = $school_info['school_name'] ?? 'Manajemen-PHP';
 $is_logged_in = isset($_SESSION['user_id']);
 $user_role = $_SESSION['user_role'] ?? '';
 $user_name = $_SESSION['user_name'] ?? '';
+$is_db_online = !function_exists('isDbConnected') || isDbConnected();
 
 // Deteksi status aktif untuk dropdown
 $is_service_active = in_array($nav_active, ['layanan', 'perpustakaan', 'ppdb', 'apps', 'verify'], true);
@@ -228,6 +229,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                         </a>
 
                         <!-- Live Chat Layanan -->
+                        <?php if ($is_db_online): ?>
                         <button type="button" 
                                 onclick="if(window.openSchoolLiveChat) window.openSchoolLiveChat();" 
                                 class="w-full text-left flex items-start gap-3 rounded-xl p-2.5 hover:bg-white/5 transition cursor-pointer">
@@ -244,6 +246,24 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                                 <p class="text-[11px] text-slate-400 truncate">Hubungi operator / Sentinel AI</p>
                             </div>
                         </button>
+                        <?php else: ?>
+                        <button type="button" disabled
+                                class="w-full text-left flex items-start gap-3 rounded-xl p-2.5 opacity-50 cursor-not-allowed"
+                                title="Live Chat dinonaktifkan saat database terputus">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-700/40 text-slate-400">
+                                <i class="fa-solid fa-headset text-xs"></i>
+                            </span>
+                            <div class="flex-1 min-w-0">
+                                <div class="flex items-center justify-between gap-1">
+                                    <span class="text-xs font-bold text-slate-300">Live Chat 24/7</span>
+                                    <span class="text-[9px] font-bold text-amber-400 flex items-center gap-1">
+                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> Nonaktif
+                                    </span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 truncate">Menunggu koneksi database</p>
+                            </div>
+                        </button>
+                        <?php endif; ?>
 
                     </div>
                 </div>
@@ -253,6 +273,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
         <!-- User Auth Buttons, Live Chat & Mobile Toggle (Sisi Kanan Ramping) -->
         <div class="flex items-center gap-2 sm:gap-2.5">
             <!-- Compact Live Chat Quick Access (Desktop & Tablet) -->
+            <?php if ($is_db_online): ?>
             <button type="button" 
                     onclick="if(window.openSchoolLiveChat) window.openSchoolLiveChat();" 
                     class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl text-teal-300 hover:text-white bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/25 transition duration-200 cursor-pointer shadow-sm"
@@ -264,8 +285,23 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                 <i class="fa-solid fa-headset text-xs"></i>
                 <span class="hidden xl:inline">Live Chat</span>
             </button>
+            <?php else: ?>
+            <button type="button" disabled
+                    class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl text-slate-400 bg-slate-800/60 border border-white/10 opacity-60 cursor-not-allowed"
+                    title="Live Chat dinonaktifkan sementara (Database terputus)">
+                <span class="h-2 w-2 rounded-full bg-amber-400"></span>
+                <i class="fa-solid fa-headset text-xs"></i>
+                <span class="hidden xl:inline">Offline</span>
+            </button>
+            <?php endif; ?>
 
-            <?php if ($is_logged_in): ?>
+            <?php if (!$is_db_online): ?>
+                <span class="inline-flex items-center gap-2 rounded-xl bg-slate-800/80 border border-amber-500/30 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-amber-300 opacity-75 cursor-not-allowed"
+                      title="Portal login dan dashboard dinonaktifkan sementara karena database terputus">
+                    <i class="fa-solid fa-database text-xs"></i>
+                    <span>Portal Nonaktif</span>
+                </span>
+            <?php elseif ($is_logged_in): ?>
                 <a href="<?= $base_path ?>dashboard/index.php" 
                    class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition group">
                     <i class="fa-solid fa-gauge-high text-xs"></i>
@@ -353,6 +389,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'kontak' ? 'text-amber-400 bg-amber-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
                 <i class="fa-solid fa-envelope w-4 text-center text-amber-400"></i> Kontak Sekolah & PTSP
             </a>
+            <?php if ($is_db_online): ?>
             <button type="button" 
                     onclick="if(window.openSchoolLiveChat) { window.openSchoolLiveChat(); document.getElementById('unifiedMobileMenu').classList.add('hidden'); }" 
                     class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-xl text-teal-300 hover:text-white bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/20 transition cursor-pointer">
@@ -363,11 +400,26 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                     <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Online
                 </span>
             </button>
+            <?php else: ?>
+            <button type="button" disabled
+                    class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-xl text-slate-400 bg-slate-800/60 border border-white/10 opacity-60 cursor-not-allowed">
+                <span class="flex items-center gap-3">
+                    <i class="fa-solid fa-headset w-4 text-center text-slate-500"></i> Live Chat Layanan
+                </span>
+                <span class="text-[10px] font-bold text-amber-400 flex items-center gap-1">
+                    <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> Nonaktif
+                </span>
+            </button>
+            <?php endif; ?>
         </div>
 
         <!-- 4. Tombol Aksi Autentikasi -->
         <div class="pt-3 border-t border-white/10">
-            <?php if ($is_logged_in): ?>
+            <?php if (!$is_db_online): ?>
+                <div class="flex items-center justify-center gap-2 rounded-xl bg-slate-800/80 border border-amber-500/30 py-3 text-sm font-bold text-amber-300 opacity-75 cursor-not-allowed">
+                    <i class="fa-solid fa-database"></i> Portal Login Nonaktif (Database Terputus)
+                </div>
+            <?php elseif ($is_logged_in): ?>
                 <a href="<?= $base_path ?>dashboard/index.php" 
                    class="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/25">
                     <i class="fa-solid fa-gauge-high"></i> Ke Dashboard (<?= htmlspecialchars(ucfirst($user_role)) ?>)
@@ -381,6 +433,22 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
         </div>
     </div>
 </header>
+
+<?php if (!$is_db_online): ?>
+<div class="border-b border-amber-500/30 bg-amber-500/10 backdrop-blur-md">
+    <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-amber-200">
+        <div class="flex items-center gap-2.5">
+            <span class="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-300">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+            </span>
+            <span>
+                <strong class="font-bold text-amber-300">Mode Offline (Database Terputus):</strong>
+                Halaman website tetap dapat diakses, namun seluruh fitur yang terkait database (Login, PPDB, Pencarian Katalog, Pengiriman Pesan, &amp; Live Chat) otomatis dinonaktifkan sementara.
+            </span>
+        </div>
+    </div>
+</div>
+<?php endif; ?>
 
 <script>
 // Toggle Mobile Drawer & Ubah Ikon Hamburger/Close

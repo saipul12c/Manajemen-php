@@ -4,11 +4,6 @@
  * Manajemen-PHP — Sistem Terpadu Manajemen Sekolah
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info = getSchoolSettings($pdo);
@@ -160,6 +155,9 @@ if (isset($_GET['action']) && $_GET['action'] === 'track_api') {
 
 // Handle Form Submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_contact') {
+    if (function_exists('isDbConnected') && !isDbConnected()) {
+        $error_msg = 'Pengiriman pesan kontak dinonaktifkan sementara karena koneksi database terputus.';
+    } else {
     $token = $_POST['csrf_token'] ?? '';
     $honeypot = $_POST['website_hp'] ?? ''; // Honeypot bot protection
 
@@ -204,6 +202,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
         }
     }
+    }
 }
 
 // Handle Server-Side Ticket Tracking (via GET / POST)
@@ -212,6 +211,9 @@ $tracked_ticket = null;
 $track_error = '';
 
 if ($track_code !== '') {
+    if (function_exists('isDbConnected') && !isDbConnected()) {
+        $track_error = 'Pelacakan status tiket dinonaktifkan sementara karena koneksi database terputus.';
+    } else {
     try {
         $stmt_tr = $pdo->prepare("SELECT * FROM `contact_messages` WHERE UPPER(TRIM(ticket_code)) = UPPER(TRIM(?)) LIMIT 1");
         $stmt_tr->execute([$track_code]);
@@ -221,6 +223,7 @@ if ($track_code !== '') {
         }
     } catch (Exception $e) {
         $track_error = 'Terjadi kendala saat memeriksa tiket: ' . htmlspecialchars($e->getMessage());
+    }
     }
 }
 
@@ -1070,7 +1073,7 @@ $current_wib_display = $current_day_indo . ', ' . $current_date_indo . ' · ' . 
                                                 <i class="fa-solid fa-share-nodes text-sky-400"></i>
                                                 <span>Salin Link</span>
                                             </button>
-                                            <a href="https://api.whatsapp.com/send?text=<?= urlencode('Simpanan Tiket Pengaduan [' . $tracked_ticket['ticket_code'] . '] di ' . ($school_info['school_name'] ?? 'Sekolah') . ': ' . $tracked_ticket['subject'] . ' - Cek progres: ' . (isset($_SERVER['HTTP_HOST']) ? 'http://' . $_SERVER['HTTP_HOST'] : '') . '/kontak.php?ticket=' . $tracked_ticket['ticket_code']) ?>"
+                                            <a href="https://api.whatsapp.com/send?text=<?= urlencode('Simpanan Tiket Pengaduan [' . $tracked_ticket['ticket_code'] . '] di ' . ($school_info['school_name'] ?? 'Sekolah') . ': ' . $tracked_ticket['subject'] . ' - Cek progres: http://' . getSafeHttpHost() . '/kontak.php?ticket=' . $tracked_ticket['ticket_code']) ?>"
                                                target="_blank"
                                                class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5 shadow">
                                                 <i class="fa-brands fa-whatsapp text-sm"></i>

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator']);
@@ -15,7 +14,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_REQUEST['ajax']) && $_REQUE
 
     // Validasi CSRF Token
     $csrf = $_POST['csrf_token'] ?? $_SERVER['HTTP_X_CSRF_TOKEN'] ?? '';
-    if (!isset($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $csrf)) {
+    if (!is_string($csrf) || !validateCsrfToken($csrf, false)) {
         echo json_encode([
             'success' => false,
             'message' => 'Sesi keamanan / CSRF token telah berakhir. Silakan muat ulang halaman.'
@@ -23,12 +22,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_REQUEST['ajax']) && $_REQUE
         exit;
     }
 
-    $action = $_POST['action'] ?? '';
+    $action = is_string($_POST['action'] ?? null) ? $_POST['action'] : '';
 
     // 1. Auto-Save Single Field secara Instan
     if ($action === 'auto_save') {
         $id    = (int)($_POST['id'] ?? 0);
-        $field = trim($_POST['field'] ?? '');
+        $field = is_string($_POST['field'] ?? null) ? trim($_POST['field']) : '';
         $value = $_POST['value'] ?? '';
 
         if ($id <= 0 || empty($field)) {
@@ -360,7 +359,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 </span>
                                 <span>•</span>
                                 <span class="text-[11px] <?= ($api['environment'] ?? '') === 'production' ? 'text-emerald-400' : 'text-amber-400' ?>">
-                                    ● <?= ucfirst($api['environment'] ?? 'production') ?>
+                                    â— <?= ucfirst($api['environment'] ?? 'production') ?>
                                 </span>
                             </p>
                         </div>
@@ -468,7 +467,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <label class="block text-xs font-semibold text-slate-300 mb-1">Lingkungan (Env)</label>
                             <select data-api-autosave="true" data-id="<?= $api['id'] ?>" data-field="environment"
                                     class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none font-semibold">
-                                <option value="production" <?= ($api['environment'] ?? '') === 'production' ? 'selected' : '' ?>>● Production (Live)</option>
+                                <option value="production" <?= ($api['environment'] ?? '') === 'production' ? 'selected' : '' ?>>â— Production (Live)</option>
                                 <option value="sandbox" <?= ($api['environment'] ?? '') === 'sandbox' ? 'selected' : '' ?>>▲ Sandbox / Testing</option>
                             </select>
                         </div>
@@ -778,7 +777,7 @@ require_once __DIR__ . "/../includes/header.php";
 </div>
 
 <!-- CSRF Token Meta untuk Javascript Fetch -->
-<input type="hidden" id="csrf_master_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '') ?>">
+<input type="hidden" id="csrf_master_token" value="<?= htmlspecialchars(generateCsrfToken(false), ENT_QUOTES, 'UTF-8') ?>">
 
 <!-- ============================================================== -->
 <!-- SCRIPT: REALTIME AUTO-SAVE & INTERAKTIVITAS API -->

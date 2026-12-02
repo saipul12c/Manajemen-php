@@ -3,7 +3,6 @@
  * Manajemen Pengajuan & Kuota Cuti Pegawai (Cuti GTK - Guru & Tenaga Kependidikan)
  * Standar Urusan Kepegawaian & Tata Usaha Sekolah - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -107,13 +106,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if (isset($_FILES['attachment_file']) && $_FILES['attachment_file']['error'] === UPLOAD_ERR_OK) {
                         $upRes = saveSecureUpload(
                             $_FILES['attachment_file'],
-                            __DIR__ . '/../../uploads/leaves',
+                            'leaves',
                             ['jpg', 'jpeg', 'png', 'pdf'],
+                            [],
                             2097152,
                             'cuti_' . $target_user_id
                         );
                         if ($upRes['success']) {
-                            $attachment_url = 'uploads/leaves/' . $upRes['filename'];
+                            $attachment_url = $upRes['path'];
+                        } else {
+                            $message = $upRes['error'];
+                            $message_type = 'error';
                         }
                     }
 
@@ -169,7 +172,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $wa_text = "Halo Bpk/Ibu *{$lv['name']}*,\n\n"
                              . "Permohonan cuti Anda (" . ucfirst($lv['leave_type']) . ") tanggal *" . date('d/m/Y', strtotime($lv['start_date'])) . "* s.d. *" . date('d/m/Y', strtotime($lv['end_date'])) . "* ({$lv['total_days']} hari kerja) telah *DISETUJUI* oleh Tata Usaha.\n\n"
                              . "Surat izin cuti resmi dapat dicetak melalui dashboard kepegawaian.";
-                    sendWhatsAppNotification($pdo, $lv['phone'], $wa_text, 'staff_leave_approved', (int)$lv['user_id']);
+                    sendWhatsAppNotification($pdo, $lv['phone'], $lv['name'], $wa_text, 'presensi');
                 }
 
                 logActivity($pdo, 'APPROVE_LEAVE', "Menyetujui cuti #$leave_id untuk {$lv['name']}");

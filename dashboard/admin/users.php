@@ -1,7 +1,4 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 require_once __DIR__ . "/../../config/database.php";
 
 // Akses diberikan kepada Administrator dan Staf Tata Usaha
@@ -127,7 +124,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_type']) && $_POS
                     $message = "Pengguna " . htmlspecialchars($target_user['name']) . " berhasil dihapus dari sistem.";
                     $message_type = "success";
                 } catch (PDOException $e) {
-                    $message = "Gagal menghapus pengguna: " . $e->getMessage();
+                    error_log("Delete user error: " . $e->getMessage());
+                    $message = "Gagal menghapus pengguna. Akun kemungkinan masih terhubung dengan data akademik atau transaksi lain.";
                     $message_type = "error";
                 }
             }
@@ -251,7 +249,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_type']) && $_POS
                     $sigRes = saveSecureUpload(
                         $_FILES['signature_file'],
                         'signatures',
-                        ['png', 'svg', 'webp', 'jpg', 'jpeg'],
+                        ['png', 'webp', 'jpg', 'jpeg'],
                         [],
                         2 * 1024 * 1024,
                         "teacher_{$edit_id}"
@@ -263,8 +261,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_type']) && $_POS
                 }
 
                 if ($new_password !== '') {
-                    if (strlen($new_password) < 6) {
-                        $message = "Password baru minimal 6 karakter.";
+                    if (strlen($new_password) < 8 || !preg_match('/[A-Z]/', $new_password) || !preg_match('/[a-z]/', $new_password) || !preg_match('/[0-9]/', $new_password) || !preg_match('/[!@#$%^&*()_+\-=\[\]{};\':"\\\\|,.<>\/?]/', $new_password)) {
+                        $message = "Password baru minimal 8 karakter dan wajib memadukan huruf besar, huruf kecil, angka, dan simbol khusus.";
                         $message_type = "error";
                     } else {
                         $hashed = password_hash($new_password, PASSWORD_DEFAULT);

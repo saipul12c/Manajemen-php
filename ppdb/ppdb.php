@@ -4,11 +4,6 @@
  * Portal pendaftaran mandiri calon siswa, upload berkas terproteksi, kalkulasi skor otomatis, dan pelacakan status seleksi berkeamanan tinggi.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once dirname(__DIR__) . '/config/database.php';
 
 // Ambil Konfigurasi Sekolah & PPDB
@@ -42,7 +37,10 @@ $is_registration_allowed = true;
 $closed_reason = "";
 
 $today = date('Y-m-d');
-if ($ppdb_status !== 'buka') {
+if (function_exists('isDbConnected') && !isDbConnected()) {
+    $is_registration_allowed = false;
+    $closed_reason = "Layanan pendaftaran PPDB Online dan pengecekan status dinonaktifkan sementara karena koneksi database terputus.";
+} elseif ($ppdb_status !== 'buka') {
     $is_registration_allowed = false;
     $closed_reason = $ppdb_closed_message;
 } elseif (!empty($ppdb_start_date) && $today < $ppdb_start_date) {
@@ -301,7 +299,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         $sch_name = $school_info['school_name'] ?? 'Sekolah';
                         $track_lbl = getPpdbTrackLabel($track_type);
                         $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https://' : 'http://';
-                        $base_host = $proto . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+                        $base_host = $proto . getSafeHttpHost();
                         $track_link = $base_host . '/ppdb/ppdb.php?tab=cek&search=' . urlencode($reg_no) . '&birth_date=' . urlencode($birth_date);
                         $cbt_link = $base_host . '/ppdb/ppdb_cbt.php?reg=' . urlencode($reg_no) . '&token=' . urlencode($qr_token);
 
@@ -351,7 +349,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 2. HANDLE UNGGAH ULANG / PERBAIKAN BERKAS MANDIRI OLEH SISWA
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'reupload_ppdb_doc') {
-    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+    if (function_exists('isDbConnected') && !isDbConnected()) {
+        $error_msg = 'Unggah ulang berkas dinonaktifkan sementara karena koneksi database terputus.';
+    } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $error_msg = 'Token keamanan tidak valid atau telah kedaluwarsa. Silakan muat ulang halaman.';
     } else {
         $reupload_reg_no = trim($_POST['registration_no'] ?? '');
@@ -1499,7 +1499,7 @@ if ($active_tab === 'cek' && isset($_GET['search'])) {
                                 </span>
 
                                 <span class="inline-flex items-center rounded-xl border px-3 py-1 text-xs font-bold <?= getPpdbStatusBadge($search_result['status']) ?>">
-                                    ● <?= htmlspecialchars(getPpdbStatusLabel($search_result['status'])) ?>
+                                    â— <?= htmlspecialchars(getPpdbStatusLabel($search_result['status'])) ?>
                                 </span>
 
                                 <a href="ppdb_card.php?reg=<?= urlencode($search_result['registration_no']) ?>&token=<?= urlencode($search_result['qr_token'] ?? '') ?>" target="_blank"

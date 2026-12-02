@@ -3,7 +3,6 @@
  * Modul Mutasi Peserta Didik (Mutasi Masuk & Mutasi Keluar)
  * Standar Pelaporan Administrasi Tata Usaha ke Dinas Pendidikan - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -126,7 +125,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 // Generate username email otomatis
                 $clean_user = strtolower(preg_replace('/[^a-zA-Z0-9]/', '', $student_name));
-                $email = $clean_user . rand(10, 99) . "@siswa.sekolah.id";
+                $email = $clean_user . '_' . substr(uniqid('', true), -6) . "@siswa.sekolah.id";
+                $chk_email = $pdo->prepare("SELECT id FROM users WHERE email = ? LIMIT 1");
+                $chk_email->execute([$email]);
+                if ($chk_email->fetch()) {
+                    $email = $clean_user . '_' . uniqid() . "@siswa.sekolah.id";
+                }
                 $default_pass = password_hash('password', PASSWORD_DEFAULT);
 
                 // Tambahkan akun siswa ke tabel users

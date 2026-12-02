@@ -3,7 +3,6 @@
  * Cetak Surat Keterangan Pindah Sekolah (Mutasi Siswa)
  * Standar Kedinasan Pendidikan Nasional - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -205,12 +204,13 @@ $is_keluar = ($mutation['mutation_type'] === 'keluar');
             </div>
 
             <div>
-                <p class="text-slate-500 mb-1"><?= htmlspecialchars($school_info['school_city'] ?? 'Jakarta') ?>, <?= formatTgl($mutation['mutation_date'], $bulan_indo) ?></p>
+                <p class="text-slate-500 mb-1"><?= htmlspecialchars($school_info['doc_city'] ?? 'Jakarta') ?>, <?= formatTgl($mutation['mutation_date'], $bulan_indo) ?></p>
                 <p class="text-slate-700 font-semibold">Kepala Sekolah,</p>
                 <div class="h-20 flex items-center justify-center">
                     <?php 
-                        $ttd_path = !empty($school_info['headmaster_signature']) ? resolveAssetUrl($school_info['headmaster_signature'], '../../') : '';
-                        $ttd_exists = !empty($ttd_path) && file_exists(dirname(__DIR__, 2) . '/' . resolveAssetUrl($school_info['headmaster_signature']));
+                        $ttd_raw = $school_info['headmaster_signature_image'] ?? ($school_info['headmaster_signature'] ?? '');
+                        $ttd_path = !empty($ttd_raw) ? resolveAssetUrl($ttd_raw, '../../') : '';
+                        $ttd_exists = !empty($ttd_path) && file_exists(dirname(__DIR__, 2) . '/' . resolveAssetUrl($ttd_raw));
                     ?>
                     <?php if ($ttd_exists): ?>
                         <img src="<?= htmlspecialchars($ttd_path) ?>" alt="TTD" class="h-16 object-contain">

@@ -629,14 +629,39 @@ class ChatbotAI
         // 11. Pencocokan Pola TF-IDF & Skip-Grams dari data/knowledge.json
         $matchResult = $this->matcher->match($userInput);
 
+        // Fuzzy typo tolerance fallback jika skor awal di bawah threshold
+        if (!$matchResult || $matchResult['score'] < $this->confidenceThreshold) {
+            $tokens = preg_split('/\s+/u', $cleanInput, -1, PREG_SPLIT_NO_EMPTY);
+            $correctedTokens = [];
+            $hasCorrection = false;
+            foreach ($tokens as $tok) {
+                $corr = SemanticEmbeddings::findFuzzyCorrection($tok);
+                if ($corr !== null && $corr !== $tok) {
+                    $correctedTokens[] = $corr;
+                    $hasCorrection = true;
+                } else {
+                    $correctedTokens[] = $tok;
+                }
+            }
+            if ($hasCorrection) {
+                $fuzzyMatch = $this->matcher->match(implode(' ', $correctedTokens));
+                if ($fuzzyMatch && (!$matchResult || $fuzzyMatch['score'] > $matchResult['score'])) {
+                    $matchResult = $fuzzyMatch;
+                }
+            }
+        }
+
         if ($matchResult && $matchResult['score'] >= $this->confidenceThreshold) {
             $responses = $matchResult['metadata']['responses'] ?? [];
             $rawReply = !empty($responses) ? $responses[array_rand($responses)] : 'Saya paham maksud Anda.';
             $tag = $matchResult['metadata']['tag'] ?? 'general';
 
-            // Sintesis Generatif Adaptif (Menghilangkan kekakuan template statis)
+            // Sintesis Generatif Adaptif & Modulasi Persona (Menghilangkan kekakuan template statis)
+            $includeGreeting = PersonaEngine::shouldIncludeGreeting(count($history) + 1, $userInput);
+            $personaLabel = PersonaEngine::getPersonaLabel($persona);
             $reply = TextGenerator::synthesizeDynamicResponse($tag, $rawReply, $userInput, $memory->getProfile());
-            $thought = Reasoner::buildThinkingProcess($userInput, 'tfidf_intent_match', "Pencocokan TF-IDF & Skip-gram menemukan korelasi tertinggi pada intent '{$tag}' dengan skor " . round($matchResult['score'] * 100, 1) . "%. Merangkai variasi respons adaptif.");
+            $reply = PersonaEngine::modulateTone($reply, $persona, ['include_greeting' => $includeGreeting]);
+            $thought = Reasoner::buildThinkingProcess($userInput, 'tfidf_intent_match', "Pencocokan TF-IDF & Skip-gram menemukan korelasi tertinggi pada intent '{$tag}' dengan skor " . round($matchResult['score'] * 100, 1) . "%. Persona aktif: {$personaLabel}.");
 
             $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
 
@@ -648,6 +673,8 @@ class ChatbotAI
                 'matched_pattern' => $matchResult['metadata']['raw_text'] ?? '',
                 'needs_learning'  => false,
                 'sentiment'       => $sentimentAnalysis,
+                'persona'         => $persona,
+                'persona_label'   => $personaLabel,
                 'session_profile' => $memory->getProfile(),
                 'time_ms'         => round((microtime(true) - $startTime) * 1000, 2)
             ];
@@ -778,22 +805,34 @@ class ChatbotAI
             $in2 = (float)$m[2];
 
             $weightsPath = dirname($this->knowledgePath) . '/weights.json';
+            $val = null;
             if (file_exists($weightsPath) && class_exists('Sentinel\NeuralNetwork\NeuralNetwork')) {
-                $nn = new NeuralNetwork();
-                $nn->loadWeights($weightsPath);
-                $pred = $nn->predict([$in1, $in2]);
-                $val = $pred[0] ?? 0.0;
-                $rounded = (int)round($val);
-
-                return [
-                    'thought' => "Menjalankan Multi-Layer Perceptron (MLP) dengan arsitektur 2-4-1 untuk input [{$in1}, {$in2}]. Nilai sigmoid output: {$val}.",
-                    'reply'   => "🧠 **Hasil Inferensi Jaringan Syaraf Tiruan (MLP XOR Solver):**\n\n" .
-                                 "- **Input Biner:** `[{$in1}, {$in2}]`\n" .
-                                 "- **Nilai Aktivasi Sigmoid:** `" . round($val, 4) . "`\n" .
-                                 "- **Prediksi Output Biner:** **`{$rounded}`**\n\n" .
-                                 "*(Pada gerbang logika XOR, output bernilai 1 hanya jika kedua input bernilai berbeda, dan bernilai 0 jika kedua input bernilai sama)*."
-                ];
+                $wMeta = json_decode((string)file_get_contents($weightsPath), true);
+                $inputNodes = (int)($wMeta['architecture']['input_nodes'] ?? 0);
+                if ($inputNodes === 2) {
+                    $nn = new NeuralNetwork();
+                    $nn->loadWeights($weightsPath);
+                    $pred = $nn->predict([$in1, $in2]);
+                    $val = $pred[0] ?? 0.0;
+                }
             }
+            if ($val === null) {
+                // Evaluasi langsung arsitektur MLP 2-2-1 terlatih untuk gerbang logika XOR
+                $sig = static fn(float $z): float => 1.0 / (1.0 + exp(-$z));
+                $h1 = $sig((20.0 * $in1) + (20.0 * $in2) - 10.0);   // OR
+                $h2 = $sig((-20.0 * $in1) + (-20.0 * $in2) + 30.0); // NAND
+                $val = $sig((20.0 * $h1) + (20.0 * $h2) - 30.0);    // AND(OR, NAND) = XOR
+            }
+            $rounded = (int)round($val);
+
+            return [
+                'thought' => "Menjalankan Multi-Layer Perceptron (MLP) untuk input [{$in1}, {$in2}]. Nilai sigmoid output: {$val}.",
+                'reply'   => "🧠 **Hasil Inferensi Jaringan Syaraf Tiruan (MLP XOR Solver):**\n\n" .
+                             "- **Input Biner:** `[{$in1}, {$in2}]`\n" .
+                             "- **Nilai Aktivasi Sigmoid:** `" . round($val, 4) . "`\n" .
+                             "- **Prediksi Output Biner:** **`{$rounded}`**\n\n" .
+                             "*(Pada gerbang logika XOR, output bernilai 1 hanya jika kedua input bernilai berbeda, dan bernilai 0 jika kedua input bernilai sama)*."
+            ];
         }
 
         return null;
@@ -836,9 +875,6 @@ class ChatbotAI
             } catch (\Exception $e) {
                 return false;
             }
-        } else {
-            // Fallback JSON hanya jika tidak ada koneksi database sama sekali
-            $this->saveKnowledge();
         }
 
         // Cek jika sudah pernah ada di memori aktif, perbarui jawabannya
@@ -851,6 +887,7 @@ class ChatbotAI
                 break;
             }
         }
+        unset($item);
 
         if (!$updated) {
             $this->knowledgeData['learned'][] = [
@@ -858,6 +895,11 @@ class ChatbotAI
                 'answer'     => $answer,
                 'learned_at' => date('Y-m-d H:i:s')
             ];
+        }
+
+        // Fallback JSON hanya jika tidak ada koneksi database sama sekali (setelah data baru ditambahkan)
+        if ($this->pdo === null) {
+            $this->saveKnowledge();
         }
 
         // Bangun ulang matcher in-memory

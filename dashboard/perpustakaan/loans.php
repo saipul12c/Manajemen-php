@@ -4,8 +4,6 @@
  * Pencatatan peminjaman, pelacakan jatuh tempo, pengembalian buku, dan kalkulasi denda otomatis.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -199,8 +197,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     } else {
         $loan_id = (int)($_POST['loan_id'] ?? 0);
         try {
-            $stmt = $pdo->prepare("UPDATE library_loans SET status = 'hilang' WHERE id = ?");
+            $stmt = $pdo->prepare("UPDATE library_loans SET status = 'hilang' WHERE id = ? AND status = 'dipinjam'");
             $stmt->execute([$loan_id]);
+            if ($stmt->rowCount() === 0) {
+                $message = "Peminjaman tidak ditemukan atau statusnya bukan 'dipinjam'.";
+                $message_type = "error";
+            } else {
 
             // Integrasi Ganti Rugi Buku Hilang ke Tagihan Keuangan Siswa
             try {
@@ -238,6 +240,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             logActivity($pdo, 'MARK_LOST', "Menandai buku hilang pada peminjaman ID $loan_id dan menerbitkan tagihan ganti rugi");
             $message = "Status buku berhasil ditandai sebagai hilang, dan tagihan ganti rugi resmi telah diterbitkan ke portal keuangan siswa.";
             $message_type = "info";
+            }
         } catch (Exception $e) {
             $message = "Gagal memperbarui status: " . $e->getMessage();
             $message_type = "error";
@@ -388,7 +391,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $msg_text = "Halo {$loan_rem['borrower_name']},\n\n*Pengingat Pengembalian Buku Perpustakaan*\nBuku: *{$loan_rem['book_title']}* [{$loan_rem['book_code']}]\nJatuh tempo: " . date('d/m/Y', strtotime($loan_rem['due_date'])) . "\n\nHarap pastikan buku dikembalikan tepat waktu atau lakukan perpanjangan mandiri pada portal jika masih dibutuhkan. Terima kasih.";
                 }
 
-                sendWhatsAppNotification($pdo, $phone, $msg_text, $loan_rem['borrower_name'], 'perpustakaan');
+                sendWhatsAppNotification($pdo, $phone, $loan_rem['borrower_name'], $msg_text, 'perpustakaan');
                 logActivity($pdo, 'SEND_WA_REMINDER', "Kirim notifikasi WA sirkulasi pinjaman #$loan_id ke $phone");
 
                 $message = "Notifikasi pengingat WhatsApp berhasil dikirimkan ke {$loan_rem['borrower_name']} ($phone)!";

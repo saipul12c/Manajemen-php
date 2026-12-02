@@ -6,8 +6,6 @@
  * Status Publikasi, dan Monitoring Rating Kepuasan Pembaca.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator', 'staf']);
@@ -84,6 +82,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         if ($faq_id <= 0 || $question === '' || $answer === '') {
             $message_alert = "Data FAQ tidak valid atau tidak lengkap.";
+            $message_type  = "error";
+        } elseif (!getFaqById($pdo, $faq_id)) {
+            $message_alert = "Data FAQ yang akan diubah tidak ditemukan.";
             $message_type  = "error";
         } else {
             try {

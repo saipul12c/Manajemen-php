@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -266,7 +265,7 @@ $exam_token = "EXAM-" . date('Y') . "-" . str_pad((string)$student['id'], 4, '0'
                         <?= htmlspecialchars($school_info['school_name']) ?>
                     </h2>
                     <p class="text-xs text-slate-400"><?= htmlspecialchars($school_info['school_address']) ?></p>
-                    <p class="text-[11px] text-slate-500 font-mono">Telp: <?= htmlspecialchars($school_info['school_phone']) ?> • Email: <?= htmlspecialchars($school_info['school_email']) ?></p>
+                    <p class="text-[11px] text-slate-500 font-mono">Telp: <?= htmlspecialchars($school_info['school_phone']) ?> &bull; Email: <?= htmlspecialchars($school_info['school_email']) ?></p>
                 </div>
             </div>
             <div class="hidden sm:block text-right shrink-0">
@@ -362,7 +361,7 @@ $exam_token = "EXAM-" . date('Y') . "-" . str_pad((string)$student['id'], 4, '0'
             <div class="text-right">
                 <?= renderOfficialSignatureHtml($pdo, 'headmaster', [
                     'doc_type' => 'KARTU_UJIAN',
-                    'doc_num' => 'KPU-' . ($exam['exam_code'] ?? 'CBT') . '-' . $student['id'],
+                    'doc_num' => 'KPU-' . (!empty($active_exams[0]['id']) ? 'EXM' . $active_exams[0]['id'] : 'CBT') . '-' . $student['id'],
                     'student_name' => $student['name'],
                     'date' => date('d F Y')
                 ]) ?>

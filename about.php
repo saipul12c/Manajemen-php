@@ -4,27 +4,24 @@
  * Profil Lembaga Sekolah, Visi & Misi, Ekosistem 5 Role, dan Keunggulan Manajemen-PHP
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info = getSchoolSettings($pdo);
 
-// Statistik dinamis dari database (dengan fallback)
-$total_students = 0;
-$total_teachers = 0;
-$total_books = 0;
-$total_ppdb = 0;
+// Statistik dinamis dari database (dengan cache snapshot publik)
+$about_stats = withPublicCache('public_about_stats', function() use ($pdo) {
+    return [
+        'students' => (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'siswa'")->fetchColumn(),
+        'teachers' => (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'guru'")->fetchColumn(),
+        'books'    => (int)$pdo->query("SELECT COUNT(*) FROM library_books")->fetchColumn(),
+        'ppdb'     => (int)$pdo->query("SELECT COUNT(*) FROM ppdb_registrations")->fetchColumn(),
+    ];
+}, ['students' => 0, 'teachers' => 0, 'books' => 0, 'ppdb' => 0]);
 
-try {
-    $total_students = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'siswa'")->fetchColumn();
-    $total_teachers = (int)$pdo->query("SELECT COUNT(*) FROM users WHERE role = 'guru'")->fetchColumn();
-    $total_books    = (int)$pdo->query("SELECT COUNT(*) FROM library_books")->fetchColumn();
-    $total_ppdb     = (int)$pdo->query("SELECT COUNT(*) FROM ppdb_registrations")->fetchColumn();
-} catch (Exception $e) {}
+$total_students = (int)($about_stats['students'] ?? 0);
+$total_teachers = (int)($about_stats['teachers'] ?? 0);
+$total_books    = (int)($about_stats['books'] ?? 0);
+$total_ppdb     = (int)($about_stats['ppdb'] ?? 0);
 
 // Fallback display numbers if fresh DB install
 $display_students = $total_students > 0 ? $total_students : 720;

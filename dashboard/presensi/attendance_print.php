@@ -3,7 +3,6 @@
  * Cetak Laporan Resmi Rekapitulasi Presensi Siswa (PDF / Print View)
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -78,7 +77,7 @@ if ($selected_type === 'gtk') {
             u.nisn,
             u.gender,
             c.name as class_name,
-            COUNT(CASE WHEN sa.status = 'hadir' THEN 1 END) as total_hadir,
+            COUNT(CASE WHEN sa.status IN ('hadir', 'terlambat') THEN 1 END) as total_hadir,
             COUNT(CASE WHEN sa.status = 'sakit' THEN 1 END) as total_sakit,
             COUNT(CASE WHEN sa.status = 'izin' THEN 1 END) as total_izin,
             COUNT(CASE WHEN sa.status = 'alpa' THEN 1 END) as total_alpa,

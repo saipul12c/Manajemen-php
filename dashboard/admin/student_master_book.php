@@ -3,7 +3,6 @@
  * Buku Induk Peserta Didik (Student Master Book)
  * Standar Buku Induk Kesiswaan Nasional Kemendikbudristek - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -367,7 +366,7 @@ require_once __DIR__ . "/../includes/header.php";
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                                    <button onclick='openMasterBookModal(<?= json_encode($st) ?>)' class="rounded-lg bg-violet-600/80 hover:bg-violet-600 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer" title="Edit Rincian Buku Induk">
+                                    <button onclick="openMasterBookModal(<?= htmlspecialchars(json_encode($st), ENT_QUOTES, 'UTF-8') ?>)" class="rounded-lg bg-violet-600/80 hover:bg-violet-600 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer" title="Edit Rincian Buku Induk">
                                         <i class="fa-solid fa-pen-to-square"></i> Edit
                                     </button>
                                     <a href="student_profile_print.php?id=<?= $st['id'] ?>" target="_blank" class="rounded-lg bg-blue-600/80 hover:bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white transition inline-flex items-center gap-1" title="Cetak Lembar Dokumen Buku Induk">

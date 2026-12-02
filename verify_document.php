@@ -12,9 +12,6 @@
  */
 
 declare(strict_types=1);
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 require_once __DIR__ . "/config/database.php";
 
 $school = getSchoolSettings($pdo);
@@ -31,15 +28,15 @@ $raw_nip        = trim($_GET['signer_nip'] ?? '');
 $raw_hash       = trim($_GET['hash'] ?? '');
 $search_q       = trim($_GET['q'] ?? $_GET['search'] ?? '');
 
-// Inisialisasi variabel tampilan
-$doc_type     = !empty($raw_doc_type) ? htmlspecialchars($raw_doc_type) : 'DOKUMEN RESMI SEKOLAH';
-$doc_num      = !empty($raw_doc_num) ? htmlspecialchars($raw_doc_num) : '';
-$doc_title    = !empty($raw_doc_title) ? htmlspecialchars($raw_doc_title) : 'Surat / Dokumen Pelayanan Administrasi Sekolah';
-$student_name = !empty($raw_student) ? htmlspecialchars($raw_student) : '';
-$issue_date   = !empty($raw_date) ? htmlspecialchars($raw_date) : date('d F Y');
-$signer_role  = !empty($raw_role) ? htmlspecialchars($raw_role) : 'Kepala Sekolah';
-$signer_name  = !empty($raw_name) ? htmlspecialchars($raw_name) : ($school['headmaster_name'] ?? 'Kepala Sekolah');
-$signer_nip   = !empty($raw_nip) ? htmlspecialchars($raw_nip) : ($school['headmaster_nip'] ?? '-');
+// Inisialisasi variabel tampilan (disimpan mentah, di-escape saat output HTML)
+$doc_type     = !empty($raw_doc_type) ? $raw_doc_type : 'DOKUMEN RESMI SEKOLAH';
+$doc_num      = !empty($raw_doc_num) ? $raw_doc_num : '';
+$doc_title    = !empty($raw_doc_title) ? $raw_doc_title : 'Surat / Dokumen Pelayanan Administrasi Sekolah';
+$student_name = !empty($raw_student) ? $raw_student : '';
+$issue_date   = !empty($raw_date) ? $raw_date : date('d F Y');
+$signer_role  = !empty($raw_role) ? $raw_role : 'Kepala Sekolah';
+$signer_name  = !empty($raw_name) ? $raw_name : ($school['headmaster_name'] ?? 'Kepala Sekolah');
+$signer_nip   = !empty($raw_nip) ? $raw_nip : ($school['headmaster_nip'] ?? '-');
 
 $is_doc_valid = false;
 $verify_error = "";
@@ -85,7 +82,9 @@ $is_landing_mode = empty($raw_hash)
 if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
     $lookup_key = !empty($search_q) ? $search_q : $raw_doc_num;
 
-    if (!empty($lookup_key)) {
+    if (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'verify_document_search', 30, 60)) {
+        $verify_error = "Terlalu banyak permintaan verifikasi. Silakan tunggu beberapa saat sebelum mencoba kembali.";
+    } elseif (!empty($lookup_key)) {
         // 1.0 Cek Riwayat Register & Pembaruan Nomor Dokumen (Logika Nomor Lama Sah & Terpercaya)
         try {
             $stmt_old_log = $pdo->prepare("SELECT * FROM official_letter_number_logs WHERE old_letter_number = ? OR new_letter_number = ? ORDER BY id DESC LIMIT 1");
@@ -99,12 +98,12 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                 if (!empty($old_log['document_title'])) $doc_title = $old_log['document_title'];
                 if (!empty($old_log['recipient_name'])) $student_name = $old_log['recipient_name'];
                 $issue_date = date('d F Y', strtotime($old_log['changed_at']));
-                $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                 $verify_match_source = "Pangkalan Data Arsip Terverifikasi (Buku Register Nomor Surat)";
                 if (strcasecmp($lookup_key, $old_log['old_letter_number']) === 0) {
-                    $legacy_letter_notice = "Dokumen ini terdaftar resmi dan sah. Nomor awal \"{$old_log['old_letter_number']}\" telah diperbarui secara tertib administrasi menjadi \"{$old_log['new_letter_number']}\" pada " . date('d F Y', strtotime($old_log['changed_at'])) . " (" . htmlspecialchars($old_log['change_reason'] ?? 'Pembaruan register') . "). Naskah fisik dengan nomor lama tetap sah dan terpercaya.";
+                    $legacy_letter_notice = "Dokumen ini terdaftar resmi dan sah. Nomor awal \"{$old_log['old_letter_number']}\" telah diperbarui secara tertib administrasi menjadi \"{$old_log['new_letter_number']}\" pada " . date('d F Y', strtotime($old_log['changed_at'])) . " (" . ($old_log['change_reason'] ?? 'Pembaruan register') . "). Naskah fisik dengan nomor lama tetap sah dan terpercaya.";
                 } else {
-                    $legacy_letter_notice = "Nomor surat ini terdaftar aktif dan terhubung dengan riwayat registrasi awal \"{$old_log['old_letter_number']}\" (" . htmlspecialchars($old_log['change_reason'] ?? 'Pembaruan register') . ").";
+                    $legacy_letter_notice = "Nomor surat ini terdaftar aktif dan terhubung dengan riwayat registrasi awal \"{$old_log['old_letter_number']}\" (" . ($old_log['change_reason'] ?? 'Pembaruan register') . ").";
                 }
             }
         } catch (Exception $e) {}
@@ -124,7 +123,7 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                         $issue_date = date('d F Y', strtotime($leg_row['verified_at']));
                     }
                     $doc_title = "Legalisir Digital " . strtoupper($leg_row['document_type']) . " (No. Seri: " . $leg_row['document_number'] . ")";
-                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                     $verify_match_source = "Pangkalan Data Arsip Legalisir Digital Sekolah";
                 }
             } catch (Exception $e) {}
@@ -146,7 +145,7 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     if (!empty($arc_row['sender_or_recipient']) && empty($student_name)) {
                         $student_name = $arc_row['sender_or_recipient'];
                     }
-                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                     $verify_match_source = "Buku Agenda Surat Keluar & Tata Usaha";
                     if (!empty($arc_row['previous_reference_no']) && strcasecmp($lookup_key, $arc_row['previous_reference_no']) === 0) {
                         $legacy_letter_notice = "Nomor surat awal \"{$arc_row['previous_reference_no']}\" telah diperbarui menjadi \"{$arc_row['reference_no']}\". Naskah fisik lama tetap sah dan terpercaya.";
@@ -165,8 +164,6 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     $sr_id = 0;
                     if (preg_match('/\/(\d+)\//', $lookup_key, $m_sr)) {
                         $sr_id = (int)$m_sr[1];
-                    } elseif (is_numeric($lookup_key)) {
-                        $sr_id = (int)$lookup_key;
                     }
                     if ($sr_id > 0) {
                         $stmt_sr2 = $pdo->prepare("SELECT r.*, u.name as real_name FROM service_requests r JOIN users u ON r.user_id = u.id WHERE r.id = ? AND r.status = 'selesai'");
@@ -180,9 +177,9 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     $doc_num = !empty($sr_row['letter_number']) ? $sr_row['letter_number'] : $lookup_key;
                     if (!empty($sr_row['previous_letter_number'])) $legacy_old_number = $sr_row['previous_letter_number'];
                     $student_name = $sr_row['real_name'];
-                    $doc_title = "Surat Pelayanan: " . htmlspecialchars($sr_row['request_type'] ?? 'Administrasi');
+                    $doc_title = "Surat Pelayanan: " . ($sr_row['request_type'] ?? 'Administrasi');
                     if (!empty($sr_row['updated_at'])) $issue_date = date('d F Y', strtotime($sr_row['updated_at']));
-                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                     $verify_match_source = "Layanan Administrasi Persuratan Terpadu";
                     if (!empty($sr_row['previous_letter_number']) && strcasecmp($lookup_key, $sr_row['previous_letter_number']) === 0) {
                         $legacy_letter_notice = "Dokumen ini terdaftar resmi dan sah. Nomor surat awal \"{$sr_row['previous_letter_number']}\" telah diperbarui menjadi \"{$sr_row['letter_number']}\". Naskah fisik dengan nomor awal tetap sah dan terpercaya.";
@@ -203,9 +200,9 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     $doc_num = !empty($sl_row['letter_number']) ? $sl_row['letter_number'] : $lookup_key;
                     if (!empty($sl_row['previous_letter_number'])) $legacy_old_number = $sl_row['previous_letter_number'];
                     $student_name = $sl_row['employee_name'];
-                    $doc_title = "Surat Izin Cuti Pegawai (" . htmlspecialchars($sl_row['leave_type']) . ")";
+                    $doc_title = "Surat Izin Cuti Pegawai (" . $sl_row['leave_type'] . ")";
                     if (!empty($sl_row['approved_at'])) $issue_date = date('d F Y', strtotime($sl_row['approved_at']));
-                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                     $verify_match_source = "Buku Register Cuti Pegawai & GTK";
                     if (!empty($sl_row['previous_letter_number']) && strcasecmp($lookup_key, $sl_row['previous_letter_number']) === 0) {
                         $legacy_letter_notice = "Dokumen ini sah dan terdaftar resmi. Nomor surat cuti awal \"{$sl_row['previous_letter_number']}\" telah diperbarui menjadi \"{$sl_row['letter_number']}\".";
@@ -226,9 +223,9 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     $doc_num = $sppd_row['sppd_number'];
                     if (!empty($sppd_row['previous_sppd_number'])) $legacy_old_number = $sppd_row['previous_sppd_number'];
                     $student_name = $sppd_row['employee_name'];
-                    $doc_title = "Surat Perintah Perjalanan Dinas: " . htmlspecialchars($sppd_row['purpose']);
+                    $doc_title = "Surat Perintah Perjalanan Dinas: " . $sppd_row['purpose'];
                     if (!empty($sppd_row['departure_date'])) $issue_date = date('d F Y', strtotime($sppd_row['departure_date']));
-                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                     $verify_match_source = "Buku Register Perjalanan Dinas & Surat Tugas";
                     if (!empty($sppd_row['previous_sppd_number']) && strcasecmp($lookup_key, $sppd_row['previous_sppd_number']) === 0) {
                         $legacy_letter_notice = "Dokumen ini sah dan terdaftar resmi. Nomor SPPD awal \"{$sppd_row['previous_sppd_number']}\" telah diperbarui menjadi \"{$sppd_row['sppd_number']}\".";
@@ -251,7 +248,7 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     $student_name = $mut_row['student_name'];
                     $doc_title = "Surat Keterangan Mutasi / Pindah Siswa (" . strtoupper($mut_row['mutation_type']) . ")";
                     if (!empty($mut_row['mutation_date'])) $issue_date = date('d F Y', strtotime($mut_row['mutation_date']));
-                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                     $verify_match_source = "Buku Mutasi Siswa & Buku Induk";
                     if (!empty($mut_row['previous_letter_no']) && strcasecmp($lookup_key, $mut_row['previous_letter_no']) === 0) {
                         $legacy_letter_notice = "Dokumen ini sah dan terdaftar resmi. Nomor surat mutasi awal \"{$mut_row['previous_letter_no']}\" telah diperbarui menjadi \"{$mut_row['letter_no']}\".";
@@ -273,19 +270,16 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                     $student_name = $p_row['full_name'];
                     $doc_title = "Kartu Tanda Peserta PPDB Online Resmi";
                     if (!empty($p_row['created_at'])) $issue_date = date('d F Y', strtotime($p_row['created_at']));
-                    $raw_hash = !empty($p_row['qr_token']) ? strtoupper(substr($p_row['qr_token'], 0, 16)) : strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = !empty($p_row['qr_token']) ? strtoupper(substr($p_row['qr_token'], 0, 16)) : generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                     $verify_match_source = "Pangkalan Data Seleksi PPDB Online Terpadu";
                 }
             } catch (Exception $e) {}
         }
 
-        // 1.5 Cek Kuitansi / Tagihan Pembayaran Siswa (student_bills)
-        if (!$is_doc_valid && (str_contains($lookup_key, 'KWT') || is_numeric($lookup_key))) {
+        // 1.5 Cek Kuitansi / Tagihan Pembayaran Siswa (student_bills) - wajib format KWT/YYYY/MM/ID
+        if (!$is_doc_valid && preg_match('/^KWT\/\d{4}\/\d{2}\/(\d+)$/i', $lookup_key, $m_b)) {
             try {
-                $b_id = 0;
-                if (preg_match('/(\d+)$/', $lookup_key, $m_b)) {
-                    $b_id = (int)$m_b[1];
-                }
+                $b_id = (int)$m_b[1];
                 if ($b_id > 0) {
                     $stmt_b = $pdo->prepare("SELECT b.*, u.name as real_name FROM student_bills b JOIN users u ON b.student_id = u.id WHERE b.id = ? AND b.status = 'lunas'");
                     $stmt_b->execute([$b_id]);
@@ -297,7 +291,7 @@ if (!$is_landing_mode && empty($raw_hash) && ($raw_doc_type !== 'LEGALISIR')) {
                         $student_name = $b_row['real_name'];
                         $doc_title = "Kuitansi Pembayaran Sah Tagihan #" . $b_row['id'];
                         if (!empty($b_row['updated_at'])) $issue_date = date('d F Y', strtotime($b_row['updated_at']));
-                        $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                        $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                         $verify_match_source = "Buku Kas & Riwayat Pembayaran Siswa Lunas";
                     }
                 }
@@ -330,30 +324,27 @@ if (!$is_landing_mode && $raw_doc_type === 'LEGALISIR') {
                 $is_doc_valid = true;
                 $verify_match_source = "Pangkalan Data Arsip Legalisir Digital Ijazah";
                 if (empty($raw_hash)) {
-                    $raw_hash = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $raw_hash = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
                 }
             } else {
                 $verify_error = "Kode legalisir tidak ditemukan pada basis data arsip resmi sekolah.";
             }
         } catch (Exception $e) {
-            $verify_error = "Gagal memverifikasi catatan legalisir: " . $e->getMessage();
+            error_log("Verify legalisir error: " . $e->getMessage());
+            $verify_error = "Gagal memverifikasi catatan legalisir. Terjadi kesalahan pada sistem.";
         }
     }
 }
 
-// PROSES 3: Validasi Hash Tanda Tangan Digital TTE Standar (HMAC-SHA256 + Kompatibilitas Arsip)
+// PROSES 3: Validasi Hash Tanda Tangan Digital TTE Standar (HMAC-SHA256)
 if (!$is_landing_mode && !empty($raw_hash) && !$is_doc_valid) {
     $hmac_hash_1 = generateDocumentHmac($doc_num . '|' . $raw_doc_type, 16);
     $hmac_hash_2 = generateDocumentHmac($doc_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
-    $expected_hash_2 = strtoupper(substr(md5($doc_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
-    $expected_hash_3 = strtoupper(substr(md5($doc_num . $raw_doc_type . 'SEKOLAH_AUTH_SALT'), 0, 20));
 
     $clean_hash = strtoupper($raw_hash);
     $hash_matched = (
         hash_equals($hmac_hash_1, $clean_hash) ||
-        hash_equals($hmac_hash_2, $clean_hash) ||
-        hash_equals($expected_hash_2, $clean_hash) ||
-        hash_equals($expected_hash_3, $clean_hash)
+        hash_equals($hmac_hash_2, $clean_hash)
     );
 
     // Cek toleransi apabila dokumen membawa nomor lama atau baru dari buku register
@@ -365,8 +356,7 @@ if (!$is_landing_mode && !empty($raw_hash) && !$is_doc_valid) {
             if ($log_chk) {
                 $alt_num = (strcasecmp($doc_num, $log_chk['old_letter_number']) === 0) ? $log_chk['new_letter_number'] : $log_chk['old_letter_number'];
                 $alt_hmac = generateDocumentHmac($alt_num . '|' . ($school['headmaster_nip'] ?? ''), 16);
-                $alt_h2 = strtoupper(substr(md5($alt_num . ($school['headmaster_nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
-                if (hash_equals($alt_hmac, $clean_hash) || hash_equals($alt_h2, $clean_hash)) {
+                if (hash_equals($alt_hmac, $clean_hash)) {
                     $hash_matched = true;
                 }
             }
@@ -450,7 +440,7 @@ if (!$is_landing_mode && !empty($raw_hash) && !$is_doc_valid) {
                     $db_found = true;
                     if (empty($student_name)) $student_name = $sl_row['employee_name'];
                     if (!empty($sl_row['previous_letter_number'])) $legacy_old_number = $sl_row['previous_letter_number'];
-                    $doc_title = "Surat Izin Cuti Pegawai (" . htmlspecialchars($sl_row['leave_type']) . ")";
+                    $doc_title = "Surat Izin Cuti Pegawai (" . $sl_row['leave_type'] . ")";
                     $verify_match_source = "Buku Register Cuti Pegawai & GTK";
                     if (!empty($sl_row['previous_letter_number']) && strcasecmp($doc_num, $sl_row['previous_letter_number']) === 0) {
                         $legacy_letter_notice = "Dokumen membawa nomor izin cuti awal \"{$sl_row['previous_letter_number']}\" yang telah diperbarui menjadi \"{$sl_row['letter_number']}\". Naskah fisik lama tetap sah.";
@@ -469,7 +459,7 @@ if (!$is_landing_mode && !empty($raw_hash) && !$is_doc_valid) {
                     $db_found = true;
                     if (empty($student_name)) $student_name = $sppd_row['employee_name'];
                     if (!empty($sppd_row['previous_sppd_number'])) $legacy_old_number = $sppd_row['previous_sppd_number'];
-                    $doc_title = "Surat Perintah Perjalanan Dinas: " . htmlspecialchars($sppd_row['purpose']);
+                    $doc_title = "Surat Perintah Perjalanan Dinas: " . $sppd_row['purpose'];
                     $verify_match_source = "Buku Register Perjalanan Dinas & Surat Tugas";
                     if (!empty($sppd_row['previous_sppd_number']) && strcasecmp($doc_num, $sppd_row['previous_sppd_number']) === 0) {
                         $legacy_letter_notice = "Dokumen membawa nomor SPPD awal \"{$sppd_row['previous_sppd_number']}\" yang telah diperbarui menjadi \"{$sppd_row['sppd_number']}\". Naskah fisik lama tetap sah.";
@@ -565,7 +555,7 @@ if (!$is_landing_mode && !empty($raw_hash) && !$is_doc_valid) {
 
 // Format teks tampilan
 $display_type = $doc_type_labels[$raw_doc_type] ?? ($doc_type_labels[$doc_type] ?? $doc_type);
-$hash_display = !empty($raw_hash) ? htmlspecialchars($raw_hash) : '-';
+$hash_display = !empty($raw_hash) ? $raw_hash : '-';
 $current_verify_timestamp = date('d F Y, H:i:s') . ' WIB';
 $verification_session_code = 'VERIF-' . strtoupper(substr(md5($doc_num . $hash_display . date('Ymd')), 0, 8)) . '-' . date('Y');
 
@@ -574,7 +564,7 @@ $clean_v_logo = !empty($school['school_logo']) ? resolveAssetUrl($school['school
 $v_logo_exists = !empty($clean_v_logo) && (strpos($clean_v_logo, 'http') === 0 || file_exists(__DIR__ . '/' . resolveAssetUrl($school['school_logo'])));
 
 // URL absolut saat ini untuk disalin
-$current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost') . ($_SERVER['REQUEST_URI'] ?? '');
+$current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http') . '://' . getSafeHttpHost() . ($_SERVER['REQUEST_URI'] ?? '');
 ?>
 <!DOCTYPE html>
 <html lang="id" class="dark">
@@ -859,7 +849,7 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                             <span class="text-[11px] font-bold text-slate-400 print:text-slate-600 uppercase tracking-wider block mb-1">
                                 <i class="fa-solid fa-file-contract mr-1 text-emerald-400"></i> Jenis Dokumen:
                             </span>
-                            <strong class="text-sm font-black text-white print:text-black"><?= $display_type ?></strong>
+                            <strong class="text-sm font-black text-white print:text-black"><?= htmlspecialchars((string)$display_type, ENT_QUOTES, 'UTF-8') ?></strong>
                         </div>
 
                         <div class="p-3.5 rounded-2xl bg-slate-950/70 border border-slate-800/80 print:bg-white print:border-slate-300">
@@ -867,14 +857,14 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                                 <i class="fa-solid fa-fingerprint mr-1 text-cyan-400"></i> Nomor Registrasi / Berkas:
                             </span>
                             <div class="flex items-center justify-between gap-2">
-                                <strong class="text-sm font-mono font-bold text-cyan-300 print:text-black truncate"><?= $doc_num ?></strong>
-                                <button type="button" onclick="copyToClipboard('<?= addslashes($doc_num) ?>', 'Nomor Dokumen')" class="no-print text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition" title="Salin Nomor">
+                                <strong class="text-sm font-mono font-bold text-cyan-300 print:text-black truncate"><?= htmlspecialchars((string)$doc_num, ENT_QUOTES, 'UTF-8') ?></strong>
+                                <button type="button" onclick="copyToClipboard(<?= htmlspecialchars(json_encode((string)$doc_num), ENT_QUOTES, 'UTF-8') ?>, 'Nomor Dokumen')" class="no-print text-slate-400 hover:text-white text-xs px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition" title="Salin Nomor">
                                     <i class="fa-regular fa-copy"></i>
                                 </button>
                             </div>
                             <?php if (!empty($legacy_old_number)): ?>
                                 <div class="mt-1.5 pt-1.5 border-t border-slate-800 text-[10px] text-amber-300 print:text-amber-800 flex items-center justify-between">
-                                    <span>Eks Reg Awal: <strong class="font-mono"><?= htmlspecialchars($legacy_old_number) ?></strong></span>
+                                    <span>Eks Reg Awal: <strong class="font-mono"><?= htmlspecialchars($legacy_old_number, ENT_QUOTES, 'UTF-8') ?></strong></span>
                                     <span class="inline-flex items-center gap-1 text-[9px] bg-amber-500/20 px-1.5 py-0.5 rounded text-amber-300 font-semibold"><i class="fa-solid fa-check"></i> Sah & Terpercaya</span>
                                 </div>
                             <?php endif; ?>
@@ -886,7 +876,7 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                             <span class="text-[11px] font-bold text-slate-400 print:text-slate-600 uppercase tracking-wider block mb-1">
                                 <i class="fa-solid fa-heading mr-1 text-indigo-400"></i> Perihal / Judul Berkas:
                             </span>
-                            <strong class="text-slate-200 print:text-black font-semibold"><?= $doc_title ?></strong>
+                            <strong class="text-slate-200 print:text-black font-semibold"><?= htmlspecialchars((string)$doc_title, ENT_QUOTES, 'UTF-8') ?></strong>
                         </div>
                     <?php endif; ?>
 
@@ -895,7 +885,7 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                             <span class="text-[11px] font-bold text-slate-400 print:text-slate-600 uppercase tracking-wider block mb-1">
                                 <i class="fa-solid fa-user-check mr-1 text-amber-400"></i> Subjek / Nama Pemilik Dokumen:
                             </span>
-                            <strong class="text-base font-black text-amber-300 print:text-black"><?= $student_name ?></strong>
+                            <strong class="text-base font-black text-amber-300 print:text-black"><?= htmlspecialchars((string)$student_name, ENT_QUOTES, 'UTF-8') ?></strong>
                         </div>
                     <?php endif; ?>
 
@@ -903,7 +893,7 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                         <span class="text-[11px] font-bold text-slate-400 print:text-slate-600 uppercase tracking-wider block mb-1">
                             <i class="fa-solid fa-calendar-check mr-1 text-blue-400"></i> Tanggal Pengesahan Resmi:
                         </span>
-                        <span class="text-slate-200 print:text-black font-semibold"><?= $issue_date ?></span>
+                        <span class="text-slate-200 print:text-black font-semibold"><?= htmlspecialchars((string)$issue_date, ENT_QUOTES, 'UTF-8') ?></span>
                     </div>
 
                     <!-- Blok Otorisasi Penandatangan Digital -->
@@ -913,9 +903,9 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                         </span>
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                             <div>
-                                <p class="text-base sm:text-lg font-black text-white print:text-black"><?= $signer_name ?></p>
-                                <p class="text-xs text-slate-400 print:text-slate-700 font-mono">NIP. <?= $signer_nip ?></p>
-                                <p class="text-xs text-blue-300 print:text-blue-800 font-semibold mt-0.5"><?= $signer_role ?> — <?= htmlspecialchars($school['school_name'] ?? 'Lembaga Pendidikan') ?></p>
+                                <p class="text-base sm:text-lg font-black text-white print:text-black"><?= htmlspecialchars((string)$signer_name, ENT_QUOTES, 'UTF-8') ?></p>
+                                <p class="text-xs text-slate-400 print:text-slate-700 font-mono">NIP. <?= htmlspecialchars((string)$signer_nip, ENT_QUOTES, 'UTF-8') ?></p>
+                                <p class="text-xs text-blue-300 print:text-blue-800 font-semibold mt-0.5"><?= htmlspecialchars((string)$signer_role, ENT_QUOTES, 'UTF-8') ?> — <?= htmlspecialchars($school['school_name'] ?? 'Lembaga Pendidikan', ENT_QUOTES, 'UTF-8') ?></p>
                             </div>
                             <div class="text-left sm:text-right shrink-0">
                                 <span class="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/40 bg-blue-500/20 px-3.5 py-1.5 text-xs font-bold text-blue-200 print:border-blue-700 print:bg-blue-100 print:text-blue-900">
@@ -960,8 +950,8 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
                             <span>SHA / TTE Checksum Digest:</span>
                         </div>
                         <div class="flex items-center gap-2">
-                            <span class="text-purple-300 print:text-purple-900 font-bold tracking-wider truncate max-w-xs sm:max-w-md"><?= $hash_display ?></span>
-                            <button type="button" onclick="copyToClipboard('<?= addslashes($hash_display) ?>', 'Hash Kriptografis')" class="no-print text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition" title="Salin Hash">
+                            <span class="text-purple-300 print:text-purple-900 font-bold tracking-wider truncate max-w-xs sm:max-w-md"><?= htmlspecialchars((string)$hash_display, ENT_QUOTES, 'UTF-8') ?></span>
+                            <button type="button" onclick="copyToClipboard(<?= htmlspecialchars(json_encode((string)$hash_display), ENT_QUOTES, 'UTF-8') ?>, 'Hash Kriptografis')" class="no-print text-slate-400 hover:text-white px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 transition" title="Salin Hash">
                                 <i class="fa-regular fa-copy"></i>
                             </button>
                         </div>
@@ -1282,5 +1272,6 @@ $current_full_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'h
         });
     </script>
 
+<?php if (function_exists('renderDbOfflineScript')) { renderDbOfflineScript(); } ?>
 </body>
 </html>

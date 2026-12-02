@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -21,7 +20,10 @@ $message_type = "";
 // 1. TAMBAH BARANG INVENTARIS BARU
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_item') {
-    if (!validateCsrfToken()) {
+    if (!$is_staff) {
+        $message = "Akses ditolak. Hanya Staf/Administrator yang dapat menambah inventaris.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken()) {
         $message = "Token keamanan tidak valid. Silakan coba lagi.";
         $message_type = "error";
     } else {
@@ -83,7 +85,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 2. PERBARUI / EDIT BARANG INVENTARIS
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit_item') {
-    if (!validateCsrfToken()) {
+    if (!$is_staff) {
+        $message = "Akses ditolak. Hanya Staf/Administrator yang dapat mengubah inventaris.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken()) {
         $message = "Token keamanan tidak valid.";
         $message_type = "error";
     } else {
@@ -192,7 +197,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 4. KEMBALIKAN BARANG PINJAMAN
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'return_loan') {
-    if (!validateCsrfToken()) {
+    if (!$is_staff) {
+        $message = "Akses ditolak. Hanya Staf/Administrator yang dapat mengonfirmasi pengembalian inventaris.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken()) {
         $message = "Token keamanan tidak valid.";
         $message_type = "error";
     } else {
@@ -218,7 +226,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 5. HAPUS BARANG DARI BUKU INVENTARIS
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_item') {
-    if (!validateCsrfToken()) {
+    if (!$is_staff) {
+        $message = "Akses ditolak. Hanya Staf/Administrator yang dapat menghapus inventaris.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken()) {
         $message = "Token keamanan tidak valid.";
         $message_type = "error";
     } else {
@@ -256,24 +267,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $message = "Lengkapi data pengajuan anggaran (judul dan estimasi biaya harus valid).";
             $message_type = "error";
         } else {
-            $next_bkk_id = (int)$pdo->query("SELECT MAX(id) FROM financial_expenses")->fetchColumn() + 1;
-            $bkk_no = "BKK-INV-" . date('Ym') . "-" . sprintf('%04d', $next_bkk_id);
-            $exp_notes = "Pengajuan Sarpras Aset [{$item['item_code']}] {$item['item_name']} ({$item['room_location']}). {$notes}";
+            try {
+                $bkk_no = recordExpenseFromSarprasRepair($pdo, $item_id, $amount, $notes, $user_id, $title, $category, $recipient);
 
-            $stmt_bkk = $pdo->prepare("
-                INSERT INTO financial_expenses (expense_no, category, title, expense_date, amount, recipient, notes, recorded_by)
-                VALUES (?, ?, ?, CURDATE(), ?, ?, ?, ?)
-            ");
-            $stmt_bkk->execute([$bkk_no, $category, $title, $amount, $recipient, $exp_notes, $user_id]);
+                // Catat riwayat pengajuan pada notes aset sarpras
+                $up_notes = ($item['notes'] ? $item['notes'] . " | " : "") . "[Diajukan ke BKU: $bkk_no sebesar Rp " . number_format($amount, 0, ',', '.') . "]";
+                $stmt_up_item = $pdo->prepare("UPDATE inventory_items SET notes = ? WHERE id = ?");
+                $stmt_up_item->execute([$up_notes, $item_id]);
 
-            // Catat riwayat pengajuan pada notes aset sarpras
-            $up_notes = ($item['notes'] ? $item['notes'] . " | " : "") . "[Diajukan ke BKU: $bkk_no sebesar Rp " . number_format($amount, 0, ',', '.') . "]";
-            $stmt_up_item = $pdo->prepare("UPDATE inventory_items SET notes = ? WHERE id = ?");
-            $stmt_up_item->execute([$up_notes, $item_id]);
-
-            logActivity($pdo, 'PROPOSE_SARPRAS_BKU', "Mengajukan pengeluaran BKU {$bkk_no} Rp {$amount} untuk pemeliharaan aset {$item['item_code']}");
-            $message = "Pengajuan anggaran pemeliharaan sarpras ({$bkk_no}) berhasil dikirimkan ke Buku Kas Umum (BKU)!";
-            $message_type = "success";
+                $message = "Pengajuan anggaran pemeliharaan sarpras ({$bkk_no}) berhasil dikirimkan ke Buku Kas Umum (BKU)!";
+                $message_type = "success";
+            } catch (Exception $e_sar) {
+                $message = "Gagal mengajukan anggaran: " . $e_sar->getMessage();
+                $message_type = "error";
+            }
         }
     }
 }
@@ -622,14 +629,15 @@ require_once __DIR__ . "/../includes/header.php";
                                             </button>
                                         <?php endif; ?>
 
+                                        <?php if ($is_staff): ?>
                                         <button 
-                                            onclick='openEditItemModal(<?= json_encode($item) ?>)'
+                                            onclick='openEditItemModal(<?= htmlspecialchars(json_encode($item), ENT_QUOTES, "UTF-8") ?>)'
                                             class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-amber-400 transition cursor-pointer"
                                             title="Edit Aset">
                                             <i class="fa-solid fa-pen-to-square"></i>
                                         </button>
 
-                                        <form method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus barang aset <?= htmlspecialchars($item['item_name']) ?> dari buku inventaris?');" class="inline">
+                                        <form method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus barang aset <?= htmlspecialchars($item['item_name'], ENT_QUOTES, 'UTF-8') ?> dari buku inventaris?');" class="inline">
                                             <?= csrfField() ?>
                                             <input type="hidden" name="action" value="delete_item">
                                             <input type="hidden" name="delete_id" value="<?= $item['id'] ?>">
@@ -637,6 +645,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <i class="fa-solid fa-trash"></i>
                                             </button>
                                         </form>
+                                        <?php endif; ?>
                                     </div>
                                 </td>
                             </tr>

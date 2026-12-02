@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -45,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             ");
 
             $wa_queue = [];
+            $absence_notify_queue = [];
 
             foreach ($statuses as $student_id => $st) {
                 $st_val = in_array($st, ['hadir', 'terlambat', 'sakit', 'izin', 'alpa'], true) ? $st : 'hadir';
@@ -52,19 +52,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt_upsert->execute([(int)$student_id, $attendance_date, $st_val, $note_val ?: null, $user_id]);
 
                 // Integrasi WhatsApp Gateway & Early Warning System (EWS) Presensi -> BK -> WA Orang Tua (Fase 2)
-                if ($st_val === 'alpa' || $st_val === 'sakit') {
+                if (in_array($st_val, ['alpa', 'terlambat', 'sakit', 'izin'], true)) {
                     try {
-                        $stmt_parent = $pdo->prepare("
-                            SELECT u_p.name as parent_name, u_p.phone as parent_phone, u_s.name as student_name 
-                            FROM parent_students ps
-                            JOIN users u_p ON ps.parent_id = u_p.id
-                            JOIN users u_s ON ps.student_id = u_s.id
-                            WHERE ps.student_id = ?
-                            LIMIT 1
-                        ");
-                        $stmt_parent->execute([(int)$student_id]);
-                        $p_info = $stmt_parent->fetch();
-
                         // Cek akumulasi alpa untuk Early Warning System (EWS)
                         $is_ews_triggered = false;
                         $recent_alpa_count = 0;
@@ -101,9 +90,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                             }
                         }
 
+                        if ($is_ews_triggered) {
+                            $stmt_parent = $pdo->prepare("
+                                SELECT u_p.name as parent_name, u_p.phone as parent_phone, u_s.name as student_name 
+                                FROM parent_students ps
+                                JOIN users u_p ON ps.parent_id = u_p.id
+                                JOIN users u_s ON ps.student_id = u_s.id
+                                WHERE ps.student_id = ?
+                                LIMIT 1
+                            ");
+                            $stmt_parent->execute([(int)$student_id]);
+                            $p_info = $stmt_parent->fetch();
+                        } else {
+                            $p_info = null;
+                            $absence_notify_queue[] = [
+                                'student_id' => (int)$student_id,
+                                'status' => $st_val,
+                                'notes' => $note_val
+                            ];
+                        }
+
                         if ($p_info && !empty($p_info['parent_phone'])) {
                             if ($is_ews_triggered) {
-                                $wa_msg = "⚠️ *PERINGATAN DINI KETIDAKHADIRAN (EWS)*\n"
+                                $wa_msg = "⚠ï¸ *PERINGATAN DINI KETIDAKHADIRAN (EWS)*\n"
                                         . "Yth. Bpk/Ibu *{$p_info['parent_name']}*,\n\n"
                                         . "Ananda *{$p_info['student_name']}* tercatat ALPA hari ini (" . date('d/m/Y', strtotime($attendance_date)) . ") dan telah mengumpulkan *{$recent_alpa_count}x ketidakhadiran tanpa keterangan* dalam 30 hari terakhir.\n\n"
                                         . "Catatan ini otomatis diteruskan ke Wali Kelas dan Guru BK untuk pembinaan. Mohon segera mengonfirmasi alasan ketidakhadiran ananda kepada pihak sekolah. Terima kasih.";
@@ -133,6 +142,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 try {
                     sendWhatsAppNotification($pdo, $wq['phone'], $wq['name'], $wq['msg'], 'presensi');
                 } catch (Exception $e_send) {}
+            }
+            foreach ($absence_notify_queue as $anq) {
+                try {
+                    notifyParentAbsence($pdo, $anq['student_id'], $anq['status'], $attendance_date, $anq['notes']);
+                } catch (Exception $e_abs) {}
             }
         } catch (Exception $e) {
             $pdo->rollBack();

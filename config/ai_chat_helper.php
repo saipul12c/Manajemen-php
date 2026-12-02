@@ -727,13 +727,25 @@ function generateLocalAIResponse(string $userMessage, array $context, string $se
 
             if ($reg) {
                 $statusLabels = [
-                    'pending'  => '⏳ Menunggu Verifikasi Berkas',
-                    'verified' => '✅ Lolos Verifikasi Berkas (Siap Seleksi CBT)',
-                    'accepted' => '🎉 DITERIMA (Lolos Seleksi Akhir)',
-                    'rejected' => '❌ Belum Lolos Seleksi'
+                    'menunggu_verifikasi' => '⏳ Menunggu Verifikasi Berkas',
+                    'diverifikasi'        => '✅ Lolos Verifikasi Berkas (Siap Seleksi CBT)',
+                    'lulus_seleksi'       => '🌟 Lulus Seleksi (Menunggu Daftar Ulang)',
+                    'diterima'            => '🎉 DITERIMA (Lolos Seleksi Akhir)',
+                    'tidak_lulus'         => '❌ Belum Lolos Seleksi',
                 ];
-                $stText = $statusLabels[$reg['status']] ?? ucfirst($reg['status']);
+                $stText = $statusLabels[$reg['status']] ?? ucfirst(str_replace('_', ' ', $reg['status']));
                 $docText = ($reg['document_status'] === 'lengkap') ? 'Dokumen Lengkap' : ucfirst(str_replace('_', ' ', $reg['document_status']));
+                $isAuthenticated = ($senderId !== null && $senderId > 0 && strtolower($senderRole) !== 'tamu');
+
+                if (!$isAuthenticated) {
+                    return "📋 **Hasil Pengecekan Status PPDB $school:**\n\n"
+                         . "• **No. Registrasi:** `{$reg['registration_no']}`\n"
+                         . "• **Jalur Seleksi:** " . ucfirst($reg['track_type']) . " ({$reg['chosen_major']})\n"
+                         . "• **Status Dokumen:** $docText\n"
+                         . "• **Status Saat Ini:** **$stText**\n\n"
+                         . "🔒 *Privasi:* Untuk melihat detail identitas dan skor seleksi, silakan login ke portal atau cek langsung melalui halaman resmi PPDB.";
+                }
+
                 $scoreStr = ($reg['calculated_score'] > 0) ? "• **Skor Penilaian:** " . number_format((float)$reg['calculated_score'], 1) . "\n" : '';
 
                 return "📋 **Hasil Pengecekan Status PPDB $school:**\n\n"
@@ -755,10 +767,10 @@ function generateLocalAIResponse(string $userMessage, array $context, string $se
     // FUNCTION CALL 2: Pengecekan Tagihan Keuangan / SPP Siswa (Terkoneksi ke User Login)
     // =========================================================================
     if ($pdo !== null && preg_match('/\b(tagihan|tunggakan|spp saya|biaya saya|status pembayaran|cek spp)\b/i', $normalized)) {
-        if ($senderId !== null && $senderId > 0 && in_array(strtolower($senderRole), ['siswa', 'wali', 'orang tua', 'civitas'], true)) {
+        if ($senderId !== null && $senderId > 0 && in_array(strtolower($senderRole), ['siswa', 'wali', 'orang tua', 'orang_tua', 'civitas'], true)) {
             try {
                 $targetStudentId = $senderId;
-                if (in_array(strtolower($senderRole), ['wali', 'orang tua'], true)) {
+                if (in_array(strtolower($senderRole), ['wali', 'orang tua', 'orang_tua'], true)) {
                     $stmtChild = $pdo->prepare("SELECT student_id FROM parent_students WHERE parent_id = ? LIMIT 1");
                     $stmtChild->execute([$senderId]);
                     $childId = $stmtChild->fetchColumn();

@@ -300,12 +300,12 @@ CREATE TABLE `exams` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `exams` (`id`, `title`, `subject`, `class_id`, `category`, `type`, `description`, `duration_minutes`, `passing_grade`, `token`, `start_time`, `due_date`, `teacher_id`, `status`, `is_ppdb`) VALUES
-(1, 'Sumatif Tengah Semester (STS) Matematika Wajib', 1, 'sts', 'ujian', 'Asesmen tengah semester resmi mencakup materi Fungsi Kuadrat, Eksponensial, dan Logaritma.', 60, 75, 'STS2026', CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 DAY), 3, 'aktif', 0),
-(2, 'Sumatif Akhir Tahun (SAT / UKK) Bahasa Indonesia', 1, 'sat', 'ujian', 'Penilaian Kenaikan Kelas materi Teks Negosiasi, Debat Ilmiah, dan Resensi Karya Sastra.', 90, 75, 'SAT26', CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 10 DAY), 3, 'aktif', 0),
-(3, 'Ulangan Harian Bab 3 - Sistem Ekskresi & Nefron Ginjal', 1, 'ujian_harian', 'ujian', 'Ulangan harian formatif materi filtrasi urine dan organ ekskresi manusia.', 30, 70, NULL, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 3 DAY), 3, 'aktif', 0),
-(4, 'Latihan Mandiri: English Grammar & Reading Comprehension', 1, 'latihan_harian', 'latihan', 'Latihan rutin formatif tanpa batas waktu untuk memperkaya kosakata dan struktur tata bahasa.', 0, 65, NULL, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 7 DAY), 3, 'aktif', 0),
-(5, 'Latihan Mingguan Fisika: Dinamika Gerak & Hukum Newton', 1, 'latihan_mingguan', 'latihan', 'Evaluasi mandiri pemecahan soal gaya gesek, percepatan, dan GLBB.', 45, 70, NULL, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 4 DAY), 3, 'aktif', 0),
-(6, 'Ujian CBT Seleksi Potensi Akademik Masuk PPDB 2026', NULL, 'ujian_harian', 'ujian', 'Ujian online seleksi penerimaan siswa baru menguji logika numerik, verbal, dan sains dasar.', 45, 75, 'PPDB2026', CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 60 DAY), 1, 'aktif', 1);
+(1, 'Sumatif Tengah Semester (STS) Matematika Wajib', 'Matematika', 1, 'sts', 'ujian', 'Asesmen tengah semester resmi mencakup materi Fungsi Kuadrat, Eksponensial, dan Logaritma.', 60, 75, 'STS2026', CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 5 DAY), 3, 'aktif', 0),
+(2, 'Sumatif Akhir Tahun (SAT / UKK) Bahasa Indonesia', 'Bahasa Indonesia', 1, 'sat', 'ujian', 'Penilaian Kenaikan Kelas materi Teks Negosiasi, Debat Ilmiah, dan Resensi Karya Sastra.', 90, 75, 'SAT26', CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 10 DAY), 3, 'aktif', 0),
+(3, 'Ulangan Harian Bab 3 - Sistem Ekskresi & Nefron Ginjal', 'Biologi', 1, 'ujian_harian', 'ujian', 'Ulangan harian formatif materi filtrasi urine dan organ ekskresi manusia.', 30, 70, NULL, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 3 DAY), 3, 'aktif', 0),
+(4, 'Latihan Mandiri: English Grammar & Reading Comprehension', 'Bahasa Inggris', 1, 'latihan_harian', 'latihan', 'Latihan rutin formatif tanpa batas waktu untuk memperkaya kosakata dan struktur tata bahasa.', 0, 65, NULL, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 7 DAY), 3, 'aktif', 0),
+(5, 'Latihan Mingguan Fisika: Dinamika Gerak & Hukum Newton', 'Fisika', 1, 'latihan_mingguan', 'latihan', 'Evaluasi mandiri pemecahan soal gaya gesek, percepatan, dan GLBB.', 45, 70, NULL, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 4 DAY), 3, 'aktif', 0),
+(6, 'Ujian CBT Seleksi Potensi Akademik Masuk PPDB 2026', 'Potensi Akademik', NULL, 'ujian_harian', 'ujian', 'Ujian online seleksi penerimaan siswa baru menguji logika numerik, verbal, dan sains dasar.', 45, 75, 'PPDB2026', CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL 60 DAY), 1, 'aktif', 1);
 
 DROP TABLE IF EXISTS `exam_questions`;
 CREATE TABLE `exam_questions` (

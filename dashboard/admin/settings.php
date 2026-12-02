@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator']);
@@ -60,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $uploadRes = saveSecureUpload(
                     $_FILES[$input_name],
                     'signatures',
-                    ['png', 'jpg', 'jpeg', 'svg', 'webp'],
+                    ['png', 'jpg', 'jpeg', 'webp'],
                     [],
                     2 * 1024 * 1024,
                     $setting_key
@@ -449,7 +448,7 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-graduation-cap"></i> 5. Kontrol Buka / Tutup, Kuota & Pilihan Jurusan PPDB
                 </h3>
                 <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-bold <?= ($school_info['ppdb_status'] ?? 'buka') === 'buka' ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30' ?>">
-                    ● Status: <?= ($school_info['ppdb_status'] ?? 'buka') === 'buka' ? 'Pendaftaran DIBUKA' : 'Pendaftaran DITUTUP' ?>
+                    â— Status: <?= ($school_info['ppdb_status'] ?? 'buka') === 'buka' ? 'Pendaftaran DIBUKA' : 'Pendaftaran DITUTUP' ?>
                 </span>
             </div>
 
@@ -645,7 +644,7 @@ require_once __DIR__ . "/../includes/header.php";
                             📱 Standar TTE Digital (Hanya QR Code Resmi — Standar Kedinasan Nasional)
                         </option>
                         <option value="digital_image" <?= ($school_info['signature_mode'] ?? '') === 'digital_image' ? 'selected' : '' ?>>
-                            🖋️ Gambar TTD & Stempel (Gaya Konvensional Tanpa QR)
+                            🖋ï¸ Gambar TTD & Stempel (Gaya Konvensional Tanpa QR)
                         </option>
                         <option value="manual" <?= ($school_info['signature_mode'] ?? '') === 'manual' ? 'selected' : '' ?>>
                             📄 Manual (Kolom Kosong untuk Cetak Fisik & Pulpen)

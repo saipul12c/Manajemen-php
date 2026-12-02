@@ -3,7 +3,6 @@
  * Cetak Kartu Inventaris Ruangan (KIR / DIR) Resmi
  * Standar Pengelolaan Sarana dan Prasarana Sekolah - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();

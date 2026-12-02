@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -103,7 +102,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $can_man
             $session_number = (int)($_POST['session_number'] ?? 1);
             $notes = trim($_POST['notes'] ?? '');
 
-            if ($exam_id > 0 && $teacher_id > 0) {
+            $can_assign = true;
+            if ($user_role === 'guru' && $exam_id > 0) {
+                $stmtOwn = $pdo->prepare("SELECT id FROM exams WHERE id = ? AND teacher_id = ?");
+                $stmtOwn->execute([$exam_id, $user_id]);
+                $can_assign = (bool)$stmtOwn->fetchColumn();
+            }
+
+            if ($exam_id > 0 && $teacher_id > 0 && $can_assign) {
                 // Generate token default untuk ruang jika belum ada
                 $auto_token = strtoupper(substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6));
                 $stmt_ap = $pdo->prepare("
@@ -117,27 +123,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $can_man
 
                 $message = "Pengawas ruang berhasil ditugaskan!";
                 $message_type = "success";
+            } elseif (!$can_assign) {
+                $message = "Anda tidak memiliki izin menugaskan pengawas untuk ujian ini.";
+                $message_type = "error";
             }
         } elseif ($_POST['action'] === 'remove_proctor') {
             $proctor_id = (int)($_POST['proctor_id'] ?? 0);
             if ($proctor_id > 0) {
-                $pdo->prepare("DELETE FROM exam_proctors WHERE id = ?")->execute([$proctor_id]);
+                if ($user_role === 'guru') {
+                    $stmtDelP = $pdo->prepare("DELETE ep FROM exam_proctors ep JOIN exams e ON ep.exam_id = e.id WHERE ep.id = ? AND e.teacher_id = ?");
+                    $stmtDelP->execute([$proctor_id, $user_id]);
+                } else {
+                    $pdo->prepare("DELETE FROM exam_proctors WHERE id = ?")->execute([$proctor_id]);
+                }
                 $message = "Penugasan pengawas berhasil dihapus.";
                 $message_type = "success";
             }
         } elseif ($_POST['action'] === 'release_token') {
             $exam_id = (int)($_POST['exam_id'] ?? 0);
             $proctor_id = (int)($_POST['proctor_id'] ?? 0);
-            $new_token = strtoupper(substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6));
+            $can_release = ($user_role !== 'guru') || ($exam_id > 0 && isExamProctor($pdo, $exam_id, $user_id));
 
-            if ($proctor_id > 0) {
-                $pdo->prepare("UPDATE exam_proctors SET proctor_token = ?, token_released_at = NOW() WHERE id = ?")->execute([$new_token, $proctor_id]);
+            if ($can_release) {
+                $new_token = strtoupper(substr(str_shuffle('ABCDEFGHJKLMNPQRSTUVWXYZ23456789'), 0, 6));
+
+                if ($proctor_id > 0) {
+                    if ($user_role === 'guru') {
+                        $pdo->prepare("UPDATE exam_proctors ep JOIN exams e ON ep.exam_id = e.id SET ep.proctor_token = ?, ep.token_released_at = NOW() WHERE ep.id = ? AND (e.teacher_id = ? OR ep.teacher_id = ?)")->execute([$new_token, $proctor_id, $user_id, $user_id]);
+                    } else {
+                        $pdo->prepare("UPDATE exam_proctors SET proctor_token = ?, token_released_at = NOW() WHERE id = ?")->execute([$new_token, $proctor_id]);
+                    }
+                }
+                if ($exam_id > 0) {
+                    $pdo->prepare("UPDATE exams SET token = ? WHERE id = ?")->execute([$new_token, $exam_id]);
+                }
+                $message = "Token baru berhasil dirilis: $new_token";
+                $message_type = "success";
+            } else {
+                $message = "Anda tidak memiliki izin merilis token ujian ini.";
+                $message_type = "error";
             }
-            if ($exam_id > 0) {
-                $pdo->prepare("UPDATE exams SET token = ? WHERE id = ?")->execute([$new_token, $exam_id]);
-            }
-            $message = "Token baru berhasil dirilis: $new_token";
-            $message_type = "success";
         }
     }
 }
@@ -601,7 +626,11 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
             <?php foreach ($exams_list as $e): ?>
                 <?php 
-                    $cat_info = EXAM_CATEGORIES[$e['category']] ?? ['label' => $e['category'], 'badge' => 'border-slate-500 bg-slate-500/10 text-slate-300', 'icon' => '<i class="fa-solid fa-file-pen"></i>'];
+                    $cat_info = [
+                        'label' => getExamCategoryLabel($e['category']),
+                        'badge' => getExamCategoryBadge($e['category']),
+                        'icon'  => getExamCategoryIcon($e['category']),
+                    ];
                     $is_submitted = ($user_role === 'siswa' && isset($e['student_submitted_at']) && $e['student_submitted_at'] !== null);
                     $has_passed = ($is_submitted && $e['student_score'] >= $e['passing_grade']);
                     $is_flexible = ($e['duration_minutes'] == 0);
@@ -1338,28 +1367,36 @@ function openProctorModal(examId, examTitle, proctorsInfo) {
             const pSess = parts[3];
             const pToken = parts[4] || '-';
 
+            const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+            const pIdSafe = esc(pId);
+            const pNameSafe = esc(pName);
+            const pRoomSafe = esc(pRoom);
+            const pSessSafe = esc(pSess);
+            const pTokenSafe = esc(pToken);
+            const examIdSafe = esc(examId);
+
             const card = document.createElement('div');
             card.className = "flex items-center justify-between p-2.5 rounded-xl border border-white/10 bg-slate-950/60 text-xs";
             card.innerHTML = `
                 <div>
-                    <strong class="text-white block font-bold">${pName}</strong>
-                    <span class="text-[11px] text-purple-300 font-mono">${pRoom} &bull; Sesi ${pSess}</span>
-                    <span class="text-[11px] text-emerald-400 font-mono ml-2 font-bold">[Token: ${pToken}]</span>
+                    <strong class="text-white block font-bold">${pNameSafe}</strong>
+                    <span class="text-[11px] text-purple-300 font-mono">${pRoomSafe} &bull; Sesi ${pSessSafe}</span>
+                    <span class="text-[11px] text-emerald-400 font-mono ml-2 font-bold">[Token: ${pTokenSafe}]</span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <form method="POST" action="exams.php" class="inline">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="release_token">
-                        <input type="hidden" name="exam_id" value="${examId}">
-                        <input type="hidden" name="proctor_id" value="${pId}">
+                        <input type="hidden" name="exam_id" value="${examIdSafe}">
+                        <input type="hidden" name="proctor_id" value="${pIdSafe}">
                         <button type="submit" class="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/20 transition cursor-pointer" title="Rilis Token Baru">
                             <i class="fa-solid fa-arrows-rotate"></i>
                         </button>
                     </form>
-                    <form method="POST" action="exams.php" onsubmit="return confirm('Hapus penugasan pengawas ${pName}?');" class="inline">
+                    <form method="POST" action="exams.php" onsubmit="return confirm('Hapus penugasan pengawas?');" class="inline">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="remove_proctor">
-                        <input type="hidden" name="proctor_id" value="${pId}">
+                        <input type="hidden" name="proctor_id" value="${pIdSafe}">
                         <button type="submit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" title="Hapus Pengawas">
                             <i class="fa-solid fa-trash-can"></i>
                         </button>

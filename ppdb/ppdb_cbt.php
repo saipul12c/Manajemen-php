@@ -5,11 +5,6 @@
  * Manajemen-PHP
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/../config/database.php';
 
 $school_info = getSchoolSettings($pdo);
@@ -188,14 +183,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $error_msg = "Akses tidak diizinkan. Silakan verifikasi identitas pendaftar terlebih dahulu.";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $error_msg = "Sesi keamanan telah berakhir. Silakan muat ulang halaman.";
-    } elseif ($elapsed_submit > ($duration_seconds + 30)) {
-        $error_msg = "Waktu pengerjaan ujian seleksi telah habis di server.";
+    } elseif (($applicant['cbt_status'] ?? '') === 'selesai') {
+        $error_msg = "Ujian seleksi Anda sudah dikumpulkan sebelumnya.";
     } else {
-        // Gabungkan jawaban dari form submit dengan auto-save yang sudah tersimpan di database
-        $user_answers = $_POST['answers'] ?? [];
-        if (!is_array($user_answers)) $user_answers = [];
+        // Jika terlambat jauh (>180 detik dari batas waktu), gunakan jawaban auto-save terakhir agar status tidak tersangkut di 'sedang_mengerjakan'
+        $is_late_auto = ($elapsed_submit > ($duration_seconds + 180));
+        $user_answers = (!$is_late_auto && isset($_POST['answers']) && is_array($_POST['answers'])) ? $_POST['answers'] : [];
 
-        // Prioritaskan jawaban terkini
+        // Prioritaskan jawaban terkini jika masih dalam masa tenggang
         $final_answers_map = array_replace($saved_answers, $user_answers);
 
         $total_questions = count($questions);

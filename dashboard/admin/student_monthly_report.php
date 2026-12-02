@@ -3,7 +3,6 @@
  * Laporan Keadaan Siswa Bulanan (Formulir 1 Kesiswaan Kedinasan)
  * Standar Pelaporan Administrasi Tata Usaha ke Dinas Pendidikan - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -71,6 +70,7 @@ foreach ($classes as $c) {
             SELECT gender, created_at FROM users 
             WHERE role = 'siswa' AND class_id = ? 
               AND DATE(created_at) >= ? AND DATE(created_at) <= ?
+              AND id NOT IN (SELECT student_id FROM student_mutations WHERE mutation_type = 'masuk' AND student_id IS NOT NULL)
             UNION ALL
             SELECT gender, mutation_date as created_at FROM student_mutations
             WHERE mutation_type = 'masuk' AND class_id = ?
@@ -162,7 +162,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     $no = 1;
     foreach ($report_data as $rd) {
         fputcsv($out, [
-            $no++, $rd['class_name'], $rd['homeroom_name'], $rd['capacity'],
+            $no++, sanitizeCsvCell($rd['class_name']), sanitizeCsvCell($rd['homeroom_name']), $rd['capacity'],
             $rd['awal_l'], $rd['awal_p'], $rd['awal_jml'],
             $rd['masuk_l'], $rd['masuk_p'], $rd['masuk_jml'],
             $rd['keluar_l'], $rd['keluar_p'], $rd['keluar_jml'],

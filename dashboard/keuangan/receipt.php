@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -52,7 +51,7 @@ $school = getSchoolSettings($pdo);
 $receipt_token = generateDocumentHmac("RECEIPT|{$bill['id']}|{$bill['student_id']}|{$bill['amount']}", 32);
 $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
 $proto = $is_https ? "https" : "http";
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$host = getSafeHttpHost();
 $current_dir = dirname($_SERVER['PHP_SELF'] ?? '/dashboard/keuangan');
 $verify_url = "{$proto}://{$host}{$current_dir}/receipt_verify.php?bill_id={$bill['id']}&token={$receipt_token}";
 
@@ -170,7 +169,7 @@ $receipt_no = "KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? 'now')) . 
         </a>
 
         <div class="flex items-center gap-2">
-            <?php if (in_array($user_role, ['administrator', 'staf', 'guru'], true)): ?>
+            <?php if (in_array($user_role, ['administrator', 'staf'], true)): ?>
                 <form method="POST" onsubmit="return confirm('Kirimkan salinan kuitansi digital ini langsung ke WhatsApp nomor wali murid?');">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="send_wa_receipt">
@@ -287,8 +286,11 @@ $receipt_no = "KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? 'now')) . 
         </div>
 
         <!-- Receipt Footer Note -->
-        <div class="border-t border-slate-200 pt-3 text-center text-[10px] text-slate-400">
-            * Kuitansi ini dicetak secara sah melalui Sistem Manajemen-PHP Sekolah dan merupakan bukti pembayaran resmi yang tidak dapat disanggah. Token Verifikasi: <span class="font-mono text-slate-600"><?= $receipt_token ?></span>
+        <div class="border-t border-slate-200 pt-3 flex items-center justify-between gap-4 text-[10px] text-slate-400">
+            <div class="text-left">
+                * Kuitansi ini dicetak secara sah melalui Sistem Manajemen-PHP Sekolah dan merupakan bukti pembayaran resmi yang tidak dapat disanggah. Token Verifikasi: <span class="font-mono text-slate-600"><?= htmlspecialchars($receipt_token) ?></span>
+            </div>
+            <div id="receiptQrCode" class="shrink-0"></div>
         </div>
 
     </div>

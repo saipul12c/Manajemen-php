@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -63,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $has_conflict = true;
                 $c_start = date('d M Y', strtotime($conflict['event_date']));
                 $c_end = !empty($conflict['end_date']) ? date('d M Y', strtotime($conflict['end_date'])) : $c_start;
-                $message = "⚠️ Bentrok Fasilitas Terdeteksi! Ruangan/Sarpras '{$facility}' sudah dipesan untuk agenda '{$conflict['title']}' ({$c_start} - {$c_end}). Silakan tentukan fasilitas lain atau sesuaikan jadwal.";
+                $message = "⚠ï¸ Bentrok Fasilitas Terdeteksi! Ruangan/Sarpras '{$facility}' sudah dipesan untuk agenda '{$conflict['title']}' ({$c_start} - {$c_end}). Silakan tentukan fasilitas lain atau sesuaikan jadwal.";
                 $message_type = "error";
             }
         }
@@ -615,15 +614,16 @@ require_once __DIR__ . "/../includes/header.php";
 <?php endif; ?>
 
 <script>
+const escapeCalHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function showEventDetail(item, dateStr) {
-    document.getElementById('detailTitle').textContent = item.title;
-    document.getElementById('detailDate').innerHTML = '<i class="fa-regular fa-calendar mr-1.5"></i>' + dateStr;
+    document.getElementById('detailTitle').textContent = item.title || '';
+    document.getElementById('detailDate').innerHTML = '<i class="fa-regular fa-calendar mr-1.5"></i>' + escapeCalHtml(dateStr);
     
     let descHtml = '';
     if (item.facility_location) {
-        descHtml += '<div class="mb-3 p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-building text-cyan-400"></i> Fasilitas Terintegrasi: ' + item.facility_location + '</div>';
+        descHtml += '<div class="mb-3 p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-building text-cyan-400"></i> Fasilitas Terintegrasi: ' + escapeCalHtml(item.facility_location) + '</div>';
     }
-    descHtml += (item.description || 'Tidak ada catatan tambahan untuk agenda ini.');
+    descHtml += escapeCalHtml(item.description || 'Tidak ada catatan tambahan untuk agenda ini.');
     document.getElementById('detailDesc').innerHTML = descHtml;
 
     const catBadge = document.getElementById('detailCategoryBadge');

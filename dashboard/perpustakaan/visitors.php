@@ -4,8 +4,6 @@
  * Mencatat kunjungan siswa, dewan guru, staf, dan tamu umum baik secara mandiri (Kiosk Scan) maupun manual.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -132,10 +130,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $message_type = "error";
     } else {
         $name        = trim($_POST['name'] ?? '');
-        $role        = trim($_POST['role'] ?? 'siswa');
+        $role_raw    = trim($_POST['role'] ?? 'siswa');
+        $role        = in_array($role_raw, ['siswa', 'guru', 'staf', 'tamu'], true) ? $role_raw : 'siswa';
         $identifier  = trim($_POST['identifier'] ?? '');
         $class_name  = trim($_POST['class_name'] ?? '');
-        $gender      = trim($_POST['gender'] ?? 'L');
+        $gender_raw  = trim($_POST['gender'] ?? 'L');
+        $gender      = in_array($gender_raw, ['L', 'P'], true) ? $gender_raw : 'L';
         $purpose     = trim($_POST['purpose'] ?? 'Membaca Buku / Majalah');
         $notes       = trim($_POST['notes'] ?? '');
 
@@ -563,7 +563,7 @@ include __DIR__ . "/../includes/header.php";
                                 <td class="py-3 px-3 font-bold text-white whitespace-nowrap">
                                     <div class="flex items-center gap-2">
                                         <div class="flex h-7 w-7 items-center justify-center rounded-lg <?= $v['gender'] === 'P' ? 'bg-rose-500/20 text-rose-300' : 'bg-blue-500/20 text-blue-300' ?> text-xs font-bold">
-                                            <?= htmlspecialchars(substr($v['name'], 0, 1)) ?>
+                                            <?= htmlspecialchars(mb_substr($v['name'], 0, 1)) ?>
                                         </div>
                                         <span><?= htmlspecialchars($v['name']) ?></span>
                                     </div>

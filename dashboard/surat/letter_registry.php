@@ -4,7 +4,6 @@
  * Satu pintu pengelolaan, kustomisasi, pelacakan, dan audit keabsahan nomor surat
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 // Akses terbatas untuk Staf Tata Usaha dan Administrator

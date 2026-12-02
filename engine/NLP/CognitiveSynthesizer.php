@@ -609,7 +609,7 @@ class CognitiveSynthesizer
             return self::$cachedOntology;
         }
 
-        $jsonPath = __DIR__ . '/../../data/ontology.json';
+        $jsonPath = __DIR__ . '/../data/ontology.json';
         if (file_exists($jsonPath)) {
             $raw = file_get_contents($jsonPath);
             $decoded = json_decode($raw, true);
@@ -631,7 +631,7 @@ class CognitiveSynthesizer
         $ontology[$key] = $concept;
         self::$cachedOntology = $ontology;
 
-        $jsonPath = __DIR__ . '/../../data/ontology.json';
+        $jsonPath = __DIR__ . '/../data/ontology.json';
         $encoded = json_encode($ontology, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         return file_put_contents($jsonPath, $encoded) !== false;
     }

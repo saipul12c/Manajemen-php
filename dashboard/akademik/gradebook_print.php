@@ -4,7 +4,6 @@
  * Format Dokumen Resmi Kurikulum & Kearsipan
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();

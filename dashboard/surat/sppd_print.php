@@ -4,7 +4,6 @@
  * Standar Permendikbudristek & Peraturan Menteri Keuangan (SBM)
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -117,8 +116,11 @@ function terbilang($nilai) {
         <!-- Kop Surat -->
         <div class="flex items-center gap-5 border-b-[3px] border-slate-900 pb-4 mb-1">
             <div class="w-20 h-20 flex-shrink-0 flex items-center justify-center">
-                <?php if (!empty($school_info['logo'])): ?>
-                    <img src="../../<?= htmlspecialchars($school_info['logo']) ?>" alt="Logo Sekolah" class="max-h-20 max-w-full object-contain">
+                <?php
+                    $sppd_logo = !empty($school_info['school_logo']) ? resolveAssetUrl($school_info['school_logo'], '../../') : '';
+                ?>
+                <?php if (!empty($sppd_logo)): ?>
+                    <img src="<?= htmlspecialchars($sppd_logo) ?>" alt="Logo Sekolah" class="max-h-20 max-w-full object-contain">
                 <?php else: ?>
                     <i class="fa-solid fa-graduation-cap text-5xl text-slate-800"></i>
                 <?php endif; ?>
@@ -126,12 +128,12 @@ function terbilang($nilai) {
             <div class="text-center flex-grow">
                 <h3 class="text-xs font-semibold tracking-wider uppercase text-slate-600"><?= htmlspecialchars($school_info['yayasan'] ?? 'PEMERINTAH DAERAH PROVINSI / KABUPATEN') ?></h3>
                 <h2 class="text-sm font-semibold tracking-wider uppercase text-slate-700"><?= htmlspecialchars($school_info['dinas'] ?? 'DINAS PENDIDIKAN DAN KEBUDAYAAN') ?></h2>
-                <h1 class="text-lg font-bold uppercase tracking-tight text-slate-900"><?= htmlspecialchars($school_info['nama_sekolah'] ?? 'SEKOLAH MENENGAH ATAS') ?></h1>
+                <h1 class="text-lg font-bold uppercase tracking-tight text-slate-900"><?= htmlspecialchars($school_info['school_name'] ?? 'SEKOLAH MENENGAH ATAS') ?></h1>
                 <p class="text-[11px] text-slate-600 font-sans mt-0.5">
-                    <?= htmlspecialchars($school_info['alamat'] ?? 'Jl. Pendidikan No. 1') ?> | Telp: <?= htmlspecialchars($school_info['telepon'] ?? '-') ?>
+                    <?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan No. 1') ?> | Telp: <?= htmlspecialchars($school_info['school_phone'] ?? '-') ?>
                 </p>
                 <p class="text-[10px] text-slate-500 font-sans">
-                    Email: <?= htmlspecialchars($school_info['email'] ?? 'info@sekolah.sch.id') ?> | Website: <?= htmlspecialchars($school_info['website'] ?? 'www.sekolah.sch.id') ?>
+                    Email: <?= htmlspecialchars($school_info['school_email'] ?? 'info@sekolah.sch.id') ?> | Website: <?= htmlspecialchars($school_info['school_website'] ?? 'www.sekolah.sch.id') ?>
                 </p>
             </div>
         </div>
@@ -244,7 +246,7 @@ function terbilang($nilai) {
                 <p class="text-[9px] text-slate-500">Dokumen Sah Digital Terdaftar</p>
             </div>
             <div class="w-64 text-left">
-                <p>Dikeluarkan di : <?= htmlspecialchars($school_info['kota'] ?? 'Di Tempat') ?></p>
+                <p>Dikeluarkan di : <?= htmlspecialchars($school_info['doc_city'] ?? 'Jakarta') ?></p>
                 <p>Pada tanggal : <?= formatTglIndo($sppd['departure_date'], $bulan_indo) ?></p>
                 <div class="mt-2 font-bold">
                     Pejabat Yang Memberi Perintah,<br>

@@ -3,7 +3,6 @@
  * Export Buku Rekap Nilai Akademik (Leger Nilai) ke Format Excel / CSV
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();

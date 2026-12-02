@@ -1,4 +1,6 @@
 .env
 .db_migrated*
 *.log
+config/cache/*.json
+
 

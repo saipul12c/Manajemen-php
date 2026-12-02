@@ -9,7 +9,8 @@ declare(strict_types=1);
 header("Content-Type: application/json; charset=UTF-8");
 // CORS: Hanya izinkan origin dari host server terdaftar atau request same-origin
 $request_origin = $_SERVER['HTTP_ORIGIN'] ?? '';
-$server_host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$raw_server_host = (string)($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost');
+$server_host = preg_match('/^[a-zA-Z0-9.\-]+(?::\d{1,5})?$/', $raw_server_host) ? explode(':', $raw_server_host)[0] : 'localhost';
 if (!empty($request_origin)) {
     $parsed_origin = parse_url($request_origin, PHP_URL_HOST);
     if ($parsed_origin === $server_host || $parsed_origin === 'localhost' || $parsed_origin === '127.0.0.1') {
@@ -114,10 +115,10 @@ $stmt_user = $pdo->prepare("
     SELECT u.id, u.name, u.role, u.nisn, u.phone, u.class_id, c.name as class_name
     FROM users u
     LEFT JOIN classes c ON u.class_id = c.id
-    WHERE u.nisn = ? OR u.id = ? OR u.phone = ?
+    WHERE (u.nisn = ? OR u.phone = ?) AND u.status = 'aktif'
     LIMIT 1
 ");
-$stmt_user->execute([$identifier, is_numeric($identifier) ? (int)$identifier : -1, $identifier]);
+$stmt_user->execute([$identifier, $identifier]);
 $user = $stmt_user->fetch();
 
 if (!$user) {
@@ -255,13 +256,13 @@ if ($user_role === 'siswa') {
         $response_data['message'] = "Clock-In Pendidik berhasil ({$att_status}) pukul {$now_time}";
         logActivity($pdo, 'RFID_TEACHER_CLOCK_IN', "Clock-in RFID Guru {$user_name} di {$terminal_id}");
     } else {
-        $in_ts = strtotime($today . ' ' . $t_existing['check_in_time']);
-        $time_since_in = time() - $in_ts;
+        $in_ts = !empty($t_existing['check_in_time']) ? strtotime($today . ' ' . $t_existing['check_in_time']) : 0;
+        $time_since_in = ($in_ts > 0) ? (time() - $in_ts) : 9999;
 
         // Jika belum ada clock-out
         if (empty($t_existing['check_out_time'])) {
             // Anti-bounce: Cegah ketidaksengajaan tap ulang saat masuk langsung memicu clock-out (Guard 5 menit)
-            if ($time_since_in < 300 && $action_mode !== 'out') {
+            if (!empty($t_existing['check_in_time']) && $time_since_in < 300 && $action_mode !== 'out') {
                 $response_data['action'] = 'cooldown';
                 $response_data['status'] = $t_existing['status'];
                 $response_data['check_in_time'] = $t_existing['check_in_time'];
@@ -280,10 +281,10 @@ if ($user_role === 'siswa') {
 
             $stmt_t_up = $pdo->prepare("
                 UPDATE teacher_attendance 
-                SET check_out_time = ?, notes = CONCAT(COALESCE(notes,''), ' | Clock-Out RFID [{$terminal_id}]')
+                SET check_out_time = ?, notes = CONCAT(COALESCE(notes,''), ' | Clock-Out RFID [', ?, ']')
                 WHERE id = ?
             ");
-            $stmt_t_up->execute([$now_time, $t_existing['id']]);
+            $stmt_t_up->execute([$now_time, $terminal_id, $t_existing['id']]);
 
             $response_data['action'] = 'clock_out';
             $response_data['status'] = $t_existing['status'];

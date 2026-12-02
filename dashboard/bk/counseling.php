@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -447,7 +446,7 @@ require_once __DIR__ . "/../includes/header.php";
 
                                 <td class="px-5 py-4">
                                     <span class="rounded-lg border px-2.5 py-1 text-xs font-semibold inline-flex items-center gap-1.5 <?= getCounselingBadge($item['type']) ?>">
-                                        <?= $item['type'] === 'prestasi' ? '<i class="fa-solid fa-trophy text-amber-400"></i> Prestasi' : '<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> Pelanggaran' ?>
+                                        <?= $item['type'] === 'prestasi' ? '<i class="fa-solid fa-trophy text-amber-400"></i> ' : '<i class="fa-solid fa-triangle-exclamation text-rose-400"></i> ' ?><?= htmlspecialchars(getCounselingLabel($item['type'])) ?>
                                     </span>
                                 </td>
 

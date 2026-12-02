@@ -6,10 +6,6 @@
  */
 declare(strict_types=1);
 
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 header('Content-Type: application/json; charset=utf-8');
 header('X-Content-Type-Options: nosniff');
 
@@ -25,10 +21,12 @@ if (empty($_SESSION['csrf_token'])) {
 
 // Ambil payload JSON atau POST biasa
 $raw_input = file_get_contents('php://input');
-$json_data = json_decode($raw_input, true) ?? [];
+$decoded_json = json_decode($raw_input, true);
+$json_data = is_array($decoded_json) ? $decoded_json : [];
 $input     = array_merge($_GET, $_POST, $json_data);
 
-$action = trim($input['action'] ?? 'init');
+$rawAction = $input['action'] ?? 'init';
+$action = is_string($rawAction) ? trim($rawAction) : 'init';
 
 // Identitas sesi login saat ini
 $is_logged_in = isset($_SESSION['user_id']);
@@ -53,7 +51,7 @@ function sendResponse(bool $success, string $message = '', array $data = []): vo
 // Helper validasi CSRF khusus untuk aksi admin / staf
 function verifyAdminCsrf(array $input): void {
     $token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($input['csrf_token'] ?? '');
-    if (empty($token) || empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+    if (!is_string($token) || empty($token) || !validateCsrfToken($token, false)) {
         sendResponse(false, 'Token keamanan (CSRF) tidak valid atau telah kedaluwarsa. Silakan muat ulang halaman konsol.');
     }
 }
@@ -351,7 +349,8 @@ try {
                 $sender_id   = $user_id;
                 $sender_name = $user_name;
             } elseif ($is_logged_in && in_array($user_role, ['administrator', 'staf'], true) && ($input['as_admin'] ?? false)) {
-                // Admin membalas via widget
+                // Admin membalas via widget: wajib validasi CSRF admin
+                verifyAdminCsrf($input);
                 $sender_type = 'admin';
                 $sender_id   = $user_id;
                 $sender_name = $user_name . ' (Petugas)';
@@ -515,7 +514,7 @@ try {
                 sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
             }
 
-            $token      = trim($input['session_token'] ?? '');
+            $token      = is_string($input['session_token'] ?? null) ? trim($input['session_token']) : '';
             $message_id = (int)($input['message_id'] ?? 0);
             $rating     = (int)($input['rating'] ?? 0); // 1 = membantu, -1 = kurang tepat
 
@@ -523,12 +522,15 @@ try {
                 sendResponse(false, 'Parameter rating tidak valid.');
             }
 
-            $stmt_sess = $pdo->prepare("SELECT id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
+            $stmt_sess = $pdo->prepare("SELECT id, user_id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
             $stmt_sess->execute([$token]);
             $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
 
             if (!$session) {
                 sendResponse(false, 'Sesi tidak valid.');
+            }
+            if (!empty($session['user_id']) && (int)$session['user_id'] !== (int)($user_id ?? 0)) {
+                sendResponse(false, 'Akses sesi tidak diizinkan.');
             }
 
             // Pastikan pesan adalah milik sesi ini dan pengirimnya bot
@@ -554,13 +556,16 @@ try {
                 sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
             }
 
-            $token = trim($input['session_token'] ?? '');
+            $token = is_string($input['session_token'] ?? null) ? trim($input['session_token']) : '';
             if (!empty($token)) {
-                $stmt_sess = $pdo->prepare("SELECT id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
+                $stmt_sess = $pdo->prepare("SELECT id, user_id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
                 $stmt_sess->execute([$token]);
                 $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
 
                 if ($session) {
+                    if (!empty($session['user_id']) && (int)$session['user_id'] !== (int)($user_id ?? 0)) {
+                        sendResponse(false, 'Akses sesi tidak diizinkan.');
+                    }
                     $pdo->prepare("UPDATE live_chat_sessions SET status = 'closed', updated_at = NOW() WHERE id = ?")->execute([(int)$session['id']]);
                     $bye = "Percakapan telah diakhiri. Terima kasih telah menghubungi Pusat Layanan " . htmlspecialchars($school_name) . ". Semoga harimu menyenangkan!";
                     $pdo->prepare("
@@ -570,6 +575,26 @@ try {
                 }
             }
             sendResponse(true, 'Sesi berhasil ditutup.');
+            break;
+
+        case 'reset_session':
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan. Gunakan POST.');
+            }
+            $token = is_string($input['session_token'] ?? null) ? trim($input['session_token']) : '';
+            if (empty($token)) {
+                sendResponse(false, 'Token sesi wajib diisi.');
+            }
+            $stmt_sess = $pdo->prepare("SELECT id, user_id FROM live_chat_sessions WHERE session_token = ? LIMIT 1");
+            $stmt_sess->execute([$token]);
+            $session = $stmt_sess->fetch(PDO::FETCH_ASSOC);
+            if ($session && !empty($session['user_id']) && (int)$session['user_id'] !== (int)($user_id ?? 0)) {
+                sendResponse(false, 'Akses sesi tidak diizinkan.');
+            }
+            require_once __DIR__ . '/../config/ai_chat_helper.php';
+            $nlp = getSentinelNLPInstance($pdo);
+            $resetOk = $nlp ? $nlp->getMemory($token)->resetSession() : false;
+            sendResponse($resetOk, $resetOk ? 'Memori sesi AI berhasil direset.' : 'Gagal mereset memori sesi AI.');
             break;
 
         // =========================================================
@@ -883,6 +908,9 @@ try {
             $session_id = (int)($input['session_id'] ?? 0);
             $new_status = trim($input['status'] ?? 'active');
 
+            if ($session_id <= 0) {
+                sendResponse(false, 'ID sesi tidak valid.');
+            }
             if (!in_array($new_status, ['active', 'closed'], true)) {
                 sendResponse(false, 'Status tidak valid.');
             }
@@ -1064,12 +1092,19 @@ try {
             require_once __DIR__ . '/../config/ai_chat_helper.php';
             $q = trim($input['question'] ?? '');
             $a = trim($input['answer'] ?? '');
+            $sessionToken = trim($input['session_token'] ?? '');
             if (empty($q) || empty($a)) {
                 sendResponse(false, 'Pertanyaan dan jawaban wajib diisi.');
             }
 
-            $res = teachSentinelNLP($q, $a, $pdo);
-            sendResponse($res['success'], $res['message']);
+            if ($sessionToken !== '') {
+                $nlp = getSentinelNLPInstance($pdo);
+                $ok = $nlp ? $nlp->teachSession($sessionToken, $q, $a) : false;
+                sendResponse($ok, $ok ? 'Pengetahuan sesi berhasil diajarkan ke AI.' : 'Gagal mengajarkan pengetahuan sesi.');
+            } else {
+                $res = teachSentinelNLP($q, $a, $pdo);
+                sendResponse($res['success'], $res['message']);
+            }
             break;
 
         // =========================================================
@@ -1159,7 +1194,12 @@ try {
 
             require_once __DIR__ . '/../config/ai_chat_helper.php';
             $docs = getSentinelRAGDocuments($pdo);
-            sendResponse(true, 'Daftar dokumen RAG berhasil dimuat.', ['documents' => $docs]);
+            $nlp = getSentinelNLPInstance($pdo);
+            $storageDir = $nlp ? $nlp->getRAG()->getStorageDir() : null;
+            sendResponse(true, 'Daftar dokumen RAG berhasil dimuat.', [
+                'documents' => $docs,
+                'storage_dir' => $storageDir,
+            ]);
             break;
 
         // =========================================================
@@ -1221,6 +1261,7 @@ try {
             sendResponse(false, 'Aksi tidak dikenal.');
     }
 } catch (\Throwable $e) {
-    sendResponse(false, 'Terjadi kesalahan pada server: ' . $e->getMessage());
+    error_log('LiveChat API Error: ' . $e->getMessage());
+    sendResponse(false, 'Terjadi kesalahan pada server. Silakan coba lagi.');
 }
 

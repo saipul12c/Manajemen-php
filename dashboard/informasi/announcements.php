@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -116,6 +115,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt_ins->execute([$title, $content, $target_role, $class_id, $category, $is_pinned, $attachment_url, $status, $expires_at, $event_id, $user_id]);
                 logActivity($pdo, 'create_announcement', "Membuat pengumuman: $title");
 
+                if ($status === 'published') {
+                    broadcastExternalEvent($pdo, 'announcement.published', [
+                        'title' => $title,
+                        'category' => $category,
+                        'target_role' => $target_role,
+                    ]);
+                }
+
                 // Integrasi WhatsApp Gateway (Fase 1): Broadcast instan untuk pengumuman darurat / penting
                 if ($status === 'published' && in_array($category, ['darurat', 'penting'], true)) {
                     try {
@@ -174,6 +181,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $attachment_sql = '';
             $params = [$title, $content, $target_role, $class_id, $category, $is_pinned, $status, $expires_at];
 
+            // Handle hapus lampiran terlebih dahulu (atau jika tidak ada unggahan baru yang sukses)
+            $upload_failed = false;
+            $new_uploaded_file = null;
+
             if (isset($_FILES['attachment']) && $_FILES['attachment']['error'] === UPLOAD_ERR_OK) {
                 $allowed = ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'jpg', 'jpeg', 'png', 'gif', 'zip', 'rar'];
                 $uploadRes = saveSecureUpload(
@@ -185,7 +196,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     'ann'
                 );
                 if ($uploadRes['success']) {
-                    // Hapus lampiran lama jika ada
+                    $new_uploaded_file = $uploadRes['filename'];
+                } else {
+                    $message = $uploadRes['error'];
+                    $message_type = "error";
+                    $upload_failed = true;
+                }
+            }
+
+            if (!$upload_failed) {
+                if ($new_uploaded_file !== null) {
                     $old_att = $pdo->prepare("SELECT attachment_url FROM announcements WHERE id = ?");
                     $old_att->execute([$edit_id]);
                     $old_file = $old_att->fetchColumn();
@@ -193,34 +213,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         @unlink($upload_dir . basename($old_file));
                     }
                     $attachment_sql = ', attachment_url = ?';
-                    $params[] = $uploadRes['filename'];
-                } else {
-                    $message = $uploadRes['error'];
-                    $message_type = "error";
+                    $params[] = $new_uploaded_file;
+                } elseif (isset($_POST['remove_attachment']) && $_POST['remove_attachment'] === '1') {
+                    $old_att = $pdo->prepare("SELECT attachment_url FROM announcements WHERE id = ?");
+                    $old_att->execute([$edit_id]);
+                    $old_file = $old_att->fetchColumn();
+                    if ($old_file && file_exists($upload_dir . basename($old_file))) {
+                        @unlink($upload_dir . basename($old_file));
+                    }
+                    $attachment_sql = ', attachment_url = NULL';
                 }
-            }
 
-            // Handle hapus lampiran
-            if (isset($_POST['remove_attachment']) && $_POST['remove_attachment'] === '1') {
-                $old_att = $pdo->prepare("SELECT attachment_url FROM announcements WHERE id = ?");
-                $old_att->execute([$edit_id]);
-                $old_file = $old_att->fetchColumn();
-                if ($old_file && file_exists($upload_dir . $old_file)) {
-                    @unlink($upload_dir . $old_file);
-                }
-                $attachment_sql = ', attachment_url = NULL';
+                $params[] = $edit_id;
+                $stmt_upd = $pdo->prepare("
+                    UPDATE announcements 
+                    SET title = ?, content = ?, target_role = ?, class_id = ?, category = ?, is_pinned = ?, status = ?, expires_at = ? $attachment_sql 
+                    WHERE id = ?
+                ");
+                $stmt_upd->execute($params);
+                logActivity($pdo, 'edit_announcement', "Mengedit pengumuman ID: $edit_id - $title");
+                $message = "Pengumuman berhasil diperbarui.";
+                $message_type = "success";
             }
-
-            $params[] = $edit_id;
-            $stmt_upd = $pdo->prepare("
-                UPDATE announcements 
-                SET title = ?, content = ?, target_role = ?, class_id = ?, category = ?, is_pinned = ?, status = ?, expires_at = ? $attachment_sql 
-                WHERE id = ?
-            ");
-            $stmt_upd->execute($params);
-            logActivity($pdo, 'edit_announcement', "Mengedit pengumuman ID: $edit_id - $title");
-            $message = "Pengumuman berhasil diperbarui.";
-            $message_type = "success";
         }
     }
 }
@@ -272,7 +286,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 5. PIN / UNPIN PENGUMUMAN (Admin & Staf)
 // -------------------------------------------------------------
 if (isset($_GET['pin_id']) && $can_manage) {
-    if (!isset($_GET['csrf_token']) || !hash_equals($_SESSION['csrf_token'] ?? '', (string)$_GET['csrf_token'])) {
+    if (!validateCsrfToken($_GET['csrf_token'] ?? '', false)) {
         header("Location: announcements.php?error=invalid_csrf");
         exit;
     }
@@ -601,7 +615,12 @@ $pending_news_badge = getPendingNewsCount($pdo);
         <?php foreach ($announcements as $a): 
             $is_expired = ($a['expires_at'] && strtotime($a['expires_at']) <= time());
             $is_draft = ($a['status'] === 'draft');
-            $cat_info = ANNOUNCEMENT_CATEGORIES[$a['category'] ?? 'umum'] ?? ANNOUNCEMENT_CATEGORIES['umum'];
+            $cat_key = $a['category'] ?? 'umum';
+            $cat_info = [
+                'label' => getAnnouncementCategoryLabel($cat_key),
+                'badge' => getAnnouncementCategoryBadge($cat_key),
+                'icon'  => getAnnouncementCategoryIcon($cat_key),
+            ];
             $is_read_by_user = isset($user_reads_map[$a['id']]);
             $readers_count = $read_counts_map[$a['id']] ?? 0;
         ?>
@@ -741,7 +760,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
                                 <i class="fa-solid fa-pen"></i> Edit
                             </button>
 
-                            <a href="announcements.php?pin_id=<?= $a['id'] ?>&csrf_token=<?= generateCsrfToken() ?>" 
+                            <a href="announcements.php?pin_id=<?= $a['id'] ?>&csrf_token=<?= htmlspecialchars(generateCsrfToken(false), ENT_QUOTES, 'UTF-8') ?>" 
                                class="inline-flex items-center gap-1.5 rounded-xl border <?= $a['is_pinned'] ? 'border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300' : 'border-white/10 bg-white/5 hover:bg-white/10 text-slate-300' ?> px-3 py-1.5 text-xs font-semibold transition">
                                 <i class="fa-solid fa-thumbtack"></i> <?= $a['is_pinned'] ? 'Lepas Pin' : 'Sematkan' ?>
                             </a>

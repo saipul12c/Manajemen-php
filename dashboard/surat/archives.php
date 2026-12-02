@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['staf', 'administrator']);
@@ -179,7 +178,7 @@ $next_out_seq = (int)$stmt_next_out->fetchColumn() + 1;
 $roman_months = [1 => 'I', 2 => 'II', 3 => 'III', 4 => 'IV', 5 => 'V', 6 => 'VI', 7 => 'VII', 8 => 'VIII', 9 => 'IX', 10 => 'X', 11 => 'XI', 12 => 'XII'];
 $current_roman_month = $roman_months[(int)date('n')];
 $school_settings = getSchoolSettings($pdo);
-$school_short_code = preg_replace('/[^A-Za-z0-9]/', '', strtoupper(substr($school_settings['nama_sekolah'] ?? 'SMK', 0, 8)));
+$school_short_code = preg_replace('/[^A-Za-z0-9]/', '', strtoupper(substr($school_settings['school_name'] ?? 'SMK', 0, 8)));
 
 $page_title = "Buku Agenda Surat Masuk & Keluar";
 require_once __DIR__ . "/../includes/header.php";

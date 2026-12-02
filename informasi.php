@@ -5,11 +5,6 @@
  * Terhubung langsung ke modul `announcements` dan `calendar_events`.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info  = getSchoolSettings($pdo);
@@ -19,43 +14,39 @@ $user_role    = $_SESSION['user_role'] ?? '';
 $user_name    = $_SESSION['user_name'] ?? '';
 
 // -------------------------------------------------------------
-// 1. STATISTIK SISTEM INFORMASI
+// 1. STATISTIK SISTEM INFORMASI (dengan cache snapshot publik)
 // -------------------------------------------------------------
-$stat_total_announcements = 0;
-$stat_urgent_count        = 0;
-$stat_events_count        = 0;
-$stat_attachment_count    = 0;
+$info_stats = withPublicCache('public_info_stats', function() use ($pdo) {
+    return [
+        'total' => (int)$pdo->query("
+            SELECT COUNT(*) FROM announcements 
+            WHERE status = 'published' AND (expires_at IS NULL OR expires_at > NOW())
+        ")->fetchColumn(),
+        'urgent' => (int)$pdo->query("
+            SELECT COUNT(*) FROM announcements 
+            WHERE status = 'published' AND (expires_at IS NULL OR expires_at > NOW())
+              AND (category IN ('darurat', 'penting') OR is_pinned = 1)
+        ")->fetchColumn(),
+        'events' => (int)$pdo->query("
+            SELECT COUNT(*) FROM calendar_events 
+            WHERE event_date >= CURRENT_DATE()
+        ")->fetchColumn(),
+        'attachment' => (int)$pdo->query("
+            SELECT COUNT(*) FROM announcements 
+            WHERE status = 'published' AND attachment_url IS NOT NULL AND attachment_url != ''
+        ")->fetchColumn(),
+    ];
+}, ['total' => 0, 'urgent' => 0, 'events' => 0, 'attachment' => 0]);
 
-try {
-    $stat_total_announcements = (int)$pdo->query("
-        SELECT COUNT(*) FROM announcements 
-        WHERE status = 'published' AND (expires_at IS NULL OR expires_at > NOW())
-    ")->fetchColumn();
-
-    $stat_urgent_count = (int)$pdo->query("
-        SELECT COUNT(*) FROM announcements 
-        WHERE status = 'published' AND (expires_at IS NULL OR expires_at > NOW())
-          AND (category IN ('darurat', 'penting') OR is_pinned = 1)
-    ")->fetchColumn();
-
-    $stat_events_count = (int)$pdo->query("
-        SELECT COUNT(*) FROM calendar_events 
-        WHERE event_date >= CURRENT_DATE()
-    ")->fetchColumn();
-
-    $stat_attachment_count = (int)$pdo->query("
-        SELECT COUNT(*) FROM announcements 
-        WHERE status = 'published' AND attachment_url IS NOT NULL AND attachment_url != ''
-    ")->fetchColumn();
-} catch (Exception $e) {}
+$stat_total_announcements = (int)($info_stats['total'] ?? 0);
+$stat_urgent_count        = (int)($info_stats['urgent'] ?? 0);
+$stat_events_count        = (int)($info_stats['events'] ?? 0);
+$stat_attachment_count    = (int)($info_stats['attachment'] ?? 0);
 
 // -------------------------------------------------------------
 // 2. QUERY DAFTAR PENGUMUMAN PUBLIK AKTIF
 // -------------------------------------------------------------
-$announcements = [];
-$urgent_announcements = [];
-
-try {
+$announcements = withPublicCache('public_info_announcements', function() use ($pdo) {
     $stmt_ann = $pdo->prepare("
         SELECT a.*, u.name as author_name, u.role as author_role
         FROM announcements a
@@ -65,20 +56,20 @@ try {
         ORDER BY a.is_pinned DESC, a.created_at DESC
     ");
     $stmt_ann->execute();
-    $announcements = $stmt_ann->fetchAll(PDO::FETCH_ASSOC);
+    return $stmt_ann->fetchAll(PDO::FETCH_ASSOC);
+}, []);
 
-    foreach ($announcements as $a) {
-        if ($a['is_pinned'] || in_array($a['category'], ['darurat', 'penting'], true)) {
-            $urgent_announcements[] = $a;
-        }
+$urgent_announcements = [];
+foreach ($announcements as $a) {
+    if (!empty($a['is_pinned']) || in_array($a['category'] ?? '', ['darurat', 'penting'], true)) {
+        $urgent_announcements[] = $a;
     }
-} catch (Exception $e) {}
+}
 
 // -------------------------------------------------------------
 // 3. QUERY AGENDA KEGIATAN MENDATANG
 // -------------------------------------------------------------
-$upcoming_events = [];
-try {
+$upcoming_events = withPublicCache('public_info_events', function() use ($pdo) {
     $stmt_ev = $pdo->prepare("
         SELECT * FROM calendar_events 
         WHERE event_date >= CURRENT_DATE() 
@@ -86,8 +77,8 @@ try {
         LIMIT 6
     ");
     $stmt_ev->execute();
-    $upcoming_events = $stmt_ev->fetchAll(PDO::FETCH_ASSOC);
-} catch (Exception $e) {}
+    return $stmt_ev->fetchAll(PDO::FETCH_ASSOC);
+}, []);
 
 // -------------------------------------------------------------
 // 4. QUERY BERITA & LIPUTAN SEKOLAH TERKINI (Terintegrasi)
@@ -593,7 +584,7 @@ try {
                         <?php foreach ($public_news_list as $n): ?>
                             <?php 
                                 $n_cat = NEWS_CATEGORIES[$n['category']] ?? ['label' => ucfirst($n['category']), 'badge' => 'border-slate-500/30 bg-slate-500/10 text-slate-300'];
-                                $n_thumb = !empty($n['thumbnail']) ? 'uploads/news/' . htmlspecialchars($n['thumbnail']) : null;
+                                $n_thumb = !empty($n['thumbnail']) ? htmlspecialchars(resolveAssetUrl($n['thumbnail']), ENT_QUOTES, 'UTF-8') : null;
                             ?>
                             <a href="berita.php?id=<?= $n['id'] ?>" class="glass-card rounded-2xl overflow-hidden hover:border-sky-500/40 hover:bg-slate-900/95 transition duration-300 flex flex-col justify-between group shadow-lg">
                                 <div>
@@ -811,7 +802,13 @@ try {
             }
             document.getElementById('modalAuthor').textContent = data.author_name || 'Admin Sekolah';
 
-            document.getElementById('modalContent').innerHTML = data.content || '';
+            const escapeModalHtml = (str) => String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+            document.getElementById('modalContent').innerHTML = escapeModalHtml(data.content || '').replace(/\n/g, '<br>');
 
             const attSection = document.getElementById('modalAttachmentSection');
             const attLink = document.getElementById('modalAttachmentLink');
@@ -819,7 +816,11 @@ try {
 
             if (data.attachment_url) {
                 attSection.classList.remove('hidden');
-                attLink.href = 'uploads/announcements/' + data.attachment_url;
+                const rawAtt = String(data.attachment_url).trim();
+                const normalizedAtt = rawAtt.replace(/^(\.\.\/|\.\/)+/, '');
+                attLink.href = /^(https?:\/\/|\/|uploads\/)/i.test(normalizedAtt)
+                    ? normalizedAtt
+                    : ('uploads/announcements/' + normalizedAtt);
                 attName.textContent = 'Unduh ' + data.attachment_url;
             } else {
                 attSection.classList.add('hidden');

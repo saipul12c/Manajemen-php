@@ -4,11 +4,6 @@
  * Kartu resmi tanda bukti pendaftaran calon peserta didik baru dilengkapi barcode & QR Code validasi digital.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once dirname(__DIR__) . '/config/database.php';
 
 $reg_no = trim($_GET['reg'] ?? '');
@@ -30,7 +25,7 @@ $stmt->execute([$reg_no]);
 $student = $stmt->fetch();
 
 if (!$student) {
-    die("Data pendaftaran dengan nomor {$reg_no} tidak ditemukan.");
+    die("Data pendaftaran dengan nomor " . htmlspecialchars($reg_no, ENT_QUOTES, 'UTF-8') . " tidak ditemukan.");
 }
 
 // Generate QR token jika belum ada
@@ -79,7 +74,7 @@ if (!$is_admin_or_staff && !$is_session_verified && !$is_token_valid) {
 $school_info = getSchoolSettings($pdo);
 
 // URL verifikasi resmi
-$host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$host = getSafeHttpHost();
 $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
 $dir_path = dirname($_SERVER['PHP_SELF'] ?? '/');
 $verify_url = "{$proto}://{$host}" . rtrim($dir_path, '/\\') . "/ppdb_verify.php?token=" . urlencode($student['qr_token']);

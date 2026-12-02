@@ -4,7 +4,6 @@
  * Fasilitas Meja Resepsionis & Tata Usaha Sekolah
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -145,17 +144,17 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     foreach ($exp_rows as $row) {
         fputcsv($out, [
             $no++,
-            $row['guest_name'],
-            $row['institution'],
-            ucfirst($row['guest_type']),
-            $row['phone'] ?: '-',
-            $row['purpose'],
-            $row['meet_with'],
-            $row['vehicle_number'] ?: '-',
-            substr($row['visit_time'], 0, 5) . ' WIB',
-            $row['checkout_time'] ? substr($row['checkout_time'], 0, 5) . ' WIB' : 'Masih di Tempat',
-            ucfirst($row['status']),
-            $row['officer_name'] ?: 'Staf TU'
+            sanitizeCsvCell($row['guest_name']),
+            sanitizeCsvCell($row['institution']),
+            sanitizeCsvCell(ucfirst($row['guest_type'])),
+            sanitizeCsvCell($row['phone'] ?: '-'),
+            sanitizeCsvCell($row['purpose']),
+            sanitizeCsvCell($row['meet_with']),
+            sanitizeCsvCell($row['vehicle_number'] ?: '-'),
+            sanitizeCsvCell(substr($row['visit_time'], 0, 5) . ' WIB'),
+            sanitizeCsvCell($row['checkout_time'] ? substr($row['checkout_time'], 0, 5) . ' WIB' : 'Masih di Tempat'),
+            sanitizeCsvCell(ucfirst($row['status'])),
+            sanitizeCsvCell($row['officer_name'] ?: 'Staf TU')
         ]);
     }
     fclose($out);
@@ -165,7 +164,10 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 // -------------------------------------------------------------
 // 4. DATA FILTER & STATISTIK
 // -------------------------------------------------------------
-$filter_date   = $_GET['date'] ?? $today;
+$filter_date   = trim((string)($_GET['date'] ?? $today));
+if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $filter_date) || !strtotime($filter_date)) {
+    $filter_date = $today;
+}
 $filter_type   = trim($_GET['type'] ?? '');
 $filter_status = trim($_GET['status'] ?? '');
 $search_q      = trim($_GET['q'] ?? '');
@@ -199,11 +201,22 @@ $stmt_list = $pdo->prepare("
 $stmt_list->execute($params);
 $visitors = $stmt_list->fetchAll();
 
-// Hitung Statistik Hari Terpilih
-$stat_total_today  = (int)$pdo->query("SELECT COUNT(*) FROM school_visitors WHERE visit_date = '$filter_date'")->fetchColumn();
-$stat_dinas_today  = (int)$pdo->query("SELECT COUNT(*) FROM school_visitors WHERE visit_date = '$filter_date' AND guest_type = 'kedinasan'")->fetchColumn();
-$stat_ortu_today   = (int)$pdo->query("SELECT COUNT(*) FROM school_visitors WHERE visit_date = '$filter_date' AND guest_type = 'orang_tua'")->fetchColumn();
-$stat_active_today = (int)$pdo->query("SELECT COUNT(*) FROM school_visitors WHERE visit_date = '$filter_date' AND status = 'aktif'")->fetchColumn();
+// Hitung Statistik Hari Terpilih (Prepared Statements)
+$stmt_stat_total = $pdo->prepare("SELECT COUNT(*) FROM school_visitors WHERE visit_date = ?");
+$stmt_stat_total->execute([$filter_date]);
+$stat_total_today = (int)$stmt_stat_total->fetchColumn();
+
+$stmt_stat_dinas = $pdo->prepare("SELECT COUNT(*) FROM school_visitors WHERE visit_date = ? AND guest_type = 'kedinasan'");
+$stmt_stat_dinas->execute([$filter_date]);
+$stat_dinas_today = (int)$stmt_stat_dinas->fetchColumn();
+
+$stmt_stat_ortu = $pdo->prepare("SELECT COUNT(*) FROM school_visitors WHERE visit_date = ? AND guest_type = 'orang_tua'");
+$stmt_stat_ortu->execute([$filter_date]);
+$stat_ortu_today = (int)$stmt_stat_ortu->fetchColumn();
+
+$stmt_stat_active = $pdo->prepare("SELECT COUNT(*) FROM school_visitors WHERE visit_date = ? AND status = 'aktif'");
+$stmt_stat_active->execute([$filter_date]);
+$stat_active_today = (int)$stmt_stat_active->fetchColumn();
 
 $page_title = "Buku Tamu Kedinasan PTSP";
 require_once __DIR__ . "/../includes/header.php";

@@ -4,8 +4,6 @@
  * Fasilitas inventarisasi dan pencocokan fisik koleksi buku di rak perpustakaan menggunakan barcode scanner.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -748,7 +746,8 @@ function processScanCode(code) {
 
     const feedback = document.getElementById('scanFeedback');
     feedback.className = "rounded-xl border border-blue-500/30 bg-blue-500/10 text-blue-300 p-3 text-xs flex items-center gap-2.5 transition";
-    feedback.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mencocokkan barcode "${code}"...`;
+    const escCode = String(code ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    feedback.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i> Mencocokkan barcode "${escCode}"...`;
     feedback.classList.remove('hidden');
 
     const formData = new FormData();

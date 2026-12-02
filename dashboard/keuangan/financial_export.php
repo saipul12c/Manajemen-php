@@ -3,7 +3,6 @@
  * Export Laporan Keuangan Sekolah ke Format Excel / CSV
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -32,7 +31,17 @@ $sql = "
     FROM student_bills b
     JOIN users u ON b.student_id = u.id
     LEFT JOIN classes c ON u.class_id = c.id
-    LEFT JOIN bill_payments p ON p.bill_id = b.id AND p.status = 'diterima'
+    LEFT JOIN (
+        SELECT bp.bill_id,
+               SUM(bp.amount_paid) AS amount_paid,
+               SUBSTRING_INDEX(GROUP_CONCAT(bp.payment_method ORDER BY bp.id DESC SEPARATOR ','), ',', 1) AS payment_method,
+               MAX(bp.payment_date) AS payment_date,
+               MAX(bp.verified_at) AS verified_at,
+               CAST(SUBSTRING_INDEX(GROUP_CONCAT(bp.verified_by ORDER BY bp.id DESC SEPARATOR ','), ',', 1) AS UNSIGNED) AS verified_by
+        FROM bill_payments bp
+        WHERE bp.status = 'diterima'
+        GROUP BY bp.bill_id
+    ) p ON p.bill_id = b.id
     LEFT JOIN users vf ON p.verified_by = vf.id
     WHERE 1=1
 ";

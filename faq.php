@@ -5,11 +5,6 @@
  * serta integrasi langsung ke Live Chat Sentinel AI & formulir pengaduan.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info = getSchoolSettings($pdo);
@@ -21,6 +16,16 @@ initFaqTables($pdo);
 // Handle AJAX Request: Catat Feedback Voting (Helpful / Not Helpful)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'vote_faq') {
     header('Content-Type: application/json; charset=utf-8');
+    if (!validateCsrfToken($_POST['csrf_token'] ?? '', false)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Token keamanan tidak valid.']);
+        exit;
+    }
+    if (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'faq_vote', 30, 60)) {
+        http_response_code(429);
+        echo json_encode(['success' => false, 'message' => 'Terlalu banyak permintaan.']);
+        exit;
+    }
     $faqId = (int)($_POST['faq_id'] ?? 0);
     $vote  = (int)($_POST['vote'] ?? 0); // 1 = helpful, -1 = not helpful
 
@@ -36,6 +41,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // Handle AJAX Request: Catat Pembacaan (View Count)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'view_faq') {
     header('Content-Type: application/json; charset=utf-8');
+    if (!validateCsrfToken($_POST['csrf_token'] ?? '', false)) {
+        http_response_code(403);
+        echo json_encode(['success' => false, 'message' => 'Token keamanan tidak valid.']);
+        exit;
+    }
+    if (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'faq_view', 60, 60)) {
+        http_response_code(429);
+        echo json_encode(['success' => false, 'message' => 'Terlalu banyak permintaan.']);
+        exit;
+    }
     $faqId = (int)($_POST['faq_id'] ?? 0);
     if ($faqId > 0) {
         incrementFaqView($pdo, $faqId);
@@ -43,6 +58,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     echo json_encode(['success' => true]);
     exit;
 }
+
+$faq_csrf_token = generateCsrfToken(false);
 
 // Parameter Filter & Pencarian
 $selectedCategory = trim($_GET['category'] ?? '');
@@ -438,7 +455,7 @@ $nav_active = 'faq';
                 fetch('faq.php', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: 'action=view_faq&faq_id=' + encodeURIComponent(id)
+                    body: 'action=view_faq&faq_id=' + encodeURIComponent(id) + '&csrf_token=' + encodeURIComponent(<?= json_encode($faq_csrf_token) ?>)
                 }).then(() => {
                     const cntSpan = document.getElementById('view_count_' + id);
                     if (cntSpan) cntSpan.textContent = parseInt(cntSpan.textContent || '0') + 1;
@@ -572,6 +589,7 @@ $nav_active = 'faq';
             formData.append('action', 'vote_faq');
             formData.append('faq_id', id);
             formData.append('vote', vote);
+            formData.append('csrf_token', <?= json_encode($faq_csrf_token) ?>);
 
             await fetch('faq.php', {
                 method: 'POST',

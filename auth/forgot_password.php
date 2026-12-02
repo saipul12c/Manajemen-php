@@ -27,6 +27,10 @@ if (empty($wa_helpdesk)) {
 
 $message = "";
 $message_type = "";
+if (function_exists('isDbConnected') && !isDbConnected()) {
+    $message = "Layanan pemulihan kata sandi dinonaktifkan sementara karena koneksi database terputus.";
+    $message_type = "error";
+}
 $step = $_GET['step'] ?? 'identify';
 $token = $_GET['token'] ?? '';
 
@@ -112,7 +116,10 @@ if (in_array($step, ['challenge', 'verify_otp', 'reset_password'], true)) {
 // PROSES POST BERDASARKAN TAHAP
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    if (!validateCsrfToken()) {
+    if (function_exists('isDbConnected') && !isDbConnected()) {
+        $message = "Layanan pemulihan kata sandi dinonaktifkan sementara karena koneksi database terputus.";
+        $message_type = "error";
+    } elseif (!validateCsrfToken()) {
         $message = "Token keamanan CSRF tidak valid. Silakan muat ulang halaman.";
         $message_type = "error";
     } else {
@@ -211,6 +218,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             } else {
                 $new_attempts = $reset_record['attempts'] + 1;
+                $reset_record['attempts'] = $new_attempts;
+                if ($user_record) {
+                    $user_record['attempts']++;
+                }
                 $rem = max(0, $reset_record['max_attempts'] - $new_attempts);
 
                 if ($new_attempts >= $reset_record['max_attempts']) {
@@ -238,6 +249,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 exit;
             } else {
                 $new_attempts = $reset_record['attempts'] + 1;
+                $reset_record['attempts'] = $new_attempts;
+                if ($user_record) {
+                    $user_record['attempts']++;
+                }
                 $rem = max(0, $reset_record['max_attempts'] - $new_attempts);
 
                 if ($new_attempts >= $reset_record['max_attempts']) {
@@ -447,7 +462,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="flex items-center gap-2 mt-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-300">
                             <i class="fa-solid fa-user-circle text-blue-400"></i>
                             <span class="font-medium"><?= htmlspecialchars(maskName($user_record['name'])) ?></span>
-                            <span class="text-slate-500 font-mono">(<?= maskEmail($user_record['user_email']) ?>)</span>
+                            <span class="text-slate-500 font-mono">(<?= htmlspecialchars(maskEmail($user_record['user_email']), ENT_QUOTES, 'UTF-8') ?>)</span>
                         </div>
                         <p class="text-xs text-slate-300 mt-3 leading-relaxed">
                             Google Security Challenge: Konfirmasikan <strong>2 digit terakhir</strong> dari nomor telepon WhatsApp pemulihan Anda:
@@ -790,5 +805,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             return true;
         }
     </script>
+<?php if (function_exists('renderDbOfflineScript')) { renderDbOfflineScript(); } ?>
 </body>
 </html>

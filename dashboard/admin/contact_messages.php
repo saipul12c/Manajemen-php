@@ -4,8 +4,6 @@
  * Dashboard Admin & Staf TU untuk membaca, memproses, dan membalas pesan dari formulir kontak publik.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator', 'staf']);

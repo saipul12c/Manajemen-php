@@ -1,8 +1,8 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
+requireRole(['administrator', 'staf', 'guru']);
 
 $user_id = (int)$_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'guru';
@@ -47,6 +47,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     if (!validateCsrfToken()) {
         $message = "Token keamanan tidak valid.";
         $message_type = "error";
+    } elseif (!$can_view_all && !$is_homeroom_teacher) {
+        $message = "Akses ditolak. Hanya wali kelas atau admin yang dapat menyimpan catatan.";
+        $message_type = "error";
     } else {
         $student_id = (int)($_POST['student_id'] ?? 0);
         $academic_year = trim($_POST['academic_year'] ?? ($current_class['academic_year'] ?? '2026/2027'));
@@ -59,7 +62,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
         $target_next_class = trim($_POST['target_next_class'] ?? '');
 
-        if ($student_id > 0) {
+        $has_student_access = $can_view_all;
+        if (!$has_student_access && $student_id > 0) {
+            $stmtChkStu = $pdo->prepare("SELECT c.id FROM users u JOIN classes c ON u.class_id = c.id WHERE u.id = ? AND c.homeroom_teacher_id = ? LIMIT 1");
+            $stmtChkStu->execute([$student_id, $user_id]);
+            $has_student_access = (bool)$stmtChkStu->fetchColumn();
+        }
+
+        if ($student_id > 0 && $has_student_access) {
             $stmt_note = $pdo->prepare("
                 INSERT INTO student_report_notes 
                 (student_id, academic_year, semester, homeroom_notes, extracurricular, decision_status, target_next_class, created_by)
@@ -468,7 +478,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         <td class="py-3.5 px-4 text-center whitespace-nowrap">
                                             <div class="flex items-center justify-center gap-1.5">
                                                 <!-- Tombol Edit Catatan Rapor -->
-                                                <button type="button" onclick='openNoteModal(<?= json_encode($stu) ?>)'
+                                                <button type="button" onclick='openNoteModal(<?= htmlspecialchars(json_encode($stu), ENT_QUOTES, "UTF-8") ?>)'
                                                         class="p-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 transition" title="Input Catatan Rapor & Kenaikan">
                                                     <i class="fa-solid fa-comment-dots text-xs"></i>
                                                 </button>

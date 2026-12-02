@@ -6,8 +6,6 @@
  * Mendukung verifikasi publik saat QR code dipindai oleh kamera smartphone tanpa perlu login.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 $verify_param = trim($_GET['verify'] ?? $_GET['code'] ?? '');
@@ -451,7 +449,7 @@ include __DIR__ . "/../includes/header.php";
                     <select name="user_id" onchange="this.form.submit()"
                             class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                         <?php foreach ($member_options as $mo): ?>
-                            <option value="<?= $mo['id'] ?>" <?= ((int)$mo['id'] === (int)$member['id']) ? 'selected' : '' ?>>
+                            <option value="<?= $mo['id'] ?>" <?= ($member && (int)$mo['id'] === (int)$member['id']) ? 'selected' : '' ?>>
                                 [<?= strtoupper($mo['role']) ?>] <?= htmlspecialchars($mo['name']) ?> 
                                 <?= $mo['class_name'] ? "({$mo['class_name']})" : ($mo['nisn'] ? "(NISN: {$mo['nisn']})" : '') ?>
                             </option>

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['guru', 'staf', 'administrator']);
@@ -111,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $parent = $stmt_p->fetch();
         if ($parent && !empty($parent['parent_phone'])) {
             $mode_str = ($attend_mode === 'masuk') ? 'MASUK SEKOLAH' : 'PULANG SEKOLAH';
-            $status_str = $is_late ? "⚠️ TERLAMBAT (Pukul $time_formatted WIB)" : "✅ TEPAT WAKTU (Pukul $time_formatted WIB)";
+            $status_str = $is_late ? "⚠ï¸ TERLAMBAT (Pukul $time_formatted WIB)" : "✅ TEPAT WAKTU (Pukul $time_formatted WIB)";
             $wa_scan_msg = "Halo Bpk/Ibu *{$parent['parent_name']}*,\n\n"
                          . "Pemberitahuan presensi: Ananda *{$student['name']}* telah melakukan pemindaian QR presensi *{$mode_str}* hari ini dengan status *{$status_str}*.\n\n"
                          . "Terima kasih, salam dari Tim Kesiswaan.";
@@ -573,6 +572,10 @@ function processAttendance(qrCode) {
     });
 }
 
+function escapeScanHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
 function prependTodayRecord(student) {
     const list = document.getElementById('todayRecordsList');
     const notice = document.getElementById('noRecordsNotice');
@@ -586,16 +589,16 @@ function prependTodayRecord(student) {
     row.className = "rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-3 flex items-center justify-between transition animate-pulse";
     row.innerHTML = `
         <div>
-            <h4 class="text-sm font-bold text-white">${student.student_name}</h4>
-            <p class="text-[11px] text-slate-400">NISN: ${student.nisn} • Kelas ${student.class_name}</p>
-            <p class="text-[10px] text-slate-400 italic mt-0.5">${student.message}</p>
+            <h4 class="text-sm font-bold text-white">${escapeScanHtml(student.student_name)}</h4>
+            <p class="text-[11px] text-slate-400">NISN: ${escapeScanHtml(student.nisn)} • Kelas ${escapeScanHtml(student.class_name)}</p>
+            <p class="text-[10px] text-slate-400 italic mt-0.5">${escapeScanHtml(student.message)}</p>
         </div>
         <div class="text-right">
             <span class="rounded-md border px-2 py-0.5 text-[10px] font-bold ${badgeColor}">
                 HADIR
             </span>
             <p class="text-[10px] text-slate-300 font-mono mt-1">
-                ${student.time} WIB
+                ${escapeScanHtml(student.time)} WIB
             </p>
         </div>
     `;

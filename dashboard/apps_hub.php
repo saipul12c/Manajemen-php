@@ -14,7 +14,7 @@ $page_title = "Pusat Instalasi Aplikasi (PWA & APK)";
 
 // Deteksi base protocol & domain saat ini untuk QR Code mobile
 $protocol = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off' || $_SERVER['SERVER_PORT'] == 443) ? "https://" : "http://";
-$host_server = $_SERVER['HTTP_HOST'];
+$host_server = getSafeHttpHost();
 $base_app_url = $protocol . $host_server . dirname($_SERVER['PHP_SELF']);
 
 require_once __DIR__ . "/includes/header.php";

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -117,7 +116,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array
                 // Notifikasi WhatsApp jika ada kontak telepon
                 if (!empty($req_data['contact_whatsapp'])) {
                     $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? "https" : "http";
-                    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+                    $host = getSafeHttpHost();
                     $base_dir = rtrim(dirname($_SERVER['PHP_SELF'] ?? ''), '/\\');
                     $root_path = preg_replace('/\/dashboard.*$/', '', $base_dir);
                     $verify_link = "{$proto}://{$host}{$root_path}/verify_document.php?doc_type=LEGALISIR&doc_num=" . urlencode($req_data['legalized_code']);

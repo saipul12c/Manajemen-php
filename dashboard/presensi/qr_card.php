@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -22,7 +21,7 @@ $sig_mode = $school['signature_mode'] ?? 'hybrid';
 $show_stamp = ($school['show_school_stamp'] ?? '1') === '1';
 
 // Base Web Path untuk TTE & Verifikasi
-$base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+$base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . getSafeHttpHost();
 $base_dir = rtrim(dirname($_SERVER['PHP_SELF'] ?? ''), '/\\');
 $root_path = preg_replace('/\/dashboard.*$/', '', $base_dir);
 $web_ttd_path = (strpos($ks_ttd_img, '/') === 0 || strpos($ks_ttd_img, 'http') === 0) ? $ks_ttd_img : $root_path . '/' . ltrim($ks_ttd_img, '/');
@@ -315,7 +314,7 @@ require_once __DIR__ . "/../includes/header.php";
                     <!-- Tanda Tangan & Stempel Kepala Sekolah Sah (TTE) -->
                     <?php
                     $single_doc_num = $student['nisn'] ?: ('ID-' . $student['id']);
-                    $single_doc_hash = strtoupper(substr(md5($single_doc_num . ($ks_signers['nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $single_doc_hash = generateDocumentHmac($single_doc_num . '|' . ($ks_signers['nip'] ?? ''), 16);
                     $single_verify_url = $base_url . $root_path . "/verify_document.php?doc_type=KARTU_PELAJAR"
                         . "&doc_num=" . urlencode($single_doc_num)
                         . "&signer_role=" . urlencode($ks_signers['title'] ?? 'Kepala Sekolah')
@@ -407,7 +406,7 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6 justify-items-center">
                 <?php foreach ($batch_students as $idx => $st): 
                     $b_doc_num = $st['nisn'] ?: ('ID-' . $st['id']);
-                    $b_doc_hash = strtoupper(substr(md5($b_doc_num . ($ks_signers['nip'] ?? '') . 'SEKOLAH_AUTH_TTE'), 0, 16));
+                    $b_doc_hash = generateDocumentHmac($b_doc_num . '|' . ($ks_signers['nip'] ?? ''), 16);
                     $b_verify_url = $base_url . $root_path . "/verify_document.php?doc_type=KARTU_PELAJAR"
                         . "&doc_num=" . urlencode($b_doc_num)
                         . "&signer_role=" . urlencode($ks_signers['title'] ?? 'Kepala Sekolah')

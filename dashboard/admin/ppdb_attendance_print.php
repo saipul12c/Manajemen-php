@@ -4,11 +4,6 @@
  * Dokumen resmi fisik untuk pengawas ruang dan panitia ujian mandiri/offline.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -248,7 +243,7 @@ foreach ($candidates as $c) {
                                     <?= htmlspecialchars($cand['full_name']) ?>
                                 </td>
                                 <td class="py-2.5 px-2 text-center border border-slate-300 uppercase font-mono">
-                                    <?= $cand['gender'] === 'perempuan' ? 'P' : 'L' ?>
+                                    <?= $cand['gender'] === 'P' ? 'P' : 'L' ?>
                                 </td>
                                 <td class="py-2.5 px-3 text-slate-700 border border-slate-300">
                                     <?= htmlspecialchars($cand['chosen_major'] ?: 'Reguler') ?>

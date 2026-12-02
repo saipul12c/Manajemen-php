@@ -5,11 +5,6 @@
  * Antarmuka terisolasi bebas distraksi untuk Lab Komputer & Gawai Siswa.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info = getSchoolSettings($pdo);
@@ -17,12 +12,20 @@ $error_msg = null;
 $success_msg = null;
 $active_tab = $_GET['tab'] ?? 'ppdb'; // 'ppdb' atau 'siswa'
 
+if (function_exists('isDbConnected') && !isDbConnected()) {
+    $error_msg = "Layanan Ujian CBT dinonaktifkan sementara karena koneksi database terputus.";
+}
+
 // -------------------------------------------------------------
 // 1. PROSES LOGIN KLIEN CBT
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
-    if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
+    if (function_exists('isDbConnected') && !isDbConnected()) {
+        $error_msg = "Layanan Ujian CBT dinonaktifkan sementara karena koneksi database terputus.";
+    } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
         $error_msg = "Sesi formulir keamanan telah berakhir. Silakan ulangi pengisian.";
+    } elseif (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'cbt_login', 10, 900)) {
+        $error_msg = "Terlalu banyak percobaan masuk CBT. Demi keamanan, silakan tunggu 15 menit sebelum mencoba kembali.";
     } else {
         $action = $_POST['action'];
 
@@ -76,7 +79,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         if (!$token_valid) {
                             $error_msg = "Token ujian ruangan tidak valid atau belum dirilis oleh Pengawas. Silakan minta token aktif kepada pengawas lab.";
                         } else {
-                            // Otentikasi Berhasil! Set Sesi Kiosk & Langsung Mulai Ujian
+                            // Otentikasi Berhasil! Regenerasi ID sesi & mulai ujian
+                            session_regenerate_id(true);
                             $_SESSION['ppdb_verified_reg'] = $applicant['registration_no'];
                             $_SESSION['cbt_kiosk_mode'] = true;
                             header("Location: ppdb/ppdb_cbt.php?reg=" . urlencode($applicant['registration_no']) . (!empty($applicant['qr_token']) ? "&token=" . urlencode($applicant['qr_token']) : ""));
@@ -106,6 +110,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                 if (!$student || !password_verify($password, $student['password'])) {
                     $error_msg = "Identitas siswa atau kata sandi tidak cocok. Silakan periksa kembali Kartu Ujian Anda.";
+                } elseif (in_array($student['status'] ?? 'aktif', ['dikeluarkan', 'skorsing', 'mutasi'], true)) {
+                    $error_msg = "Akses Ditolak: Status akun siswa saat ini sedang dinonaktifkan (" . strtoupper((string)$student['status']) . ").";
                 } else {
                     // 2. Cari Ujian Aktif berdasarkan Token Pengawas Ruang
                     if (empty($token_input)) {
@@ -131,10 +137,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                             $target_cls = (int)($exam['class_id'] ?? 0);
                             $student_cls = (int)($student['class_id'] ?? 0);
 
-                            if ($target_cls > 0 && $student_cls > 0 && $target_cls !== $student_cls) {
+                            if ($target_cls > 0 && $student_cls !== $target_cls) {
                                 $error_msg = "Ujian ini tidak dialokasikan untuk kelas Anda.";
                             } else {
                                 // Login Sesi Kiosk CBT Siswa
+                                session_regenerate_id(true);
                                 $_SESSION['user_id'] = (int)$student['id'];
                                 $_SESSION['user_role'] = 'siswa';
                                 $_SESSION['user_name'] = $student['name'];
@@ -472,6 +479,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             window.history.replaceState({}, '', url);
         }
     </script>
+<?php if (function_exists('renderDbOfflineScript')) { renderDbOfflineScript(); } ?>
 </body>
 </html>
 

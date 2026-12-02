@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -25,6 +24,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $action = $_POST['action'] ?? '';
 
         if ($action === 'create_achievement') {
+            if (!$can_manage && $user_role !== 'siswa') {
+                $message = "Akses ditolak. Peran Anda tidak diizinkan menambahkan catatan prestasi.";
+                $message_type = "error";
+            } else {
             $student_id = ($user_role === 'siswa') ? $user_id : (int)($_POST['student_id'] ?? 0);
             $ekskul_id  = !empty($_POST['extracurricular_id']) ? (int)$_POST['extracurricular_id'] : null;
             $comp_name  = trim($_POST['competition_name'] ?? '');
@@ -47,6 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 logActivity($pdo, 'ADD_ACHIEVEMENT', "Menambahkan prestasi: '$comp_name' ($rank) untuk siswa ID #$student_id");
                 $message = "Catatan prestasi dan piagam penghargaan berhasil didokumentasikan!";
                 $message_type = "success";
+            }
             }
         }
     }
@@ -91,6 +95,10 @@ $sql .= " ORDER BY ach.achievement_date DESC, ach.id DESC";
 
 // Ekspor CSV jika diminta
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
+    if (!$can_manage) {
+        header("Location: achievements.php?error=unauthorized");
+        exit;
+    }
     $stmt_csv = $pdo->prepare($sql);
     $stmt_csv->execute($params);
     $data_csv = $stmt_csv->fetchAll(PDO::FETCH_ASSOC);
@@ -108,7 +116,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 
     $no = 1;
     foreach ($data_csv as $r) {
-        fputcsv($output, [
+        fputcsv($output, array_map('sanitizeCsvCell', [
             $no++,
             $r['student_name'],
             $r['nisn'] ?: '-',
@@ -119,7 +127,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             date('d/m/Y', strtotime($r['achievement_date'])),
             $r['ekskul_name'] ?: 'Umum / Akademik',
             !empty($r['verifier_name']) ? 'Terverifikasi (' . $r['verifier_name'] . ')' : 'Menunggu'
-        ]);
+        ]));
     }
     fclose($output);
     exit;

@@ -231,7 +231,7 @@ if ($user_role === 'staf') {
     // 2. Pendaftar PPDB menunggu verifikasi
     try {
         $staf_pending_ppdb = $pdo->query("
-            SELECT id, registration_number, full_name, track, previous_school, created_at, status 
+            SELECT id, registration_no, full_name, track_type, previous_school, created_at, status 
             FROM ppdb_registrations 
             WHERE status = 'menunggu_verifikasi' 
             ORDER BY id DESC LIMIT 6
@@ -671,8 +671,16 @@ if (in_array($user_role, ['siswa', 'orang_tua'], true) && isset($att_student_id)
         $stmt_ub = $pdo->prepare("SELECT * FROM student_bills WHERE student_id = ? AND status != 'lunas' ORDER BY due_date ASC LIMIT 3");
         $stmt_ub->execute([$att_student_id]);
         $dash_unpaid_bills = $stmt_ub->fetchAll();
-        foreach ($dash_unpaid_bills as $ub) {
-            $dash_total_unpaid += (float)$ub['amount'];
+
+        $stmt_ub_tot = $pdo->prepare("
+            SELECT b.amount,
+                   COALESCE((SELECT SUM(amount_paid) FROM bill_payments WHERE bill_id = b.id AND status = 'diterima'), 0) as paid_amount
+            FROM student_bills b
+            WHERE b.student_id = ? AND b.status != 'lunas'
+        ");
+        $stmt_ub_tot->execute([$att_student_id]);
+        while ($ub_row = $stmt_ub_tot->fetch()) {
+            $dash_total_unpaid += max(0, (float)$ub_row['amount'] - (float)$ub_row['paid_amount']);
         }
     } catch (Exception $e) {}
 }
@@ -759,7 +767,7 @@ if ($user_role === 'guru') {
             SELECT COUNT(*) 
             FROM assignment_submissions sub
             JOIN assignments a ON sub.assignment_id = a.id
-            WHERE a.teacher_id = ? AND sub.status = 'submitted'
+            WHERE a.teacher_id = ? AND sub.status = 'selesai' AND sub.score IS NULL
         ");
         $stmt_t_sub->execute([$user_id]);
         $teacher_pending_submissions = (int)$stmt_t_sub->fetchColumn();

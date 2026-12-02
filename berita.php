@@ -5,11 +5,6 @@
  * Mendukung Tampilan Berita Utama, Filter Kategori, Pencarian, serta Detail Baca Artikel Lengkap.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info  = getSchoolSettings($pdo);
@@ -32,37 +27,27 @@ if ($is_detail) {
     // MODE DETAIL ARTIKEL BERITA
     // -------------------------------------------------------------
     try {
-        if ($view_id > 0) {
-            $stmt_art = $pdo->prepare("
-                SELECT n.*, 
-                       u.name as author_name, u.role as author_role,
-                       app.name as approver_name, app.role as approver_role,
-                       lb.title as book_title, lb.author as book_author, lb.publisher as book_publisher, lb.year as book_year, lb.category as book_category, lb.shelf_location as book_shelf, lb.stock_available as book_stock, lb.cover_image as book_cover, lb.ebook_file as book_ebook, lb.description as book_desc,
-                       ce.title as event_title, ce.event_date as event_date, ce.category as event_category
-                FROM news n
-                JOIN users u ON n.author_id = u.id
-                LEFT JOIN users app ON n.approved_by = app.id
-                LEFT JOIN library_books lb ON n.book_id = lb.id
-                LEFT JOIN calendar_events ce ON n.event_id = ce.id
-                WHERE n.id = ?
-            ");
-            $stmt_art->execute([$view_id]);
-        } else {
-            $stmt_art = $pdo->prepare("
-                SELECT n.*, 
-                       u.name as author_name, u.role as author_role,
-                       app.name as approver_name, app.role as approver_role,
-                       lb.title as book_title, lb.author as book_author, lb.publisher as book_publisher, lb.year as book_year, lb.category as book_category, lb.shelf_location as book_shelf, lb.stock_available as book_stock, lb.cover_image as book_cover, lb.ebook_file as book_ebook, lb.description as book_desc,
-                       ce.title as event_title, ce.event_date as event_date, ce.category as event_category
-                FROM news n
-                JOIN users u ON n.author_id = u.id
-                LEFT JOIN users app ON n.approved_by = app.id
-                LEFT JOIN library_books lb ON n.book_id = lb.id
-                LEFT JOIN calendar_events ce ON n.event_id = ce.id
-                WHERE n.slug = ?
-            ");
-            $stmt_art->execute([$view_slug]);
-        }
+        $whereCol = ($view_id > 0) ? 'n.id = ?' : 'n.slug = ?';
+        $whereVal = ($view_id > 0) ? $view_id : $view_slug;
+        $stmt_art = $pdo->prepare("
+            SELECT n.*, 
+                   u.name as author_name, u.role as author_role,
+                   app.name as approver_name, app.role as approver_role,
+                   lb.title as book_title, lb.author as book_author, lb.publisher as book_publisher, lb.year as book_year, lb.category as book_category, lb.shelf_location as book_shelf, lb.stock_available as book_stock, lb.cover_image as book_cover, lb.ebook_file as book_ebook, lb.description as book_desc,
+                   ce.title as event_title, ce.event_date as event_date, ce.category as event_category,
+                   cr.title as counseling_title, cr.points as counseling_points, cr.category as counseling_category, cr.date as counseling_date, cr.notes as counseling_notes,
+                   cu.name as counseling_student_name, cc.name as counseling_student_class
+            FROM news n
+            JOIN users u ON n.author_id = u.id
+            LEFT JOIN users app ON n.approved_by = app.id
+            LEFT JOIN library_books lb ON n.book_id = lb.id
+            LEFT JOIN calendar_events ce ON n.event_id = ce.id
+            LEFT JOIN counseling_records cr ON n.counseling_id = cr.id
+            LEFT JOIN users cu ON cr.student_id = cu.id
+            LEFT JOIN classes cc ON cu.class_id = cc.id
+            WHERE $whereCol
+        ");
+        $stmt_art->execute([$whereVal]);
         $article = $stmt_art->fetch();
 
         if ($article) {
@@ -559,7 +544,8 @@ $page_desc_text = $is_detail && $article
                         <div class="flex items-center gap-2">
                             <span class="text-xs font-bold text-slate-300 mr-1">Bagikan:</span>
                             <?php 
-                                $share_url = urlencode((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://$_SERVER[HTTP_HOST]$_SERVER[REQUEST_URI]");
+                                $safe_req_uri = filter_var($_SERVER['REQUEST_URI'] ?? '/', FILTER_SANITIZE_URL) ?: '/';
+                                $share_url = urlencode((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . getSafeHttpHost() . $safe_req_uri);
                                 $share_title = urlencode($article['title']);
                             ?>
                             <a href="https://api.whatsapp.com/send?text=<?= $share_title ?>%20<?= $share_url ?>" target="_blank" rel="noopener noreferrer" 

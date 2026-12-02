@@ -4,8 +4,6 @@
  * Menghasilkan lembar cetak stiker barcode dan label klasifikasi DDC untuk ditempel di fisik buku perpustakaan.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -160,7 +158,7 @@ include __DIR__ . "/../includes/header.php";
                         <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" checked class="accent-teal-500 rounded">
                         <span>Pilih Semua Buku (<?= count($book_list) ?>)</span>
                     </label>
-                    <span>•</span>
+                    <span>&bull;</span>
                     <span id="selectedCountText" class="text-teal-400 font-bold"><?= count($book_list) ?> Buku Terpilih</span>
                 </div>
                 <div class="text-[11px] text-slate-500">
@@ -182,7 +180,8 @@ include __DIR__ . "/../includes/header.php";
 <!-- DATA DARI PHP UNTUK JS GENERATOR -->
 <script>
 const allBooksData = <?= json_encode($book_list) ?>;
-const schoolName   = "<?= htmlspecialchars($school_name) ?>";
+const schoolName   = <?= json_encode($school_name, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
+const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const preselectedId = <?= $preselected_id ?>;
 let selectedBookIds = new Set(allBooksData.map(b => parseInt(b.id)));
 let currentLabelMode = 'combo'; // 'combo', 'barcode', 'spine'
@@ -303,17 +302,17 @@ function generateLabels() {
                 innerHtml += `
                     <div class="flex-1 flex flex-col justify-between border border-slate-400 rounded-lg p-2 bg-slate-50 text-center overflow-hidden">
                         <div class="text-[9px] font-bold text-slate-700 uppercase tracking-tight truncate border-b border-slate-200 pb-0.5">
-                            ${schoolName}
+                            ${escHtml(schoolName)}
                         </div>
                         <div class="text-[11px] font-bold text-slate-900 line-clamp-1 mt-1 leading-tight">
-                            ${book.title}
+                            ${escHtml(book.title)}
                         </div>
                         <div class="py-1 flex items-center justify-center">
                             <svg id="${svgId}" class="w-full max-h-11"></svg>
                         </div>
                         <div class="flex items-center justify-between text-[9px] text-slate-500 border-t border-slate-200 pt-0.5 font-mono">
-                            <span class="font-bold text-slate-800">${book.code}</span>
-                            <span>${book.shelf_location || 'Rak A-1'}</span>
+                            <span class="font-bold text-slate-800">${escHtml(book.code)}</span>
+                            <span>${escHtml(book.shelf_location || 'Rak A-1')}</span>
                         </div>
                     </div>
                 `;

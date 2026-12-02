@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -56,6 +55,14 @@ if (!$data) {
 // Cek hak akses jika role siswa
 if ($user_role === 'siswa' && (int)$data['student_id'] !== $user_id) {
     die("Akses ditolak. Anda hanya dapat mencetak sertifikat milik Anda sendiri.");
+}
+
+// Validasi status verifikasi prestasi sebelum menerbitkan piagam resmi ber-TTE
+if ($cert_type === 'achievement' && empty($data['verified_by'])) {
+    die("Sertifikat prestasi belum diverifikasi oleh pembina/administrator dan belum dapat dicetak.");
+}
+if ($cert_type === 'member' && (($data['status'] ?? 'aktif') === 'keluar')) {
+    die("Keanggotaan ekstrakurikuler berstatus nonaktif/keluar sehingga sertifikat keaktifan tidak dapat diterbitkan.");
 }
 
 $ref_no = ($cert_type === 'member')

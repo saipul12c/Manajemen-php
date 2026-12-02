@@ -9,11 +9,6 @@
  * Mendukung instalasi PWA instan, generator QR Code HP, dan unduh APK langsung.
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info = getSchoolSettings($pdo);
@@ -22,7 +17,7 @@ $school_name = $school_info['school_name'] ?? 'Manajemen-PHP';
 // Hitung Base URL absolut server saat ini untuk generator QR Code di HP
 $is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443);
 $protocol = $is_https ? "https://" : "http://";
-$host_name = $_SERVER['HTTP_HOST'] ?? 'localhost';
+$host_name = getSafeHttpHost();
 $current_dir = rtrim(str_replace('\\', '/', dirname($_SERVER['PHP_SELF'])), '/');
 $root_app_url = $protocol . $host_name . $current_dir;
 

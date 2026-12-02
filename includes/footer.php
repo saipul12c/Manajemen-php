@@ -40,10 +40,17 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
                 </p>
 
                 <div class="flex items-center gap-3 pt-1">
+                    <?php if (!function_exists('isDbConnected') || isDbConnected()): ?>
                     <span class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-400">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                         Semua Layanan Sistem Berjalan Normal
                     </span>
+                    <?php else: ?>
+                    <span class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-300">
+                        <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+                        Mode Offline — Fitur Database Dinonaktifkan
+                    </span>
+                    <?php endif; ?>
                 </div>
 
                 <?php if (!empty($school_info['social_instagram']) || !empty($school_info['social_youtube']) || !empty($school_info['social_facebook']) || !empty($school_info['social_tiktok'])): ?>
@@ -141,10 +148,17 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
                         <span><?= htmlspecialchars($school_email) ?></span>
                     </li>
                     <li class="pt-1">
+                        <?php if (!function_exists('isDbConnected') || isDbConnected()): ?>
                         <a href="<?= $base_path ?>auth/login.php" class="inline-flex items-center gap-1.5 text-blue-400 hover:text-blue-300 font-semibold transition">
                             <i class="fa-solid fa-lock text-[10px]"></i>
                             <span>Portal Login Civitas</span>
                         </a>
+                        <?php else: ?>
+                        <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold cursor-not-allowed" title="Dinonaktifkan sementara karena koneksi database terputus">
+                            <i class="fa-solid fa-lock text-[10px]"></i>
+                            <span>Portal Login Civitas (Nonaktif)</span>
+                        </span>
+                        <?php endif; ?>
                     </li>
                 </ul>
             </div>
@@ -164,4 +178,8 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
 <?php
 // Live Chat Widget Terpadu (Bisa Digunakan Sebelum & Sesudah Login)
 require_once __DIR__ . '/live_chat_widget.php';
+
+if (function_exists('renderDbOfflineScript')) {
+    renderDbOfflineScript();
+}
 ?>

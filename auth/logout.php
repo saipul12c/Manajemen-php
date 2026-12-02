@@ -3,7 +3,7 @@
  * Logout Handler
  * Menghapus seluruh sesi aktif dan mengembalikan pengguna ke halaman beranda/login.
  */
-session_start();
+require_once __DIR__ . '/../config/database.php';
 
 // Unset all session variables
 $_SESSION = [];

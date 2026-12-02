@@ -62,6 +62,194 @@ $dsn = !empty($port)
     ? "mysql:host=$host;port=$port;dbname=$dbname;charset=utf8mb4"
     : "mysql:host=$host;dbname=$dbname;charset=utf8mb4";
 
+$GLOBALS['db_connected'] = false;
+$GLOBALS['db_error_message'] = '';
+$GLOBALS['db_friendly_error'] = '';
+
+if (!class_exists('OfflinePDOStatement')) {
+    /**
+     * Statement fallback aman saat database terputus.
+     */
+    class OfflinePDOStatement extends PDOStatement {
+        public function __construct() {}
+        public function execute(?array $params = null): bool { return false; }
+        public function fetch(int $mode = PDO::FETCH_DEFAULT, int $cursorOrientation = PDO::FETCH_ORI_NEXT, int $cursorOffset = 0): mixed { return false; }
+        public function fetchAll(int $mode = PDO::FETCH_DEFAULT, mixed ...$args): array { return []; }
+        public function fetchColumn(int $column = 0): mixed { return false; }
+        public function fetchObject(?string $class = 'stdClass', array $constructorArgs = []): object|false { return false; }
+        public function rowCount(): int { return 0; }
+        public function columnCount(): int { return 0; }
+        public function bindValue(string|int $param, mixed $value, int $type = PDO::PARAM_STR): bool { return false; }
+        public function bindParam(string|int $param, mixed &$var, int $type = PDO::PARAM_STR, int $maxLength = 0, mixed $driverOptions = null): bool { return false; }
+        public function closeCursor(): bool { return true; }
+        public function errorCode(): ?string { return 'HY000'; }
+        public function errorInfo(): array { return ['HY000', 2002, 'Database offline']; }
+    }
+}
+
+if (!class_exists('OfflinePDO')) {
+    /**
+     * Koneksi PDO fallback aman saat server database terputus.
+     * Memenuhi type-hint PDO tanpa memicu fatal error atau TypeError.
+     */
+    class OfflinePDO extends PDO {
+        public function __construct() {}
+        public function prepare(string $query, array $options = []): PDOStatement|false { return new OfflinePDOStatement(); }
+        public function query(string $query, ?int $fetchMode = null, mixed ...$fetchModeArgs): PDOStatement|false { return new OfflinePDOStatement(); }
+        public function exec(string $statement): int|false { return false; }
+        public function beginTransaction(): bool { return false; }
+        public function commit(): bool { return false; }
+        public function rollBack(): bool { return false; }
+        public function inTransaction(): bool { return false; }
+        public function lastInsertId(?string $name = null): string|false { return '0'; }
+        public function getAttribute(int $attribute): mixed { return null; }
+        public function setAttribute(int $attribute, mixed $value): bool { return false; }
+        public function quote(string $string, int $type = PDO::PARAM_STR): string|false { return "'" . addslashes($string) . "'"; }
+        public function errorCode(): ?string { return 'HY000'; }
+        public function errorInfo(): array { return ['HY000', 2002, 'Database offline']; }
+    }
+}
+
+if (!function_exists('isDbConnected')) {
+    /**
+     * Mengecek apakah koneksi database utama sedang aktif.
+     */
+    function isDbConnected(): bool {
+        return !empty($GLOBALS['db_connected']);
+    }
+}
+
+if (!function_exists('getDbErrorMessage')) {
+    /**
+     * Mengembalikan pesan error mentah koneksi database (jika terputus).
+     */
+    function getDbErrorMessage(): string {
+        return (string)($GLOBALS['db_error_message'] ?? '');
+    }
+}
+
+if (!function_exists('getDbFriendlyError')) {
+    /**
+     * Mengembalikan penjelasan ramah pengguna mengenai penyebab database terputus.
+     */
+    function getDbFriendlyError(): string {
+        return (string)($GLOBALS['db_friendly_error'] ?? 'Koneksi ke server database sedang terputus.');
+    }
+}
+
+if (!function_exists('renderDbOfflineScript')) {
+    /**
+     * Menonaktifkan seluruh form & elemen terkait database secara otomatis di sisi klien
+     * saat koneksi database terputus.
+     */
+    function renderDbOfflineScript(string $scopeSelector = 'body'): void {
+        if (isDbConnected()) {
+            return;
+        }
+        $scope = json_encode($scopeSelector, JSON_UNESCAPED_SLASHES);
+        echo "<script>\n"
+            . "document.addEventListener('DOMContentLoaded', function() {\n"
+            . "    var root = document.querySelector({$scope}) || document.body;\n"
+            . "    if (!root) return;\n"
+            . "    root.querySelectorAll('form:not([data-offline-allow])').forEach(function(form) {\n"
+            . "        form.addEventListener('submit', function(e) {\n"
+            . "            e.preventDefault();\n"
+            . "            e.stopPropagation();\n"
+            . "        });\n"
+            . "        form.querySelectorAll('input, select, textarea, button').forEach(function(el) {\n"
+            . "            el.disabled = true;\n"
+            . "            el.classList.add('opacity-60', 'cursor-not-allowed');\n"
+            . "            if (!el.title) el.title = 'Dinonaktifkan sementara karena koneksi database terputus';\n"
+            . "        });\n"
+            . "    });\n"
+            . "    root.querySelectorAll('[data-requires-db]').forEach(function(el) {\n"
+            . "        if ('disabled' in el) el.disabled = true;\n"
+            . "        el.setAttribute('aria-disabled', 'true');\n"
+            . "        el.classList.add('opacity-50', 'pointer-events-none', 'cursor-not-allowed');\n"
+            . "        if (!el.title) el.title = 'Dinonaktifkan sementara karena koneksi database terputus';\n"
+            . "    });\n"
+            . "});\n"
+            . "</script>\n";
+    }
+}
+
+if (!function_exists('getPublicCachePath')) {
+    function getPublicCachePath(string $key): string {
+        $safeKey = preg_replace('/[^a-zA-Z0-9_-]/', '_', $key);
+        return __DIR__ . '/cache/' . $safeKey . '.json';
+    }
+}
+
+if (!function_exists('savePublicCache')) {
+    /**
+     * Menyimpan snapshot data publik terakhir ke file JSON lokal.
+     */
+    function savePublicCache(string $key, mixed $data): void {
+        $dir = __DIR__ . '/cache';
+        if (!is_dir($dir)) {
+            @mkdir($dir, 0755, true);
+        }
+        $payload = json_encode([
+            'cached_at' => time(),
+            'data'      => $data,
+        ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($payload !== false) {
+            @file_put_contents(getPublicCachePath($key), $payload, LOCK_EX);
+        }
+    }
+}
+
+if (!function_exists('loadPublicCache')) {
+    /**
+     * Memuat snapshot data publik terakhir saat database terputus.
+     */
+    function loadPublicCache(string $key, mixed $default = null): mixed {
+        $path = getPublicCachePath($key);
+        if (!is_file($path) || !is_readable($path)) {
+            return $default;
+        }
+        $raw = @file_get_contents($path);
+        if ($raw === false || $raw === '') {
+            return $default;
+        }
+        $decoded = json_decode($raw, true);
+        if (!is_array($decoded) || !array_key_exists('data', $decoded)) {
+            return $default;
+        }
+        return $decoded['data'];
+    }
+}
+
+if (!function_exists('getPublicCacheTimestamp')) {
+    function getPublicCacheTimestamp(string $key): ?int {
+        $path = getPublicCachePath($key);
+        if (!is_file($path) || !is_readable($path)) {
+            return null;
+        }
+        $decoded = json_decode((string)@file_get_contents($path), true);
+        return isset($decoded['cached_at']) ? (int)$decoded['cached_at'] : null;
+    }
+}
+
+if (!function_exists('withPublicCache')) {
+    /**
+     * Mengambil data dari DB (sekaligus memperbarui cache publik) saat online,
+     * atau mengembalikan snapshot terakhir saat database terputus.
+     */
+    function withPublicCache(string $key, callable $fetcher, mixed $default = []): mixed {
+        if (isDbConnected()) {
+            try {
+                $result = $fetcher();
+                savePublicCache($key, $result);
+                return $result;
+            } catch (Throwable $e) {
+                return loadPublicCache($key, $default);
+            }
+        }
+        return loadPublicCache($key, $default);
+    }
+}
+
 try {
     $pdo = new PDO(
         $dsn,
@@ -71,8 +259,10 @@ try {
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
+            PDO::ATTR_TIMEOUT => 3,
         ]
     );
+    $GLOBALS['db_connected'] = true;
 
     // -11 fix: Inisialisasi skema & migrasi tabel hanya dijalankan sekali melalui file flag
     $migrationLockFile = __DIR__ . '/.db_migrated_v20';
@@ -253,7 +443,7 @@ try {
             `id` INT AUTO_INCREMENT PRIMARY KEY,
             `api_code` VARCHAR(50) NOT NULL UNIQUE,
             `name` VARCHAR(150) NOT NULL,
-            `category` ENUM('whatsapp', 'payment', 'ai', 'mail', 'maps', 'weather', 'custom') NOT NULL DEFAULT 'custom',
+            `category` ENUM('whatsapp', 'payment', 'ai', 'mail', 'maps', 'weather', 'iot', 'custom') NOT NULL DEFAULT 'custom',
             `provider` VARCHAR(100) NOT NULL DEFAULT 'Custom Provider',
             `endpoint_url` TEXT NOT NULL,
             `api_key` TEXT DEFAULT NULL,
@@ -501,7 +691,7 @@ try {
             `book_id` INT NOT NULL,
             `user_id` INT NOT NULL,
             `rating` TINYINT NOT NULL,
-            `review` TEXT NOT NULL,
+            `review_text` TEXT NOT NULL,
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY `uk_book_user_review` (`book_id`, `user_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -787,7 +977,7 @@ try {
             `book_id` INT NOT NULL,
             `user_id` INT NOT NULL,
             `rating` TINYINT NOT NULL,
-            `review` TEXT NOT NULL,
+            `review_text` TEXT NOT NULL,
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             UNIQUE KEY `uk_book_user_review` (`book_id`, `user_id`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -1236,7 +1426,7 @@ try {
         $count_reviews = (int) $pdo->query("SELECT COUNT(*) FROM `library_reviews`")->fetchColumn();
         if ($count_reviews === 0) {
             $pdo->exec("
-                INSERT INTO `library_reviews` (`book_id`, `user_id`, `rating`, `review`, `created_at`) VALUES
+                INSERT INTO `library_reviews` (`book_id`, `user_id`, `rating`, `review_text`, `created_at`) VALUES
                 (1, 5, 5, 'Buku fisika ini sangat mudah dipahami, rumus dijabarkan langkah demi langkah. Sangat membantu persiapan ujian semester.', DATE_SUB(NOW(), INTERVAL 3 DAY)),
                 (2, 5, 5, 'Novel karya Andrea Hirata ini luar biasa inspiratif. Wajib dibaca semua siswa untuk memompa semangat belajar!', DATE_SUB(NOW(), INTERVAL 2 DAY)),
                 (5, 4, 5, 'Penjelasan konsep PHP 8 dan PDO database sangat terstruktur dan aplikatif untuk tugas praktikum.', DATE_SUB(NOW(), INTERVAL 1 DAY)),
@@ -2188,7 +2378,7 @@ try {
             ['audit_logs', 'idx_al_created', '`created_at`'],
             ['audit_logs', 'idx_al_action', '`action`'],
             ['library_books', 'idx_lb_category', '`category`'],
-            ['library_loans', 'idx_ll_student', '`student_id`'],
+            ['library_loans', 'idx_ll_user', '`user_id`'],
             ['library_loans', 'idx_ll_status', '`status`'],
         ];
 
@@ -2242,6 +2432,15 @@ try {
                     INDEX `idx_lrev_user` (`user_id`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
             ");
+            $colsRev = $pdo->query("SHOW COLUMNS FROM `library_reviews` LIKE 'review_text'")->fetchAll();
+            if (empty($colsRev)) {
+                $colsOldRev = $pdo->query("SHOW COLUMNS FROM `library_reviews` LIKE 'review'")->fetchAll();
+                if (!empty($colsOldRev)) {
+                    $pdo->exec("ALTER TABLE `library_reviews` CHANGE COLUMN `review` `review_text` TEXT NOT NULL");
+                } else {
+                    $pdo->exec("ALTER TABLE `library_reviews` ADD COLUMN `review_text` TEXT NOT NULL AFTER `rating`");
+                }
+            }
 
             // 4. Tabel Stock Opname Inventarisasi Fisik
             $pdo->exec("
@@ -2281,8 +2480,235 @@ try {
         @file_put_contents($libLockFile, date('Y-m-d H:i:s'));
     }
 
+    // -14 fix: Inisialisasi Modul Enterprise v1.4 (Live Class, PKL, E-Voting, Tabungan, Beasiswa, UKS, Push, Auto-Billing)
+    $entLockFile = __DIR__ . '/.db_migrated_v23_enterprise';
+    if (!isset($_SESSION['db_migrated_v23_enterprise']) && !file_exists($entLockFile)) {
+        try {
+            $pdo->exec("
+                CREATE TABLE IF NOT EXISTS `live_classes` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `title` VARCHAR(200) NOT NULL,
+                    `subject` VARCHAR(100) NOT NULL,
+                    `class_id` INT DEFAULT NULL,
+                    `teacher_id` INT NOT NULL,
+                    `platform` ENUM('jitsi','zoom','gmeet','lainnya') NOT NULL DEFAULT 'jitsi',
+                    `room_code` VARCHAR(120) NOT NULL,
+                    `meeting_url` VARCHAR(255) NOT NULL,
+                    `scheduled_at` DATETIME NOT NULL,
+                    `duration_minutes` INT NOT NULL DEFAULT 60,
+                    `status` ENUM('scheduled','live','ended') NOT NULL DEFAULT 'scheduled',
+                    `notes` TEXT DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `live_class_attendance` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `live_class_id` INT NOT NULL,
+                    `user_id` INT NOT NULL,
+                    `joined_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY `uk_lc_user` (`live_class_id`, `user_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `pkl_companies` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `name` VARCHAR(200) NOT NULL,
+                    `sector` VARCHAR(120) DEFAULT NULL,
+                    `address` TEXT DEFAULT NULL,
+                    `contact_person` VARCHAR(120) DEFAULT NULL,
+                    `phone` VARCHAR(40) DEFAULT NULL,
+                    `quota` INT NOT NULL DEFAULT 5,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `pkl_placements` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `student_id` INT NOT NULL,
+                    `company_id` INT NOT NULL,
+                    `supervisor_id` INT DEFAULT NULL,
+                    `mentor_name` VARCHAR(120) DEFAULT NULL,
+                    `start_date` DATE NOT NULL,
+                    `end_date` DATE NOT NULL,
+                    `status` ENUM('aktif','selesai','batal') NOT NULL DEFAULT 'aktif',
+                    `final_score` DECIMAL(5,2) DEFAULT NULL,
+                    `evaluation_notes` TEXT DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `pkl_journals` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `placement_id` INT NOT NULL,
+                    `student_id` INT NOT NULL,
+                    `log_date` DATE NOT NULL,
+                    `activity` TEXT NOT NULL,
+                    `competency` VARCHAR(200) DEFAULT NULL,
+                    `status` ENUM('pending','approved','revision') NOT NULL DEFAULT 'pending',
+                    `supervisor_note` VARCHAR(255) DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `evoting_elections` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `title` VARCHAR(200) NOT NULL,
+                    `description` TEXT DEFAULT NULL,
+                    `target_role` ENUM('semua','siswa','guru','staf') NOT NULL DEFAULT 'siswa',
+                    `start_at` DATETIME NOT NULL,
+                    `end_at` DATETIME NOT NULL,
+                    `status` ENUM('draft','active','closed') NOT NULL DEFAULT 'draft',
+                    `created_by` INT NOT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `evoting_candidates` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `election_id` INT NOT NULL,
+                    `candidate_number` INT NOT NULL DEFAULT 1,
+                    `name` VARCHAR(200) NOT NULL,
+                    `vice_name` VARCHAR(200) DEFAULT NULL,
+                    `class_info` VARCHAR(100) DEFAULT NULL,
+                    `vision` TEXT DEFAULT NULL,
+                    `mission` TEXT DEFAULT NULL,
+                    `photo_url` VARCHAR(255) DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `evoting_votes` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `election_id` INT NOT NULL,
+                    `candidate_id` INT NOT NULL,
+                    `voter_id` INT NOT NULL,
+                    `vote_hash` VARCHAR(64) NOT NULL,
+                    `voted_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY `uk_election_voter` (`election_id`, `voter_id`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `student_savings_accounts` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `student_id` INT NOT NULL UNIQUE,
+                    `balance` DECIMAL(14,2) NOT NULL DEFAULT 0.00,
+                    `pin_hash` VARCHAR(255) DEFAULT NULL,
+                    `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+                    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `student_savings_transactions` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `student_id` INT NOT NULL,
+                    `tx_type` ENUM('setor','tarik','kantin','koperasi') NOT NULL DEFAULT 'setor',
+                    `amount` DECIMAL(14,2) NOT NULL,
+                    `balance_after` DECIMAL(14,2) NOT NULL,
+                    `description` VARCHAR(255) DEFAULT NULL,
+                    `officer_id` INT DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `student_scholarships` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `student_id` INT NOT NULL,
+                    `program_name` VARCHAR(150) NOT NULL,
+                    `discount_type` ENUM('percent','fixed') NOT NULL DEFAULT 'percent',
+                    `discount_value` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+                    `valid_from` DATE DEFAULT NULL,
+                    `valid_until` DATE DEFAULT NULL,
+                    `status` ENUM('aktif','nonaktif') NOT NULL DEFAULT 'aktif',
+                    `notes` TEXT DEFAULT NULL,
+                    `approved_by` INT DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `bill_installments` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `bill_id` INT NOT NULL,
+                    `student_id` INT NOT NULL,
+                    `installment_no` INT NOT NULL DEFAULT 1,
+                    `amount` DECIMAL(14,2) NOT NULL,
+                    `due_date` DATE NOT NULL,
+                    `status` ENUM('belum_bayar','lunas') NOT NULL DEFAULT 'belum_bayar',
+                    `paid_at` DATETIME DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `uks_health_records` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `student_id` INT NOT NULL UNIQUE,
+                    `blood_type` VARCHAR(5) DEFAULT NULL,
+                    `allergies` TEXT DEFAULT NULL,
+                    `chronic_conditions` TEXT DEFAULT NULL,
+                    `emergency_contact` VARCHAR(100) DEFAULT NULL,
+                    `height_cm` DECIMAL(5,2) DEFAULT NULL,
+                    `weight_kg` DECIMAL(5,2) DEFAULT NULL,
+                    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `uks_visits` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `student_id` INT NOT NULL,
+                    `visit_date` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    `complaint` VARCHAR(255) NOT NULL,
+                    `diagnosis` VARCHAR(255) DEFAULT NULL,
+                    `treatment` TEXT DEFAULT NULL,
+                    `medicine_given` VARCHAR(150) DEFAULT NULL,
+                    `status` ENUM('ditangani','istirahat','pulang','rujuk_puskesmas') NOT NULL DEFAULT 'ditangani',
+                    `officer_id` INT DEFAULT NULL
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `uks_medicines` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `name` VARCHAR(150) NOT NULL,
+                    `category` VARCHAR(80) DEFAULT 'Obat Umum',
+                    `stock` INT NOT NULL DEFAULT 0,
+                    `unit` VARCHAR(30) NOT NULL DEFAULT 'Strip',
+                    `expired_date` DATE DEFAULT NULL,
+                    `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `push_subscriptions` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `user_id` INT NOT NULL,
+                    `endpoint_hash` VARCHAR(64) NOT NULL UNIQUE,
+                    `endpoint` TEXT NOT NULL,
+                    `p256dh_key` VARCHAR(255) DEFAULT NULL,
+                    `auth_key` VARCHAR(255) DEFAULT NULL,
+                    `user_agent` VARCHAR(255) DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `auto_billing_logs` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `billing_month` VARCHAR(7) NOT NULL,
+                    `bills_created` INT NOT NULL DEFAULT 0,
+                    `wa_reminders_sent` INT NOT NULL DEFAULT 0,
+                    `executed_by` VARCHAR(60) NOT NULL DEFAULT 'cron',
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+            ");
+        } catch (Throwable $e_ent) {
+            // Defensive ignore
+        }
+        $_SESSION['db_migrated_v23_enterprise'] = true;
+        @file_put_contents($entLockFile, date('Y-m-d H:i:s'));
+    }
+
 } catch (PDOException $e) {
     error_log("Database connection failed: " . $e->getMessage());
+
+    $GLOBALS['db_connected'] = false;
+    $GLOBALS['db_error_message'] = $e->getMessage();
+
+    $errorMsg = $e->getMessage();
+    $isConnectionRefused = (strpos($errorMsg, '2002') !== false || stripos($errorMsg, 'Connection refused') !== false || stripos($errorMsg, 'actively refused') !== false);
+    $isDbNotFound        = (strpos($errorMsg, '1049') !== false || stripos($errorMsg, 'Unknown database') !== false);
+    $isAccessDenied      = (strpos($errorMsg, '1045') !== false || stripos($errorMsg, 'Access denied') !== false);
+
+    if ($isConnectionRefused) {
+        $customDesc = "Server MySQL belum aktif pada host '$host'. Pastikan modul MySQL pada XAMPP / Laragon Control Panel sudah dalam status 'Start' (Running).";
+    } elseif ($isDbNotFound) {
+        $customDesc = "Database '$dbname' belum ditemukan di server MySQL Anda. Silakan buka phpMyAdmin dan buat basis data bernama '$dbname', atau impor file 'sql/database.sql'.";
+    } elseif ($isAccessDenied) {
+        $customDesc = "Kredensial login MySQL (username: '$username') ditolak oleh server basis data. Silakan periksa kembali konfigurasi di file 'config/database.php'.";
+    } else {
+        $customDesc = "Sistem Manajemen-PHP sedang tidak dapat terhubung ke server basis data.";
+    }
+    $GLOBALS['db_friendly_error'] = $customDesc;
 
     $isApiOrAjax = str_contains(str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? ''), '/api/')
         || str_contains(strtolower($_SERVER['HTTP_ACCEPT'] ?? ''), 'application/json')
@@ -2290,46 +2716,20 @@ try {
 
     if ($isApiOrAjax) {
         if (!headers_sent()) {
-            http_response_code(500);
+            http_response_code(503);
             header('Content-Type: application/json; charset=utf-8');
         }
         echo json_encode([
             'success' => false,
-            'message' => 'Koneksi database server sedang bermasalah. Silakan coba beberapa saat lagi.'
+            'db_offline' => true,
+            'message' => 'Koneksi database terputus. Seluruh fitur berbasis database dinonaktifkan sementara.'
         ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
         exit;
     }
 
-    // Tampilkan halaman error visual premium dari folder error/ jika tersedia
-    $errorRenderer = __DIR__ . "/../error/render.php";
-    if (file_exists($errorRenderer)) {
-        require_once $errorRenderer;
-
-        $errorMsg = $e->getMessage();
-        $isConnectionRefused = (strpos($errorMsg, '2002') !== false || stripos($errorMsg, 'Connection refused') !== false || stripos($errorMsg, 'actively refused') !== false);
-        $isDbNotFound        = (strpos($errorMsg, '1049') !== false || stripos($errorMsg, 'Unknown database') !== false);
-        $isAccessDenied      = (strpos($errorMsg, '1045') !== false || stripos($errorMsg, 'Access denied') !== false);
-
-        if ($isConnectionRefused) {
-            $customDesc = "Server MySQL belum aktif pada host '$host'. Pastikan modul MySQL pada XAMPP / Laragon Control Panel sudah dalam status 'Start' (Running).";
-        } elseif ($isDbNotFound) {
-            $customDesc = "Database '$dbname' belum ditemukan di server MySQL Anda. Silakan buka phpMyAdmin dan buat basis data bernama '$dbname', atau impor file 'sql/database.sql'.";
-        } elseif ($isAccessDenied) {
-            $customDesc = "Kredensial login MySQL (username: '$username') ditolak oleh server basis data. Silakan periksa kembali konfigurasi di file 'config/database.php'.";
-        } else {
-            $customDesc = "Sistem Manajemen-PHP mengalami kendala saat berkomunikasi dengan server basis data: " . $errorMsg;
-        }
-
-        renderErrorPage(
-            500,
-            "Koneksi Database Terputus",
-            $customDesc
-        );
-        exit;
-    }
-
-    http_response_code(500);
-    die("Terjadi kesalahan koneksi database. Silakan hubungi administrator.");
+    // Mode degradasi anggun: gunakan OfflinePDO agar halaman web tetap tampil tanpa crash,
+    // sementara seluruh fitur terkait database otomatis dinonaktifkan.
+    $pdo = new OfflinePDO();
 }
 
 /**
@@ -2701,19 +3101,6 @@ function isAnnouncementRead(PDO $pdo, int $announcementId, int $userId): bool {
 }
 
 /**
- * Hitung jumlah user yang sudah membaca pengumuman
- */
-function getAnnouncementReadCount(PDO $pdo, int $announcementId): int {
-    try {
-        $stmt = $pdo->prepare("SELECT COUNT(*) FROM announcement_reads WHERE announcement_id = ?");
-        $stmt->execute([$announcementId]);
-        return (int) $stmt->fetchColumn();
-    } catch (Exception $e) {
-        return 0;
-    }
-}
-
-/**
  * Ambil daftar pengguna yang sudah membaca pengumuman
  */
 function getAnnouncementReaders(PDO $pdo, int $announcementId): array {
@@ -2752,26 +3139,6 @@ const NEWS_STATUSES = [
     'rejected'  => ['label' => 'Ditolak / Perlu Revisi', 'badge' => 'border-rose-500/30 bg-rose-500/10 text-rose-300',   'icon' => '<i class="fa-solid fa-triangle-exclamation"></i>'],
 ];
 
-function getNewsCategoryLabel(string $category): string {
-    return NEWS_CATEGORIES[$category]['label'] ?? ucfirst($category);
-}
-
-function getNewsCategoryBadge(string $category): string {
-    return NEWS_CATEGORIES[$category]['badge'] ?? 'border-slate-500/30 bg-slate-500/10 text-slate-300';
-}
-
-function getNewsCategoryIcon(string $category): string {
-    return NEWS_CATEGORIES[$category]['icon'] ?? '<i class="fa-solid fa-newspaper"></i>';
-}
-
-function getNewsStatusLabel(string $status): string {
-    return NEWS_STATUSES[$status]['label'] ?? ucfirst($status);
-}
-
-function getNewsStatusBadge(string $status): string {
-    return NEWS_STATUSES[$status]['badge'] ?? 'border-slate-500/30 bg-slate-500/10 text-slate-300';
-}
-
 function getPendingNewsCount(PDO $pdo): int {
     try {
         return (int) $pdo->query("SELECT COUNT(*) FROM `news` WHERE `status` = 'pending'")->fetchColumn();
@@ -2804,55 +3171,6 @@ function sanitizeNewsHtml(?string $content): string {
 }
 
 /**
- * Mengambil informasi buku perpustakaan yang ditautkan ke artikel berita
- */
-function getNewsLinkedBook(PDO $pdo, ?int $bookId): ?array {
-    if (!$bookId || $bookId <= 0) return null;
-    try {
-        $stmt = $pdo->prepare("SELECT * FROM library_books WHERE id = ? LIMIT 1");
-        $stmt->execute([$bookId]);
-        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-    } catch (Exception $e) {
-        return null;
-    }
-}
-
-/**
- * Mengambil informasi agenda kalender akademik yang ditautkan ke artikel berita
- */
-function getNewsLinkedEvent(PDO $pdo, ?int $eventId): ?array {
-    if (!$eventId || $eventId <= 0) return null;
-    try {
-        $stmt = $pdo->prepare("SELECT * FROM calendar_events WHERE id = ? LIMIT 1");
-        $stmt->execute([$eventId]);
-        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-    } catch (Exception $e) {
-        return null;
-    }
-}
-
-/**
- * Mengambil informasi rekam prestasi siswa (BK) yang ditautkan ke artikel berita
- */
-function getNewsLinkedCounseling(PDO $pdo, ?int $counselingId): ?array {
-    if (!$counselingId || $counselingId <= 0) return null;
-    try {
-        $stmt = $pdo->prepare("
-            SELECT cr.*, u.name as student_name, u.nisn, c.name as class_name 
-            FROM counseling_records cr
-            LEFT JOIN users u ON cr.student_id = u.id
-            LEFT JOIN classes c ON u.class_id = c.id
-            WHERE cr.id = ? LIMIT 1
-        ");
-        $stmt->execute([$counselingId]);
-        return $stmt->fetch(PDO::FETCH_ASSOC) ?: null;
-    } catch (Exception $e) {
-        return null;
-    }
-}
-
-
-/**
  * Helper Kalender Akademik & Agenda
  */
 const CALENDAR_CATEGORIES = [
@@ -2862,12 +3180,22 @@ const CALENDAR_CATEGORIES = [
     'ujian'    => ['label' => 'Ujian',    'badge' => 'border-purple-500/30 bg-purple-500/10 text-purple-300',   'color' => '#a855f7', 'icon' => '<i class="fa-solid fa-file-pen"></i>'],
 ];
 
-function getCalendarCategoryLabel(string $category): string {
-    return CALENDAR_CATEGORIES[$category]['label'] ?? ucfirst($category);
+if (!function_exists('getSafeHttpHost')) {
+    function getSafeHttpHost(): string {
+        $rawHost = (string)($_SERVER['HTTP_HOST'] ?? $_SERVER['SERVER_NAME'] ?? 'localhost');
+        $rawHost = trim($rawHost);
+        if (preg_match('/^[a-zA-Z0-9.\-]+(?::\d{1,5})?$/', $rawHost)) {
+            return $rawHost;
+        }
+        $sanitized = preg_replace('/[^a-zA-Z0-9.\-:]/', '', $rawHost);
+        return $sanitized !== '' ? $sanitized : 'localhost';
+    }
 }
 
-function getCalendarCategoryBadge(string $category): string {
-    return CALENDAR_CATEGORIES[$category]['badge'] ?? 'border-slate-500/30 bg-slate-500/10 text-slate-300';
+if (!function_exists('isLoggedIn')) {
+    function isLoggedIn(): bool {
+        return !empty($_SESSION['user_id']);
+    }
 }
 
 /**
@@ -2913,25 +3241,11 @@ function requireRole(array $allowedRoles): void {
 }
 
 /**
- * Helper pengalihan ke halaman error kustom
- */
-function abortError(int $code = 404): void {
-    $errorFile = __DIR__ . "/../error/{$code}.php";
-    if (file_exists($errorFile)) {
-        require_once __DIR__ . "/../error/render.php";
-        renderErrorPage($code);
-        exit;
-    }
-    http_response_code($code);
-    exit;
-}
-
-/**
  * Helper Audit Trail Log
  */
 function logActivity(PDO $pdo, string $action, string $details = ''): void {
     $uid = $_SESSION['user_id'] ?? null;
-    $ip = $_SERVER['REMOTE_ADDR'] ?? '127.0.0.1';
+    $ip = function_exists('getClientIp') ? getClientIp() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
     try {
         $stmt = $pdo->prepare("INSERT INTO audit_logs (user_id, action, details, ip_address) VALUES (?, ?, ?, ?)");
         $stmt->execute([$uid, $action, $details, $ip]);
@@ -2972,19 +3286,11 @@ function generateCsrfToken(bool $forceNew = true): string {
     return $newToken;
 }
 
-function rotateCsrfToken(): string {
-    return generateCsrfToken(true);
-}
-
 function csrfField(): string {
     return '<input type="hidden" name="csrf_token" value="' . htmlspecialchars(generateCsrfToken(true)) . '">';
 }
 
 function csrfInput(): string {
-    return csrfField();
-}
-
-function csrfTokenInput(): string {
     return csrfField();
 }
 
@@ -3148,6 +3454,9 @@ function sanitizeCsvCell($value): string {
  * =========================================================
  */
 function checkApiRateLimit(PDO $pdo, string $actionKey, int $maxRequests = 60, int $windowSeconds = 60, ?string $clientIp = null): bool {
+    if (!isDbConnected() || $pdo instanceof OfflinePDO) {
+        return true;
+    }
     $ip = $clientIp ?: (function_exists('getClientIp') ? getClientIp() : ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1'));
     $now = time();
     $windowStart = $now - $windowSeconds;
@@ -3268,6 +3577,14 @@ function getSchoolSettings(PDO $pdo, bool $forceRefresh = false): array {
         'livechat_ai_system_prompt'  => 'Anda adalah Asisten Virtual Resmi Sekolah yang cerdas, santun, ramah, dan solutif. Bantu pengunjung, calon siswa, orang tua murid, dan civitas sekolah dengan memberikan informasi yang akurat seputar profil sekolah, PPDB, kurikulum, kegiatan belajar, keuangan/SPP, perpustakaan, fasilitas, dan jadwal operasional berdasarkan data resmi sekolah.',
         'livechat_ai_auto_handoff'   => '1'
     ];
+    if (!isDbConnected() || $pdo instanceof OfflinePDO) {
+        $cached_public = loadPublicCache('school_settings', []);
+        if (is_array($cached_public) && !empty($cached_public)) {
+            $defaults = array_merge($defaults, $cached_public);
+        }
+        $cached_settings = $defaults;
+        return $defaults;
+    }
     try {
         $stmt = $pdo->query("SELECT setting_key, setting_value FROM school_settings");
         while ($row = $stmt->fetch()) {
@@ -3276,6 +3593,14 @@ function getSchoolSettings(PDO $pdo, bool $forceRefresh = false): array {
         if (empty($defaults['academic_semester'])) {
             $defaults['academic_semester'] = (stripos($defaults['academic_year'] ?? '', 'Genap') !== false) ? 'Genap' : 'Ganjil';
         }
+        // Simpan hanya pengaturan publik non-sensitif ke cache lokal
+        $public_snapshot = [];
+        foreach ($defaults as $k => $v) {
+            if (!preg_match('/(secret|token|password|api_key|client_id|client_secret)/i', (string)$k)) {
+                $public_snapshot[$k] = $v;
+            }
+        }
+        savePublicCache('school_settings', $public_snapshot);
     } catch (Exception $e) {}
     $cached_settings = $defaults;
     return $defaults;
@@ -3443,11 +3768,12 @@ function renderOfficialSignatureHtml(PDO $pdo, string $signer_key = 'headmaster'
     $stamp_img = $s['school_stamp_image'] ?: 'uploads/signatures/default_stamp.svg';
 
     // Buat URL verifikasi dokumen resmi
-    $base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . ($_SERVER['HTTP_HOST'] ?? 'localhost');
+    $safe_host = getSafeHttpHost();
+    $base_url = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . $safe_host;
     $base_dir = rtrim(dirname($_SERVER['PHP_SELF'] ?? ''), '/\\');
     // Cari root web path
     $root_path = preg_replace('/\/dashboard.*$/', '', $base_dir);
-    $doc_hash = strtoupper(substr(md5($doc_num . $signer_nip . 'SEKOLAH_AUTH_TTE'), 0, 16));
+    $doc_hash = generateDocumentHmac($doc_num . '|' . $signer_nip, 16);
     $verify_url = $base_url . $root_path . "/verify_document.php?doc_type=" . urlencode($doc_type) 
         . "&doc_num=" . urlencode($doc_num) 
         . "&signer_role=" . urlencode($signer_title) 
@@ -3798,37 +4124,45 @@ function sendWhatsAppNotification(PDO $pdo, string $phone, string $param3, strin
 
     // Kirim melalui gateway WhatsApp aktif
     try {
-            $headers = [];
-            if ($auth_type === 'bearer') {
-                $headers[] = "$auth_header: Bearer $token";
-            } elseif ($auth_type === 'basic') {
-                $headers[] = "$auth_header: Basic " . base64_encode($token);
+            $ssrfCheck = validateExternalUrlAntiSsrf($endpoint_url, false);
+            if (!$ssrfCheck['valid']) {
+                $status = 'gagal';
+                $response_payload['error'] = $ssrfCheck['message'];
             } else {
-                $headers[] = "$auth_header: $token";
-            }
-
-            $curl = curl_init();
-            curl_setopt($curl, CURLOPT_URL, $endpoint_url);
-            curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($curl, CURLOPT_POST, true);
-            curl_setopt($curl, CURLOPT_POSTFIELDS, [
-                'target' => $clean_phone,
-                'message' => $message,
-            ]);
-            curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
-            curl_setopt($curl, CURLOPT_TIMEOUT, 8);
-            curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, false);
-            $response = curl_exec($curl);
-            $err = curl_error($curl);
-            curl_close($curl);
-
-            if (!$err && $response) {
-                $decoded = json_decode($response, true);
-                if (isset($decoded['status']) && $decoded['status'] == false) {
-                    $status = 'gagal';
+                $headers = [];
+                if ($auth_type === 'bearer') {
+                    $headers[] = "$auth_header: Bearer $token";
+                } elseif ($auth_type === 'basic') {
+                    $headers[] = "$auth_header: Basic " . base64_encode($token);
+                } else {
+                    $headers[] = "$auth_header: $token";
                 }
-                $response_payload['api_response'] = $decoded ?? $response;
+
+                $curl = curl_init();
+                curl_setopt($curl, CURLOPT_URL, $endpoint_url);
+                curl_setopt($curl, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($curl, CURLOPT_POST, true);
+                curl_setopt($curl, CURLOPT_POSTFIELDS, [
+                    'target' => $clean_phone,
+                    'message' => $message,
+                ]);
+                curl_setopt($curl, CURLOPT_HTTPHEADER, $headers);
+                curl_setopt($curl, CURLOPT_TIMEOUT, 8);
+                curl_setopt($curl, CURLOPT_SSL_VERIFYPEER, true);
+                curl_setopt($curl, CURLOPT_SSL_VERIFYHOST, 2);
+                $response = curl_exec($curl);
+                $err = curl_error($curl);
+
+                if (!$err && $response) {
+                    $decoded = json_decode($response, true);
+                    if (isset($decoded['status']) && $decoded['status'] == false) {
+                        $status = 'gagal';
+                    }
+                    $response_payload['api_response'] = $decoded ?? $response;
+                } elseif ($err) {
+                    $status = 'gagal';
+                    $response_payload['error'] = $err;
+                }
             }
         } catch (Exception $e_curl) {
             $status = 'gagal';
@@ -4034,6 +4368,57 @@ function deleteExternalApi(PDO $pdo, int $id): bool {
 }
 
 /**
+ * Validasi URL Eksternal Anti-SSRF (Blokir skema non-HTTP(S) & IP internal/private/loopback/metadata)
+ */
+function validateExternalUrlAntiSsrf(string $url, bool $isInternalPreset = false): array {
+    if (!filter_var($url, FILTER_VALIDATE_URL)) {
+        return ['valid' => false, 'message' => 'URL Endpoint tidak valid atau belum diisi.'];
+    }
+    $parsedScheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
+    $parsedHost   = (string)parse_url($url, PHP_URL_HOST);
+    $cleanHost    = trim($parsedHost, '[]');
+    if (!in_array($parsedScheme, ['http', 'https'], true) || empty($cleanHost)) {
+        return ['valid' => false, 'message' => 'Skema atau host URL tidak diizinkan.'];
+    }
+    if (!$isInternalPreset) {
+        $resolvedIps = [];
+        if (filter_var($cleanHost, FILTER_VALIDATE_IP)) {
+            $resolvedIps[] = $cleanHost;
+        } else {
+            if (function_exists('dns_get_record')) {
+                $aRecords = @dns_get_record($cleanHost, DNS_A);
+                if (is_array($aRecords)) {
+                    foreach ($aRecords as $rec) {
+                        if (!empty($rec['ip'])) $resolvedIps[] = $rec['ip'];
+                    }
+                }
+                $aaaaRecords = @dns_get_record($cleanHost, DNS_AAAA);
+                if (is_array($aaaaRecords)) {
+                    foreach ($aaaaRecords as $rec) {
+                        if (!empty($rec['ipv6'])) $resolvedIps[] = $rec['ipv6'];
+                    }
+                }
+            }
+            if (empty($resolvedIps)) {
+                $ipv4 = gethostbyname($cleanHost);
+                if (filter_var($ipv4, FILTER_VALIDATE_IP)) {
+                    $resolvedIps[] = $ipv4;
+                }
+            }
+        }
+        if (empty($resolvedIps)) {
+            return ['valid' => false, 'message' => 'Keamanan SSRF: Hostname endpoint tidak dapat di-resolve.'];
+        }
+        foreach ($resolvedIps as $ip) {
+            if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                return ['valid' => false, 'message' => 'Keamanan SSRF: Akses ke alamat jaringan internal/lokal diblokir.'];
+            }
+        }
+    }
+    return ['valid' => true, 'message' => 'OK'];
+}
+
+/**
  * Uji Koneksi API Luar (Ping / Live Connection Tester)
  */
 function testExternalApiConnection(PDO $pdo, int $id): array {
@@ -4052,27 +4437,15 @@ function testExternalApiConnection(PDO $pdo, int $id): array {
     if (!preg_match('#^https?://#i', $url)) {
         $isInternalPreset = true;
         $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
-        $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+        $host = getSafeHttpHost();
         $baseDir = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
         $rootDir = preg_replace('#/dashboard.*$#i', '', $baseDir);
         $url = $scheme . '://' . $host . ($rootDir !== '' ? '/' . ltrim($rootDir, '/') : '') . '/' . ltrim($url, '/');
     }
 
-    if (!filter_var($url, FILTER_VALIDATE_URL)) {
-        return ['success' => false, 'message' => 'URL Endpoint tidak valid atau belum diisi.', 'status_code' => 0, 'latency_ms' => 0];
-    }
-
-    // Proteksi Anti-SSRF: Blokir akses ke IP private/loopback/metadata untuk URL eksternal
-    $parsedScheme = strtolower((string)parse_url($url, PHP_URL_SCHEME));
-    $parsedHost   = (string)parse_url($url, PHP_URL_HOST);
-    if (!in_array($parsedScheme, ['http', 'https'], true) || empty($parsedHost)) {
-        return ['success' => false, 'message' => 'Skema atau host URL tidak diizinkan.', 'status_code' => 0, 'latency_ms' => 0];
-    }
-    if (!$isInternalPreset) {
-        $resolvedIp = filter_var($parsedHost, FILTER_VALIDATE_IP) ? $parsedHost : gethostbyname($parsedHost);
-        if (!filter_var($resolvedIp, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
-            return ['success' => false, 'message' => 'Keamanan SSRF: Akses ke alamat jaringan internal/lokal diblokir.', 'status_code' => 0, 'latency_ms' => 0];
-        }
+    $ssrfCheck = validateExternalUrlAntiSsrf($url, $isInternalPreset);
+    if (!$ssrfCheck['valid']) {
+        return ['success' => false, 'message' => $ssrfCheck['message'], 'status_code' => 0, 'latency_ms' => 0];
     }
 
     $ch = curl_init();
@@ -4149,7 +4522,6 @@ function testExternalApiConnection(PDO $pdo, int $id): array {
     $latencyMs = round(($endTime - $startTime) * 1000);
     $statusCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $curlErr = curl_error($ch);
-    curl_close($ch);
 
     // Status 2xx atau 3xx dianggap berhasil terhubung; bahkan 401/403/400 berarti endpoint merespons!
     $isReachable = ($statusCode > 0 && empty($curlErr));
@@ -4190,10 +4562,19 @@ function callExternalApi(PDO $pdo, string $apiCode, array $payload = [], array $
         return ['success' => false, 'error' => 'API tidak aktif atau tidak terdaftar.'];
     }
 
-    $url = $api['endpoint_url'];
+    $url = trim((string)$api['endpoint_url']);
     if (!empty($queryParams)) {
         $queryStr = http_build_query($queryParams);
         $url .= (str_contains($url, '?') ? '&' : '?') . $queryStr;
+    }
+    if ($api['auth_type'] === 'query' && !empty($api['api_key'])) {
+        $paramName = !empty($api['auth_header_name']) ? trim($api['auth_header_name']) : 'api_key';
+        $url .= (str_contains($url, '?') ? '&' : '?') . urlencode($paramName) . '=' . urlencode(trim($api['api_key']));
+    }
+
+    $ssrfCheck = validateExternalUrlAntiSsrf($url, false);
+    if (!$ssrfCheck['valid']) {
+        return ['success' => false, 'error' => $ssrfCheck['message']];
     }
 
     $headers = [];
@@ -4206,11 +4587,22 @@ function callExternalApi(PDO $pdo, string $apiCode, array $payload = [], array $
         $authStr = base64_encode(trim($api['api_key']) . ':' . trim($api['api_secret'] ?? ''));
         $headers[] = "Authorization: Basic $authStr";
     }
+    if (!empty($api['custom_headers'])) {
+        $customHeaders = json_decode((string)$api['custom_headers'], true);
+        if (is_array($customHeaders)) {
+            foreach ($customHeaders as $hk => $hv) {
+                if (is_string($hk) && $hk !== '' && is_scalar($hv)) {
+                    $headers[] = trim($hk) . ': ' . trim((string)$hv);
+                }
+            }
+        }
+    }
 
     $ch = curl_init();
     $method = strtoupper($api['http_method'] ?? 'GET');
     curl_setopt($ch, CURLOPT_URL, $url);
     curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+    curl_setopt($ch, CURLOPT_FOLLOWLOCATION, false);
     curl_setopt($ch, CURLOPT_TIMEOUT, (int)($api['timeout_seconds'] ?? 10));
     curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, true);
     curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, 2);
@@ -4220,6 +4612,12 @@ function callExternalApi(PDO $pdo, string $apiCode, array $payload = [], array $
         $jsonPayload = json_encode($payload);
         curl_setopt($ch, CURLOPT_POSTFIELDS, $jsonPayload);
         $headers[] = 'Content-Type: application/json';
+    } elseif ($method !== 'GET') {
+        curl_setopt($ch, CURLOPT_CUSTOMREQUEST, $method);
+        if (!empty($payload)) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($payload));
+            $headers[] = 'Content-Type: application/json';
+        }
     }
 
     if (!empty($headers)) {
@@ -4229,7 +4627,6 @@ function callExternalApi(PDO $pdo, string $apiCode, array $payload = [], array $
     $response = curl_exec($ch);
     $statusCode = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $err = curl_error($ch);
-    curl_close($ch);
 
     return [
         'success' => ($statusCode >= 200 && $statusCode < 300),
@@ -4629,7 +5026,7 @@ function notifyParentCounselingViolation(PDO $pdo, int $studentId, string $title
 /**
  * 3. SARPRAS -> KEUANGAN: Ajukan tiket penganggaran servis sarpras langsung ke Buku Kas Keluar (BKU)
  */
-function recordExpenseFromSarprasRepair(PDO $pdo, int $itemId, float $estimatedCost, string $vendorOrNotes, int $recordedBy): string {
+function recordExpenseFromSarprasRepair(PDO $pdo, int $itemId, float $estimatedCost, string $vendorOrNotes, int $recordedBy, string $customTitle = '', string $category = 'Pemeliharaan Gedung & Perbaikan Sarpras', string $recipient = 'Teknisi / Vendor Servis'): string {
     $stmt_i = $pdo->prepare("SELECT * FROM inventory_items WHERE id = ?");
     $stmt_i->execute([$itemId]);
     $item = $stmt_i->fetch();
@@ -4645,15 +5042,15 @@ function recordExpenseFromSarprasRepair(PDO $pdo, int $itemId, float $estimatedC
         $bkk_no .= '-' . substr(uniqid(), -3);
     }
 
-    $title = "Servis & Perbaikan Aset: " . $item['item_name'] . " (" . $item['item_code'] . ")";
+    $title = $customTitle !== '' ? $customTitle : ("Servis & Perbaikan Aset: " . $item['item_name'] . " (" . $item['item_code'] . ")");
     $notes = "Diajukan otomatis dari Modul Sarpras. Ruangan: " . $item['room_location'] . ", Kondisi: " . strtoupper($item['condition_status']) . ". Catatan: " . $vendorOrNotes;
 
     $stmt_ins = $pdo->prepare("
         INSERT INTO financial_expenses 
         (expense_no, category, title, expense_date, amount, recipient, notes, recorded_by, source_module, source_ref_id)
-        VALUES (?, 'Pemeliharaan Gedung & Perbaikan Sarpras', ?, CURDATE(), ?, 'Teknisi / Vendor Servis', ?, ?, 'sarpras', ?)
+        VALUES (?, ?, ?, CURDATE(), ?, ?, ?, ?, 'sarpras', ?)
     ");
-    $stmt_ins->execute([$bkk_no, $title, $estimatedCost, $notes, $recordedBy, $itemId]);
+    $stmt_ins->execute([$bkk_no, $category ?: 'Pemeliharaan Gedung & Perbaikan Sarpras', $title, $estimatedCost, $recipient ?: 'Teknisi / Vendor Servis', $notes, $recordedBy, $itemId]);
 
     logActivity($pdo, 'SARPRAS_TO_BKU', "Mengajukan penganggaran servis BKU $bkk_no untuk aset #$itemId senilai Rp " . number_format($estimatedCost, 0, ',', '.'));
     return $bkk_no;
@@ -4899,26 +5296,6 @@ function base32Decode(string $b32): string {
             $bitsLeft -= 8;
             $output .= chr(($buffer >> $bitsLeft) & 0xFF);
         }
-    }
-    return $output;
-}
-
-function base32Encode(string $data): string {
-    $chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';
-    $buffer = 0;
-    $bitsLeft = 0;
-    $output = '';
-    $len = strlen($data);
-    for ($i = 0; $i < $len; $i++) {
-        $buffer = ($buffer << 8) | ord($data[$i]);
-        $bitsLeft += 8;
-        while ($bitsLeft >= 5) {
-            $bitsLeft -= 5;
-            $output .= $chars[($buffer >> $bitsLeft) & 0x1F];
-        }
-    }
-    if ($bitsLeft > 0) {
-        $output .= $chars[($buffer << (5 - $bitsLeft)) & 0x1F];
     }
     return $output;
 }
@@ -5650,6 +6027,10 @@ function initFaqTables(PDO $pdo): void {
 }
 
 function getAllFaqs(PDO $pdo, bool $onlyPublished = false, ?string $category = null, ?string $search = null): array {
+    $isDefaultPublic = ($onlyPublished && ($category === null || $category === '' || $category === 'semua') && ($search === null || trim($search) === ''));
+    if (!isDbConnected() || $pdo instanceof OfflinePDO) {
+        return $isDefaultPublic ? (array)loadPublicCache('faqs_published', []) : [];
+    }
     initFaqTables($pdo);
     $where = [];
     $params = [];
@@ -5676,20 +6057,31 @@ function getAllFaqs(PDO $pdo, bool $onlyPublished = false, ?string $category = n
     try {
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($isDefaultPublic) {
+            savePublicCache('faqs_published', $rows);
+        }
+        return $rows;
     } catch (Exception $e) {
-        return [];
+        return $isDefaultPublic ? (array)loadPublicCache('faqs_published', []) : [];
     }
 }
 
 function getFaqCategories(PDO $pdo, bool $onlyPublished = false): array {
+    if (!isDbConnected() || $pdo instanceof OfflinePDO) {
+        return $onlyPublished ? (array)loadPublicCache('faq_categories_published', []) : [];
+    }
     initFaqTables($pdo);
     $where = $onlyPublished ? "WHERE is_published = 1" : "";
     try {
         $stmt = $pdo->query("SELECT category, COUNT(*) as total FROM `faqs` {$where} GROUP BY category ORDER BY category ASC");
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($onlyPublished) {
+            savePublicCache('faq_categories_published', $rows);
+        }
+        return $rows;
     } catch (Exception $e) {
-        return [];
+        return $onlyPublished ? (array)loadPublicCache('faq_categories_published', []) : [];
     }
 }
 
@@ -5726,3 +6118,6 @@ function incrementFaqView(PDO $pdo, int $id): void {
 
 // Muat Helper Keamanan Upload & Resolusi Gambar Terpusat
 require_once __DIR__ . '/upload_helper.php';
+require_once __DIR__ . '/i18n.php';
+require_once __DIR__ . '/jwt_helper.php';
+require_once __DIR__ . '/push_helper.php';

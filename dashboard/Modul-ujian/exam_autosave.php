@@ -3,7 +3,6 @@
  * Endpoint Asinkron Autosave, Heartbeat & Sinkronisasi Sesi Ujian (CBT Server-Sync)
  * Mencegah manipulasi timer di sisi klien & memastikan jawaban tersimpan ke database server secara real-time.
  */
-session_start();
 header('Content-Type: application/json; charset=UTF-8');
 require_once __DIR__ . "/../../config/database.php";
 

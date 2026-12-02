@@ -4,8 +4,6 @@
  * Kelola verifikasi berkas, penilaian seleksi, dan 1-klik pembuatan akun resmi siswa baru.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator', 'staf']);
@@ -238,7 +236,7 @@ function processAcceptStudent($pdo, $applicant, $class_id) {
 
     // 5. Kirim Notifikasi WhatsApp Onboarding Otomatis ke Orang Tua & Siswa
     $proto = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on') ? 'https' : 'http';
-    $host = $_SERVER['HTTP_HOST'] ?? 'localhost';
+    $host = getSafeHttpHost();
     $base_dir = rtrim(dirname($_SERVER['PHP_SELF'] ?? ''), '/\\');
     $root_path = preg_replace('/\/dashboard.*$/', '', $base_dir);
     $login_url = "{$proto}://{$host}{$root_path}/auth/login.php";
@@ -425,10 +423,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $ann_title = "Hasil Seleksi PPDB & Jadwal Daftar Ulang Siswa Baru";
                 $ann_content = "Pengumuman kelulusan seleksi calon siswa baru telah resmi dipublikasikan per tanggal {$announcement_date_str}. Sebanyak {$count_lulus} pendaftar dinyatakan lulus seleksi. Calon siswa diharapkan segera melakukan daftar ulang pada tanggal {$re_reg_date_str} dan memeriksa penempatan rombel kelas serta wali kelas masing-masing.";
                 $stmt_in_ann = $pdo->prepare("
-                    INSERT INTO announcements (title, content, target_role, category, is_pinned, status, created_at)
-                    VALUES (?, ?, 'semua', 'penting', 1, 'published', NOW())
+                    INSERT INTO announcements (title, content, target_role, category, author_id, is_pinned, status, created_at)
+                    VALUES (?, ?, 'semua', 'penting', ?, 1, 'published', NOW())
                 ");
-                $stmt_in_ann->execute([$ann_title, $ann_content]);
+                $stmt_in_ann->execute([$ann_title, $ann_content, $user_id]);
             }
 
             $pdo->commit();
@@ -701,40 +699,40 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_csv') {
 
     foreach ($export_rows as $row) {
         fputcsv($output, [
-            $row['registration_no'],
-            $row['created_at'],
-            $row['full_name'],
-            "'" . $row['nisn'],
-            $row['nik'] ? "'" . $row['nik'] : '-',
-            $row['gender'] === 'L' ? 'Laki-Laki (L)' : 'Perempuan (P)',
-            $row['birth_place'],
-            $row['birth_date'],
-            $row['religion'] ?: 'Islam',
-            $row['phone'],
-            $row['email'],
-            $row['address'],
-            $row['previous_school'],
-            $row['chosen_major'],
-            getPpdbTrackLabel($row['track_type'] ?? 'reguler'),
-            $row['distance_km'] !== null ? $row['distance_km'] . ' KM' : '-',
-            $row['achievement_level'] ? ucfirst($row['achievement_level']) : '-',
-            $row['achievement_desc'] ?: '-',
-            $row['affirmation_no'] ?: '-',
+            sanitizeCsvCell($row['registration_no']),
+            sanitizeCsvCell($row['created_at']),
+            sanitizeCsvCell($row['full_name']),
+            sanitizeCsvCell("'" . $row['nisn']),
+            sanitizeCsvCell($row['nik'] ? "'" . $row['nik'] : '-'),
+            sanitizeCsvCell($row['gender'] === 'L' ? 'Laki-Laki (L)' : 'Perempuan (P)'),
+            sanitizeCsvCell($row['birth_place']),
+            sanitizeCsvCell($row['birth_date']),
+            sanitizeCsvCell($row['religion'] ?: 'Islam'),
+            sanitizeCsvCell($row['phone']),
+            sanitizeCsvCell($row['email']),
+            sanitizeCsvCell($row['address']),
+            sanitizeCsvCell($row['previous_school']),
+            sanitizeCsvCell($row['chosen_major']),
+            sanitizeCsvCell(getPpdbTrackLabel($row['track_type'] ?? 'reguler')),
+            sanitizeCsvCell($row['distance_km'] !== null ? $row['distance_km'] . ' KM' : '-'),
+            sanitizeCsvCell($row['achievement_level'] ? ucfirst($row['achievement_level']) : '-'),
+            sanitizeCsvCell($row['achievement_desc'] ?: '-'),
+            sanitizeCsvCell($row['affirmation_no'] ?: '-'),
             $row['score_math'] !== null ? $row['score_math'] : '-',
             $row['score_science'] !== null ? $row['score_science'] : '-',
             $row['score_indonesian'] !== null ? $row['score_indonesian'] : '-',
             $row['score_english'] !== null ? $row['score_english'] : '-',
             $row['calculated_score'] !== null ? $row['calculated_score'] : '-',
-            getPpdbDocStatusLabel($row['document_status'] ?? 'lengkap'),
-            $row['rejection_reason'] ?: '-',
-            $row['parent_name'],
-            $row['parent_phone'],
-            $row['parent_job'] ?: '-',
-            getPpdbStatusLabel($row['status']),
+            sanitizeCsvCell(getPpdbDocStatusLabel($row['document_status'] ?? 'lengkap')),
+            sanitizeCsvCell($row['rejection_reason'] ?: '-'),
+            sanitizeCsvCell($row['parent_name']),
+            sanitizeCsvCell($row['parent_phone']),
+            sanitizeCsvCell($row['parent_job'] ?: '-'),
+            sanitizeCsvCell(getPpdbStatusLabel($row['status'])),
             $row['selection_score'] !== null ? $row['selection_score'] : '-',
-            $row['notes'] ?: '-',
-            !empty($row['user_account_id']) ? 'Aktif (ID: ' . $row['user_account_id'] . ')' : 'Belum Dibuat',
-            $row['assigned_class'] ?: '-'
+            sanitizeCsvCell($row['notes'] ?: '-'),
+            sanitizeCsvCell(!empty($row['user_account_id']) ? 'Aktif (ID: ' . $row['user_account_id'] . ')' : 'Belum Dibuat'),
+            sanitizeCsvCell($row['assigned_class'] ?: '-')
         ]);
     }
     fclose($output);
@@ -796,24 +794,24 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_dapodik') {
     foreach ($dapodik_rows as $idx => $row) {
         fputcsv($output, [
             $idx + 1,
-            $row['full_name'],
+            sanitizeCsvCell($row['full_name']),
             $row['gender'] === 'L' ? 'L' : 'P',
-            $row['nisn'] ?: '-',
-            $row['nik'] ?: '-',
+            sanitizeCsvCell($row['nisn'] ?: '-'),
+            sanitizeCsvCell($row['nik'] ?: '-'),
             '-',
-            $row['birth_place'],
-            $row['birth_date'],
-            $row['religion'] ?: 'Islam',
-            $row['address'],
-            $row['phone'],
-            $row['email'],
-            $row['parent_name'],
-            $row['parent_job'] ?: '-',
-            $row['previous_school'],
-            strtoupper($row['track_type'] ?? 'REGULER'),
-            $row['chosen_major'],
-            $row['assigned_class'] ?: 'Kelas X',
-            $row['homeroom_name'] ?: '-',
+            sanitizeCsvCell($row['birth_place']),
+            sanitizeCsvCell($row['birth_date']),
+            sanitizeCsvCell($row['religion'] ?: 'Islam'),
+            sanitizeCsvCell($row['address']),
+            sanitizeCsvCell($row['phone']),
+            sanitizeCsvCell($row['email']),
+            sanitizeCsvCell($row['parent_name']),
+            sanitizeCsvCell($row['parent_job'] ?: '-'),
+            sanitizeCsvCell($row['previous_school']),
+            sanitizeCsvCell(strtoupper($row['track_type'] ?? 'REGULER')),
+            sanitizeCsvCell($row['chosen_major']),
+            sanitizeCsvCell($row['assigned_class'] ?: 'Kelas X'),
+            sanitizeCsvCell($row['homeroom_name'] ?: '-'),
             $row['cbt_score'] !== null ? number_format((float)$row['cbt_score'], 1) : '-',
             $row['selection_score'] !== null ? number_format((float)$row['selection_score'], 1) : '-',
             'DITERIMA RESMI'
@@ -2219,6 +2217,16 @@ function closeBatchRoomModal() {
     document.getElementById('batchRoomModal').classList.add('hidden');
 }
 
+function escapePpdbHtml(str) {
+    if (str === null || str === undefined) return '';
+    return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
 function openReviewModal(data) {
     currentReviewData = data;
     closeInlinePreview();
@@ -2291,15 +2299,19 @@ function openReviewModal(data) {
         certList.innerHTML = achievements.map((ach, idx) => {
             const resolveUrl = (p) => p.startsWith('http') ? p : (p.startsWith('uploads/') ? '../../' + p : '../../' + p.replace(/^(\.\.\/)+/, ''));
             const filePath = ach.file ? resolveUrl(ach.file) : '';
-            const previewBtn = filePath ? `<button type="button" onclick="previewDirectUrl('${filePath}', 'Sertifikat: ${ach.title ? ach.title.replace(/'/g, "\\'") : 'Prestasi #' + (idx+1)}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-600/20 hover:bg-teal-600 text-teal-300 hover:text-white text-[11px] font-semibold transition cursor-pointer"><i class="fa-solid fa-eye"></i> Pratinjau</button>` : '';
-            const fileLink = ach.file ? `<a href="${filePath}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-[11px] font-semibold transition"><i class="fa-solid fa-arrow-up-right-from-square"></i> Tab ↗</a>` : `<span class="text-xs text-slate-500 italic">Tidak ada berkas</span>`;
+            const safeFilePath = escapePpdbHtml(filePath);
+            const rawTitle = ach.title ? ach.title : 'Prestasi #' + (idx + 1);
+            const safeTitleJs = escapePpdbHtml(rawTitle.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
+            const safeTitleHtml = escapePpdbHtml(ach.title || 'Sertifikat #' + (idx + 1));
+            const previewBtn = filePath ? `<button type="button" onclick="previewDirectUrl('${safeFilePath}', 'Sertifikat: ${safeTitleJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-600/20 hover:bg-teal-600 text-teal-300 hover:text-white text-[11px] font-semibold transition cursor-pointer"><i class="fa-solid fa-eye"></i> Pratinjau</button>` : '';
+            const fileLink = ach.file ? `<a href="${safeFilePath}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-[11px] font-semibold transition"><i class="fa-solid fa-arrow-up-right-from-square"></i> Tab ↗</a>` : `<span class="text-xs text-slate-500 italic">Tidak ada berkas</span>`;
             return `
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/80 border border-white/5 text-xs">
                     <div class="flex items-center gap-2.5 min-w-0 pr-2">
                         <span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30 text-amber-300 font-bold uppercase text-[10px] shrink-0">
-                            ${ach.level || 'Prestasi'}
+                            ${escapePpdbHtml(ach.level || 'Prestasi')}
                         </span>
-                        <span class="font-semibold text-white truncate">${ach.title || 'Sertifikat #' + (idx + 1)}</span>
+                        <span class="font-semibold text-white truncate">${safeTitleHtml}</span>
                     </div>
                     <div class="shrink-0 flex items-center gap-1.5">
                         ${previewBtn}
@@ -2334,11 +2346,13 @@ function previewDirectUrl(url, title) {
     titleEl.textContent = title;
     externalLink.href = url;
 
+    const safeUrl = escapePpdbHtml(url);
+    const safeTitle = escapePpdbHtml(title);
     const isPdf = url.toLowerCase().includes('.pdf');
     if (isPdf) {
-        body.innerHTML = `<iframe src="${url}" class="w-full h-[450px] rounded-xl border-0 shadow-inner bg-slate-950"></iframe>`;
+        body.innerHTML = `<iframe src="${safeUrl}" class="w-full h-[450px] rounded-xl border-0 shadow-inner bg-slate-950"></iframe>`;
     } else {
-        body.innerHTML = `<div class="max-h-[450px] w-full flex items-center justify-center p-2"><img src="${url}" alt="${title}" class="max-h-[430px] max-w-full rounded-xl object-contain shadow-xl"></div>`;
+        body.innerHTML = `<div class="max-h-[450px] w-full flex items-center justify-center p-2"><img src="${safeUrl}" alt="${safeTitle}" class="max-h-[430px] max-w-full rounded-xl object-contain shadow-xl"></div>`;
     }
 
     container.classList.remove('hidden');

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -384,7 +383,7 @@ if (empty($dynamic_subjects)) {
                                         <td class="border border-slate-300 p-2 text-center font-mono"><?= $rec['kkm'] ?></td>
                                         <td class="border border-slate-300 p-2 text-center font-bold text-slate-900"><?= $rec['final_score'] ?></td>
                                         <td class="border border-slate-300 p-2 text-center font-bold"><?= $rec['predikat'] ?></td>
-                                        <td class="border border-slate-300 p-2 text-[11px] text-slate-700 leading-snug"><?= $rec['desc'] ?></td>
+                                        <td class="border border-slate-300 p-2 text-[11px] text-slate-700 leading-snug"><?= htmlspecialchars((string)$rec['desc'], ENT_QUOTES, 'UTF-8') ?></td>
                                     </tr>
                                 <?php endforeach; ?>
                             </tbody>

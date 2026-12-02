@@ -4,8 +4,6 @@
  * Pembaca buku elektronik, modul pembelajaran, dan dokumen PDF bebas distraksi dengan kontrol zoom dan mode baca.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 $is_logged_in = isset($_SESSION['user_id']);
@@ -32,10 +30,10 @@ if (!$book) {
     exit;
 }
 
-// Log aktivitas baca digital
+// Log aktivitas baca digital (dengan rate limit untuk mencegah log flooding oleh tamu)
 if ($is_logged_in) {
     logActivity($pdo, 'READ_EBOOK', "Membuka pembaca e-book untuk: {$book['title']} (ID #$book_id)");
-} else {
+} elseif (!function_exists('checkApiRateLimit') || checkApiRateLimit($pdo, 'reader_public_log', 20, 60)) {
     logActivity($pdo, 'READ_EBOOK_PUBLIC', "Pengunjung umum membaca e-book online: {$book['title']} (ID #$book_id)");
 }
 

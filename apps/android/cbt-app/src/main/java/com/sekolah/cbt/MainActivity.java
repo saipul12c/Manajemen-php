@@ -2,6 +2,7 @@ package com.sekolah.cbt;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -48,7 +49,16 @@ public class MainActivity extends Activity {
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                view.loadUrl(url);
+                if (url == null) return true;
+                Uri target = Uri.parse(url);
+                Uri allowed = Uri.parse(APP_URL);
+                String scheme = target.getScheme();
+                if (("http".equalsIgnoreCase(scheme) || "https".equalsIgnoreCase(scheme))
+                        && allowed.getHost() != null
+                        && allowed.getHost().equalsIgnoreCase(target.getHost())) {
+                    return false;
+                }
+                Toast.makeText(MainActivity.this, "Navigasi ke domain eksternal diblokir dalam mode ujian.", Toast.LENGTH_SHORT).show();
                 return true;
             }
         });

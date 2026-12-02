@@ -3,7 +3,6 @@
  * Register Bantuan Sosial Kesiswaan (PIP / KIP / Beasiswa / Afirmasi)
  * Standar Tata Usaha Urusan Kesiswaan - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();

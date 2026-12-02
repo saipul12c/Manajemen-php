@@ -4,8 +4,6 @@
  * Memungkinkan siswa/guru memesan buku mandiri dan petugas memproses antrean sirkulasi.
  */
 declare(strict_types=1);
-
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -74,7 +72,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             if ($res_info && !empty($res_info['member_phone'])) {
                 $wa_msg = "Halo {$res_info['member_name']},\n\n*Buku Reservasi Anda Siap Diambil!*\nBuku: *{$res_info['book_title']}* [{$res_info['book_code']}]\nStatus: *Siap Diambil di Meja Sirkulasi Perpustakaan*\nBatas Pengambilan: " . date('d/m/Y', strtotime($res_info['expiry_date'])) . "\n\nHarap segera mendatangi meja sirkulasi sebelum batas waktu kedaluwarsa. Terima kasih.";
-                sendWhatsAppNotification($pdo, $res_info['member_phone'], $wa_msg, $res_info['member_name'], 'perpustakaan');
+                sendWhatsAppNotification($pdo, $res_info['member_phone'], $res_info['member_name'], $wa_msg, 'perpustakaan');
                 $wa_note = " dan notifikasi WhatsApp otomatis telah dikirimkan ke {$res_info['member_name']}!";
             }
         } catch (Exception $e_wa) {}
@@ -108,9 +106,36 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             try {
                 $pdo->beginTransaction();
 
-                // 1. Kurangi stok buku jika belum 0
-                $stmt_dec = $pdo->prepare("UPDATE library_books SET stock_available = GREATEST(0, stock_available - 1) WHERE id = ?");
+                // 0. Cek kelayakan peminjaman anggota (kuota, keterlambatan, denda)
+                $stmt_u = $pdo->prepare("SELECT role FROM users WHERE id = ?");
+                $stmt_u->execute([$res['user_id']]);
+                $u_role = $stmt_u->fetchColumn() ?: 'siswa';
+                $max_quota = in_array($u_role, ['guru', 'administrator', 'staf'], true) ? 5 : 3;
+
+                $stmt_act = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND status = 'dipinjam'");
+                $stmt_act->execute([$res['user_id']]);
+                if ((int)$stmt_act->fetchColumn() >= $max_quota) {
+                    throw new Exception("Anggota telah mencapai batas maksimal kuota peminjaman ($max_quota buku).");
+                }
+
+                $stmt_ov = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND status = 'dipinjam' AND due_date < CURRENT_DATE()");
+                $stmt_ov->execute([$res['user_id']]);
+                if ((int)$stmt_ov->fetchColumn() > 0) {
+                    throw new Exception("Anggota masih memiliki buku pinjaman yang melewati jatuh tempo.");
+                }
+
+                $stmt_fn = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND fine_amount > 0 AND fine_status = 'belum_dibayar'");
+                $stmt_fn->execute([$res['user_id']]);
+                if ((int)$stmt_fn->fetchColumn() > 0) {
+                    throw new Exception("Anggota masih memiliki tunggakan denda perpustakaan yang belum dilunasi.");
+                }
+
+                // 1. Cek dan kurangi stok buku secara atomik
+                $stmt_dec = $pdo->prepare("UPDATE library_books SET stock_available = stock_available - 1 WHERE id = ? AND stock_available > 0");
                 $stmt_dec->execute([$res['book_id']]);
+                if ($stmt_dec->rowCount() === 0) {
+                    throw new Exception("Stok buku tersedia sudah habis (0).");
+                }
 
                 // 2. Tambah record library_loans
                 $borrow_date = date('Y-m-d');
@@ -294,19 +319,19 @@ include __DIR__ . "/../includes/header.php";
             </a>
             <a href="reservations.php?status=menunggu" 
                class="rounded-xl px-3 py-1.5 font-semibold transition <?= $filter_status === 'menunggu' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-slate-400 hover:text-white bg-slate-950/50' ?>">
-                ● Menunggu
+                â— Menunggu
             </a>
             <a href="reservations.php?status=disiapkan" 
                class="rounded-xl px-3 py-1.5 font-semibold transition <?= $filter_status === 'disiapkan' ? 'bg-teal-500/20 text-teal-300 border border-teal-500/40' : 'text-slate-400 hover:text-white bg-slate-950/50' ?>">
-                ● Siap Diambil
+                â— Siap Diambil
             </a>
             <a href="reservations.php?status=selesai" 
                class="rounded-xl px-3 py-1.5 font-semibold transition <?= $filter_status === 'selesai' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'text-slate-400 hover:text-white bg-slate-950/50' ?>">
-                ● Selesai
+                â— Selesai
             </a>
             <a href="reservations.php?status=dibatalkan" 
                class="rounded-xl px-3 py-1.5 font-semibold transition <?= $filter_status === 'dibatalkan' ? 'bg-rose-500/20 text-rose-300 border border-rose-500/40' : 'text-slate-400 hover:text-white bg-slate-950/50' ?>">
-                ● Dibatalkan
+                â— Dibatalkan
             </a>
         </div>
 

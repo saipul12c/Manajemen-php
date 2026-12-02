@@ -50,25 +50,55 @@ function getStandardMimeMap(): array {
  * Pembersih XSS mendalam khusus berkas vektor SVG
  */
 function sanitizeSvgString(string $svg): string {
-    // 1. Hapus deklarasi DTD / Entity eksternal (mencegah XXE)
+    // 1. Decode entitas HTML/XML terlebih dahulu (iteratif) agar payload seperti &#x3C;script&#x3E; atau &#x6a;avascript: tertangkap
+    for ($i = 0; $i < 3; $i++) {
+        $decoded = html_entity_decode($svg, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        if ($decoded === $svg) {
+            break;
+        }
+        $svg = $decoded;
+    }
+
+    // 2. Hapus deklarasi DTD / Entity eksternal (mencegah XXE)
     $svg = preg_replace('/<!DOCTYPE\b[^>]*>/i', '', $svg);
     $svg = preg_replace('/<!ENTITY\b[^>]*>/i', '', $svg);
 
-    // 2. Hapus tag eksekusi skrip
-    $svg = preg_replace('/<script\b[^>]*>(.*?)<\/script>/is', '', $svg);
-    $svg = preg_replace('/<foreignObject\b[^>]*>(.*?)<\/foreignObject>/is', '', $svg);
-    $svg = preg_replace('/<iframe\b[^>]*>(.*?)<\/iframe>/is', '', $svg);
-    $svg = preg_replace('/<embed\b[^>]*>(.*?)<\/embed>/is', '', $svg);
-    $svg = preg_replace('/<object\b[^>]*>(.*?)<\/object>/is', '', $svg);
-    $svg = preg_replace('/<animate\b[^>]*>/is', '', $svg);
-    $svg = preg_replace('/<set\b[^>]*>/is', '', $svg);
+    // 3. Hapus tag eksekusi skrip & tag vektor berisiko tinggi
+    $svg = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $svg);
+    $svg = preg_replace('/<\/?script\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<foreignObject\b[^>]*>.*?<\/foreignObject>/is', '', $svg);
+    $svg = preg_replace('/<\/?foreignObject\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<iframe\b[^>]*>.*?<\/iframe>/is', '', $svg);
+    $svg = preg_replace('/<\/?iframe\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<embed\b[^>]*>.*?<\/embed>/is', '', $svg);
+    $svg = preg_replace('/<\/?embed\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<object\b[^>]*>.*?<\/object>/is', '', $svg);
+    $svg = preg_replace('/<\/?object\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<style\b[^>]*>.*?<\/style>/is', '', $svg);
+    $svg = preg_replace('/<\/?style\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<use\b[^>]*>.*?<\/use>/is', '', $svg);
+    $svg = preg_replace('/<\/?use\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<\/?animate(?:Transform|Motion|Color)?\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<\/?set\b[^>]*>/is', '', $svg);
+    $svg = preg_replace('/<\/?handler\b[^>]*>/is', '', $svg);
 
-    // 3. Hapus inline event handlers (onload, onclick, onmouseover, dsb)
-    $svg = preg_replace('/\bon[a-z0-9]+\s*=\s*(["\']).*?\1/is', '', $svg);
-    $svg = preg_replace('/\bon[a-z0-9]+\s*=\s*[^>\s]+/is', '', $svg);
+    // 4. Hapus inline event handlers (onload, onclick, onmouseover, dsb) & atribut style inline
+    $svg = preg_replace('/\bon[a-z0-9_-]+\s*=\s*(["\']).*?\1/is', '', $svg);
+    $svg = preg_replace('/\bon[a-z0-9_-]+\s*=\s*[^>\s]+/is', '', $svg);
+    $svg = preg_replace('/\bstyle\s*=\s*(["\']).*?(?:expression|javascript|vbscript|url\s*\().*?\1/is', '', $svg);
 
-    // 4. Netralkan protokol berbahaya pada tautan
-    $svg = preg_replace('/(?:\bhref|\bxlink:href)\s*=\s*(["\'])\s*(?:javascript|vbscript|data:text\/html):/is', 'href=$1#blocked:', $svg);
+    // 5. Netralkan protokol berbahaya pada tautan (termasuk spasi/kontrol tersembunyi)
+    $svg = preg_replace_callback(
+        '/(?:\b(?:href|xlink:href|src|action|formaction))\s*=\s*(["\'])(.*?)\1/is',
+        static function (array $m): string {
+            $cleanUrl = preg_replace('/[\x00-\x20]+/', '', $m[2]);
+            if (preg_match('/^(?:javascript|vbscript|data\s*:\s*(?:text\/html|image\/svg\+xml|application\/))/i', $cleanUrl)) {
+                return 'href=' . $m[1] . '#blocked' . $m[1];
+            }
+            return $m[0];
+        },
+        $svg
+    );
 
     return $svg;
 }
@@ -92,7 +122,6 @@ function stripExifMetadata(string $filePath, string $ext): bool {
                 $img = @imagecreatefromjpeg($filePath);
                 if ($img !== false) {
                     @imagejpeg($img, $filePath, 92);
-                    @imagedestroy($img);
                     return true;
                 }
             }
@@ -103,7 +132,6 @@ function stripExifMetadata(string $filePath, string $ext): bool {
                     @imagealphablending($img, false);
                     @imagesavealpha($img, true);
                     @imagepng($img, $filePath, 8);
-                    @imagedestroy($img);
                     return true;
                 }
             }
@@ -114,7 +142,6 @@ function stripExifMetadata(string $filePath, string $ext): bool {
                     @imagealphablending($img, false);
                     @imagesavealpha($img, true);
                     @imagewebp($img, $filePath, 90);
-                    @imagedestroy($img);
                     return true;
                 }
             }
@@ -165,7 +192,6 @@ function verifyUploadedFile(array $file, array $allowedExts, array $allowedMimes
         $finfo = finfo_open(FILEINFO_MIME_TYPE);
         if ($finfo) {
             $detectedMime = strtolower((string) finfo_file($finfo, $file['tmp_name']));
-            finfo_close($finfo);
         }
     } elseif (function_exists('mime_content_type') && !empty($file['tmp_name'])) {
         $detectedMime = strtolower((string) mime_content_type($file['tmp_name']));
@@ -181,7 +207,7 @@ function verifyUploadedFile(array $file, array $allowedExts, array $allowedMimes
     if (!empty($expectedMimes) && !empty($detectedMime)) {
         $expectedMimes = array_map('strtolower', $expectedMimes);
         // Toleransi SVG text/xml atau image/svg+xml
-        if ($ext === 'svg' && in_array($detectedMime, ['text/plain', 'text/xml', 'image/svg+xml', 'image/svg'], true)) {
+        if ($ext === 'svg' && in_array($detectedMime, ['text/xml', 'image/svg+xml', 'image/svg'], true)) {
             // Valid SVG MIME
         } elseif (!in_array($detectedMime, $expectedMimes, true)) {
             return ['valid' => false, 'error' => "Format konten berkas tidak cocok (Terdeteksi: $detectedMime). Berkas diduga bukan format asli $ext."];

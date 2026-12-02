@@ -7,7 +7,6 @@
  * 2. Berita Acara Pelaksanaan Ruang Ujian / BAP (mode=bap)
  * 3. Daftar Hadir Fisik Peserta Ujian / Presensi Zig-Zag (mode=presensi)
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -48,6 +47,11 @@ $exam = $stmt_e->fetch();
 
 if (!$exam) {
     header("Location: exams.php?error=notfound");
+    exit;
+}
+
+if ($user_role === 'guru' && (int)$exam['teacher_id'] !== $user_id && !isExamProctor($pdo, $exam_id, $user_id)) {
+    header("Location: exams.php?error=unauthorized");
     exit;
 }
 
@@ -754,7 +758,7 @@ $school_info = getSchoolSettings($pdo);
                 <tbody>
                     <?php if (empty($participants)): ?>
                         <tr>
-                            <td colspan="5" class="center" style="padding: 20px; font-style: italic; color: #64748b;">
+                            <td colspan="6" class="center" style="padding: 20px; font-style: italic; color: #64748b;">
                                 Belum ada daftar peserta yang dijadwalkan untuk modul ujian ini.
                             </td>
                         </tr>

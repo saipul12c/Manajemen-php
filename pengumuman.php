@@ -14,11 +14,6 @@
  * - Auto Data Refresh di Latar Belakang (Sinkronisasi Konten Terbaru)
  */
 declare(strict_types=1);
-
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
-
 require_once __DIR__ . '/config/database.php';
 
 $school_info = getSchoolSettings($pdo);
@@ -26,10 +21,7 @@ $school_info = getSchoolSettings($pdo);
 // -------------------------------------------------------------
 // 1. QUERY PENGUMUMAN AKTIF (Diprioritaskan Pin & Tanggal Rilis)
 // -------------------------------------------------------------
-$announcements = [];
-$urgent_announcements = [];
-
-try {
+$announcements = withPublicCache('public_signage_announcements', function() use ($pdo) {
     $stmt_ann = $pdo->prepare("
         SELECT a.*, u.name as author_name, u.role as author_role
         FROM announcements a
@@ -40,22 +32,20 @@ try {
         LIMIT 15
     ");
     $stmt_ann->execute();
-    $announcements = $stmt_ann->fetchAll(PDO::FETCH_ASSOC);
+    return $stmt_ann->fetchAll(PDO::FETCH_ASSOC);
+}, []);
 
-    foreach ($announcements as $a) {
-        if ($a['is_pinned'] || in_array($a['category'], ['darurat', 'penting'], true)) {
-            $urgent_announcements[] = $a;
-        }
+$urgent_announcements = [];
+foreach ($announcements as $a) {
+    if (!empty($a['is_pinned']) || in_array($a['category'] ?? '', ['darurat', 'penting'], true)) {
+        $urgent_announcements[] = $a;
     }
-} catch (Exception $e) {
-    error_log("Signage query error: " . $e->getMessage());
 }
 
 // -------------------------------------------------------------
 // 2. QUERY AGENDA KEGIATAN MENDATANG (Kalender Sekolah)
 // -------------------------------------------------------------
-$upcoming_events = [];
-try {
+$upcoming_events = withPublicCache('public_upcoming_events', function() use ($pdo) {
     $stmt_ev = $pdo->prepare("
         SELECT * FROM calendar_events 
         WHERE event_date >= CURRENT_DATE() 
@@ -63,8 +53,8 @@ try {
         LIMIT 4
     ");
     $stmt_ev->execute();
-    $upcoming_events = $stmt_ev->fetchAll(PDO::FETCH_ASSOC);
-} catch (Exception $e) {}
+    return $stmt_ev->fetchAll(PDO::FETCH_ASSOC);
+}, []);
 
 // -------------------------------------------------------------
 // 3. QUERY KABAR & BERITA TERKINI
@@ -286,7 +276,7 @@ if (!empty($school_info['school_address'])) {
                             $cat_label = '🚨 PENGUMUMAN DARURAT';
                         } elseif ($cat === 'penting' || $ann['is_pinned']) {
                             $cat_badge = 'bg-amber-500/25 text-amber-300 border-amber-500/40';
-                            $cat_label = '⭐ PENGUMUMAN PENTING';
+                            $cat_label = 'â­ PENGUMUMAN PENTING';
                         } elseif ($cat === 'akademik') {
                             $cat_badge = 'bg-blue-500/20 text-blue-300 border-blue-500/30';
                             $cat_label = '📚 AKADEMIK & UJIAN';

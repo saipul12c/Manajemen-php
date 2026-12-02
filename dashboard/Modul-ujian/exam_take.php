@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -403,7 +402,8 @@ if ($current_session['status'] === 'locked') {
 }
 
 // Cek apakah sesi sudah disubmit sebelumnya (dan bukan remedial)
-if (($current_session['status'] === 'submitted' || $current_session['status'] === 'force_submitted') && !$is_remedial_attempt) {
+$is_submitting_answers = ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_answers');
+if (!$is_remedial_attempt && ($current_session['status'] === 'submitted' || ($current_session['status'] === 'force_submitted' && (!$is_submitting_answers || $existing_submission)))) {
     header("Location: exam_results.php?id=$exam_id&already_taken=1");
     exit;
 }
@@ -417,7 +417,7 @@ $server_remaining_seconds = $is_timed ? max(0, $server_end_ts - $server_now_ts) 
 // PROSES PENGUMPULAN JAWABAN (SUBMIT EXAM & REMEDIAL)
 // Standar Tipe Soal: PG Tunggal (A-E), PG Kompleks (AKM), Menjodohkan, Benar/Salah, Isian Singkat, & Esai
 // -------------------------------------------------------------
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_answers') {
+if ($is_submitting_answers) {
     if (!validateCsrfToken()) {
         header("Location: exam_take.php?id=$exam_id&error=csrf_invalid");
         exit;
@@ -426,7 +426,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         header("Location: exam_take.php?id=$exam_id&error=token_required");
         exit;
     }
-    if ($is_timed && (time() > ($server_end_ts + 30))) {
+    if ($is_timed && $current_session['status'] !== 'force_submitted' && (time() > ($server_end_ts + 120))) {
         header("Location: exam_take.php?id=$exam_id&error=time_expired");
         exit;
     }
@@ -557,7 +557,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $essay_scores_json = json_encode(new stdClass());
     $answers_json = json_encode($answer_records, JSON_UNESCAPED_UNICODE);
 
-    $violation_count = (int)($_POST['violation_count'] ?? 0);
+    $violation_count = max((int)($current_session['violation_count'] ?? 0), (int)($_POST['violation_count'] ?? 0));
     $is_locked = (int)($_POST['is_locked'] ?? 0);
     if ($violation_count >= 3) {
         $is_locked = 1;
@@ -1701,9 +1701,9 @@ $is_timed = ($duration_minutes > 0);
         if (lockedModal) lockedModal.classList.remove('hidden');
         dismissCheatWarning();
 
-        // Nonaktifkan seluruh input lembar ujian
-        const inputs = examForm.querySelectorAll('input, textarea, button');
-        inputs.forEach(el => el.disabled = true);
+        // Blokir interaksi form tanpa menonaktifkan input agar data tetap terkirim saat submit()
+        examForm.style.pointerEvents = 'none';
+        examForm.style.opacity = '0.6';
 
         let countdown = 3;
         const lockTimer = setInterval(() => {

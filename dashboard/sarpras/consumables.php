@@ -3,7 +3,6 @@
  * Manajemen Barang Habis Pakai / ATK (Alat Tulis Kantor & Sarana Sekolah)
  * Standar Tata Usaha & Urusan Sarana Prasarana - Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();

@@ -142,8 +142,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['form_action']) && $_P
         if ($current_password === '' || $new_password === '') {
             $message = "Password lama dan password baru wajib diisi.";
             $message_type = "error";
-        } elseif (strlen($new_password) < 6) {
-            $message = "Password baru minimal 6 karakter.";
+        } elseif (strlen($new_password) < 8 || !preg_match('/[A-Z]/', $new_password) || !preg_match('/[a-z]/', $new_password) || !preg_match('/[0-9]/', $new_password) || !preg_match('/[!@#$%^&*()_+\-=\[\]{};\':"\\\\|,.<>\/?]/', $new_password)) {
+            $message = "Password baru minimal 8 karakter dan wajib memadukan huruf besar, huruf kecil, angka, dan simbol khusus.";
             $message_type = "error";
         } elseif ($new_password !== $confirm_password) {
             $message = "Konfirmasi password baru tidak cocok.";

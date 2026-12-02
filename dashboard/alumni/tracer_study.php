@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -96,7 +95,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             default          => '-'
         };
 
-        fputcsv($output, [
+        fputcsv($output, array_map('sanitizeCsvCell', [
             $no++,
             $row['full_name'],
             $row['nisn'] ?: '-',
@@ -118,7 +117,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             $alignment_label,
             $row['testimonial'] ?: '-',
             $row['submitted_at']
-        ]);
+        ]));
     }
 
     fclose($output);
@@ -164,18 +163,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $message_type = "error";
         } else {
             try {
-                // Cek apakah data alumni ini sudah pernah mengisi sebelumnya (berdasarkan user_id atau NISN)
+                // Cek apakah data alumni ini sudah pernah mengisi sebelumnya dengan verifikasi kepemilikan
                 $existing_id = null;
-                if ($user_role === 'siswa' && $user_id > 0) {
+                if (!$is_staff && $user_id > 0) {
                     $stmt_chk = $pdo->prepare("SELECT id FROM `alumni_tracer_studies` WHERE user_id = ? LIMIT 1");
                     $stmt_chk->execute([$user_id]);
                     $existing_id = $stmt_chk->fetchColumn();
-                }
 
-                if (!$existing_id && !empty($nisn)) {
-                    $stmt_chk_nisn = $pdo->prepare("SELECT id FROM `alumni_tracer_studies` WHERE nisn = ? LIMIT 1");
-                    $stmt_chk_nisn->execute([$nisn]);
-                    $existing_id = $stmt_chk_nisn->fetchColumn();
+                    // Izinkan tautkan data lama berdasarkan NISN hanya jika NISN cocok dengan profil user yang login dan belum diklaim user lain
+                    if (!$existing_id && !empty($nisn)) {
+                        $stmt_u_nisn = $pdo->prepare("SELECT nisn FROM `users` WHERE id = ? LIMIT 1");
+                        $stmt_u_nisn->execute([$user_id]);
+                        $own_nisn = trim((string)$stmt_u_nisn->fetchColumn());
+                        if ($own_nisn !== '' && hash_equals($own_nisn, $nisn)) {
+                            $stmt_chk_nisn = $pdo->prepare("SELECT id FROM `alumni_tracer_studies` WHERE nisn = ? AND (user_id IS NULL OR user_id = ?) LIMIT 1");
+                            $stmt_chk_nisn->execute([$nisn, $user_id]);
+                            $existing_id = $stmt_chk_nisn->fetchColumn();
+                        }
+                    }
+                } elseif ($is_staff) {
+                    if (!empty($nisn)) {
+                        $stmt_chk_nisn = $pdo->prepare("SELECT id FROM `alumni_tracer_studies` WHERE nisn = ? LIMIT 1");
+                        $stmt_chk_nisn->execute([$nisn]);
+                        $existing_id = $stmt_chk_nisn->fetchColumn();
+                    }
                 }
 
                 // Cek apakah tercatat di alumni_records

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -91,12 +90,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_timetable' && $can_manage) {
     if (validateCsrfToken()) {
         $delete_id = (int)($_POST['delete_id'] ?? 0);
-        $stmt_del = $pdo->prepare("DELETE FROM timetables WHERE id = ?");
-        $stmt_del->execute([$delete_id]);
-        
-        logActivity($pdo, 'DELETE_TIMETABLE', "Menghapus jadwal ID $delete_id");
-        $message = "Jadwal pelajaran berhasil dihapus.";
-        $message_type = "success";
+        if ($user_role === 'guru') {
+            $stmt_del = $pdo->prepare("DELETE FROM timetables WHERE id = ? AND teacher_id = ?");
+            $stmt_del->execute([$delete_id, $user_id]);
+        } else {
+            $stmt_del = $pdo->prepare("DELETE FROM timetables WHERE id = ?");
+            $stmt_del->execute([$delete_id]);
+        }
+
+        if ($stmt_del->rowCount() > 0) {
+            logActivity($pdo, 'DELETE_TIMETABLE', "Menghapus jadwal ID $delete_id");
+            $message = "Jadwal pelajaran berhasil dihapus.";
+            $message_type = "success";
+        } else {
+            $message = "Jadwal tidak ditemukan atau Anda tidak berhak menghapus jadwal ini.";
+            $message_type = "error";
+        }
     }
 }
 

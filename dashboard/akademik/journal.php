@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
@@ -496,7 +495,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3.5 px-4 text-center whitespace-nowrap no-print">
                                     <?php if ($can_manage_all || (int)$row['teacher_id'] === $user_id): ?>
                                         <div class="flex items-center justify-center gap-1.5">
-                                            <button type="button" onclick='openEditModal(<?= json_encode($row) ?>)'
+                                            <button type="button" onclick='openEditModal(<?= htmlspecialchars(json_encode($row), ENT_QUOTES, "UTF-8") ?>)'
                                                     class="p-2 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 text-blue-400 transition" title="Edit Jurnal">
                                                 <i class="fa-solid fa-pen-to-square text-xs"></i>
                                             </button>

@@ -1,5 +1,4 @@
 <?php
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['staf', 'administrator', 'guru']);
@@ -64,8 +63,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $departure_date = $_POST['departure_date'] ?? date('Y-m-d');
         $return_date = $_POST['return_date'] ?? date('Y-m-d');
         $budget_source = trim($_POST['budget_source'] ?? 'BOS Reguler');
-        $assigned_by_name = trim($_POST['assigned_by_name'] ?? ($school_settings['kepala_sekolah'] ?? 'Kepala Sekolah'));
-        $assigned_by_nip = trim($_POST['assigned_by_nip'] ?? ($school_settings['nip_kepsek'] ?? '-'));
+        $assigned_by_name = trim($_POST['assigned_by_name'] ?? ($school_settings['headmaster_name'] ?? 'Kepala Sekolah'));
+        $assigned_by_nip = trim($_POST['assigned_by_nip'] ?? ($school_settings['headmaster_nip'] ?? '-'));
         $notes = trim($_POST['notes'] ?? '');
 
         $daily_allowance = (float)($_POST['daily_allowance'] ?? 0);
@@ -208,7 +207,7 @@ $stmt_staff = $pdo->query("
     SELECT u.id, u.name as nama_lengkap, COALESCE(g.nip, u.nisn, '-') as nip, u.role, COALESCE(g.rank_group, '-') as pangkat, COALESCE(g.position, u.role) as jabatan
     FROM users u
     LEFT JOIN gtk_profiles g ON u.id = g.user_id
-    WHERE u.role IN ('guru', 'staf', 'administrator') AND u.is_active = 1
+    WHERE u.role IN ('guru', 'staf', 'administrator') AND u.status = 'aktif'
     ORDER BY u.name ASC
 ");
 $staff_list = $stmt_staff->fetchAll(PDO::FETCH_ASSOC);

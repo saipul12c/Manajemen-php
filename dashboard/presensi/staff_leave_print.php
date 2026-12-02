@@ -4,7 +4,6 @@
  * Standar Badan Kepegawaian Negara (BKN) & Kementerian Pendidikan
  * Manajemen-PHP
  */
-session_start();
 require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
