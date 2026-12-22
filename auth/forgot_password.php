@@ -1,5 +1,7 @@
 <?php
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/mail_helper.php";
+require_once __DIR__ . "/../config/sms_helper.php";
 if (function_exists('initSecureSession')) {
     initSecureSession();
 } else {
@@ -28,7 +30,7 @@ if (empty($wa_helpdesk)) {
 $message = "";
 $message_type = "";
 if (function_exists('isDbConnected') && !isDbConnected()) {
-    $message = "Layanan pemulihan kata sandi dinonaktifkan sementara karena koneksi database terputus.";
+    $message = __t('forgot.msg.db_disabled', 'Layanan pemulihan kata sandi dinonaktifkan sementara karena koneksi database terputus.');
     $message_type = "error";
 }
 $step = $_GET['step'] ?? 'identify';
@@ -92,19 +94,19 @@ if (in_array($step, ['challenge', 'verify_otp', 'reset_password'], true)) {
     $reset_record = $stmt_chk->fetch();
 
     if (!$reset_record || empty($_SESSION['pwd_reset_token']) || !hash_equals($_SESSION['pwd_reset_token'], $token)) {
-        $message = "Sesi pemulihan akun tidak ditemukan atau token tidak valid. Silakan ulangi proses.";
+        $message = __t('forgot.msg.session_invalid', 'Sesi pemulihan akun tidak ditemukan atau token tidak valid. Silakan ulangi proses.');
         $message_type = "error";
         $step = "identify";
     } elseif ($reset_record['status'] === 'expired' || strtotime($reset_record['expires_at']) < time()) {
-        $message = "Sesi pemulihan telah kedaluwarsa demi keamanan (Batas: 10 Menit). Silakan mulai kembali.";
+        $message = __t('forgot.msg.session_expired', 'Sesi pemulihan telah kedaluwarsa demi keamanan (Batas: 10 Menit). Silakan mulai kembali.');
         $message_type = "error";
         $step = "identify";
     } elseif ($reset_record['status'] === 'used') {
-        $message = "Tautan pemulihan ini telah digunakan sebelumnya.";
+        $message = __t('forgot.msg.link_used', 'Tautan pemulihan ini telah digunakan sebelumnya.');
         $message_type = "error";
         $step = "identify";
     } elseif ($reset_record['attempts'] >= $reset_record['max_attempts']) {
-        $message = "Percobaan keamanan gagal melebihi batas (3 kali). Sesi pemulihan dibatalkan secara otomatis.";
+        $message = __t('forgot.msg.attempts_exceeded', 'Percobaan keamanan gagal melebihi batas (3 kali). Sesi pemulihan dibatalkan secara otomatis.');
         $message_type = "error";
         $step = "identify";
     } else {
@@ -117,10 +119,10 @@ if (in_array($step, ['challenge', 'verify_otp', 'reset_password'], true)) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (function_exists('isDbConnected') && !isDbConnected()) {
-        $message = "Layanan pemulihan kata sandi dinonaktifkan sementara karena koneksi database terputus.";
+        $message = __t('forgot.msg.db_disabled', 'Layanan pemulihan kata sandi dinonaktifkan sementara karena koneksi database terputus.');
         $message_type = "error";
     } elseif (!validateCsrfToken()) {
-        $message = "Token keamanan CSRF tidak valid. Silakan muat ulang halaman.";
+        $message = __t('forgot.msg.csrf_invalid', 'Token keamanan CSRF tidak valid. Silakan muat ulang halaman.');
         $message_type = "error";
     } else {
         $action = $_POST['action'] ?? '';
@@ -134,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_rl->execute([$ip_addr]);
                 if ((int)$stmt_rl->fetchColumn() >= 5) {
                     $is_rate_limited = true;
-                    $message = "Terlalu banyak permintaan pemulihan kata sandi dari perangkat Anda. Silakan coba kembali setelah 15 menit demi keamanan.";
+                    $message = __t('forgot.msg.rate_limited', 'Terlalu banyak permintaan pemulihan kata sandi dari perangkat Anda. Silakan coba kembali setelah 15 menit demi keamanan.');
                     $message_type = "error";
                 }
             } catch (Exception $e_rl) {}
@@ -143,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($is_rate_limited) {
                 // Jangan lanjutkan jika terblokir limit
             } elseif (empty($identifier)) {
-                $message = "Silakan masukkan alamat email atau NISN/NIP akun Anda.";
+                $message = __t('forgot.msg.identifier_required', 'Silakan masukkan alamat email atau NISN/NIP akun Anda.');
                 $message_type = "error";
             } else {
                 $stmt_u = $pdo->prepare("
@@ -157,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Anti-Enumeration: Pesan seragam untuk akun tidak ditemukan, dibatasi, atau belum memiliki nomor HP
                 if (!$u || in_array($u['status'], ['dikeluarkan', 'skorsing', 'mutasi'], true) || empty(trim((string)($u['phone'] ?? '')))) {
-                    $message = "Jika akun terdaftar, aktif, dan memiliki nomor pemulihan, instruksi verifikasi keamanan telah dipersiapkan.";
+                    $message = __t('forgot.msg.generic_info', 'Jika akun terdaftar, aktif, dan memiliki nomor pemulihan, instruksi verifikasi keamanan telah dipersiapkan.');
                     $message_type = "info";
                 } else {
                     // Siapkan nomor HP pemulihan
@@ -165,7 +167,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $clean_phone = preg_replace('/[^0-9]/', '', $phone);
 
                     if (strlen($clean_phone) < 4) {
-                        $message = "Jika akun terdaftar, aktif, dan memiliki nomor pemulihan, instruksi verifikasi keamanan telah dipersiapkan.";
+                        $message = __t('forgot.msg.generic_info', 'Jika akun terdaftar, aktif, dan memiliki nomor pemulihan, instruksi verifikasi keamanan telah dipersiapkan.');
                         $message_type = "info";
                     } else {
                         $last2 = substr($clean_phone, -2);
@@ -204,18 +206,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if ($input_digits === $expected_digits) {
                 // Berhasil verifikasi kepemilikan nomor HP -> Kirim OTP via WhatsApp
                 $dest_phone = $user_record['user_phone'] ?: '081234567890';
-                $wa_msg = "🔐 *KODE KEAMANAN PEMULIHAN SANDI*\n"
-                        . "Yth. *{$user_record['name']}*,\n\n"
-                        . "Seseorang (mungkin Anda) meminta pengaturan ulang kata sandi akun {$school_name}.\n\n"
-                        . "Kode Verifikasi OTP Anda adalah:\n"
-                        . "👉 *{$reset_record['otp_code']}*\n\n"
-                        . "⚠️ *PENTING:* Kode ini berlaku selama *10 Menit*. JANGAN PERNAH membagikan kode ini kepada siapa pun termasuk staf sekolah.\n"
-                        . "Jika bukan Anda yang meminta, abaikan pesan ini dan amankan akun Anda.";
+                $wa_msg = __tf('forgot.wa.otp_body', [
+                    'name' => $user_record['name'],
+                    'school' => $school_name,
+                    'otp' => $reset_record['otp_code']
+                ], "🔐 *KODE KEAMANAN PEMULIHAN SANDI*\nYth. *:name*,\n\nSeseorang (mungkin Anda) meminta pengaturan ulang kata sandi akun :school.\n\nKode Verifikasi OTP Anda adalah:\n👉 *:otp*\n\n⚠️ *PENTING:* Kode ini berlaku selama *10 Menit*. JANGAN PERNAH membagikan kode ini kepada siapa pun termasuk staf sekolah.\nJika bukan Anda yang meminta, abaikan pesan ini dan amankan akun Anda.");
 
-                sendWhatsAppNotification($pdo, $dest_phone, $user_record['name'], $wa_msg, 'sistem');
+                $waResult = ['success' => false];
+                if (trim((string)($user_record['user_phone'] ?? '')) !== '') {
+                    $waResult = sendWhatsAppNotification($pdo, $dest_phone, $user_record['name'], $wa_msg, 'sistem');
+                }
 
-                header("Location: forgot_password.php?step=verify_otp&token=" . $token . "&sent=1");
-                exit;
+                // Saluran cadangan: tautan reset via email transaksional bila terkonfigurasi.
+                $mailResult = ['success' => false];
+                $dest_email = trim((string)($user_record['user_email'] ?? ''));
+                if (filter_var($dest_email, FILTER_VALIDATE_EMAIL)) {
+                    $scheme = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+                    $safeHost = function_exists('getSafeHttpHost') ? getSafeHttpHost() : ($_SERVER['HTTP_HOST'] ?? 'localhost');
+                    $resetUrl = $scheme . '://' . $safeHost . dirname($_SERVER['SCRIPT_NAME']) . '/forgot_password.php?step=challenge&token=' . $token;
+                    $mailBody = __tf('forgot.mail.otp_body', [
+                        'name' => $user_record['name'],
+                        'school' => $school_name,
+                        'otp' => $reset_record['otp_code'],
+                        'url' => $resetUrl
+                    ], "Yth. :name,\n\nKode OTP pemulihan kata sandi akun :school Anda:\n:otp\n\nAtau buka tautan berikut dalam 10 menit (perangkat yang sama dengan saat meminta):\n:url\n\nJangan bagikan kode/tautan ini kepada siapa pun.");
+                    $mailResult = sendTransactionalEmail($pdo, $dest_email, __tf('forgot.mail.otp_subject', ['school' => $school_name], 'Pemulihan Kata Sandi - :school'), $mailBody, 'sistem');
+                }
+
+                // Saluran ketiga: SMS gateway bila dikonfigurasi.
+                $smsResult = ['success' => false];
+                if (trim((string)($user_record['user_phone'] ?? '')) !== '') {
+                    $smsResult = sendSmsNotification($pdo, $dest_phone, __tf('forgot.sms.otp', ['school' => $school_name, 'otp' => $reset_record['otp_code']], 'Kode OTP pemulihan sandi :school: :otp (berlaku 10 menit). Jangan bagikan kode ini.'));
+                }
+
+                if (empty($waResult['success']) && empty($mailResult['success']) && empty($smsResult['success'])) {
+                    $message = __t('forgot.msg.otp_send_failed', 'Kode OTP belum dapat dikirimkan karena layanan WhatsApp/email sekolah belum dikonfigurasi atau sedang tidak tersedia. Silakan hubungi Tata Usaha sekolah untuk pemulihan akun secara manual.');
+                    $message_type = "error";
+                } else {
+                    header("Location: forgot_password.php?step=verify_otp&token=" . $token . "&sent=1");
+                    exit;
+                }
             } else {
                 $new_attempts = $reset_record['attempts'] + 1;
                 $reset_record['attempts'] = $new_attempts;
@@ -227,12 +257,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($new_attempts >= $reset_record['max_attempts']) {
                     $pdo->prepare("UPDATE password_resets SET attempts = ?, status = 'expired' WHERE id = ?")->execute([$new_attempts, $reset_record['id']]);
                     logActivity($pdo, 'PASSWORD_RESET_LOCKED', "Tantangan keamanan gagal 3x untuk {$reset_record['email']}");
-                    $message = "Tantangan keamanan gagal 3 kali. Sesi pemulihan akun ini telah dibatalkan demi melindungi privasi akun.";
+                    $message = __t('forgot.msg.challenge_locked', 'Tantangan keamanan gagal 3 kali. Sesi pemulihan akun ini telah dibatalkan demi melindungi privasi akun.');
                     $message_type = "error";
                     $step = "identify";
                 } else {
                     $pdo->prepare("UPDATE password_resets SET attempts = ? WHERE id = ?")->execute([$new_attempts, $reset_record['id']]);
-                    $message = "Dua digit nomor ponsel tidak cocok dengan data terdaftar. Sisa kesempatan: {$rem} kali.";
+                    $message = __tf('forgot.msg.challenge_mismatch', ['remaining' => $rem], 'Dua digit nomor ponsel tidak cocok dengan data terdaftar. Sisa kesempatan: :remaining kali.');
                     $message_type = "error";
                 }
             }
@@ -258,12 +288,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 if ($new_attempts >= $reset_record['max_attempts']) {
                     $pdo->prepare("UPDATE password_resets SET attempts = ?, status = 'expired' WHERE id = ?")->execute([$new_attempts, $reset_record['id']]);
                     logActivity($pdo, 'PASSWORD_RESET_BRUTE_BLOCKED', "Percobaan OTP gagal 3x untuk {$reset_record['email']}");
-                    $message = "Kode OTP salah sebanyak 3 kali. Sesi pemulihan telah dikunci demi keamanan.";
+                    $message = __t('forgot.msg.otp_locked', 'Kode OTP salah sebanyak 3 kali. Sesi pemulihan telah dikunci demi keamanan.');
                     $message_type = "error";
                     $step = "identify";
                 } else {
                     $pdo->prepare("UPDATE password_resets SET attempts = ? WHERE id = ?")->execute([$new_attempts, $reset_record['id']]);
-                    $message = "Kode OTP tidak cocok. Periksa kembali WhatsApp Anda. Sisa percobaan: {$rem} kali.";
+                    $message = __tf('forgot.msg.otp_mismatch', ['remaining' => $rem], 'Kode OTP tidak cocok. Periksa kembali WhatsApp Anda. Sisa percobaan: :remaining kali.');
                     $message_type = "error";
                 }
             }
@@ -272,7 +302,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // TAHAP 4: ATUR KATA SANDI BARU (STRICT PASSWORD POLICY)
         elseif ($action === 'submit_new_password' && $reset_record) {
             if ($reset_record['status'] !== 'verified') {
-                $message = "Otorisasi tidak valid. Anda belum menyelesaikan tahap verifikasi kode OTP.";
+                $message = __t('forgot.msg.unauthorized', 'Otorisasi tidak valid. Anda belum menyelesaikan tahap verifikasi kode OTP.');
                 $message_type = "error";
             } else {
                 $new_password = $_POST['new_password'] ?? '';
@@ -286,13 +316,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $is_long     = strlen($new_password) >= 8;
 
                 if (!$is_long || !$has_upper || !$has_lower || !$has_number || !$has_special) {
-                    $message = "Kata sandi belum memenuhi kriteria keamanan: Minimal 8 karakter, serta harus memadukan huruf besar, huruf kecil, angka, dan simbol khusus.";
+                    $message = __t('forgot.msg.weak_password', 'Kata sandi belum memenuhi kriteria keamanan: Minimal 8 karakter, serta harus memadukan huruf besar, huruf kecil, angka, dan simbol khusus.');
                     $message_type = "error";
                 } elseif ($new_password !== $confirm_password) {
-                    $message = "Konfirmasi kata sandi tidak cocok. Silakan ketik ulang.";
+                    $message = __t('forgot.msg.password_mismatch', 'Konfirmasi kata sandi tidak cocok. Silakan ketik ulang.');
                     $message_type = "error";
                 } elseif (password_verify($new_password, $reset_record['current_password'])) {
-                    $message = "Kata sandi baru tidak boleh sama dengan kata sandi lama Anda.";
+                    $message = __t('forgot.msg.same_password', 'Kata sandi baru tidak boleh sama dengan kata sandi lama Anda.');
                     $message_type = "error";
                 } else {
                     // Hash dengan algoritma Bcrypt Cost 12
@@ -306,11 +336,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     // Kirim Notifikasi WhatsApp Peringatan Keamanan
                     $dest_phone = $reset_record['user_phone'] ?: '081234567890';
-                    $alert_msg  = "🛡️ *PERINGATAN KEAMANAN AKUN*\n"
-                                . "Yth. *{$reset_record['name']}*,\n\n"
-                                . "Kata sandi akun portal {$school_name} Anda baru saja berhasil diubah pada *" . date('d/m/Y H:i') . " WIB*.\n\n"
-                                . "Jika ini dilakukan oleh Anda, tidak ada tindakan lebih lanjut yang diperlukan.\n"
-                                . "⚠️ *Jika bukan Anda yang melakukannya*, segera amankan akun Anda dan laporkan ke IT Helpdesk sekolah.";
+                    $alert_msg  = __tf('forgot.wa.alert_body', [
+                        'name' => $reset_record['name'],
+                        'school' => $school_name,
+                        'datetime' => date('d/m/Y H:i')
+                    ], "🛡️ *PERINGATAN KEAMANAN AKUN*\nYth. *:name*,\n\nKata sandi akun portal :school Anda baru saja berhasil diubah pada *:datetime WIB*.\n\nJika ini dilakukan oleh Anda, tidak ada tindakan lebih lanjut yang diperlukan.\n⚠️ *Jika bukan Anda yang melakukannya*, segera amankan akun Anda dan laporkan ke IT Helpdesk sekolah.");
                     sendWhatsAppNotification($pdo, $dest_phone, $reset_record['name'], $alert_msg, 'sistem');
 
                     header("Location: login.php?reset=success");
@@ -322,11 +352,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="id" class="h-full">
+<html lang="<?= getCurrentLang() ?>" class="h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Pemulihan Akun Terpadu — <?= htmlspecialchars($school_name) ?></title>
+    <title><?= htmlspecialchars(__t('forgot.title', 'Pemulihan Akun Terpadu')) ?> — <?= htmlspecialchars($school_name) ?></title>
     
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
@@ -362,10 +392,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <div class="flex items-center gap-3">
             <span class="hidden sm:inline-flex items-center gap-1.5 text-xs text-slate-400">
-                <i class="fa-solid fa-shield-halved text-emerald-400"></i> Standar Keamanan Berlapis
+                <i class="fa-solid fa-shield-halved text-emerald-400"></i> <?= htmlspecialchars(__t('forgot.header_security', 'Standar Keamanan Berlapis')) ?>
             </span>
             <a href="login.php" class="text-xs font-semibold text-blue-400 hover:text-blue-300 transition">
-                Kembali ke Login &rarr;
+                <?= htmlspecialchars(__t('forgot.back_login', 'Kembali ke Login')) ?> &rarr;
             </a>
         </div>
     </header>
@@ -380,10 +410,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <!-- Google-Like Multi-Step Progress Indicator -->
                 <div class="mb-8">
                     <div class="flex items-center justify-between text-[11px] font-semibold text-slate-400 mb-2">
-                        <span class="<?= $step === 'identify' ? 'text-blue-400' : 'text-emerald-400' ?>">1. Identifikasi</span>
-                        <span class="<?= $step === 'challenge' ? 'text-blue-400' : (in_array($step, ['verify_otp', 'reset_password']) ? 'text-emerald-400' : '') ?>">2. Tantangan</span>
-                        <span class="<?= $step === 'verify_otp' ? 'text-blue-400' : ($step === 'reset_password' ? 'text-emerald-400' : '') ?>">3. Kode OTP</span>
-                        <span class="<?= $step === 'reset_password' ? 'text-blue-400' : '' ?>">4. Sandi Baru</span>
+                        <span class="<?= $step === 'identify' ? 'text-blue-400' : 'text-emerald-400' ?>">1. <?= htmlspecialchars(__t('forgot.step.identify', 'Identifikasi')) ?></span>
+                        <span class="<?= $step === 'challenge' ? 'text-blue-400' : (in_array($step, ['verify_otp', 'reset_password']) ? 'text-emerald-400' : '') ?>">2. <?= htmlspecialchars(__t('forgot.step.challenge', 'Tantangan')) ?></span>
+                        <span class="<?= $step === 'verify_otp' ? 'text-blue-400' : ($step === 'reset_password' ? 'text-emerald-400' : '') ?>">3. <?= htmlspecialchars(__t('forgot.step.otp', 'Kode OTP')) ?></span>
+                        <span class="<?= $step === 'reset_password' ? 'text-blue-400' : '' ?>">4. <?= htmlspecialchars(__t('forgot.step.password', 'Sandi Baru')) ?></span>
                     </div>
                     <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden flex">
                         <div class="h-full bg-blue-500 transition-all duration-500 <?= $step === 'identify' ? 'w-1/4' : ($step === 'challenge' ? 'w-2/4' : ($step === 'verify_otp' ? 'w-3/4' : 'w-full bg-emerald-500')) ?>"></div>
@@ -412,9 +442,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="h-12 w-12 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-blue-400 flex items-center justify-center text-xl mb-4">
                             <i class="fa-solid fa-user-shield"></i>
                         </div>
-                        <h2 class="text-xl font-bold text-white tracking-tight">Pemulihan Akun</h2>
+                        <h2 class="text-xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('forgot.identify.heading', 'Pemulihan Akun')) ?></h2>
                         <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                            Masukkan alamat email resmi, NISN (Siswa), atau NIP (Guru/Staf) yang terdaftar di database sekolah.
+                            <?= htmlspecialchars(__t('forgot.identify.desc', 'Masukkan alamat email resmi, NISN (Siswa), atau NIP (Guru/Staf) yang terdaftar di database sekolah.')) ?>
                         </p>
                     </div>
 
@@ -424,7 +454,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div>
                             <label for="identifierInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                                Email / NISN / NIP
+                                <?= htmlspecialchars(__t('forgot.identifier.label', 'Email / NISN / NIP')) ?>
                             </label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 text-xs">
@@ -436,7 +466,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     name="identifier"
                                     required
                                     autofocus
-                                    placeholder="contoh: guru@sekolah.id atau 0081234567"
+                                    placeholder="<?= htmlspecialchars(__t('forgot.identifier.placeholder', 'contoh: guru@sekolah.id atau 0081234567'), ENT_QUOTES, 'UTF-8') ?>"
                                     class="w-full rounded-xl border border-white/10 bg-slate-950/70 pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-500 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                                 >
                             </div>
@@ -445,7 +475,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <button
                             type="submit"
                             class="w-full mt-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 py-3 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition duration-200 flex items-center justify-center gap-2 cursor-pointer">
-                            <span>Lanjutkan Verifikasi</span>
+                            <span><?= htmlspecialchars(__t('forgot.continue', 'Lanjutkan Verifikasi')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[11px]"></i>
                         </button>
                     </form>
@@ -458,14 +488,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="h-12 w-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-xl mb-4">
                             <i class="fa-solid fa-mobile-screen-button"></i>
                         </div>
-                        <h2 class="text-xl font-bold text-white tracking-tight">Tantangan Keamanan</h2>
+                        <h2 class="text-xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('forgot.challenge.heading', 'Tantangan Keamanan')) ?></h2>
                         <div class="flex items-center gap-2 mt-2 px-3 py-1.5 rounded-xl bg-white/5 border border-white/5 text-xs text-slate-300">
                             <i class="fa-solid fa-user-circle text-blue-400"></i>
                             <span class="font-medium"><?= htmlspecialchars(maskName($user_record['name'])) ?></span>
                             <span class="text-slate-500 font-mono">(<?= htmlspecialchars(maskEmail($user_record['user_email']), ENT_QUOTES, 'UTF-8') ?>)</span>
                         </div>
                         <p class="text-xs text-slate-300 mt-3 leading-relaxed">
-                            Google Security Challenge: Konfirmasikan <strong>2 digit terakhir</strong> dari nomor telepon WhatsApp pemulihan Anda:
+                            <?= htmlspecialchars(__t('forgot.challenge.intro', 'Google Security Challenge: Konfirmasikan')) ?> <strong><?= htmlspecialchars(__t('forgot.challenge.digits', '2 digit terakhir')) ?></strong> <?= htmlspecialchars(__t('forgot.challenge.suffix', 'dari nomor telepon WhatsApp pemulihan Anda:')) ?>
                             <span class="font-mono font-bold text-amber-300"><?= maskPhone($user_record['user_phone'] ?: '081234567890') ?></span>
                         </p>
                     </div>
@@ -476,7 +506,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div>
                             <label for="digitsInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                                Masukkan 2 Digit Terakhir Nomor Ponsel:
+                                <?= htmlspecialchars(__t('forgot.digits.label', 'Masukkan 2 Digit Terakhir Nomor Ponsel:')) ?>
                             </label>
                             <div class="relative max-w-xs">
                                 <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 text-xs font-mono">
@@ -495,14 +525,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 >
                             </div>
                             <span class="text-[11px] text-slate-500 mt-1 block">
-                                Sisa percobaan keamanan: <strong><?= max(0, 3 - $user_record['attempts']) ?> kali</strong>
+                                <?= htmlspecialchars(__t('forgot.attempts_left', 'Sisa percobaan keamanan:')) ?> <strong><?= max(0, 3 - $user_record['attempts']) ?> <?= htmlspecialchars(__t('forgot.times', 'kali')) ?></strong>
                             </span>
                         </div>
 
                         <button
                             type="submit"
                             class="w-full mt-2 rounded-xl bg-gradient-to-r from-amber-600 to-amber-500 hover:from-amber-500 hover:to-amber-400 py-3 text-xs font-bold text-white shadow-lg shadow-amber-500/25 transition duration-200 flex items-center justify-center gap-2 cursor-pointer">
-                            <span>Kirim Kode OTP ke WhatsApp</span>
+                            <span><?= htmlspecialchars(__t('forgot.send_otp', 'Kirim Kode OTP ke WhatsApp')) ?></span>
                             <i class="fa-solid fa-paper-plane text-[11px]"></i>
                         </button>
                     </form>
@@ -515,14 +545,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="h-12 w-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-xl mb-4">
                             <i class="fa-solid fa-key"></i>
                         </div>
-                        <h2 class="text-xl font-bold text-white tracking-tight">Masukkan Kode OTP</h2>
+                        <h2 class="text-xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('forgot.otp.heading', 'Masukkan Kode OTP')) ?></h2>
                         <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
-                            Kode keamanan 6 digit telah dikirimkan via WhatsApp ke nomor 
+                            <?= htmlspecialchars(__t('forgot.otp.sent_prefix', 'Kode keamanan 6 digit telah dikirimkan via WhatsApp ke nomor')) ?> 
                             <strong class="font-mono text-emerald-400"><?= maskPhone($user_record['user_phone'] ?: '081234567890') ?></strong>.
                         </p>
                     </div>
 
-                    <!-- Simulator Demo OTP Helper Box (Hanya Tampil di Mode Development Lokal) -->
+                    <!-- Kotak Bantuan OTP (hanya tampil di lingkungan uji lokal) -->
                     <?php 
                     $curr_env = strtolower(trim((string)($_ENV['APP_ENV'] ?? getenv('APP_ENV') ?? 'production')));
                     $is_debug = filter_var($_ENV['APP_DEBUG'] ?? getenv('APP_DEBUG') ?? false, FILTER_VALIDATE_BOOLEAN);
@@ -531,11 +561,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     <div class="mb-5 p-3 rounded-2xl bg-white/[0.03] border border-dashed border-emerald-500/30 flex items-center justify-between text-xs">
                         <div class="flex items-center gap-2 text-slate-300">
                             <i class="fa-brands fa-whatsapp text-emerald-400 text-sm"></i>
-                            <span>OTP Simulasi (Dev Mode): <strong class="font-mono text-emerald-300 tracking-wider font-bold"><?= htmlspecialchars($reset_record['otp_code']) ?></strong></span>
+                            <span><?= htmlspecialchars(__t('forgot.otp.debug_label', 'OTP (Mode Uji Lokal):')) ?> <strong class="font-mono text-emerald-300 tracking-wider font-bold"><?= htmlspecialchars($reset_record['otp_code']) ?></strong></span>
                         </div>
                         <button type="button" onclick="document.getElementById('otpInput').value = '<?= $reset_record['otp_code'] ?>'"
                                 class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 hover:bg-emerald-500/30 text-[11px] font-semibold transition cursor-pointer">
-                            Salin OTP
+                            <?= htmlspecialchars(__t('forgot.otp.copy', 'Salin OTP')) ?>
                         </button>
                     </div>
                     <?php endif; ?>
@@ -546,7 +576,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                         <div>
                             <label for="otpInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                                Kode Verifikasi (6 Digit)
+                                <?= htmlspecialchars(__t('forgot.otp.label', 'Kode Verifikasi (6 Digit)')) ?>
                             </label>
                             <input
                                 id="otpInput"
@@ -560,15 +590,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                 class="w-full text-center tracking-[0.5em] font-mono text-2xl font-black rounded-xl border border-white/10 bg-slate-950/70 py-3 text-white placeholder-slate-700 outline-none transition focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500"
                             >
                             <div class="flex items-center justify-between text-[11px] text-slate-500 mt-2">
-                                <span>Masa berlaku: <strong>10 Menit</strong></span>
-                                <span>Sisa percobaan: <strong><?= max(0, 3 - $user_record['attempts']) ?> kali</strong></span>
+                                <span><?= htmlspecialchars(__t('forgot.otp.validity', 'Masa berlaku:')) ?> <strong><?= htmlspecialchars(__t('forgot.otp.validity_value', '10 Menit')) ?></strong></span>
+                                <span><?= htmlspecialchars(__t('forgot.otp.attempts', 'Sisa percobaan:')) ?> <strong><?= max(0, 3 - $user_record['attempts']) ?> <?= htmlspecialchars(__t('forgot.times', 'kali')) ?></strong></span>
                             </div>
                         </div>
 
                         <button
                             type="submit"
                             class="w-full mt-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-500 hover:from-emerald-500 hover:to-teal-400 py-3 text-xs font-bold text-white shadow-lg shadow-emerald-500/25 transition duration-200 flex items-center justify-center gap-2 cursor-pointer">
-                            <span>Verifikasi & Lanjutkan</span>
+                            <span><?= htmlspecialchars(__t('forgot.verify_continue', 'Verifikasi & Lanjutkan')) ?></span>
                             <i class="fa-solid fa-check text-[11px]"></i>
                         </button>
                     </form>
@@ -581,9 +611,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <div class="h-12 w-12 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-xl mb-4">
                             <i class="fa-solid fa-lock"></i>
                         </div>
-                        <h2 class="text-xl font-bold text-white tracking-tight">Buat Kata Sandi Baru</h2>
+                        <h2 class="text-xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('forgot.password.heading', 'Buat Kata Sandi Baru')) ?></h2>
                         <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                            Tentukan kata sandi kuat baru untuk akun <strong class="text-white"><?= htmlspecialchars($user_record['name']) ?></strong>.
+                            <?= htmlspecialchars(__t('forgot.password.desc_prefix', 'Tentukan kata sandi kuat baru untuk akun')) ?> <strong class="text-white"><?= htmlspecialchars($user_record['name']) ?></strong>.
                         </p>
                     </div>
 
@@ -594,7 +624,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <!-- Password Baru -->
                         <div>
                             <label for="newPassword" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                                Kata Sandi Baru
+                                <?= htmlspecialchars(__t('forgot.password.new_label', 'Kata Sandi Baru')) ?>
                             </label>
                             <div class="relative">
                                 <input
@@ -602,7 +632,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     type="password"
                                     name="new_password"
                                     required
-                                    placeholder="Minimal 8 karakter unik"
+                                    placeholder="<?= htmlspecialchars(__t('forgot.password.new_placeholder', 'Minimal 8 karakter unik'), ENT_QUOTES, 'UTF-8') ?>"
                                     oninput="checkPasswordStrength(this.value)"
                                     class="w-full rounded-xl border border-white/10 bg-slate-950/70 pl-4 pr-10 py-2.5 text-xs text-white placeholder-slate-500 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                                 >
@@ -617,8 +647,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <!-- Live Password Strength Meter Bar -->
                             <div class="mt-2">
                                 <div class="flex items-center justify-between text-[10px] font-semibold text-slate-400 mb-1">
-                                    <span>Tingkat Kekuatan:</span>
-                                    <span id="strengthLabel" class="text-slate-500">Belum diisi</span>
+                                    <span><?= htmlspecialchars(__t('forgot.password.strength', 'Tingkat Kekuatan:')) ?></span>
+                                    <span id="strengthLabel" class="text-slate-500"><?= htmlspecialchars(__t('forgot.password.strength_empty', 'Belum diisi')) ?></span>
                                 </div>
                                 <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden flex gap-1">
                                     <div id="bar1" class="h-full w-1/4 bg-slate-700 transition duration-300"></div>
@@ -631,19 +661,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             <!-- Interactive Requirements Checklist -->
                             <div class="mt-3 p-3 rounded-2xl bg-white/[0.02] border border-white/5 text-[11px] space-y-1.5">
                                 <div id="reqLen" class="flex items-center gap-2 text-slate-500">
-                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> Minimal 8 karakter
+                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> <?= htmlspecialchars(__t('forgot.password.req_len', 'Minimal 8 karakter')) ?>
                                 </div>
                                 <div id="reqUpper" class="flex items-center gap-2 text-slate-500">
-                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> Huruf Besar (A-Z)
+                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> <?= htmlspecialchars(__t('forgot.password.req_upper', 'Huruf Besar (A-Z)')) ?>
                                 </div>
                                 <div id="reqLower" class="flex items-center gap-2 text-slate-500">
-                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> Huruf Kecil (a-z)
+                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> <?= htmlspecialchars(__t('forgot.password.req_lower', 'Huruf Kecil (a-z)')) ?>
                                 </div>
                                 <div id="reqNum" class="flex items-center gap-2 text-slate-500">
-                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> Angka (0-9)
+                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> <?= htmlspecialchars(__t('forgot.password.req_num', 'Angka (0-9)')) ?>
                                 </div>
                                 <div id="reqSym" class="flex items-center gap-2 text-slate-500">
-                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> Simbol Khusus (!@#$%^&*)
+                                    <i class="fa-solid fa-circle-xmark text-[10px]"></i> <?= htmlspecialchars(__t('forgot.password.req_sym', 'Simbol Khusus (!@#$%^&*)')) ?>
                                 </div>
                             </div>
                         </div>
@@ -651,7 +681,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         <!-- Konfirmasi Password -->
                         <div>
                             <label for="confirmPassword" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                                Konfirmasi Kata Sandi Baru
+                                <?= htmlspecialchars(__t('forgot.password.confirm_label', 'Konfirmasi Kata Sandi Baru')) ?>
                             </label>
                             <div class="relative">
                                 <input
@@ -659,7 +689,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                                     type="password"
                                     name="confirm_password"
                                     required
-                                    placeholder="Ketik ulang kata sandi baru"
+                                    placeholder="<?= htmlspecialchars(__t('forgot.password.confirm_placeholder', 'Ketik ulang kata sandi baru'), ENT_QUOTES, 'UTF-8') ?>"
                                     class="w-full rounded-xl border border-white/10 bg-slate-950/70 pl-4 pr-10 py-2.5 text-xs text-white placeholder-slate-500 outline-none transition focus:border-blue-500 focus:ring-1 focus:ring-blue-500"
                                 >
                                 <button
@@ -676,7 +706,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             id="btnSubmitPass"
                             class="w-full mt-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 py-3 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition duration-200 flex items-center justify-center gap-2 cursor-pointer">
                             <i class="fa-solid fa-shield-check text-sm"></i>
-                            <span>Simpan Kata Sandi & Selesaikan</span>
+                            <span><?= htmlspecialchars(__t('forgot.password.submit', 'Simpan Kata Sandi & Selesaikan')) ?></span>
                         </button>
                     </form>
                 <?php endif; ?>
@@ -685,11 +715,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             <!-- Footer Helpdesk -->
             <div class="mt-6 text-center text-xs text-slate-400">
-                Mengalami kendala pemulihan akun?
-                <a href="https://wa.me/<?= $wa_helpdesk ?>?text=<?= urlencode("Halo Helpdesk {$school_name}, saya mengalami kendala pada pemulihan kata sandi akun saya.") ?>"
+                <?= htmlspecialchars(__t('forgot.help.question', 'Mengalami kendala pemulihan akun?')) ?>
+                <a href="https://wa.me/<?= $wa_helpdesk ?>?text=<?= urlencode(__tf('forgot.help.wa_prefill', ['school' => $school_name], "Halo Helpdesk :school, saya mengalami kendala pada pemulihan kata sandi akun saya.")) ?>"
                    target="_blank"
                    class="font-semibold text-blue-400 hover:text-blue-300 transition underline underline-offset-2 ml-1">
-                    Hubungi IT Helpdesk
+                    <?= htmlspecialchars(__t('forgot.help.link', 'Hubungi IT Helpdesk')) ?>
                 </a>
             </div>
 
@@ -698,7 +728,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     <!-- FOOTER COPYRIGHT -->
     <footer class="p-6 text-center text-xs text-slate-500 border-t border-white/5 z-10">
-        &copy; <?= date('Y') ?> <?= htmlspecialchars($school_name) ?> &bull; Sistem Pemulihan Akun Terenkripsi SSL 256-Bit
+        &copy; <?= date('Y') ?> <?= htmlspecialchars($school_name) ?> &bull; <?= htmlspecialchars(__t('forgot.footer.security', 'Sistem Pemulihan Akun Terenkripsi SSL 256-Bit')) ?>
     </footer>
 
     <!-- REAL-TIME STRENGTH METER JAVASCRIPT -->
@@ -749,25 +779,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             });
 
             if (score <= 1) {
-                label.innerText = 'Sangat Lemah';
+                label.innerText = <?= json_encode(__t('forgot.js.strength_weak', 'Sangat Lemah')) ?>;
                 label.className = 'text-rose-400 font-bold';
                 bar1.className = 'h-full w-1/4 bg-rose-500';
                 isStrongEnough = false;
             } else if (score === 2 || score === 3) {
-                label.innerText = 'Cukup / Sedang';
+                label.innerText = <?= json_encode(__t('forgot.js.strength_medium', 'Cukup / Sedang')) ?>;
                 label.className = 'text-amber-400 font-bold';
                 bar1.className = 'h-full w-1/4 bg-amber-500';
                 bar2.className = 'h-full w-1/4 bg-amber-500';
                 isStrongEnough = false;
             } else if (score === 4) {
-                label.innerText = 'Kuat';
+                label.innerText = <?= json_encode(__t('forgot.js.strength_strong', 'Kuat')) ?>;
                 label.className = 'text-blue-400 font-bold';
                 bar1.className = 'h-full w-1/4 bg-blue-500';
                 bar2.className = 'h-full w-1/4 bg-blue-500';
                 bar3.className = 'h-full w-1/4 bg-blue-500';
                 isStrongEnough = false;
             } else if (score === 5) {
-                label.innerText = 'Sangat Kuat (Google-Grade)';
+                label.innerText = <?= json_encode(__t('forgot.js.strength_very_strong', 'Sangat Kuat (Google-Grade)')) ?>;
                 label.className = 'text-emerald-400 font-bold';
                 bar1.className = 'h-full w-1/4 bg-emerald-500';
                 bar2.className = 'h-full w-1/4 bg-emerald-500';
@@ -795,11 +825,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             const p2 = document.getElementById('confirmPassword').value;
 
             if (!isStrongEnough) {
-                alert('Kata sandi belum memenuhi seluruh kriteria keamanan ketat (Semua 5 indikator harus hijau).');
+                alert(<?= json_encode(__t('forgot.js.alert_weak', 'Kata sandi belum memenuhi seluruh kriteria keamanan ketat (Semua 5 indikator harus hijau).')) ?>);
                 return false;
             }
             if (p1 !== p2) {
-                alert('Konfirmasi kata sandi tidak cocok!');
+                alert(<?= json_encode(__t('forgot.js.alert_mismatch', 'Konfirmasi kata sandi tidak cocok!')) ?>);
                 return false;
             }
             return true;

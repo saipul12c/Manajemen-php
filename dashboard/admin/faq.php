@@ -26,7 +26,7 @@ $message_type  = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_faq') {
     if (!validateCsrfToken()) {
-        $message_alert = "Token keamanan tidak valid. Silakan muat ulang.";
+        $message_alert = __t('admin.faq.msg_invalid_csrf_reload', 'Token keamanan tidak valid. Silakan muat ulang.');
         $message_type  = "error";
     } else {
         $question  = trim($_POST['question'] ?? '');
@@ -40,7 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $is_pub    = isset($_POST['is_published']) ? 1 : 0;
 
         if ($question === '' || $answer === '') {
-            $message_alert = "Pertanyaan dan Jawaban wajib diisi lengkap.";
+            $message_alert = __t('admin.faq.msg_fields_required', 'Pertanyaan dan Jawaban wajib diisi lengkap.');
             $message_type  = "error";
         } else {
             try {
@@ -51,10 +51,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt->execute([$category, $question, $answer, $is_pub, $order_num, $user_id]);
                 logActivity($pdo, 'CREATE_FAQ', "Menambahkan FAQ baru kategori [{$category}]: " . mb_substr($question, 0, 80));
 
-                $message_alert = "Pertanyaan FAQ baru berhasil ditambahkan.";
+                $message_alert = __t('admin.faq.msg_created', 'Pertanyaan FAQ baru berhasil ditambahkan.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal menyimpan FAQ: " . $e->getMessage();
+                $message_alert = __tf('admin.faq.msg_create_failed', ['error' => $e->getMessage()], "Gagal menyimpan FAQ: " . $e->getMessage());
                 $message_type  = "error";
             }
         }
@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit_faq') {
     if (!validateCsrfToken()) {
-        $message_alert = "Token keamanan tidak valid. Silakan muat ulang.";
+        $message_alert = __t('admin.faq.msg_invalid_csrf_reload', 'Token keamanan tidak valid. Silakan muat ulang.');
         $message_type  = "error";
     } else {
         $faq_id    = (int)($_POST['faq_id'] ?? 0);
@@ -81,10 +81,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $is_pub    = isset($_POST['is_published']) ? 1 : 0;
 
         if ($faq_id <= 0 || $question === '' || $answer === '') {
-            $message_alert = "Data FAQ tidak valid atau tidak lengkap.";
+            $message_alert = __t('admin.faq.msg_invalid_data', 'Data FAQ tidak valid atau tidak lengkap.');
             $message_type  = "error";
         } elseif (!getFaqById($pdo, $faq_id)) {
-            $message_alert = "Data FAQ yang akan diubah tidak ditemukan.";
+            $message_alert = __t('admin.faq.msg_not_found', 'Data FAQ yang akan diubah tidak ditemukan.');
             $message_type  = "error";
         } else {
             try {
@@ -96,10 +96,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt->execute([$category, $question, $answer, $is_pub, $order_num, $user_id, $faq_id]);
                 logActivity($pdo, 'UPDATE_FAQ', "Memperbarui FAQ ID #{$faq_id}: " . mb_substr($question, 0, 80));
 
-                $message_alert = "Data FAQ berhasil diperbarui.";
+                $message_alert = __t('admin.faq.msg_updated', 'Data FAQ berhasil diperbarui.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal memperbarui FAQ: " . $e->getMessage();
+                $message_alert = __tf('admin.faq.msg_update_failed', ['error' => $e->getMessage()], "Gagal memperbarui FAQ: " . $e->getMessage());
                 $message_type  = "error";
             }
         }
@@ -111,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'toggle_status') {
     if (!validateCsrfToken()) {
-        $message_alert = "Token keamanan tidak valid.";
+        $message_alert = __t('admin.faq.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type  = "error";
     } else {
         $faq_id = (int)($_POST['faq_id'] ?? 0);
@@ -121,10 +121,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt->execute([$user_id, $faq_id]);
                 logActivity($pdo, 'TOGGLE_FAQ_STATUS', "Mengubah status publikasi FAQ ID #{$faq_id}");
 
-                $message_alert = "Status publikasi FAQ berhasil diubah.";
+                $message_alert = __t('admin.faq.msg_status_changed', 'Status publikasi FAQ berhasil diubah.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal mengubah status: " . $e->getMessage();
+                $message_alert = __tf('admin.faq.msg_status_failed', ['error' => $e->getMessage()], "Gagal mengubah status: " . $e->getMessage());
                 $message_type  = "error";
             }
         }
@@ -136,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_faq') {
     if (!validateCsrfToken()) {
-        $message_alert = "Token keamanan tidak valid.";
+        $message_alert = __t('admin.faq.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type  = "error";
     } else {
         $faq_id = (int)($_POST['faq_id'] ?? 0);
@@ -146,10 +146,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt->execute([$faq_id]);
                 logActivity($pdo, 'DELETE_FAQ', "Menghapus FAQ ID #{$faq_id}");
 
-                $message_alert = "Pertanyaan FAQ berhasil dihapus permanen.";
+                $message_alert = __t('admin.faq.msg_deleted', 'Pertanyaan FAQ berhasil dihapus permanen.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal menghapus FAQ: " . $e->getMessage();
+                $message_alert = __tf('admin.faq.msg_delete_failed', ['error' => $e->getMessage()], "Gagal menghapus FAQ: " . $e->getMessage());
                 $message_type  = "error";
             }
         }
@@ -161,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'reset_stats') {
     if (!validateCsrfToken()) {
-        $message_alert = "Token keamanan tidak valid.";
+        $message_alert = __t('admin.faq.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type  = "error";
     } else {
         $faq_id = (int)($_POST['faq_id'] ?? 0);
@@ -171,10 +171,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt->execute([$faq_id]);
                 logActivity($pdo, 'RESET_FAQ_STATS', "Mereset statistik view/rating FAQ ID #{$faq_id}");
 
-                $message_alert = "Statistik FAQ berhasil direset ke nol.";
+                $message_alert = __t('admin.faq.msg_stats_reset', 'Statistik FAQ berhasil direset ke nol.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal mereset statistik: " . $e->getMessage();
+                $message_alert = __tf('admin.faq.msg_stats_failed', ['error' => $e->getMessage()], "Gagal mereset statistik: " . $e->getMessage());
                 $message_type  = "error";
             }
         }
@@ -254,7 +254,7 @@ $faqList = $stmtFaqs->fetchAll();
 // Ambil daftar kategori yang ada untuk filter
 $categoriesList = getFaqCategories($pdo);
 
-$page_title = "Kelola FAQ & Pusat Bantuan";
+$page_title = __t('admin.faq.page_title', 'Kelola FAQ & Pusat Bantuan');
 require_once __DIR__ . '/../includes/header.php';
 ?>
 
@@ -280,13 +280,13 @@ require_once __DIR__ . '/../includes/header.php';
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-teal-600 to-cyan-500 text-white shadow-md shadow-teal-500/20">
                     <i class="fa-solid fa-circle-question text-sm"></i>
                 </span>
-                <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight">Kelola FAQ & Pusat Bantuan</h1>
+                <h1 class="text-xl sm:text-2xl font-black text-white tracking-tight"><?= htmlspecialchars(__t('admin.faq.title', 'Kelola FAQ & Pusat Bantuan')) ?></h1>
                 <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30">
                     <?= htmlspecialchars(ucfirst($user_role)) ?>
                 </span>
             </div>
             <p class="text-xs sm:text-sm text-slate-400">
-                Atur pertanyaan umum yang tampil di halaman publik dan digunakan oleh Sentinel AI Live Chat.
+                <?= htmlspecialchars(__t('admin.faq.subtitle', 'Atur pertanyaan umum yang tampil di halaman publik dan digunakan oleh Sentinel AI Live Chat.')) ?>
             </p>
         </div>
 
@@ -294,7 +294,7 @@ require_once __DIR__ . '/../includes/header.php';
             <!-- Tautan ke Halaman Publik -->
             <a href="../../faq.php" target="_blank" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-slate-200 transition">
                 <i class="fa-solid fa-arrow-up-right-from-square text-xs text-teal-400"></i>
-                <span>Lihat Halaman Publik</span>
+                <span><?= htmlspecialchars(__t('admin.faq.view_public_page', 'Lihat Halaman Publik')) ?></span>
             </a>
 
             <!-- Tombol Tambah FAQ -->
@@ -302,7 +302,7 @@ require_once __DIR__ . '/../includes/header.php';
                     onclick="openCreateModal()" 
                     class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-teal-600/30 transition cursor-pointer active:scale-95">
                 <i class="fa-solid fa-plus text-xs"></i>
-                <span>Tambah Pertanyaan</span>
+                <span><?= htmlspecialchars(__t('admin.faq.add_question', 'Tambah Pertanyaan')) ?></span>
             </button>
         </div>
     </div>
@@ -312,47 +312,47 @@ require_once __DIR__ . '/../includes/header.php';
         <!-- Total FAQ -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-md">
             <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-semibold">Total FAQ</span>
+                <span class="text-xs font-semibold"><?= htmlspecialchars(__t('admin.faq.stat_total', 'Total FAQ')) ?></span>
                 <i class="fa-solid fa-list-check text-teal-400 text-sm"></i>
             </div>
             <p class="text-2xl font-black text-white"><?= number_format($statTotal) ?></p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Pertanyaan terdaftar</p>
+            <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('admin.faq.stat_total_hint', 'Pertanyaan terdaftar')) ?></p>
         </div>
 
         <!-- Aktif / Publikasi -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-md">
             <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-semibold">Aktif Publik</span>
+                <span class="text-xs font-semibold"><?= htmlspecialchars(__t('admin.faq.stat_published', 'Aktif Publik')) ?></span>
                 <i class="fa-solid fa-globe text-emerald-400 text-sm"></i>
             </div>
             <p class="text-2xl font-black text-emerald-400"><?= number_format($statPublished) ?></p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Tampil di portal</p>
+            <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('admin.faq.stat_published_hint', 'Tampil di portal')) ?></p>
         </div>
 
         <!-- Draft / Arsip -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-md">
             <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-semibold">Draft / Tersembunyi</span>
+                <span class="text-xs font-semibold"><?= htmlspecialchars(__t('admin.faq.stat_draft', 'Draft / Tersembunyi')) ?></span>
                 <i class="fa-solid fa-eye-slash text-amber-400 text-sm"></i>
             </div>
             <p class="text-2xl font-black text-amber-400"><?= number_format($statDraft) ?></p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Belum dipublikasikan</p>
+            <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('admin.faq.stat_draft_hint', 'Belum dipublikasikan')) ?></p>
         </div>
 
         <!-- Total Views -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-md">
             <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-semibold">Total Pembacaan</span>
+                <span class="text-xs font-semibold"><?= htmlspecialchars(__t('admin.faq.stat_views', 'Total Pembacaan')) ?></span>
                 <i class="fa-solid fa-eye text-cyan-400 text-sm"></i>
             </div>
             <p class="text-2xl font-black text-cyan-400"><?= number_format($statViews) ?></p>
-            <p class="text-[11px] text-slate-500 mt-0.5">Akumulasi klik baca</p>
+            <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('admin.faq.stat_views_hint', 'Akumulasi klik baca')) ?></p>
         </div>
 
         <!-- Rasio Kepuasan -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-md col-span-2 sm:col-span-1">
             <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-semibold">Kepuasan Pembaca</span>
+                <span class="text-xs font-semibold"><?= htmlspecialchars(__t('admin.faq.stat_satisfaction', 'Kepuasan Pembaca')) ?></span>
                 <i class="fa-solid fa-thumbs-up text-rose-400 text-sm"></i>
             </div>
             <p class="text-2xl font-black text-white"><?= $helpfulRate ?>%</p>
@@ -369,14 +369,14 @@ require_once __DIR__ . '/../includes/header.php';
                 <input type="text" 
                        name="search" 
                        value="<?= htmlspecialchars($filterSearch) ?>"
-                       placeholder="Cari berdasarkan pertanyaan atau isi jawaban..." 
+                       placeholder="<?= htmlspecialchars(__t('admin.faq.search_placeholder', 'Cari berdasarkan pertanyaan atau isi jawaban...'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full rounded-xl border border-white/10 bg-slate-950/60 pl-9 pr-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition">
             </div>
 
             <!-- Filter Kategori -->
             <div class="w-full md:w-56">
                 <select name="cat" class="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2.5 text-xs text-white focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition cursor-pointer">
-                    <option value="">Semua Kategori</option>
+                    <option value=""><?= htmlspecialchars(__t('admin.faq.filter_all_categories', 'Semua Kategori')) ?></option>
                     <?php foreach ($categoriesList as $cl): ?>
                         <option value="<?= htmlspecialchars($cl['category']) ?>" <?= $filterCat === $cl['category'] ? 'selected' : '' ?>>
                             <?= htmlspecialchars($cl['category']) ?> (<?= (int)$cl['total'] ?>)
@@ -388,19 +388,19 @@ require_once __DIR__ . '/../includes/header.php';
             <!-- Filter Status -->
             <div class="w-full md:w-44">
                 <select name="status" class="w-full rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2.5 text-xs text-white focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition cursor-pointer">
-                    <option value="">Semua Status</option>
-                    <option value="published" <?= $filterStatus === 'published' ? 'selected' : '' ?>>Publikasi Saja</option>
-                    <option value="draft" <?= $filterStatus === 'draft' ? 'selected' : '' ?>>Draft Saja</option>
+                    <option value=""><?= htmlspecialchars(__t('admin.faq.filter_all_status', 'Semua Status')) ?></option>
+                    <option value="published" <?= $filterStatus === 'published' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.faq.filter_published', 'Publikasi Saja')) ?></option>
+                    <option value="draft" <?= $filterStatus === 'draft' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.faq.filter_draft', 'Draft Saja')) ?></option>
                 </select>
             </div>
 
             <!-- Tombol Submit & Reset -->
             <div class="flex items-center gap-2 w-full md:w-auto">
                 <button type="submit" class="w-full md:w-auto px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-xs font-bold text-white transition cursor-pointer shadow-md shadow-teal-600/20">
-                    <i class="fa-solid fa-filter mr-1.5"></i> Filter
+                    <i class="fa-solid fa-filter mr-1.5"></i> <?= htmlspecialchars(__t('admin.faq.filter_button', 'Filter')) ?>
                 </button>
                 <?php if ($filterSearch !== '' || $filterCat !== '' || $filterStatus !== ''): ?>
-                    <a href="faq.php" class="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer" title="Reset Filter">
+                    <a href="faq.php" class="p-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-400 hover:text-white transition cursor-pointer" title="<?= htmlspecialchars(__t('admin.faq.reset_filter', 'Reset Filter'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-rotate-left text-xs"></i>
                     </a>
                 <?php endif; ?>
@@ -414,12 +414,12 @@ require_once __DIR__ . '/../includes/header.php';
             <table class="w-full text-left text-xs text-slate-300">
                 <thead class="border-b border-white/10 bg-white/[0.02] text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     <tr>
-                        <th class="py-3.5 px-4 w-16 text-center">Urutan</th>
-                        <th class="py-3.5 px-4">Pertanyaan & Cuplikan Jawaban</th>
-                        <th class="py-3.5 px-4 w-36">Kategori</th>
-                        <th class="py-3.5 px-4 w-28 text-center">Status</th>
-                        <th class="py-3.5 px-4 w-32 text-center">Dilihat / Rating</th>
-                        <th class="py-3.5 px-4 w-36 text-center">Aksi</th>
+                        <th class="py-3.5 px-4 w-16 text-center"><?= htmlspecialchars(__t('admin.faq.col_order', 'Urutan')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('admin.faq.col_question', 'Pertanyaan & Cuplikan Jawaban')) ?></th>
+                        <th class="py-3.5 px-4 w-36"><?= htmlspecialchars(__t('admin.faq.col_category', 'Kategori')) ?></th>
+                        <th class="py-3.5 px-4 w-28 text-center"><?= htmlspecialchars(__t('admin.faq.col_status', 'Status')) ?></th>
+                        <th class="py-3.5 px-4 w-32 text-center"><?= htmlspecialchars(__t('admin.faq.col_views_rating', 'Dilihat / Rating')) ?></th>
+                        <th class="py-3.5 px-4 w-36 text-center"><?= htmlspecialchars(__t('admin.faq.col_actions', 'Aksi')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
@@ -427,8 +427,8 @@ require_once __DIR__ . '/../includes/header.php';
                         <tr>
                             <td colspan="6" class="py-12 text-center text-slate-500">
                                 <i class="fa-solid fa-circle-question text-3xl mb-2 text-slate-600"></i>
-                                <p class="text-sm font-semibold text-slate-400">Tidak ada pertanyaan FAQ yang cocok.</p>
-                                <p class="text-xs text-slate-500 mt-1">Coba sesuaikan kata kunci pencarian atau tambahkan pertanyaan baru.</p>
+                                <p class="text-sm font-semibold text-slate-400"><?= htmlspecialchars(__t('admin.faq.empty_title', 'Tidak ada pertanyaan FAQ yang cocok.')) ?></p>
+                                <p class="text-xs text-slate-500 mt-1"><?= htmlspecialchars(__t('admin.faq.empty_desc', 'Coba sesuaikan kata kunci pencarian atau tambahkan pertanyaan baru.')) ?></p>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -475,8 +475,8 @@ require_once __DIR__ . '/../includes/header.php';
                                         <input type="hidden" name="faq_id" value="<?= $rowId ?>">
                                         <button type="submit" 
                                                 class="px-2.5 py-1 rounded-full text-[10px] font-bold border transition cursor-pointer <?= $isPub ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30 hover:bg-emerald-500/25' : 'bg-slate-800 text-slate-400 border-white/10 hover:bg-slate-700' ?>"
-                                                title="Klik untuk beralih status">
-                                            <?= $isPub ? '● Publikasi' : '○ Draft' ?>
+                                                title="<?= htmlspecialchars(__t('admin.faq.toggle_status_hint', 'Klik untuk beralih status'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <?= $isPub ? htmlspecialchars(__t('admin.faq.status_published', '● Publikasi')) : htmlspecialchars(__t('admin.faq.status_draft', '○ Draft')) ?>
                                         </button>
                                     </form>
                                 </td>
@@ -501,14 +501,14 @@ require_once __DIR__ . '/../includes/header.php';
                                         <button type="button" 
                                                 onclick='openEditModal(<?= json_encode($row, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)'
                                                 class="p-2 rounded-xl text-slate-400 hover:text-teal-300 hover:bg-teal-500/10 transition cursor-pointer" 
-                                                title="Ubah Pertanyaan">
+                                                title="<?= htmlspecialchars(__t('admin.faq.edit_question', 'Ubah Pertanyaan'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-pen-to-square text-xs"></i>
                                         </button>
 
                                         <!-- Pratinjau di Publik -->
                                         <a href="../../faq.php#faq_card_<?= $rowId ?>" target="_blank" 
                                            class="p-2 rounded-xl text-slate-400 hover:text-cyan-300 hover:bg-cyan-500/10 transition" 
-                                            title="Lihat Pratinjau Publik">
+                                            title="<?= htmlspecialchars(__t('admin.faq.preview_public', 'Lihat Pratinjau Publik'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
                                         </a>
 
@@ -516,7 +516,7 @@ require_once __DIR__ . '/../includes/header.php';
                                         <button type="button" 
                                                 onclick="openDeleteModal(<?= $rowId ?>, <?= htmlspecialchars(json_encode($row['question'])) ?>)" 
                                                 class="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" 
-                                                title="Hapus Pertanyaan">
+                                                title="<?= htmlspecialchars(__t('admin.faq.delete_question', 'Hapus Pertanyaan'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-trash-can text-xs"></i>
                                         </button>
                                     </div>
@@ -537,7 +537,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-plus text-teal-400 text-xs"></i>
-                <span>Tambah Pertanyaan Baru</span>
+                <span><?= htmlspecialchars(__t('admin.faq.create_modal_title', 'Tambah Pertanyaan Baru')) ?></span>
             </h3>
             <button type="button" onclick="closeCreateModal()" class="text-slate-400 hover:text-white transition cursor-pointer">
                 <i class="fa-solid fa-xmark text-sm"></i>
@@ -549,33 +549,33 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" name="action" value="create_faq">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Pertanyaan (Judul) <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_question', 'Pertanyaan (Judul)')) ?> <span class="text-rose-400">*</span></label>
                 <input type="text" 
                        name="question" 
                        required 
-                       placeholder="Contoh: Bagaimana cara mengecek tagihan SPP bulanan?"
+                       placeholder="<?= htmlspecialchars(__t('admin.faq.form_question_placeholder', 'Contoh: Bagaimana cara mengecek tagihan SPP bulanan?'), ENT_QUOTES, 'UTF-8') ?>"
                        class="w-full rounded-xl border border-white/10 bg-slate-950/70 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_category', 'Kategori')) ?></label>
                     <select name="category" 
                             id="createCategorySelect"
                             onchange="checkCustomCategory('create')"
                             class="w-full rounded-xl border border-white/10 bg-slate-950/70 px-3.5 py-2.5 text-xs text-white focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition cursor-pointer">
-                        <option value="PPDB Online">PPDB Online</option>
-                        <option value="Keuangan & SPP">Keuangan & SPP</option>
-                        <option value="Akademik & Nilai">Akademik & Nilai</option>
-                        <option value="Layanan Umum & TU">Layanan Umum & TU</option>
-                        <option value="Bantuan Teknis & Akun">Bantuan Teknis & Akun</option>
-                        <option value="Fasilitas & Ekskul">Fasilitas & Ekskul</option>
-                        <option value="lainnya">+ Buat Kategori Baru...</option>
+                        <option value="PPDB Online"><?= htmlspecialchars(__t('admin.faq.cat_ppdb', 'PPDB Online')) ?></option>
+                        <option value="Keuangan & SPP"><?= htmlspecialchars(__t('admin.faq.cat_finance', 'Keuangan & SPP')) ?></option>
+                        <option value="Akademik & Nilai"><?= htmlspecialchars(__t('admin.faq.cat_academic', 'Akademik & Nilai')) ?></option>
+                        <option value="Layanan Umum & TU"><?= htmlspecialchars(__t('admin.faq.cat_general', 'Layanan Umum & TU')) ?></option>
+                        <option value="Bantuan Teknis & Akun"><?= htmlspecialchars(__t('admin.faq.cat_technical', 'Bantuan Teknis & Akun')) ?></option>
+                        <option value="Fasilitas & Ekskul"><?= htmlspecialchars(__t('admin.faq.cat_facilities', 'Fasilitas & Ekskul')) ?></option>
+                        <option value="lainnya"><?= htmlspecialchars(__t('admin.faq.cat_create_new', '+ Buat Kategori Baru...')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Urutan Prioritas Tampil</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_order', 'Urutan Prioritas Tampil')) ?></label>
                     <input type="number" 
                            name="order_num" 
                            value="0" 
@@ -586,37 +586,37 @@ require_once __DIR__ . '/../includes/header.php';
 
             <!-- Custom Category Input (Tersembunyi secara default) -->
             <div id="createCustomCatBox" class="hidden">
-                <label class="block text-xs font-semibold text-teal-300 mb-1">Nama Kategori Baru <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-teal-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_new_category', 'Nama Kategori Baru')) ?> <span class="text-rose-400">*</span></label>
                 <input type="text" 
                        name="custom_category" 
                        id="createCustomCatInput"
-                       placeholder="Contoh: Kurikulum Merdeka"
+                       placeholder="<?= htmlspecialchars(__t('admin.faq.form_new_category_placeholder', 'Contoh: Kurikulum Merdeka'), ENT_QUOTES, 'UTF-8') ?>"
                        class="w-full rounded-xl border border-teal-500/30 bg-teal-500/10 px-3.5 py-2 text-xs text-white placeholder-slate-400 focus:outline-none transition">
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Penjelasan Jawaban <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_answer', 'Penjelasan Jawaban')) ?> <span class="text-rose-400">*</span></label>
                 <textarea name="answer" 
                           rows="5" 
                           required 
-                          placeholder="Jelaskan jawaban secara rinci dan jelas. Anda dapat menggunakan format bold dengan **teks** dan baris baru."
+                          placeholder="<?= htmlspecialchars(__t('admin.faq.form_answer_placeholder', 'Jelaskan jawaban secara rinci dan jelas. Anda dapat menggunakan format bold dengan **teks** dan baris baru.'), ENT_QUOTES, 'UTF-8') ?>"
                           class="w-full rounded-xl border border-white/10 bg-slate-950/70 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition leading-relaxed"></textarea>
-                <span class="text-[10px] text-slate-500">Tips: Gunakan **teks tebal** untuk menekankan kata kunci penting.</span>
+                <span class="text-[10px] text-slate-500"><?= htmlspecialchars(__t('admin.faq.form_answer_tip', 'Tips: Gunakan **teks tebal** untuk menekankan kata kunci penting.')) ?></span>
             </div>
 
             <div class="flex items-center gap-2 pt-1">
                 <input type="checkbox" name="is_published" id="createIsPublished" checked value="1" class="rounded border-white/10 text-teal-600 focus:ring-teal-500 cursor-pointer">
                 <label for="createIsPublished" class="text-xs text-slate-300 cursor-pointer select-none">
-                    Publikasikan langsung agar tampil di halaman FAQ publik dan Live Chat
+                    <?= htmlspecialchars(__t('admin.faq.form_publish_now', 'Publikasikan langsung agar tampil di halaman FAQ publik dan Live Chat')) ?>
                 </label>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-white/10">
                 <button type="button" onclick="closeCreateModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.faq.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 text-xs font-bold text-white shadow-lg shadow-teal-600/30 transition cursor-pointer">
-                    Simpan Pertanyaan
+                    <?= htmlspecialchars(__t('admin.faq.save_question', 'Simpan Pertanyaan')) ?>
                 </button>
             </div>
         </form>
@@ -629,7 +629,7 @@ require_once __DIR__ . '/../includes/header.php';
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-pen-to-square text-teal-400 text-xs"></i>
-                <span>Ubah Pertanyaan FAQ</span>
+                <span><?= htmlspecialchars(__t('admin.faq.edit_modal_title', 'Ubah Pertanyaan FAQ')) ?></span>
             </h3>
             <button type="button" onclick="closeEditModal()" class="text-slate-400 hover:text-white transition cursor-pointer">
                 <i class="fa-solid fa-xmark text-sm"></i>
@@ -642,7 +642,7 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" name="faq_id" id="editFaqId" value="0">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Pertanyaan (Judul) <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_question', 'Pertanyaan (Judul)')) ?> <span class="text-rose-400">*</span></label>
                 <input type="text" 
                        name="question" 
                        id="editQuestionInput"
@@ -652,23 +652,23 @@ require_once __DIR__ . '/../includes/header.php';
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_category', 'Kategori')) ?></label>
                     <select name="category" 
                             id="editCategorySelect"
                             onchange="checkCustomCategory('edit')"
                             class="w-full rounded-xl border border-white/10 bg-slate-950/70 px-3.5 py-2.5 text-xs text-white focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition cursor-pointer">
-                        <option value="PPDB Online">PPDB Online</option>
-                        <option value="Keuangan & SPP">Keuangan & SPP</option>
-                        <option value="Akademik & Nilai">Akademik & Nilai</option>
-                        <option value="Layanan Umum & TU">Layanan Umum & TU</option>
-                        <option value="Bantuan Teknis & Akun">Bantuan Teknis & Akun</option>
-                        <option value="Fasilitas & Ekskul">Fasilitas & Ekskul</option>
-                        <option value="lainnya">+ Kategori Kustom...</option>
+                        <option value="PPDB Online"><?= htmlspecialchars(__t('admin.faq.cat_ppdb', 'PPDB Online')) ?></option>
+                        <option value="Keuangan & SPP"><?= htmlspecialchars(__t('admin.faq.cat_finance', 'Keuangan & SPP')) ?></option>
+                        <option value="Akademik & Nilai"><?= htmlspecialchars(__t('admin.faq.cat_academic', 'Akademik & Nilai')) ?></option>
+                        <option value="Layanan Umum & TU"><?= htmlspecialchars(__t('admin.faq.cat_general', 'Layanan Umum & TU')) ?></option>
+                        <option value="Bantuan Teknis & Akun"><?= htmlspecialchars(__t('admin.faq.cat_technical', 'Bantuan Teknis & Akun')) ?></option>
+                        <option value="Fasilitas & Ekskul"><?= htmlspecialchars(__t('admin.faq.cat_facilities', 'Fasilitas & Ekskul')) ?></option>
+                        <option value="lainnya"><?= htmlspecialchars(__t('admin.faq.cat_custom', '+ Kategori Kustom...')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Urutan Prioritas</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_order_short', 'Urutan Prioritas')) ?></label>
                     <input type="number" 
                            name="order_num" 
                            id="editOrderNumInput"
@@ -679,7 +679,7 @@ require_once __DIR__ . '/../includes/header.php';
 
             <!-- Custom Category Input Edit -->
             <div id="editCustomCatBox" class="hidden">
-                <label class="block text-xs font-semibold text-teal-300 mb-1">Nama Kategori Kustom</label>
+                <label class="block text-xs font-semibold text-teal-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_custom_category', 'Nama Kategori Kustom')) ?></label>
                 <input type="text" 
                        name="custom_category" 
                        id="editCustomCatInput"
@@ -687,7 +687,7 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Penjelasan Jawaban <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.faq.form_answer', 'Penjelasan Jawaban')) ?> <span class="text-rose-400">*</span></label>
                 <textarea name="answer" 
                           id="editAnswerInput"
                           rows="5" 
@@ -698,20 +698,20 @@ require_once __DIR__ . '/../includes/header.php';
             <div class="flex items-center gap-2 pt-1">
                 <input type="checkbox" name="is_published" id="editIsPublished" value="1" class="rounded border-white/10 text-teal-600 focus:ring-teal-500 cursor-pointer">
                 <label for="editIsPublished" class="text-xs text-slate-300 cursor-pointer select-none">
-                    Status Publikasi Aktif (Tampil di portal)
+                    <?= htmlspecialchars(__t('admin.faq.form_published_active', 'Status Publikasi Aktif (Tampil di portal)')) ?>
                 </label>
             </div>
 
             <div class="flex items-center justify-between pt-3 border-t border-white/10">
                 <button type="button" onclick="submitResetStats()" class="text-xs text-slate-500 hover:text-amber-400 transition cursor-pointer">
-                    <i class="fa-solid fa-rotate-left mr-1"></i> Reset Statistik View & Rating
+                    <i class="fa-solid fa-rotate-left mr-1"></i> <?= htmlspecialchars(__t('admin.faq.reset_stats', 'Reset Statistik View & Rating')) ?>
                 </button>
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="closeEditModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                        Batal
+                        <?= htmlspecialchars(__t('admin.faq.cancel', 'Batal')) ?>
                     </button>
                     <button type="submit" class="px-5 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-500 text-xs font-bold text-white transition cursor-pointer shadow-md shadow-teal-600/30">
-                        Perbarui FAQ
+                        <?= htmlspecialchars(__t('admin.faq.update_faq', 'Perbarui FAQ')) ?>
                     </button>
                 </div>
             </div>
@@ -734,13 +734,13 @@ require_once __DIR__ . '/../includes/header.php';
                 <i class="fa-solid fa-triangle-exclamation text-lg"></i>
             </div>
             <div>
-                <h3 class="text-sm sm:text-base font-bold text-white">Konfirmasi Hapus FAQ</h3>
-                <p class="text-xs text-slate-400">Tindakan ini tidak dapat dibatalkan.</p>
+                <h3 class="text-sm sm:text-base font-bold text-white"><?= htmlspecialchars(__t('admin.faq.delete_modal_title', 'Konfirmasi Hapus FAQ')) ?></h3>
+                <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('admin.faq.delete_modal_warning', 'Tindakan ini tidak dapat dibatalkan.')) ?></p>
             </div>
         </div>
 
         <p class="text-xs text-slate-300 leading-relaxed">
-            Apakah Anda yakin ingin menghapus pertanyaan: <br>
+            <?= htmlspecialchars(__t('admin.faq.delete_modal_confirm', 'Apakah Anda yakin ingin menghapus pertanyaan:')) ?> <br>
             <strong id="deleteQuestionText" class="text-white mt-1 block"></strong>
         </p>
 
@@ -750,10 +750,10 @@ require_once __DIR__ . '/../includes/header.php';
             <input type="hidden" name="faq_id" id="deleteFaqId" value="0">
 
             <button type="button" onclick="closeDeleteModal()" class="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                Batal
+                <?= htmlspecialchars(__t('admin.faq.cancel', 'Batal')) ?>
             </button>
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white shadow-lg shadow-rose-600/30 transition cursor-pointer">
-                Ya, Hapus Permanen
+                <?= htmlspecialchars(__t('admin.faq.delete_permanent', 'Ya, Hapus Permanen')) ?>
             </button>
         </form>
     </div>
@@ -828,7 +828,7 @@ function checkCustomCategory(mode) {
 
 // 5. Reset Stats Prompt
 function submitResetStats() {
-    if (confirm('Apakah Anda yakin ingin mereset jumlah pembacaan (views) dan rating kepuasan FAQ ini ke 0?')) {
+    if (confirm(<?= json_encode(__t('admin.faq.js_confirm_reset', 'Apakah Anda yakin ingin mereset jumlah pembacaan (views) dan rating kepuasan FAQ ini ke 0?')) ?>)) {
         document.getElementById('formResetFaqStats').submit();
     }
 }

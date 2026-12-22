@@ -13,14 +13,14 @@ $selected_class_id = isset($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
 
 // Ambil info nama kelas jika ada filter
 $class_name_str = "Semua_Kelas";
-$class_title_str = "Semua Siswa Terdaftar";
+$class_title_str = __t('akademik.gradebook_export.semua_siswa_terdaftar', 'Semua Siswa Terdaftar');
 if ($selected_class_id > 0) {
     $stmt_c = $pdo->prepare("SELECT name FROM classes WHERE id = ?");
     $stmt_c->execute([$selected_class_id]);
     $c_row = $stmt_c->fetch();
     if ($c_row) {
         $class_name_str = "Kelas_" . preg_replace('/[^A-Za-z0-9_\-]/', '_', $c_row['name']);
-        $class_title_str = "Kelas " . $c_row['name'];
+        $class_title_str = __t('akademik.gradebook_export.kelas', 'Kelas ') . $c_row['name'];
     }
 }
 
@@ -54,30 +54,30 @@ $output = fopen('php://output', 'w');
 fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
 // Metadata Dokumen
-fputcsv($output, ['LEGER BUKU REKAPITULASI NILAI HASIL BELAJAR SISWA']);
-fputcsv($output, ['Nama Lembaga', $school_info['school_name'] ?? 'SMA Bina Bangsa Nusantara']);
-fputcsv($output, ['Tahun Ajaran', $school_info['academic_year'] ?? '2026/2027 Ganjil']);
-fputcsv($output, ['Rombel / Kelas', $class_title_str]);
-fputcsv($output, ['Rumus Bobot', 'Presensi (10%) + Tugas (20%) + UH/SLM (20%) + UTS/STS (25%) + UKK/SAS/SAT (25%)']);
-fputcsv($output, ['Tanggal Unduh', date('d/m/Y H:i:s') . ' WIB']);
-fputcsv($output, ['Wali Kelas / Pengunduh', $_SESSION['user_name'] ?? 'Guru']);
+fputcsv($output, [__t('akademik.gradebook_export.leger_buku_rekapitulasi', 'LEGER BUKU REKAPITULASI NILAI HASIL BELAJAR SISWA')]);
+fputcsv($output, [__t('akademik.gradebook_export.nama_lembaga', 'Nama Lembaga'), $school_info['school_name'] ?? 'SMA Bina Bangsa Nusantara']);
+fputcsv($output, [__t('akademik.gradebook_export.tahun_ajaran', 'Tahun Ajaran'), $school_info['academic_year'] ?? '2026/2027 Ganjil']);
+fputcsv($output, [__t('akademik.gradebook_export.rombel_kelas', 'Rombel / Kelas'), $class_title_str]);
+fputcsv($output, [__t('akademik.gradebook_export.rumus_bobot', 'Rumus Bobot'), 'Presensi (10%) + Tugas (20%) + UH/SLM (20%) + UTS/STS (25%) + UKK/SAS/SAT (25%)']);
+fputcsv($output, [__t('akademik.gradebook_export.tanggal_unduh', 'Tanggal Unduh'), date('d/m/Y H:i:s') . ' WIB']);
+fputcsv($output, [__t('akademik.gradebook_export.wali_kelas_pengunduh', 'Wali Kelas / Pengunduh'), $_SESSION['user_name'] ?? __t('role.guru', 'Guru')]);
 fputcsv($output, []); // Baris Kosong
 
 // Baris Judul Kolom
 fputcsv($output, [
     'No',
-    'Nama Lengkap Siswa',
+    __t('akademik.gradebook_export.nama_lengkap_siswa', 'Nama Lengkap Siswa'),
     'NISN',
     'L/P',
-    'Kelas / Rombel',
-    'Presensi (10%)',
-    'Rata-rata Tugas (20%)',
-    'UH / Formatif-SLM (20%)',
-    'UTS / Sumatif Tengah Sem (25%)',
-    'UKK / Sumatif Akhir (25%)',
-    'Nilai Akhir (Skala 100)',
-    'Predikat',
-    'Status Kelulusan'
+    __t('akademik.gradebook_export.kelas_rombel', 'Kelas / Rombel'),
+    __t('akademik.gradebook_export.presensi_10', 'Presensi (10%)'),
+    __t('akademik.gradebook_export.rata_rata_tugas_20', 'Rata-rata Tugas (20%)'),
+    __t('akademik.gradebook_export.uh_formatif_slm_20', 'UH / Formatif-SLM (20%)'),
+    __t('akademik.gradebook_export.uts_sumatif_tengah_25', 'UTS / Sumatif Tengah Sem (25%)'),
+    __t('akademik.gradebook_export.ukk_sumatif_akhir_25', 'UKK / Sumatif Akhir (25%)'),
+    __t('akademik.gradebook_export.nilai_akhir_skala_100', 'Nilai Akhir (Skala 100)'),
+    __t('akademik.gradebook_export.predikat', 'Predikat'),
+    __t('akademik.gradebook_export.status_kelulusan', 'Status Kelulusan')
 ]);
 
 $no = 1;
@@ -156,18 +156,18 @@ foreach ($students as $stu) {
 
     if ($final_grade >= 85) {
         $predikat = 'A';
-        $status_pass = 'Lulus Sangat Baik';
+        $status_pass = __t('akademik.gradebook_export.lulus_sangat_baik', 'Lulus Sangat Baik');
         $count_pass++;
     } elseif ($final_grade >= 75) {
         $predikat = 'B';
-        $status_pass = 'Lulus Baik';
+        $status_pass = __t('akademik.gradebook_export.lulus_baik', 'Lulus Baik');
         $count_pass++;
     } elseif ($final_grade >= 65) {
         $predikat = 'C';
-        $status_pass = 'Cukup / Remedial';
+        $status_pass = __t('akademik.gradebook_export.cukup_remedial', 'Cukup / Remedial');
     } else {
         $predikat = 'D';
-        $status_pass = 'Perlu Pendampingan';
+        $status_pass = __t('akademik.gradebook_export.perlu_pendampingan', 'Perlu Pendampingan');
     }
 
     fputcsv($output, array_map('sanitizeCsvCell', [
@@ -194,8 +194,8 @@ $avg_class_grade = $total_count > 0 ? round($sum_final / $total_count, 1) : 0.0;
 $pass_rate = $total_count > 0 ? round(($count_pass / $total_count) * 100, 1) : 0.0;
 
 fputcsv($output, [
-    'RATA-RATA KELAS',
-    $total_count . ' Siswa Terdaftar',
+    __t('akademik.gradebook_export.rata_rata_kelas', 'RATA-RATA KELAS'),
+    __tf('akademik.gradebook_export.siswa_terdaftar', ['count' => $total_count], ':count Siswa Terdaftar'),
     '-',
     '-',
     '-',
@@ -206,7 +206,7 @@ fputcsv($output, [
     '-',
     number_format($avg_class_grade, 1),
     '-',
-    "Kelulusan KKM: {$pass_rate}%"
+    __tf('akademik.gradebook_export.kelulusan_kkm', ['rate' => $pass_rate], 'Kelulusan KKM: :rate%')
 ]);
 
 fclose($output);

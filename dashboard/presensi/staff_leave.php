@@ -16,7 +16,7 @@ if (!in_array($user_role, ['administrator', 'staf', 'guru'], true)) {
 
 $is_staff_or_admin = in_array($user_role, ['administrator', 'staf'], true);
 $school_info = getSchoolSettings($pdo);
-$page_title  = "Manajemen Cuti & Izin Pegawai (GTK)";
+$page_title  = __t('presensi.leave.page_title', 'Manajemen Cuti & Izin Pegawai (GTK)');
 
 // 1. Auto-create tabel staff_leaves jika belum ada
 $pdo->exec("
@@ -48,7 +48,7 @@ $current_year = date('Y');
 // Handler POST Actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid atau sesi telah kedaluwarsa.";
+        $message = __t('presensi.leave.err_csrf', 'Token keamanan tidak valid atau sesi telah kedaluwarsa.');
         $message_type = "error";
     } else {
         $action = $_POST['action'] ?? '';
@@ -63,10 +63,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $emergency      = trim($_POST['emergency_contact'] ?? '');
 
             if (!$start_date || !$end_date || empty($reason)) {
-                $message = "Tanggal mulai, tanggal selesai, dan alasan cuti wajib diisi.";
+                $message = __t('presensi.leave.err_required', 'Tanggal mulai, tanggal selesai, dan alasan cuti wajib diisi.');
                 $message_type = "error";
             } elseif ($start_date > $end_date) {
-                $message = "Tanggal mulai tidak boleh lebih besar dari tanggal selesai.";
+                $message = __t('presensi.leave.err_date_order', 'Tanggal mulai tidak boleh lebih besar dari tanggal selesai.');
                 $message_type = "error";
             } else {
                 // Hitung total hari kerja (Senin - Sabtu, exclude Minggu)
@@ -95,7 +95,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                     if (($used_quota + $total_days) > $max_quota) {
                         $sisa = max(0, $max_quota - $used_quota);
-                        $message = "Sisa kuota cuti tahunan Anda tahun ini hanya {$sisa} hari. Pengajuan {$total_days} hari melebihi batas.";
+                        $message = __tf('presensi.leave.quota_exceeded', ['remaining' => $sisa, 'days' => $total_days], 'Sisa kuota cuti tahunan Anda tahun ini hanya :remaining hari. Pengajuan :days hari melebihi batas.');
                         $message_type = "error";
                     }
                 }
@@ -129,7 +129,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $leave_id = $pdo->lastInsertId();
 
                     logActivity($pdo, 'SUBMIT_LEAVE', "Mengajukan cuti #$leave_id ($leave_type, $total_days hari) untuk user #$target_user_id");
-                    $message = "Permohonan cuti berhasil diajukan dan sedang menunggu verifikasi Bagian Tata Usaha.";
+                    $message = __t('presensi.leave.msg_submitted', 'Permohonan cuti berhasil diajukan dan sedang menunggu verifikasi Bagian Tata Usaha.');
                     $message_type = "success";
                 }
             }
@@ -169,14 +169,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Kirim notifikasi WA jika ada no HP
                 if (!empty($lv['phone'])) {
-                    $wa_text = "Halo Bpk/Ibu *{$lv['name']}*,\n\n"
-                             . "Permohonan cuti Anda (" . ucfirst($lv['leave_type']) . ") tanggal *" . date('d/m/Y', strtotime($lv['start_date'])) . "* s.d. *" . date('d/m/Y', strtotime($lv['end_date'])) . "* ({$lv['total_days']} hari kerja) telah *DISETUJUI* oleh Tata Usaha.\n\n"
-                             . "Surat izin cuti resmi dapat dicetak melalui dashboard kepegawaian.";
+                    $wa_text = __tf('presensi.leave.wa_approved', [
+                        'name' => $lv['name'],
+                        'type' => ucfirst($lv['leave_type']),
+                        'start' => date('d/m/Y', strtotime($lv['start_date'])),
+                        'end' => date('d/m/Y', strtotime($lv['end_date'])),
+                        'days' => $lv['total_days']
+                    ], "Halo Bpk/Ibu *:name*,\n\nPermohonan cuti Anda (:type) tanggal *:start* s.d. *:end* (:days hari kerja) telah *DISETUJUI* oleh Tata Usaha.\n\nSurat izin cuti resmi dapat dicetak melalui dashboard kepegawaian.");
                     sendWhatsAppNotification($pdo, $lv['phone'], $lv['name'], $wa_text, 'presensi');
                 }
 
                 logActivity($pdo, 'APPROVE_LEAVE', "Menyetujui cuti #$leave_id untuk {$lv['name']}");
-                $message = "Permohonan cuti Bpk/Ibu {$lv['name']} berhasil disetujui dan otomatis disinkronkan ke rekap presensi!";
+                $message = __tf('presensi.leave.msg_approved', ['name' => $lv['name']], 'Permohonan cuti Bpk/Ibu :name berhasil disetujui dan otomatis disinkronkan ke rekap presensi!');
                 $message_type = "success";
             }
         }
@@ -184,13 +188,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // C. Tolak Cuti
         elseif ($action === 'reject_leave' && $is_staff_or_admin) {
             $leave_id = (int)($_POST['leave_id'] ?? 0);
-            $rej_notes = trim($_POST['rejection_notes'] ?? 'Tidak memenuhi syarat operasional');
+            $rej_notes = trim($_POST['rejection_notes'] ?? __t('presensi.leave.default_rejection_note', 'Tidak memenuhi syarat operasional'));
 
             $stmt_rej = $pdo->prepare("UPDATE staff_leaves SET status = 'ditolak', approved_by = ?, approved_at = NOW(), rejection_notes = ? WHERE id = ?");
             $stmt_rej->execute([$user_id, $rej_notes, $leave_id]);
 
             logActivity($pdo, 'REJECT_LEAVE', "Menolak cuti #$leave_id: $rej_notes");
-            $message = "Permohonan cuti telah ditolak.";
+            $message = __t('presensi.leave.msg_rejected', 'Permohonan cuti telah ditolak.');
             $message_type = "success";
         }
     }
@@ -278,27 +282,27 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-teal-400 mb-1">
-                <span>Kepegawaian & Tata Usaha</span>
+                <span><?= htmlspecialchars(__t('presensi.leave.badge', 'Kepegawaian & Tata Usaha')) ?></span>
                 <span>•</span>
-                <span>Standar BKN & Kemendikbud</span>
+                <span><?= htmlspecialchars(__t('presensi.leave.badge_standard', 'Standar BKN & Kemendikbud')) ?></span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-teal-500/20 text-teal-400 border border-teal-500/30">
                     <i class="fa-solid fa-calendar-check text-lg"></i>
                 </span>
-                Manajemen Cuti & Izin Pegawai
+                <?= htmlspecialchars(__t('presensi.leave.heading', 'Manajemen Cuti & Izin Pegawai')) ?>
             </h1>
             <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                Pencatatan hak kuota cuti tahunan, pengajuan cuti berjenjang, verifikasi TU, dan penerbitan Surat Izin Cuti Resmi.
+                <?= htmlspecialchars(__t('presensi.leave.subtitle', 'Pencatatan hak kuota cuti tahunan, pengajuan cuti berjenjang, verifikasi TU, dan penerbitan Surat Izin Cuti Resmi.')) ?>
             </p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
             <button onclick="document.getElementById('modalSubmitLeave').classList.remove('hidden')" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-teal-500/20 transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-plus"></i> Ajukan Cuti Pegawai
+                <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('presensi.leave.submit_button', 'Ajukan Cuti Pegawai')) ?>
             </button>
             <a href="teacher_attendance.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-user-clock text-slate-400"></i> Presensi Harian
+                <i class="fa-solid fa-user-clock text-slate-400"></i> <?= htmlspecialchars(__t('presensi.leave.daily_attendance', 'Presensi Harian')) ?>
             </a>
         </div>
     </div>
@@ -308,47 +312,47 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Kartu Kendali Cuti Saya -->
         <div class="rounded-2xl border border-teal-500/30 bg-teal-500/5 p-4 relative overflow-hidden">
             <div class="flex items-center justify-between text-xs text-teal-300 font-semibold mb-2">
-                <span>Kuota Cuti Anda (<?= $filter_year ?>)</span>
+                <span><?= htmlspecialchars(__tf('presensi.leave.quota_title', ['year' => $filter_year], 'Kuota Cuti Anda (:year)')) ?></span>
                 <i class="fa-solid fa-clock-rotate-left text-teal-400"></i>
             </div>
             <div class="flex items-baseline gap-2">
                 <span class="text-3xl font-black text-white"><?= $my_quota_remaining ?></span>
-                <span class="text-xs text-slate-400">hari tersisa (dari <?= $my_quota_total ?> hari)</span>
+                <span class="text-xs text-slate-400"><?= htmlspecialchars(__tf('presensi.leave.days_remaining', ['total' => $my_quota_total], 'hari tersisa (dari :total hari)')) ?></span>
             </div>
             <div class="mt-3 w-full bg-slate-800 rounded-full h-1.5 overflow-hidden">
                 <div class="bg-teal-500 h-1.5 rounded-full" style="width: <?= min(100, round(($my_used_days / $my_quota_total) * 100)) ?>%"></div>
             </div>
-            <div class="mt-1 text-[10px] text-slate-400 text-right"><?= $my_used_days ?> hari telah digunakan</div>
+            <div class="mt-1 text-[10px] text-slate-400 text-right"><?= htmlspecialchars(__tf('presensi.leave.days_used', ['used' => $my_used_days], ':used hari telah digunakan')) ?></div>
         </div>
 
         <!-- Pending Approval TU -->
         <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-amber-300 font-semibold mb-2">
-                <span>Menunggu Verifikasi TU</span>
+                <span><?= htmlspecialchars(__t('presensi.leave.pending_title', 'Menunggu Verifikasi TU')) ?></span>
                 <i class="fa-solid fa-hourglass-half text-amber-400"></i>
             </div>
             <div class="text-3xl font-black text-white"><?= $stat_pending ?></div>
-            <div class="text-xs text-slate-400 mt-1">Perlu ditindaklanjuti staf kepegawaian</div>
+            <div class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('presensi.leave.pending_desc', 'Perlu ditindaklanjuti staf kepegawaian')) ?></div>
         </div>
 
         <!-- Cuti Disetujui Tahun Ini -->
         <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-emerald-300 font-semibold mb-2">
-                <span>Cuti Disetujui (<?= date('Y') ?>)</span>
+                <span><?= htmlspecialchars(__tf('presensi.leave.approved_title', ['year' => date('Y')], 'Cuti Disetujui (:year)')) ?></span>
                 <i class="fa-solid fa-check-double text-emerald-400"></i>
             </div>
             <div class="text-3xl font-black text-white"><?= $stat_approved ?></div>
-            <div class="text-xs text-slate-400 mt-1">Permohonan terverifikasi resmi</div>
+            <div class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('presensi.leave.approved_desc', 'Permohonan terverifikasi resmi')) ?></div>
         </div>
 
         <!-- Sinkronisasi Presensi -->
         <div class="rounded-2xl border border-blue-500/30 bg-blue-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-blue-300 font-semibold mb-2">
-                <span>Integrasi Presensi</span>
+                <span><?= htmlspecialchars(__t('presensi.leave.integration_title', 'Integrasi Presensi')) ?></span>
                 <i class="fa-solid fa-arrows-rotate text-blue-400"></i>
             </div>
-            <div class="text-sm font-bold text-white mt-1">Sinkron Otomatis</div>
-            <div class="text-xs text-slate-400 mt-1">Cuti disetujui langsung tercatat di BAP presensi</div>
+            <div class="text-sm font-bold text-white mt-1"><?= htmlspecialchars(__t('presensi.leave.integration_value', 'Sinkron Otomatis')) ?></div>
+            <div class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('presensi.leave.integration_desc', 'Cuti disetujui langsung tercatat di BAP presensi')) ?></div>
         </div>
     </div>
 
@@ -357,17 +361,17 @@ require_once __DIR__ . "/../includes/header.php";
         <form method="GET" class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 flex-wrap">
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Status Cuti</label>
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('presensi.leave.filter_status', 'Status Cuti')) ?></label>
                     <select name="status" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-teal-500">
-                        <option value="">Semua Status</option>
-                        <option value="menunggu" <?= $filter_status === 'menunggu' ? 'selected' : '' ?>>Menunggu Verifikasi</option>
-                        <option value="disetujui" <?= $filter_status === 'disetujui' ? 'selected' : '' ?>>Disetujui Resmi</option>
-                        <option value="ditolak" <?= $filter_status === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                        <option value=""><?= htmlspecialchars(__t('presensi.leave.all_statuses', 'Semua Status')) ?></option>
+                        <option value="menunggu" <?= $filter_status === 'menunggu' ? 'selected' : '' ?>><?= htmlspecialchars(__t('presensi.leave.status_pending', 'Menunggu Verifikasi')) ?></option>
+                        <option value="disetujui" <?= $filter_status === 'disetujui' ? 'selected' : '' ?>><?= htmlspecialchars(__t('presensi.leave.status_approved', 'Disetujui Resmi')) ?></option>
+                        <option value="ditolak" <?= $filter_status === 'ditolak' ? 'selected' : '' ?>><?= htmlspecialchars(__t('presensi.leave.status_rejected', 'Ditolak')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Tahun Pengajuan</label>
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('presensi.leave.filter_year', 'Tahun Pengajuan')) ?></label>
                     <select name="year" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-teal-500">
                         <?php for ($y = date('Y') - 1; $y <= date('Y') + 1; $y++): ?>
                             <option value="<?= $y ?>" <?= $filter_year === $y ? 'selected' : '' ?>><?= $y ?></option>
@@ -377,9 +381,9 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <?php if ($is_staff_or_admin): ?>
                     <div>
-                        <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Pegawai GTK</label>
+                        <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('presensi.leave.filter_employee', 'Pegawai GTK')) ?></label>
                         <select name="user_id" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-teal-500 max-w-[200px]">
-                            <option value="0">Semua Pegawai</option>
+                            <option value="0"><?= htmlspecialchars(__t('presensi.leave.all_employees', 'Semua Pegawai')) ?></option>
                             <?php foreach ($employees_list as $emp): ?>
                                 <option value="<?= $emp['id'] ?>" <?= $filter_user === (int)$emp['id'] ? 'selected' : '' ?>>
                                     <?= htmlspecialchars($emp['name']) ?> (<?= ucfirst($emp['role']) ?>)
@@ -391,7 +395,7 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
 
             <div class="text-xs text-slate-400 self-end">
-                Menampilkan <strong class="text-white"><?= count($leaves) ?></strong> riwayat cuti
+                <?= htmlspecialchars(__t('presensi.leave.showing_history', 'Menampilkan')) ?> <strong class="text-white"><?= count($leaves) ?></strong> <?= htmlspecialchars(__t('presensi.leave.showing_history_suffix', 'riwayat cuti')) ?>
             </div>
         </form>
     </div>
@@ -402,13 +406,13 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-xs text-left">
                 <thead class="bg-slate-950 text-slate-400 uppercase tracking-wider font-semibold border-b border-white/10">
                     <tr>
-                        <th class="py-3 px-4">Pegawai Pemohon</th>
-                        <th class="py-3 px-4">Jenis Cuti</th>
-                        <th class="py-3 px-4">Rentang Tanggal</th>
-                        <th class="py-3 px-4 text-center">Durasi</th>
-                        <th class="py-3 px-4">Alasan & Dokumen</th>
-                        <th class="py-3 px-4 text-center">Status</th>
-                        <th class="py-3 px-4 text-right">Aksi</th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('presensi.leave.th_employee', 'Pegawai Pemohon')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('presensi.leave.th_type', 'Jenis Cuti')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('presensi.leave.th_date_range', 'Rentang Tanggal')) ?></th>
+                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('presensi.leave.th_duration', 'Durasi')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('presensi.leave.th_reason', 'Alasan & Dokumen')) ?></th>
+                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('presensi.leave.th_status', 'Status')) ?></th>
+                        <th class="py-3 px-4 text-right"><?= htmlspecialchars(__t('presensi.leave.th_action', 'Aksi')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-300">
@@ -416,7 +420,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <tr>
                             <td colspan="7" class="py-10 text-center text-slate-500">
                                 <i class="fa-solid fa-calendar-xmark text-3xl mb-2 block"></i>
-                                Belum ada riwayat permohonan cuti pada filter terpilih.
+                                <?= htmlspecialchars(__t('presensi.leave.empty', 'Belum ada riwayat permohonan cuti pada filter terpilih.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -428,14 +432,14 @@ require_once __DIR__ . "/../includes/header.php";
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold uppercase bg-teal-500/10 text-teal-300 border border-teal-500/20">
-                                        Cuti <?= ucfirst(str_replace('_', ' ', $lv['leave_type'])) ?>
+                                        <?= htmlspecialchars(__t('presensi.leave.prefix', 'Cuti')) ?> <?= ucfirst(str_replace('_', ' ', $lv['leave_type'])) ?>
                                     </span>
                                 </td>
                                 <td class="py-3.5 px-4 font-mono text-[11px]">
-                                    <?= date('d/m/Y', strtotime($lv['start_date'])) ?> s.d. <?= date('d/m/Y', strtotime($lv['end_date'])) ?>
+                                    <?= date('d/m/Y', strtotime($lv['start_date'])) ?> <?= htmlspecialchars(__t('presensi.leave.until', 's.d.')) ?> <?= date('d/m/Y', strtotime($lv['end_date'])) ?>
                                 </td>
                                 <td class="py-3.5 px-4 text-center font-bold text-white">
-                                    <?= $lv['total_days'] ?> Hari
+                                    <?= htmlspecialchars(__tf('presensi.leave.days_count', ['count' => $lv['total_days']], ':count Hari')) ?>
                                 </td>
                                 <td class="py-3.5 px-4 max-w-xs">
                                     <div class="truncate text-slate-300" title="<?= htmlspecialchars($lv['reason']) ?>">
@@ -443,44 +447,44 @@ require_once __DIR__ . "/../includes/header.php";
                                     </div>
                                     <?php if ($lv['attachment_url']): ?>
                                         <a href="../../<?= htmlspecialchars($lv['attachment_url']) ?>" target="_blank" class="inline-flex items-center gap-1 text-[10px] text-teal-400 hover:underline mt-0.5">
-                                            <i class="fa-solid fa-paperclip"></i> Lihat Dokumen Pendukung
+                                            <i class="fa-solid fa-paperclip"></i> <?= htmlspecialchars(__t('presensi.leave.view_attachment', 'Lihat Dokumen Pendukung')) ?>
                                         </a>
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3.5 px-4 text-center">
                                     <?php if ($lv['status'] === 'disetujui'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                                            <i class="fa-solid fa-check"></i> Disetujui
+                                            <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('presensi.leave.badge_approved', 'Disetujui')) ?>
                                         </span>
                                     <?php elseif ($lv['status'] === 'ditolak'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-500/30 px-2.5 py-0.5 text-[10px] font-bold text-rose-300" title="<?= htmlspecialchars($lv['rejection_notes'] ?? '') ?>">
-                                            <i class="fa-solid fa-xmark"></i> Ditolak
+                                            <i class="fa-solid fa-xmark"></i> <?= htmlspecialchars(__t('presensi.leave.badge_rejected', 'Ditolak')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 animate-pulse">
-                                            <i class="fa-solid fa-hourglass-half"></i> Menunggu TU
+                                            <i class="fa-solid fa-hourglass-half"></i> <?= htmlspecialchars(__t('presensi.leave.badge_pending', 'Menunggu TU')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3.5 px-4 text-right space-x-1.5 whitespace-nowrap">
                                     <?php if ($lv['status'] === 'disetujui'): ?>
                                         <a href="staff_leave_print.php?id=<?= $lv['id'] ?>" target="_blank" class="rounded-lg bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/30 px-2.5 py-1 text-[11px] font-semibold text-teal-300 transition inline-flex items-center gap-1">
-                                            <i class="fa-solid fa-print"></i> Cetak Surat Izin
+                                            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('presensi.leave.print_letter', 'Cetak Surat Izin')) ?>
                                         </a>
                                     <?php endif; ?>
 
                                     <?php if ($is_staff_or_admin && $lv['status'] === 'menunggu'): ?>
-                                        <form method="POST" class="inline" onsubmit="return confirm('Setujui permohonan cuti resmi ini? Kehadiran akan otomatis tercatat di rekap presensi.');">
+                                        <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('presensi.leave.confirm_approve', 'Setujui permohonan cuti resmi ini? Kehadiran akan otomatis tercatat di rekap presensi.')), ENT_QUOTES, 'UTF-8') ?>);">
                                             <?= csrfField() ?>
                                             <input type="hidden" name="action" value="approve_leave">
                                             <input type="hidden" name="leave_id" value="<?= $lv['id'] ?>">
                                             <button type="submit" class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-[11px] font-bold text-white transition cursor-pointer">
-                                                <i class="fa-solid fa-check"></i> Setujui
+                                                <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('presensi.leave.btn_approve', 'Setujui')) ?>
                                             </button>
                                         </form>
 
                                         <button onclick="openRejectModal(<?= $lv['id'] ?>, '<?= htmlspecialchars(addslashes($lv['employee_name'])) ?>')" class="rounded-lg bg-rose-600/80 hover:bg-rose-500 px-2 py-1 text-[11px] font-bold text-white transition cursor-pointer">
-                                            <i class="fa-solid fa-xmark"></i> Tolak
+                                            <i class="fa-solid fa-xmark"></i> <?= htmlspecialchars(__t('presensi.leave.btn_reject', 'Tolak')) ?>
                                         </button>
                                     <?php endif; ?>
                                 </td>
@@ -498,7 +502,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-calendar-plus text-teal-400"></i> Formulir Pengajuan Cuti Pegawai
+                <i class="fa-solid fa-calendar-plus text-teal-400"></i> <?= htmlspecialchars(__t('presensi.leave.modal_title', 'Formulir Pengajuan Cuti Pegawai')) ?>
             </h3>
             <button onclick="document.getElementById('modalSubmitLeave').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -509,9 +513,9 @@ require_once __DIR__ . "/../includes/header.php";
 
             <?php if ($is_staff_or_admin): ?>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Pegawai Pemohon</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.form_employee', 'Pilih Pegawai Pemohon')) ?></label>
                     <select name="applicant_id" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500">
-                        <option value="<?= $user_id ?>">-- Diri Sendiri (<?= htmlspecialchars($_SESSION['user_name'] ?? 'Saya') ?>) --</option>
+                        <option value="<?= $user_id ?>"><?= htmlspecialchars(__tf('presensi.leave.form_self', ['name' => $_SESSION['user_name'] ?? __t('presensi.leave.form_self_name', 'Saya')], '-- Diri Sendiri (:name) --')) ?></option>
                         <?php foreach ($employees_list as $emp): ?>
                             <option value="<?= $emp['id'] ?>"><?= htmlspecialchars($emp['name']) ?> (<?= ucfirst($emp['role']) ?>)</option>
                         <?php endforeach; ?>
@@ -520,50 +524,50 @@ require_once __DIR__ . "/../includes/header.php";
             <?php endif; ?>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Jenis Cuti</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.form_type', 'Jenis Cuti')) ?></label>
                 <select name="leave_type" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500">
-                    <option value="tahunan">Cuti Tahunan (Hak 12 Hari Kerja / Tahun)</option>
-                    <option value="sakit">Cuti Sakit (Lampirkan Surat Keterangan Dokter)</option>
-                    <option value="melahirkan">Cuti Melahirkan / Persalinan</option>
-                    <option value="alasan_penting">Cuti Alasan Penting (Keluarga Sakit Keras/Menikah)</option>
-                    <option value="besar">Cuti Besar / Ibadah Keagamaan (Haji/Umroh)</option>
-                    <option value="studi">Cuti Studi / Tugas Belajar</option>
+                    <option value="tahunan"><?= htmlspecialchars(__t('presensi.leave.type_annual', 'Cuti Tahunan (Hak 12 Hari Kerja / Tahun)')) ?></option>
+                    <option value="sakit"><?= htmlspecialchars(__t('presensi.leave.type_sick', 'Cuti Sakit (Lampirkan Surat Keterangan Dokter)')) ?></option>
+                    <option value="melahirkan"><?= htmlspecialchars(__t('presensi.leave.type_maternity', 'Cuti Melahirkan / Persalinan')) ?></option>
+                    <option value="alasan_penting"><?= htmlspecialchars(__t('presensi.leave.type_important', 'Cuti Alasan Penting (Keluarga Sakit Keras/Menikah)')) ?></option>
+                    <option value="besar"><?= htmlspecialchars(__t('presensi.leave.type_major', 'Cuti Besar / Ibadah Keagamaan (Haji/Umroh)')) ?></option>
+                    <option value="studi"><?= htmlspecialchars(__t('presensi.leave.type_study', 'Cuti Studi / Tugas Belajar')) ?></option>
                 </select>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Mulai Cuti *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.form_start', 'Tanggal Mulai Cuti *')) ?></label>
                     <input type="date" name="start_date" required value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Selesai Cuti *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.form_end', 'Tanggal Selesai Cuti *')) ?></label>
                     <input type="date" name="end_date" required value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Alasan Pengajuan Cuti *</label>
-                <textarea name="reason" rows="2" required placeholder="Jelaskan keperluan atau alasan cuti..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.form_reason', 'Alasan Pengajuan Cuti *')) ?></label>
+                <textarea name="reason" rows="2" required placeholder="<?= htmlspecialchars(__t('presensi.leave.form_reason_placeholder', 'Jelaskan keperluan atau alasan cuti...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500"></textarea>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">No. Kontak Darurat</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.form_emergency', 'No. Kontak Darurat')) ?></label>
                     <input type="text" name="emergency_contact" placeholder="08xxxxxxxx" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-teal-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Surat Dokter / Dokumen (Opsional)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.form_attachment', 'Surat Dokter / Dokumen (Opsional)')) ?></label>
                     <input type="file" name="attachment_file" accept=".jpg,.jpeg,.png,.pdf" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-slate-800 file:text-slate-300 file:text-xs">
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalSubmitLeave').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('presensi.leave.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-teal-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-teal-500/20 hover:bg-teal-500 cursor-pointer">
-                    Kirim Permohonan
+                    <?= htmlspecialchars(__t('presensi.leave.send', 'Kirim Permohonan')) ?>
                 </button>
             </div>
         </form>
@@ -574,10 +578,10 @@ require_once __DIR__ . "/../includes/header.php";
 <div id="modalRejectLeave" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-sm hidden">
     <div class="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-triangle-exclamation text-rose-400"></i> Tolak Permohonan Cuti
+            <i class="fa-solid fa-triangle-exclamation text-rose-400"></i> <?= htmlspecialchars(__t('presensi.leave.reject_title', 'Tolak Permohonan Cuti')) ?>
         </h3>
         <p class="text-xs text-slate-300">
-            Penolakan cuti untuk: <strong id="reject_emp_name" class="text-white"></strong>
+            <?= htmlspecialchars(__t('presensi.leave.reject_for', 'Penolakan cuti untuk:')) ?> <strong id="reject_emp_name" class="text-white"></strong>
         </p>
 
         <form method="POST" class="space-y-4">
@@ -586,16 +590,16 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="leave_id" id="reject_leave_id" value="">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Alasan Penolakan</label>
-                <textarea name="rejection_notes" rows="3" required placeholder="Contoh: Jadwal asesmen semester berlangsung / kuota piket tidak mencukupi..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.leave.reject_reason', 'Alasan Penolakan')) ?></label>
+                <textarea name="rejection_notes" rows="3" required placeholder="<?= htmlspecialchars(__t('presensi.leave.reject_placeholder', 'Contoh: Jadwal asesmen semester berlangsung / kuota piket tidak mencukupi...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"></textarea>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalRejectLeave').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('presensi.leave.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/20 hover:bg-rose-500 cursor-pointer">
-                    Tolak Cuti
+                    <?= htmlspecialchars(__t('presensi.leave.reject_submit', 'Tolak Cuti')) ?>
                 </button>
             </div>
         </form>

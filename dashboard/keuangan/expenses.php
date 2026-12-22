@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../../config/database.php";
+require_once __DIR__ . "/../../config/local_ai_helper.php";
 
 requireLogin();
 
@@ -11,6 +12,7 @@ if (!in_array($user_role, ['staf', 'administrator'], true)) {
     header("Location: ../index.php?error=unauthorized");
     exit;
 }
+requireStaffCapability('finance.bookkeeping');
 
 $message = "";
 $message_type = "";
@@ -26,7 +28,7 @@ if (!is_dir($upload_expense_dir)) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_expense') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('keuangan.expenses.csrf_invalid', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $category     = trim($_POST['category'] ?? 'ATK & Operasional Kantor');
@@ -68,7 +70,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if ($message_type === 'error') {
             // Biarkan pesan error upload tampil tanpa melanjutkan insert
         } elseif ($title === '' || $amount <= 0 || $recipient === '') {
-            $message = "Uraian pengeluaran, nominal biaya, dan nama penerima/toko wajib diisi.";
+            $message = __t('keuangan.expenses.required_fields', 'Uraian pengeluaran, nominal biaya, dan nama penerima/toko wajib diisi.');
             $message_type = "error";
         } else {
             $stmt = $pdo->prepare("
@@ -79,7 +81,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt->execute([$expense_no, $category, $title, $expense_date, $amount, $recipient, $receipt_doc, $notes, $user_id]);
 
             logActivity($pdo, 'ADD_EXPENSE', "Mencatat pengeluaran kas $expense_no: $title (Rp $amount)");
-            $message = "Pengeluaran kas operasional ($expense_no) berhasil dicatat ke dalam Buku Kas Umum!";
+            $message = __tf('keuangan.expenses.added', ['no' => $expense_no], 'Pengeluaran kas operasional (:no) berhasil dicatat ke dalam Buku Kas Umum!');
             $message_type = "success";
         }
     }
@@ -90,7 +92,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_expense') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('keuangan.expenses.csrf_invalid', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $del_id = (int)($_POST['delete_id'] ?? 0);
@@ -99,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt->execute([$del_id]);
 
             logActivity($pdo, 'DELETE_EXPENSE', "Menghapus pengeluaran kas #$del_id");
-            $message = "Catatan pengeluaran kas berhasil dihapus.";
+            $message = __t('keuangan.expenses.deleted', 'Catatan pengeluaran kas berhasil dihapus.');
             $message_type = "success";
         }
     }
@@ -123,6 +125,19 @@ $categories = [
     'Honor & Transport Tugas',
     'Pengadaan Buku & Bahan Ajar',
     'Lainnya'
+];
+
+// Label tampilan kategori (nilai asli tetap dipakai untuk data & filter).
+$category_labels = [
+    'ATK & Operasional Kantor' => __t('keuangan.expenses.cat_atk', 'ATK & Operasional Kantor'),
+    'Listrik & Internet' => __t('keuangan.expenses.cat_utilities', 'Listrik & Internet'),
+    'Konsumsi & Rapat' => __t('keuangan.expenses.cat_consumption', 'Konsumsi & Rapat'),
+    'Pemeliharaan & Kebersihan' => __t('keuangan.expenses.cat_maintenance', 'Pemeliharaan & Kebersihan'),
+    'Kegiatan Kesiswaan & Lomba' => __t('keuangan.expenses.cat_student_events', 'Kegiatan Kesiswaan & Lomba'),
+    'Gaji & Honor Guru / Pegawai' => __t('keuangan.expenses.cat_salaries', 'Gaji & Honor Guru / Pegawai'),
+    'Honor & Transport Tugas' => __t('keuangan.expenses.cat_honor_transport', 'Honor & Transport Tugas'),
+    'Pengadaan Buku & Bahan Ajar' => __t('keuangan.expenses.cat_books', 'Pengadaan Buku & Bahan Ajar'),
+    'Lainnya' => __t('keuangan.expenses.cat_other', 'Lainnya'),
 ];
 
 $sql = "
@@ -158,6 +173,19 @@ $stmt = $pdo->prepare($sql);
 $stmt->execute($params);
 $expenses_list = $stmt->fetchAll();
 
+// Deteksi anomali nominal pengeluaran (z-score lokal) pada periode yang tampil.
+$expense_anomalies = [];
+if (count($expenses_list) >= 5) {
+    $anomalyResult = localAiAnomalyScores(array_map(function ($row) {
+        return (float)$row['amount'];
+    }, $expenses_list));
+    foreach ($anomalyResult['items'] as $item) {
+        if (!empty($item['is_anomaly'])) {
+            $expense_anomalies[(int)$expenses_list[$item['index']]['id']] = $item;
+        }
+    }
+}
+
 // -------------------------------------------------------------
 // KALKULASI ARUS KAS UMUM (PENERIMAAN VS PENGELUARAN)
 // -------------------------------------------------------------
@@ -172,7 +200,7 @@ $balance_cash_all = $total_income_all - $total_expense_all;
 $period_expense = array_sum(array_column($expenses_list, 'amount'));
 
 $school_info = getSchoolSettings($pdo);
-$page_title = "Buku Kas Umum & Pengeluaran Operasional";
+$page_title = __t('keuangan.expenses.page_title', 'Buku Kas Umum & Pengeluaran Operasional');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -180,20 +208,20 @@ require_once __DIR__ . "/../includes/header.php";
 <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2">
-            <span class="text-rose-400"><i class="fa-solid fa-receipt"></i></span> Buku Kas Umum (BKU)
+            <span class="text-rose-400"><i class="fa-solid fa-receipt"></i></span> <?= htmlspecialchars(__t('keuangan.expenses.heading', 'Buku Kas Umum (BKU)')) ?>
         </h1>
         <p class="mt-1 text-sm text-slate-400">
-            Pencatatan pengeluaran kas operasional, belanja ATK/sarana, dan monitoring saldo kas sekolah terintegrasi.
+            <?= htmlspecialchars(__t('keuangan.expenses.subtitle', 'Pencatatan pengeluaran kas operasional, belanja ATK/sarana, dan monitoring saldo kas sekolah terintegrasi.')) ?>
         </p>
     </div>
 
     <div class="flex items-center gap-2 flex-wrap">
         <button onclick="document.getElementById('modalAddExpense').classList.remove('hidden')" 
                 class="inline-flex items-center gap-2 rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-rose-500/20 transition cursor-pointer">
-            <i class="fa-solid fa-plus"></i> Catat Pengeluaran Baru
+            <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('keuangan.expenses.btn_add', 'Catat Pengeluaran Baru')) ?>
         </button>
         <button onclick="window.print()" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 transition cursor-pointer">
-            <i class="fa-solid fa-print"></i> Cetak BKU
+            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('keuangan.expenses.btn_print', 'Cetak BKU')) ?>
         </button>
     </div>
 </div>
@@ -211,40 +239,40 @@ require_once __DIR__ . "/../includes/header.php";
 <div class="mb-8 grid grid-cols-1 md:grid-cols-4 gap-4">
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 shadow-lg backdrop-blur">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400">Total Kas Masuk (SPP)</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-emerald-400"><?= htmlspecialchars(__t('keuangan.expenses.total_income', 'Total Kas Masuk (SPP)')) ?></span>
             <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400"><i class="fa-solid fa-arrow-down-left text-xs"></i></span>
         </div>
         <p class="text-2xl font-black text-white mt-2">Rp <?= number_format($total_income_all, 0, ',', '.') ?></p>
-        <span class="text-[11px] text-slate-500">Iuran siswa terverifikasi sah</span>
+        <span class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('keuangan.expenses.total_income_sub', 'Iuran siswa terverifikasi sah')) ?></span>
     </div>
 
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 shadow-lg backdrop-blur">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-rose-400">Total Pengeluaran Kas</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-rose-400"><?= htmlspecialchars(__t('keuangan.expenses.total_expense', 'Total Pengeluaran Kas')) ?></span>
             <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400"><i class="fa-solid fa-arrow-up-right text-xs"></i></span>
         </div>
         <p class="text-2xl font-black text-white mt-2">Rp <?= number_format($total_expense_all, 0, ',', '.') ?></p>
-        <span class="text-[11px] text-slate-500">Akumulasi biaya operasional</span>
+        <span class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('keuangan.expenses.total_expense_sub', 'Akumulasi biaya operasional')) ?></span>
     </div>
 
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 shadow-lg backdrop-blur">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-blue-400">Sisa Saldo Kas Riil</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-blue-400"><?= htmlspecialchars(__t('keuangan.expenses.balance', 'Sisa Saldo Kas Riil')) ?></span>
             <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/20 text-blue-400"><i class="fa-solid fa-wallet text-xs"></i></span>
         </div>
         <p class="text-2xl font-black <?= $balance_cash_all >= 0 ? 'text-emerald-400' : 'text-rose-400' ?> mt-2">
             Rp <?= number_format($balance_cash_all, 0, ',', '.') ?>
         </p>
-        <span class="text-[11px] text-slate-500">Saldo kas siap digunakan</span>
+        <span class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('keuangan.expenses.balance_sub', 'Saldo kas siap digunakan')) ?></span>
     </div>
 
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 shadow-lg backdrop-blur">
         <div class="flex items-center justify-between">
-            <span class="text-xs font-semibold uppercase tracking-wider text-amber-400">Beban Periode Terpilih</span>
+            <span class="text-xs font-semibold uppercase tracking-wider text-amber-400"><?= htmlspecialchars(__t('keuangan.expenses.period_expense', 'Beban Periode Terpilih')) ?></span>
             <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400"><i class="fa-solid fa-calendar-check text-xs"></i></span>
         </div>
         <p class="text-2xl font-black text-white mt-2">Rp <?= number_format($period_expense, 0, ',', '.') ?></p>
-        <span class="text-[11px] text-slate-500"><?= count($expenses_list) ?> bukti kas keluar</span>
+        <span class="text-[11px] text-slate-500"><?= htmlspecialchars(__tf('keuangan.expenses.period_expense_sub', ['count' => count($expenses_list)], ':count bukti kas keluar')) ?></span>
     </div>
 </div>
 
@@ -256,17 +284,17 @@ require_once __DIR__ . "/../includes/header.php";
                 type="text" 
                 name="search" 
                 value="<?= htmlspecialchars($search) ?>" 
-                placeholder="Cari nomor bukti BKK, uraian keperluan, atau penerima/toko..." 
+                placeholder="<?= htmlspecialchars(__t('keuangan.expenses.search_placeholder', 'Cari nomor bukti BKK, uraian keperluan, atau penerima/toko...'), ENT_QUOTES, 'UTF-8') ?>" 
                 class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-rose-500"
             >
         </div>
 
         <div class="md:w-36">
             <select name="month" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-500">
-                <option value="">Semua Bulan</option>
+                <option value=""><?= htmlspecialchars(__t('keuangan.expenses.all_months', 'Semua Bulan')) ?></option>
                 <?php for ($m = 1; $m <= 12; $m++): ?>
                     <option value="<?= sprintf('%02d', $m) ?>" <?= $filter_m === sprintf('%02d', $m) ? 'selected' : '' ?>>
-                        <?= date('F', mktime(0, 0, 0, $m, 10)) ?>
+                        <?= htmlspecialchars(i18nMonthNames()[$m]) ?>
                     </option>
                 <?php endfor; ?>
             </select>
@@ -282,20 +310,20 @@ require_once __DIR__ . "/../includes/header.php";
 
         <div class="md:w-56">
             <select name="category" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-500 truncate">
-                <option value="">Semua Kategori Biaya</option>
+                <option value=""><?= htmlspecialchars(__t('keuangan.expenses.all_categories', 'Semua Kategori Biaya')) ?></option>
                 <?php foreach ($categories as $cat): ?>
-                    <option value="<?= $cat ?>" <?= $filter_cat === $cat ? 'selected' : '' ?>><?= $cat ?></option>
+                    <option value="<?= $cat ?>" <?= $filter_cat === $cat ? 'selected' : '' ?>><?= htmlspecialchars($category_labels[$cat] ?? $cat) ?></option>
                 <?php endforeach; ?>
             </select>
         </div>
 
         <div class="flex gap-2">
             <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-magnifying-glass text-xs"></i> Filter
+                <i class="fa-solid fa-magnifying-glass text-xs"></i> <?= htmlspecialchars(__t('keuangan.expenses.filter', 'Filter')) ?>
             </button>
             <?php if ($search !== '' || $filter_cat !== '' || $filter_m !== date('m') || $filter_y !== date('Y')): ?>
                 <a href="expenses.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-sm font-semibold text-slate-400 transition">
-                    Reset
+                    <?= htmlspecialchars(__t('keuangan.expenses.reset', 'Reset')) ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -308,19 +336,19 @@ require_once __DIR__ . "/../includes/header.php";
         <table class="w-full text-left text-sm text-slate-300">
             <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-slate-400">
                 <tr>
-                    <th class="px-6 py-4 font-semibold">No. Bukti & Tanggal</th>
-                    <th class="px-6 py-4 font-semibold">Uraian / Keperluan</th>
-                    <th class="px-6 py-4 font-semibold">Kategori Belanja</th>
-                    <th class="px-6 py-4 font-semibold">Penerima / Vendor</th>
-                    <th class="px-6 py-4 font-semibold text-right">Jumlah Keluar</th>
-                    <th class="px-6 py-4 font-semibold text-right">Dokumen / Aksi</th>
+                    <th class="px-6 py-4 font-semibold"><?= htmlspecialchars(__t('keuangan.expenses.th_receipt_date', 'No. Bukti & Tanggal')) ?></th>
+                    <th class="px-6 py-4 font-semibold"><?= htmlspecialchars(__t('keuangan.expenses.th_description', 'Uraian / Keperluan')) ?></th>
+                    <th class="px-6 py-4 font-semibold"><?= htmlspecialchars(__t('keuangan.expenses.th_category', 'Kategori Belanja')) ?></th>
+                    <th class="px-6 py-4 font-semibold"><?= htmlspecialchars(__t('keuangan.expenses.th_recipient', 'Penerima / Vendor')) ?></th>
+                    <th class="px-6 py-4 font-semibold text-right"><?= htmlspecialchars(__t('keuangan.expenses.th_amount', 'Jumlah Keluar')) ?></th>
+                    <th class="px-6 py-4 font-semibold text-right"><?= htmlspecialchars(__t('keuangan.expenses.th_doc_action', 'Dokumen / Aksi')) ?></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-white/5">
                 <?php if (empty($expenses_list)): ?>
                     <tr>
                         <td colspan="6" class="py-12 text-center text-slate-400 text-sm">
-                            Belum ada catatan pengeluaran kas pada periode yang dipilih.
+                            <?= htmlspecialchars(__t('keuangan.expenses.empty', 'Belum ada catatan pengeluaran kas pada periode yang dipilih.')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -328,10 +356,10 @@ require_once __DIR__ . "/../includes/header.php";
                         <tr class="hover:bg-white/5 transition">
                             <td class="px-6 py-4">
                                 <span class="font-mono text-xs font-bold text-rose-400 block"><?= htmlspecialchars($exp['expense_no']) ?></span>
-                                <span class="text-xs text-slate-400 mt-0.5 block"><?= date('d F Y', strtotime($exp['expense_date'])) ?></span>
+                                <span class="text-xs text-slate-400 mt-0.5 block"><?= htmlspecialchars(formatI18nDate($exp['expense_date'], 'medium')) ?></span>
                                 <?php if (str_starts_with($exp['expense_no'], 'BKK-INV-') || stripos($exp['notes'] ?? '', 'Pengajuan Sarpras') !== false): ?>
                                     <span class="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 px-1.5 py-0.5 text-[10px] font-bold text-cyan-300 mt-1">
-                                        <i class="fa-solid fa-boxes-stacked"></i> Aset Sarpras
+                                        <i class="fa-solid fa-boxes-stacked"></i> <?= htmlspecialchars(__t('keuangan.expenses.asset_badge', 'Aset Sarpras')) ?>
                                     </span>
                                 <?php endif; ?>
                             </td>
@@ -341,7 +369,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 <?php if (!empty($exp['notes'])): ?>
                                     <p class="text-xs text-slate-400 mt-0.5 italic"><?= htmlspecialchars($exp['notes']) ?></p>
                                 <?php endif; ?>
-                                <span class="text-[11px] text-slate-500 block mt-1">Dicatat oleh: <?= htmlspecialchars($exp['staff_name'] ?? 'Staf TU') ?></span>
+                                <span class="text-[11px] text-slate-500 block mt-1"><?= htmlspecialchars(__tf('keuangan.expenses.recorded_by', ['name' => $exp['staff_name'] ?? __t('keuangan.expenses.default_staff', 'Staf TU')], 'Dicatat oleh: :name')) ?></span>
                             </td>
 
                             <td class="px-6 py-4">
@@ -356,22 +384,27 @@ require_once __DIR__ . "/../includes/header.php";
 
                             <td class="px-6 py-4 text-right font-mono font-bold text-rose-400 text-base">
                                 - Rp <?= number_format($exp['amount'], 0, ',', '.') ?>
+                                <?php if (isset($expense_anomalies[(int)$exp['id']])): ?>
+                                    <span class="mt-1 flex items-center justify-end gap-1 text-[10px] font-sans font-bold text-amber-300" title="<?= htmlspecialchars(__tf('keuangan.expenses.anomaly_title', ['z' => (string)$expense_anomalies[(int)$exp['id']]['z']], 'Nominal menyimpang dari rata-rata periode (z-score :z)'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-triangle-exclamation"></i> <?= htmlspecialchars(__t('keuangan.expenses.anomaly_badge', 'Perlu ditinjau')) ?>
+                                    </span>
+                                <?php endif; ?>
                             </td>
 
                             <td class="px-6 py-4 text-right">
                                 <div class="flex items-center justify-end gap-2">
                                     <?php if (!empty($exp['receipt_doc'])): ?>
                                         <a href="<?= htmlspecialchars(resolveAssetUrl($exp['receipt_doc'], '../../')) ?>" target="_blank" 
-                                           class="rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3 py-1.5 text-xs font-semibold text-blue-400 transition" title="Lihat Kwitansi / Nota">
-                                            <i class="fa-solid fa-file-invoice"></i> Nota
+                                           class="rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3 py-1.5 text-xs font-semibold text-blue-400 transition" title="<?= htmlspecialchars(__t('keuangan.expenses.receipt_title', 'Lihat Kwitansi / Nota'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-file-invoice"></i> <?= htmlspecialchars(__t('keuangan.expenses.receipt', 'Nota')) ?>
                                         </a>
                                     <?php endif; ?>
 
-                                    <form method="POST" onsubmit="return confirm('Apakah Anda yakin ingin membatalkan & menghapus transaksi kas <?= htmlspecialchars($exp['expense_no']) ?>?');" class="inline">
+                                    <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__tf('keuangan.expenses.confirm_delete', ['no' => $exp['expense_no']], 'Apakah Anda yakin ingin membatalkan & menghapus transaksi kas :no?')), ENT_QUOTES, 'UTF-8') ?>);" class="inline">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete_expense">
                                         <input type="hidden" name="delete_id" value="<?= $exp['id'] ?>">
-                                        <button type="submit" class="rounded-xl border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-400 transition cursor-pointer" title="Hapus Bukti Kas">
+                                        <button type="submit" class="rounded-xl border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-400 transition cursor-pointer" title="<?= htmlspecialchars(__t('keuangan.expenses.delete_title', 'Hapus Bukti Kas'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-trash"></i>
                                         </button>
                                     </form>
@@ -392,7 +425,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-xl rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl max-h-[92vh] overflow-y-auto">
         <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <span class="text-rose-400"><i class="fa-solid fa-receipt"></i></span> Catat Bukti Kas Keluar (BKK)
+                <span class="text-rose-400"><i class="fa-solid fa-receipt"></i></span> <?= htmlspecialchars(__t('keuangan.expenses.modal_title', 'Catat Bukti Kas Keluar (BKK)')) ?>
             </h3>
             <button onclick="document.getElementById('modalAddExpense').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg font-bold cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -402,55 +435,55 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="add_expense">
 
             <div>
-                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Uraian / Keperluan Pengeluaran *</label>
-                <input type="text" name="title" required placeholder="Contoh: Belanja Kertas HVS F4/A4, Tinta Printer & Map Arsip TU" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-rose-500">
+                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300"><?= htmlspecialchars(__t('keuangan.expenses.form_description', 'Uraian / Keperluan Pengeluaran *')) ?></label>
+                <input type="text" name="title" required placeholder="<?= htmlspecialchars(__t('keuangan.expenses.form_description_ph', 'Contoh: Belanja Kertas HVS F4/A4, Tinta Printer & Map Arsip TU'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-rose-500">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Kategori Belanja *</label>
+                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300"><?= htmlspecialchars(__t('keuangan.expenses.form_category', 'Kategori Belanja *')) ?></label>
                     <select name="category" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-rose-500">
                         <?php foreach ($categories as $cat): ?>
-                            <option value="<?= $cat ?>"><?= $cat ?></option>
+                            <option value="<?= $cat ?>"><?= htmlspecialchars($category_labels[$cat] ?? $cat) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Nominal Biaya (Rp) *</label>
-                    <input type="number" name="amount" required min="1000" step="500" placeholder="Contoh: 450000" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white font-mono outline-none focus:border-rose-500">
+                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300"><?= htmlspecialchars(__t('keuangan.expenses.form_amount', 'Nominal Biaya (Rp) *')) ?></label>
+                    <input type="number" name="amount" required min="1000" step="500" placeholder="<?= htmlspecialchars(__t('keuangan.expenses.form_amount_ph', 'Contoh: 450000'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white font-mono outline-none focus:border-rose-500">
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Tanggal Pengeluaran *</label>
+                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300"><?= htmlspecialchars(__t('keuangan.expenses.form_date', 'Tanggal Pengeluaran *')) ?></label>
                     <input type="date" name="expense_date" required value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-rose-500">
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Penerima Uang / Toko / Vendor *</label>
-                    <input type="text" name="recipient" required placeholder="Contoh: Toko Buku Grama Mandiri / PT PLN" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-rose-500">
+                    <label class="mb-1 block text-xs font-semibold uppercase text-slate-300"><?= htmlspecialchars(__t('keuangan.expenses.form_recipient', 'Penerima Uang / Toko / Vendor *')) ?></label>
+                    <input type="text" name="recipient" required placeholder="<?= htmlspecialchars(__t('keuangan.expenses.form_recipient_ph', 'Contoh: Toko Buku Grama Mandiri / PT PLN'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-rose-500">
                 </div>
             </div>
 
             <div>
-                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Unggah Nota / Kwitansi / Bukti Fisik</label>
+                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300"><?= htmlspecialchars(__t('keuangan.expenses.form_upload', 'Unggah Nota / Kwitansi / Bukti Fisik')) ?></label>
                 <input type="file" name="receipt_file" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-rose-600 file:text-white hover:file:bg-rose-500">
-                <p class="text-[11px] text-slate-500 mt-1">Format: JPG, PNG, atau PDF. Maksimal 8 MB.</p>
+                <p class="text-[11px] text-slate-500 mt-1"><?= htmlspecialchars(__t('keuangan.expenses.form_upload_hint', 'Format: JPG, PNG, atau PDF. Maksimal 8 MB.')) ?></p>
             </div>
 
             <div>
-                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300">Catatan Tambahan (Opsional)</label>
-                <textarea name="notes" rows="2" placeholder="Keterangan alokasi anggaran atau rincian item barang..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-rose-500"></textarea>
+                <label class="mb-1 block text-xs font-semibold uppercase text-slate-300"><?= htmlspecialchars(__t('keuangan.expenses.form_notes', 'Catatan Tambahan (Opsional)')) ?></label>
+                <textarea name="notes" rows="2" placeholder="<?= htmlspecialchars(__t('keuangan.expenses.form_notes_ph', 'Keterangan alokasi anggaran atau rincian item barang...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none focus:border-rose-500"></textarea>
             </div>
 
             <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalAddExpense').classList.add('hidden')" class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/10 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('keuangan.expenses.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-rose-600 hover:bg-rose-500 px-5 py-2 text-sm font-semibold text-white transition shadow-lg shadow-rose-500/25 cursor-pointer">
-                    Simpan Kas Keluar
+                    <?= htmlspecialchars(__t('keuangan.expenses.save', 'Simpan Kas Keluar')) ?>
                 </button>
             </div>
         </form>

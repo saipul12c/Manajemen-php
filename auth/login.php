@@ -31,19 +31,19 @@ $message_type = "";
 $is_db_online = !function_exists('isDbConnected') || isDbConnected();
 
 if (!$is_db_online) {
-    $message = "Layanan login dan autentikasi dinonaktifkan sementara karena koneksi database terputus.";
+    $message = __t('auth.db_login_disabled');
     $message_type = "error";
 } elseif (isset($_GET["error"])) {
     $message = trim((string)$_GET["error"]);
     $message_type = "error";
 } elseif (isset($_GET["registered"])) {
-    $message = "Pendaftaran berhasil! Akun Anda telah aktif, silakan login.";
+    $message = __t('auth.registered_success');
     $message_type = "success";
 } elseif (isset($_GET["reset"]) && $_GET["reset"] === "success") {
-    $message = "Kata sandi akun Anda berhasil diperbarui dengan standar keamanan ketat! Silakan login dengan kata sandi baru Anda.";
+    $message = __t('auth.reset_success');
     $message_type = "success";
 } elseif (isset($_GET["auth"]) && $_GET["auth"] === "required") {
-    $message = "Sesi Anda telah berakhir atau Anda belum login. Silakan masukkan kredensial.";
+    $message = __t('auth.session_expired');
     $message_type = "info";
 }
 
@@ -58,10 +58,10 @@ $is_2fa_step = (isset($_GET['step']) && $_GET['step'] === '2fa' && !empty($_SESS
 
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
     if (!$is_db_online) {
-        $message = "Layanan login dinonaktifkan sementara karena koneksi database terputus.";
+        $message = __t('auth.db_login_disabled');
         $message_type = "error";
     } elseif (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid atau telah kedaluwarsa. Silakan refresh halaman.";
+        $message = __t('auth.csrf_invalid');
         $message_type = "error";
     } else {
 
@@ -91,6 +91,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $_SESSION["user_name"] = $u["name"];
                 $_SESSION["user_email"] = $u["email"];
                 $_SESSION["user_role"] = $u["role"] ?? "siswa";
+                syncStaffLevelSession($pdo, (int)$u["id"], (string)$_SESSION["user_role"]);
                 $_SESSION["user_status"] = $u["status"];
 
                 logActivity($pdo, 'LOGIN_2FA', "Pengguna {$u['name']} ({$u['role']}) berhasil login melalui verifikasi Google Authenticator (2FA).");
@@ -98,7 +99,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 header("Location: ../dashboard/index.php");
                 exit;
             } else {
-                $message = "Kode OTP Authenticator 6-digit salah atau telah kedaluwarsa. Silakan periksa jam di ponsel Anda dan masukkan kode terbaru.";
+                $message = __t('auth.otp_invalid');
                 $message_type = "error";
             }
 
@@ -139,7 +140,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             $session_attempts = count($_SESSION['login_attempts']);
 
             if ($ip_attempts >= $max_attempts || $session_attempts >= $max_attempts) {
-                $message = "Terlalu banyak percobaan login gagal. Demi keamanan, akses dibekukan sementara selama 15 menit.";
+                $message = __t('auth.too_many_attempts');
                 $message_type = "error";
             } else {
 
@@ -159,15 +160,15 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     $user_status = $user["status"] ?? 'aktif';
 
                     if ($user_status === 'dikeluarkan') {
-                        $reason = !empty($user['status_reason']) ? " (Alasan: " . htmlspecialchars($user['status_reason']) . ")" : "";
-                        $message = "Akses Ditolak: Akun Anda berstatus DIKELUARKAN DARI SEKOLAH{$reason}. Silakan hubungi pihak Bimbingan Konseling (BK) atau Pimpinan Sekolah.";
+                        $reason = !empty($user['status_reason']) ? ' (' . __t('auth.reason') . ': ' . $user['status_reason'] . ')' : "";
+                        $message = __tf('auth.account_expelled', ['reason' => $reason]);
                         $message_type = "error";
                     } elseif ($user_status === 'skorsing') {
-                        $reason = !empty($user['status_reason']) ? " (Alasan: " . htmlspecialchars($user['status_reason']) . ")" : "";
-                        $message = "Akses Ditolak: Akun Anda sedang dalam masa SANKSI SKORSING{$reason}. Akses portal dinonaktifkan sementara.";
+                        $reason = !empty($user['status_reason']) ? ' (' . __t('auth.reason') . ': ' . $user['status_reason'] . ')' : "";
+                        $message = __tf('auth.account_suspended', ['reason' => $reason]);
                         $message_type = "error";
                     } elseif ($user_status === 'mutasi') {
-                        $message = "Akses Ditolak: Akun ini tercatat telah MUTASI KELUAR dari sekolah.";
+                        $message = __t('auth.account_transferred');
                         $message_type = "error";
                     } else {
                         // Reset rate limiter saat berhasil login
@@ -202,6 +203,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         $_SESSION["user_name"] = $user["name"];
                         $_SESSION["user_email"] = $user["email"];
                         $_SESSION["user_role"] = $user["role"] ?? "siswa";
+                        syncStaffLevelSession($pdo, (int)$user["id"], (string)$_SESSION["user_role"]);
                         $_SESSION["user_status"] = $user_status;
 
                         logActivity($pdo, 'LOGIN', "Pengguna {$user['name']} ({$user['role']}) berhasil login.");
@@ -219,7 +221,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                     } catch (Exception $e_log) {}
 
                     // -16 fix: Pesan gagal seragam tanpa membocorkan sisa percobaan brute force
-                    $message = "Email atau password yang Anda masukkan tidak cocok. Silakan coba kembali.";
+                    $message = __t('auth.invalid_credentials');
                     $message_type = "error";
                 }
 
@@ -231,11 +233,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 $current_attempts = count($_SESSION['login_attempts'] ?? []);
 ?>
 <!DOCTYPE html>
-<html lang="id" class="h-full">
+<html lang="<?= getCurrentLang() ?>" class="h-full">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login Portal Terpadu — <?= htmlspecialchars($school_name) ?></title>
+    <title><?= htmlspecialchars(__t('auth.title')) ?> — <?= htmlspecialchars($school_name) ?></title>
     
     <!-- Tailwind CSS v4 & FontAwesome -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -294,12 +296,18 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
         <div class="flex items-center justify-between z-10">
             <a href="../index.php" class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-300 hover:text-white transition duration-200 group">
                 <i class="fa-solid fa-arrow-left text-slate-400 group-hover:-translate-x-0.5 transition duration-200"></i>
-                <span>Kembali ke Beranda</span>
+                <span><?= htmlspecialchars(__t('auth.back_home')) ?></span>
             </a>
 
-            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium">
-                <span class="h-2 w-2 rounded-full bg-blue-400 animate-ping"></span>
-                <span>Tahun Ajaran 2026/2027 Aktif</span>
+            <div class="flex items-center gap-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-blue-500/10 border border-blue-500/20 text-blue-400 text-xs font-medium">
+                    <span class="h-2 w-2 rounded-full bg-blue-400 animate-ping"></span>
+                    <span><?= htmlspecialchars(__t('auth.academic_year_active')) ?></span>
+                </div>
+                <div class="inline-flex items-center rounded-full border border-white/10 bg-white/5 p-0.5 text-[10px] font-bold" role="group" aria-label="<?= htmlspecialchars(__t('lang.switch')) ?>">
+                    <a href="<?= htmlspecialchars(langSwitchUrl('id')) ?>" class="px-2 py-1 rounded-full transition <?= getCurrentLang() === 'id' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>">ID</a>
+                    <a href="<?= htmlspecialchars(langSwitchUrl('en')) ?>" class="px-2 py-1 rounded-full transition <?= getCurrentLang() === 'en' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>">EN</a>
+                </div>
             </div>
         </div>
 
@@ -310,20 +318,20 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-sky-400 text-white shadow-md shadow-blue-500/25">
                     <i class="fa-solid fa-graduation-cap text-xs"></i>
                 </span>
-                <span class="text-xs font-bold text-white tracking-wide uppercase">Sistem Informasi Manajemen Sekolah</span>
-                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30">Akreditasi A</span>
+                <span class="text-xs font-bold text-white tracking-wide uppercase"><?= htmlspecialchars(__t('auth.brand_badge')) ?></span>
+                <span class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-bold border border-emerald-500/30"><?= htmlspecialchars(__t('auth.accreditation_a')) ?></span>
             </div>
 
             <!-- Big Headline -->
             <h1 class="text-4xl xl:text-5xl font-extrabold text-white tracking-tight leading-[1.15]">
-                Satu Portal Terpadu untuk Seluruh 
+                <?= htmlspecialchars(__t('auth.hero_title_1')) ?> 
                 <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-indigo-300 to-sky-400">
-                    Civitas Sekolah
+                    <?= htmlspecialchars(__t('auth.hero_title_2')) ?>
                 </span>
             </h1>
 
             <p class="mt-4 text-sm xl:text-base text-slate-300/80 leading-relaxed">
-                Platform digital cerdas terintegrasi menghubungkan Tenaga Pendidik, Peserta Didik, Staf Administrasi, hingga Wali Murid secara transparan dan real-time.
+                <?= htmlspecialchars(__t('auth.hero_desc')) ?>
             </p>
 
             <!-- 3 Glassmorphic Feature Showcase Cards -->
@@ -333,8 +341,8 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                     <div class="h-9 w-9 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 flex items-center justify-center text-sm mb-3">
                         <i class="fa-solid fa-qrcode"></i>
                     </div>
-                    <h3 class="text-xs font-bold text-white">Smart QR Presensi</h3>
-                    <p class="text-[11px] text-slate-400 mt-1 leading-snug">Absensi harian instan terhubung notifikasi WhatsApp wali murid.</p>
+                    <h3 class="text-xs font-bold text-white"><?= htmlspecialchars(__t('auth.feature.qr_title')) ?></h3>
+                    <p class="text-[11px] text-slate-400 mt-1 leading-snug"><?= htmlspecialchars(__t('auth.feature.qr_desc')) ?></p>
                 </div>
 
                 <!-- Card 2 -->
@@ -342,8 +350,8 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                     <div class="h-9 w-9 rounded-xl bg-blue-500/15 border border-blue-500/25 text-blue-400 flex items-center justify-center text-sm mb-3">
                         <i class="fa-solid fa-laptop-code"></i>
                     </div>
-                    <h3 class="text-xs font-bold text-white">Ujian CBT & Rapor</h3>
-                    <p class="text-[11px] text-slate-400 mt-1 leading-snug">Evaluasi online otomatis, bank soal, dan penerbitan e-Rapor resmi.</p>
+                    <h3 class="text-xs font-bold text-white"><?= htmlspecialchars(__t('auth.feature.cbt_title')) ?></h3>
+                    <p class="text-[11px] text-slate-400 mt-1 leading-snug"><?= htmlspecialchars(__t('auth.feature.cbt_desc')) ?></p>
                 </div>
 
                 <!-- Card 3 -->
@@ -351,8 +359,8 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                     <div class="h-9 w-9 rounded-xl bg-purple-500/15 border border-purple-500/25 text-purple-400 flex items-center justify-center text-sm mb-3">
                         <i class="fa-solid fa-shield-halved"></i>
                     </div>
-                    <h3 class="text-xs font-bold text-white">Multi-Role RBAC</h3>
-                    <p class="text-[11px] text-slate-400 mt-1 leading-snug">Akses terisolasi aman untuk 5 peran dengan enkripsi data berlapis.</p>
+                    <h3 class="text-xs font-bold text-white"><?= htmlspecialchars(__t('auth.feature.rbac_title')) ?></h3>
+                    <p class="text-[11px] text-slate-400 mt-1 leading-snug"><?= htmlspecialchars(__t('auth.feature.rbac_desc')) ?></p>
                 </div>
             </div>
 
@@ -362,7 +370,7 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                     <i class="fa-solid fa-bullhorn"></i>
                 </span>
                 <p class="text-xs text-slate-300">
-                    <strong class="text-blue-400 font-semibold">PPDB 2026/2027:</strong> Pendaftaran siswa baru jalur Prestasi & Zonasi kini telah dibuka secara online.
+                    <strong class="text-blue-400 font-semibold"><?= htmlspecialchars(__t('auth.ppdb_ticker_title')) ?></strong> <?= htmlspecialchars(__t('auth.ppdb_ticker_desc')) ?>
                 </p>
             </div>
         </div>
@@ -371,7 +379,7 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
         <div class="flex items-center justify-between text-xs text-slate-400 pt-6 border-t border-white/5 z-10">
             <div class="flex items-center gap-2">
                 <i class="fa-solid fa-lock text-emerald-400"></i>
-                <span>Enkripsi SSL 256-Bit Dilindungi</span>
+                <span><?= htmlspecialchars(__t('auth.ssl_protected')) ?></span>
             </div>
             <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($school_name) ?></span>
         </div>
@@ -392,7 +400,11 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                     </span>
                     <span class="text-xl font-bold text-white"><?= htmlspecialchars($school_name) ?></span>
                 </a>
-                <p class="text-xs text-slate-400">Portal Layanan Terpadu Civitas Sekolah</p>
+                <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('auth.mobile_sub')) ?></p>
+                <div class="mt-2 inline-flex items-center rounded-full border border-white/10 bg-white/5 p-0.5 text-[10px] font-bold" role="group" aria-label="<?= htmlspecialchars(__t('lang.switch')) ?>">
+                    <a href="<?= htmlspecialchars(langSwitchUrl('id')) ?>" class="px-2.5 py-1 rounded-full transition <?= getCurrentLang() === 'id' ? 'bg-blue-600 text-white' : 'text-slate-400' ?>">ID</a>
+                    <a href="<?= htmlspecialchars(langSwitchUrl('en')) ?>" class="px-2.5 py-1 rounded-full transition <?= getCurrentLang() === 'en' ? 'bg-blue-600 text-white' : 'text-slate-400' ?>">EN</a>
+                </div>
             </div>
 
             <!-- Login Card Container -->
@@ -405,11 +417,11 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                             <i class="fa-solid fa-shield-halved text-2xl"></i>
                         </div>
                         <h2 class="text-xl font-bold tracking-tight text-white flex items-center justify-center gap-2">
-                            <span>Verifikasi Dua Langkah</span>
+                            <span><?= htmlspecialchars(__t('auth.2fa_title')) ?></span>
                             <span class="inline-block w-2 h-2 rounded-full bg-blue-400 animate-ping"></span>
                         </h2>
                         <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                            Akun Anda (<strong><?= htmlspecialchars($_SESSION['2fa_user']['email'] ?? '') ?></strong>) dilindungi oleh <strong>Google Authenticator</strong>. Masukkan 6 digit kode keamanan yang tampil di aplikasi authenticator ponsel Anda.
+                            <?= __tf('auth.2fa_desc', ['email' => htmlspecialchars($_SESSION['2fa_user']['email'] ?? '')]) ?>
                         </p>
                     </div>
 
@@ -433,7 +445,7 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
 
                         <div>
                             <label class="block text-xs font-semibold text-slate-300 mb-2 text-center">
-                                Masukkan Kode OTP 6-Digit
+                                <?= htmlspecialchars(__t('auth.otp_label')) ?>
                             </label>
                             <input
                                 type="text"
@@ -448,21 +460,21 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                                 class="w-full tracking-[0.4em] text-center text-3xl font-mono font-bold rounded-2xl border border-white/20 bg-slate-950 px-4 py-3 text-white placeholder-slate-600 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20"
                             >
                             <p class="text-[11px] text-slate-500 text-center mt-2">
-                                <i class="fa-regular fa-clock mr-1"></i>Kode diperbarui otomatis setiap 30 detik pada aplikasi ponsel Anda.
+                                <i class="fa-regular fa-clock mr-1"></i><?= htmlspecialchars(__t('auth.otp_hint')) ?>
                             </p>
                         </div>
 
                         <button
                             type="submit"
                             class="w-full mt-3 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 py-3 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition duration-200 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
-                            <span>Verifikasi & Masuk Dashboard</span>
+                            <span><?= htmlspecialchars(__t('auth.verify_enter')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[11px]"></i>
                         </button>
 
                         <div class="pt-2 text-center">
                             <a href="login.php?cancel_2fa=1" class="text-xs text-slate-400 hover:text-white transition inline-flex items-center gap-1.5">
                                 <i class="fa-solid fa-arrow-left text-[10px]"></i>
-                                <span>Batal & Masuk dengan Akun Lain</span>
+                                <span><?= htmlspecialchars(__t('auth.cancel_2fa')) ?></span>
                             </a>
                         </div>
                     </form>
@@ -473,15 +485,15 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                     <div class="mb-6">
                         <div class="flex items-center justify-between">
                             <h2 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-                                <span>Masuk Portal</span>
+                                <span><?= htmlspecialchars(__t('auth.sign_in_portal')) ?></span>
                                 <span class="inline-block w-2 h-2 rounded-full bg-emerald-400"></span>
                             </h2>
                             <span class="text-[11px] font-semibold text-slate-400 bg-white/5 px-2.5 py-1 rounded-full border border-white/5">
-                                RBAC Multi-Role
+                                <?= htmlspecialchars(__t('auth.rbac_badge')) ?>
                             </span>
                         </div>
                         <p class="text-xs text-slate-400 mt-1.5">
-                            Gunakan email dan kata sandi yang terdaftar di sistem.
+                            <?= htmlspecialchars(__t('auth.sign_in_hint')) ?>
                         </p>
                     </div>
 
@@ -506,7 +518,7 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                         <!-- Email Field -->
                         <div>
                             <label for="emailInput" class="block text-xs font-semibold text-slate-300 mb-1.5">
-                                Alamat Email
+                                <?= htmlspecialchars(__t('auth.email_label')) ?>
                             </label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 pointer-events-none text-slate-400 text-xs">
@@ -529,11 +541,11 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
                                 <label for="passwordInput" class="block text-xs font-semibold text-slate-300">
-                                    Kata Sandi
+                                    <?= htmlspecialchars(__t('auth.password_label')) ?>
                                 </label>
                                 <a href="forgot_password.php"
                                    class="text-[11px] text-blue-400 hover:text-blue-300 hover:underline transition">
-                                    Lupa sandi?
+                                    <?= htmlspecialchars(__t('auth.forgot')) ?>
                                 </a>
                             </div>
                             <div class="relative">
@@ -553,7 +565,7 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                                     type="button"
                                     onclick="togglePasswordVisibility()"
                                     class="absolute inset-y-0 right-0 flex items-center pr-3.5 text-slate-400 hover:text-slate-200 transition text-xs cursor-pointer"
-                                    title="Lihat/Sembunyikan Kata Sandi">
+                                    title="<?= htmlspecialchars(__t('auth.toggle_password')) ?>">
                                     <i id="eyeIcon" class="fa-solid fa-eye"></i>
                                 </button>
                             </div>
@@ -563,39 +575,87 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
                         <button
                             type="submit"
                             class="w-full mt-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 py-3 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition duration-200 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
-                            <span>Masuk ke Akun Portal</span>
+                            <span><?= htmlspecialchars(__t('auth.submit')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[11px]"></i>
                         </button>
 
-                        <a href="google_callback.php"
-                           class="w-full mt-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 py-2.5 text-xs font-semibold text-slate-200 transition flex items-center justify-center gap-2">
-                            <i class="fa-brands fa-google text-rose-400"></i>
-                            <span><?= htmlspecialchars(__t('login_google')) ?></span>
-                        </a>
+                        <?php
+                        $googleClientId = (function_exists('isDbConnected') && isDbConnected())
+                            ? trim((string)getSetting($pdo, 'google_sso_client_id', $_ENV['GOOGLE_CLIENT_ID'] ?? ''))
+                            : trim((string)($_ENV['GOOGLE_CLIENT_ID'] ?? ''));
+                        $googleClientSecret = (function_exists('isDbConnected') && isDbConnected())
+                            ? trim((string)getSetting($pdo, 'google_sso_client_secret', $_ENV['GOOGLE_CLIENT_SECRET'] ?? ''))
+                            : trim((string)($_ENV['GOOGLE_CLIENT_SECRET'] ?? ''));
+                        $isGoogleSsoConfigured = ($googleClientId !== '' && $googleClientSecret !== '');
+                        ?>
+                        <?php if ($isGoogleSsoConfigured): ?>
+                            <a href="google_callback.php"
+                               class="w-full mt-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 py-2.5 text-xs font-semibold text-slate-200 transition flex items-center justify-center gap-2">
+                                <i class="fa-brands fa-google text-rose-400"></i>
+                                <span><?= htmlspecialchars(__t('login_google')) ?></span>
+                            </a>
+                        <?php else: ?>
+                            <button type="button"
+                                    disabled
+                                    aria-disabled="true"
+                                    title="<?= htmlspecialchars(__t('auth.google_updating')) ?>"
+                                    class="w-full mt-2 rounded-xl border border-white/10 bg-white/5 py-2.5 px-3 text-xs font-semibold text-slate-400 opacity-60 cursor-not-allowed flex items-center justify-center gap-2">
+                                <i class="fa-brands fa-google text-slate-500"></i>
+                                <span><?= htmlspecialchars(__t('login_google')) ?></span>
+                                <span class="ml-1 rounded-full bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 text-[10px] font-medium text-amber-300"><?= htmlspecialchars(__t('auth.not_configured')) ?></span>
+                            </button>
+                        <?php endif; ?>
+
+                        <?php
+                        $microsoftClientId = (function_exists('isDbConnected') && isDbConnected())
+                            ? trim((string)getSetting($pdo, 'microsoft_sso_client_id', $_ENV['MICROSOFT_CLIENT_ID'] ?? ''))
+                            : trim((string)($_ENV['MICROSOFT_CLIENT_ID'] ?? ''));
+                        $microsoftClientSecret = (function_exists('isDbConnected') && isDbConnected())
+                            ? trim((string)getSetting($pdo, 'microsoft_sso_client_secret', $_ENV['MICROSOFT_CLIENT_SECRET'] ?? ''))
+                            : trim((string)($_ENV['MICROSOFT_CLIENT_SECRET'] ?? ''));
+                        $isMicrosoftSsoConfigured = ($microsoftClientId !== '' && $microsoftClientSecret !== '');
+                        ?>
+                        <?php if ($isMicrosoftSsoConfigured): ?>
+                            <a href="microsoft_callback.php"
+                               class="w-full mt-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 py-2.5 text-xs font-semibold text-slate-200 transition flex items-center justify-center gap-2">
+                                <i class="fa-brands fa-microsoft text-sky-400"></i>
+                                <span><?= htmlspecialchars(__t('auth.microsoft_signin')) ?></span>
+                            </a>
+                        <?php else: ?>
+                            <button type="button"
+                                    disabled
+                                    aria-disabled="true"
+                                    title="<?= htmlspecialchars(__t('auth.microsoft_not_configured')) ?>"
+                                    class="w-full mt-2 rounded-xl border border-white/10 bg-white/5 py-2.5 px-3 text-xs font-semibold text-slate-400 opacity-60 cursor-not-allowed flex items-center justify-center gap-2">
+                                <i class="fa-brands fa-microsoft text-slate-500"></i>
+                                <span><?= htmlspecialchars(__t('auth.microsoft_signin')) ?></span>
+                                <span class="ml-1 rounded-full bg-amber-500/15 border border-amber-400/30 px-2 py-0.5 text-[10px] font-medium text-amber-300"><?= htmlspecialchars(__t('auth.not_configured')) ?></span>
+                            </button>
+                        <?php endif; ?>
                     </form>
                 <?php endif; ?>
 
                 <!-- PUBLIC SERVICES SHORTCUTS -->
                 <div class="mt-6 pt-5 border-t border-white/5">
                     <p class="text-[11px] font-semibold text-slate-400 text-center mb-3">
-                        Layanan Terbuka (Tanpa Harus Login)
+                        <?= htmlspecialchars(__t('auth.public_services')) ?>
                     </p>
                     <div class="grid grid-cols-2 gap-2 text-[11px]">
                         <a href="../ppdb/ppdb.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 hover:text-white transition flex items-center gap-2 justify-center">
                             <i class="fa-solid fa-user-plus text-emerald-400"></i>
-                            <span>Daftar PPDB</span>
+                            <span><?= htmlspecialchars(__t('auth.shortcut_ppdb')) ?></span>
                         </a>
                         <a href="../perpustakaan.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 hover:text-white transition flex items-center gap-2 justify-center">
                             <i class="fa-solid fa-book-open text-blue-400"></i>
-                            <span>Katalog OPAC</span>
+                            <span><?= htmlspecialchars(__t('auth.shortcut_opac')) ?></span>
                         </a>
                         <a href="../informasi.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 hover:text-white transition flex items-center gap-2 justify-center">
                             <i class="fa-solid fa-newspaper text-purple-400"></i>
-                            <span>Berita Sekolah</span>
+                            <span><?= htmlspecialchars(__t('auth.shortcut_news')) ?></span>
                         </a>
                         <a href="../kontak.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/5 text-slate-300 hover:text-white transition flex items-center gap-2 justify-center">
                             <i class="fa-solid fa-comments text-amber-400"></i>
-                            <span>Buku Tamu</span>
+                            <span><?= htmlspecialchars(__t('auth.shortcut_guestbook')) ?></span>
                         </a>
                     </div>
                 </div>
@@ -606,7 +666,7 @@ $current_attempts = count($_SESSION['login_attempts'] ?? []);
             <div class="mt-6 text-center lg:hidden">
                 <a href="../index.php" class="text-xs text-slate-400 hover:text-white transition inline-flex items-center gap-1.5">
                     <i class="fa-solid fa-arrow-left text-[10px]"></i>
-                    <span>Kembali ke Beranda Utama</span>
+                    <span><?= htmlspecialchars(__t('auth.back_home_main')) ?></span>
                 </a>
             </div>
 

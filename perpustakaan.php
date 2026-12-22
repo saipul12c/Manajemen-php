@@ -9,6 +9,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/local_ai_helper.php';
 
 $school_info  = getSchoolSettings($pdo);
 $is_logged_in = isset($_SESSION['user_id']);
@@ -24,17 +25,17 @@ $message_type = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if (function_exists('isDbConnected') && !isDbConnected()) {
-        $message = "Fitur reservasi dan ulasan perpustakaan dinonaktifkan sementara karena koneksi database terputus.";
+        $message = __t('library.msg.db_disabled', 'Fitur reservasi dan ulasan perpustakaan dinonaktifkan sementara karena koneksi database terputus.');
         $message_type = "error";
     } else {
     
     // ACTION: RESERVASI / BOOKING BUKU MANDIRI
     if ($_POST['action'] === 'reserve_book') {
         if (!$is_logged_in) {
-            $message = "Harap masuk ke akun siswa/guru Anda terlebih dahulu untuk melakukan reservasi buku.";
+            $message = __t('library.msg.login_reserve', 'Harap masuk ke akun siswa/guru Anda terlebih dahulu untuk melakukan reservasi buku.');
             $message_type = "error";
         } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $message = "Token keamanan tidak valid atau telah kedaluwarsa.";
+            $message = __t('library.msg.csrf_expired', 'Token keamanan tidak valid atau telah kedaluwarsa.');
             $message_type = "error";
         } else {
             $book_id = (int)($_POST['book_id'] ?? 0);
@@ -46,14 +47,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $target_book = $stmt_b->fetch();
 
             if (!$target_book) {
-                $message = "Buku yang ingin di-booking tidak ditemukan.";
+                $message = __t('library.msg.book_not_found', 'Buku yang ingin di-booking tidak ditemukan.');
                 $message_type = "error";
             } else {
                 // Cek apakah siswa sudah punya booking aktif untuk buku ini
                 $stmt_chk = $pdo->prepare("SELECT id FROM library_reservations WHERE book_id = ? AND user_id = ? AND status IN ('menunggu', 'disiapkan') LIMIT 1");
                 $stmt_chk->execute([$book_id, $user_id]);
                 if ($stmt_chk->fetch()) {
-                    $message = "Anda sudah memiliki antrean booking aktif untuk buku ini. Silakan cek di menu Reservasi Saya.";
+                    $message = __t('library.msg.already_booked', 'Anda sudah memiliki antrean booking aktif untuk buku ini. Silakan cek di menu Reservasi Saya.');
                     $message_type = "error";
                 } else {
                     // Batas kedaluwarsa: 2 hari ke depan
@@ -65,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $stmt_ins->execute([$book_id, $user_id, $expiry_date, $notes]);
                     logActivity($pdo, 'SELF_RESERVE_BOOK', "Siswa ID #$user_id melakukan booking mandiri buku '{$target_book['title']}'");
                     
-                    $message = "Buku '{$target_book['title']}' berhasil di-booking! Buku akan disiapkan di meja sirkulasi hingga " . date('d M Y', strtotime($expiry_date)) . ". Harap bawa kartu pelajar saat mengambil.";
+                    $message = __tf('library.msg.booked', ['title' => $target_book['title'], 'date' => date('d M Y', strtotime($expiry_date))], "Buku ':title' berhasil di-booking! Buku akan disiapkan di meja sirkulasi hingga :date. Harap bawa kartu pelajar saat mengambil.");
                     $message_type = "success";
                 }
             }
@@ -75,10 +76,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     // ACTION: BATALKAN RESERVASI SENDIRI
     elseif ($_POST['action'] === 'cancel_my_reservation') {
         if (!$is_logged_in) {
-            $message = "Akses ditolak.";
+            $message = __t('library.msg.access_denied', 'Akses ditolak.');
             $message_type = "error";
         } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $message = "Token keamanan tidak valid.";
+            $message = __t('library.msg.csrf_invalid', 'Token keamanan tidak valid.');
             $message_type = "error";
         } else {
             $res_id = (int)($_POST['reservation_id'] ?? 0);
@@ -86,10 +87,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmt_can->execute([$res_id, $user_id]);
             if ($stmt_can->rowCount() > 0) {
                 logActivity($pdo, 'CANCEL_SELF_RESERVATION', "Siswa ID #$user_id membatalkan booking buku ID #$res_id");
-                $message = "Booking buku Anda berhasil dibatalkan.";
+                $message = __t('library.msg.cancelled', 'Booking buku Anda berhasil dibatalkan.');
                 $message_type = "success";
             } else {
-                $message = "Pemesanan tidak dapat dibatalkan atau status sudah berubah.";
+                $message = __t('library.msg.cancel_failed', 'Pemesanan tidak dapat dibatalkan atau status sudah berubah.');
                 $message_type = "error";
             }
         }
@@ -98,10 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     // ACTION: SUBMIT REVIEW & RATING
     elseif ($_POST['action'] === 'submit_review') {
         if (!$is_logged_in) {
-            $message = "Harap masuk ke akun Anda terlebih dahulu untuk memberikan ulasan.";
+            $message = __t('library.msg.login_review', 'Harap masuk ke akun Anda terlebih dahulu untuk memberikan ulasan.');
             $message_type = "error";
         } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $message = "Token keamanan tidak valid.";
+            $message = __t('library.msg.csrf_invalid', 'Token keamanan tidak valid.');
             $message_type = "error";
         } else {
             $book_id = (int)($_POST['book_id'] ?? 0);
@@ -109,7 +110,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $review  = trim($_POST['review'] ?? '');
 
             if (empty($review)) {
-                $message = "Harap tuliskan ulasan atau tanggapan Anda mengenai buku ini.";
+                $message = __t('library.msg.review_required', 'Harap tuliskan ulasan atau tanggapan Anda mengenai buku ini.');
                 $message_type = "error";
             } else {
                 $stmt_rev = $pdo->prepare("
@@ -120,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $stmt_rev->execute([$book_id, $user_id, $rating, $review]);
                 logActivity($pdo, 'SUBMIT_BOOK_REVIEW', "User ID #$user_id memberikan rating $rating bintang untuk buku ID #$book_id");
 
-                $message = "Terima kasih! Ulasan dan rating ($rating ★) Anda telah berhasil dipublikasikan.";
+                $message = __tf('library.msg.review_saved', ['rating' => $rating], 'Terima kasih! Ulasan dan rating (:rating ★) Anda telah berhasil dipublikasikan.');
                 $message_type = "success";
             }
         }
@@ -158,11 +159,9 @@ $sort_by         = trim($_GET['sort'] ?? 'latest');
 $where_clauses = [];
 $params = [];
 
-if (!empty($search_query)) {
-    $where_clauses[] = "(title LIKE ? OR author LIKE ? OR publisher LIKE ? OR code LIKE ? OR isbn LIKE ? OR description LIKE ?)";
-    $term = "%{$search_query}%";
-    $params = array_merge($params, [$term, $term, $term, $term, $term, $term]);
-}
+// Pencarian teks tidak lagi memakai LIKE kaku: kandidat diambil lalu diperingkat
+// secara semantik lokal agar typo, sinonim, dan deskripsi tetap menemukan buku.
+// Filter kategori/ketersediaan tetap dijalankan oleh SQL.
 
 if (!empty($filter_category)) {
     $where_clauses[] = "category = ?";
@@ -191,6 +190,9 @@ $sql = "SELECT * FROM library_books {$where_sql} ORDER BY {$order_by}";
 $stmt_books = $pdo->prepare($sql);
 $stmt_books->execute($params);
 $books = $stmt_books->fetchAll(PDO::FETCH_ASSOC);
+if ($search_query !== '') {
+    $books = localAiRankByQuery($books, $search_query, ['title', 'author', 'publisher', 'code', 'isbn', 'category', 'description']);
+}
 $total_filtered = count($books);
 
 // -------------------------------------------------------------
@@ -262,11 +264,11 @@ function getCategoryColor(string $cat): array {
 }
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark scroll-smooth">
+<html lang="<?= getCurrentLang() ?>" class="dark scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Perpustakaan Digital - <?= htmlspecialchars($school_info['school_name'] ?? 'Sistem Manajemen Sekolah') ?></title>
+    <title><?= htmlspecialchars(__t('library.title', 'Perpustakaan Digital')) ?> - <?= htmlspecialchars($school_info['school_name'] ?? __t('common.school_system_name')) ?></title>
     
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
@@ -322,23 +324,23 @@ function getCategoryColor(string $cat): array {
                 </div>
 
                 <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold text-white tracking-tight leading-tight max-w-4xl mx-auto">
-                    Katalog Buku & Pustaka Terbuka <br class="hidden sm:inline">
+                    <?= htmlspecialchars(__t('library.hero.title', 'Katalog Buku & Pustaka Terbuka')) ?> <br class="hidden sm:inline">
                     <span class="bg-gradient-to-r from-indigo-400 via-sky-400 to-teal-300 bg-clip-text text-transparent">
-                        <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah Unggulan') ?>
+                        <?= htmlspecialchars($school_info['school_name'] ?? __t('home.school_fallback', 'Sekolah Unggulan')) ?>
                     </span>
                 </h1>
 
                 <p class="mt-4 text-sm sm:text-base text-slate-400 max-w-2xl mx-auto leading-relaxed">
-                    Eksplorasi koleksi literasi, baca e-book secara online, beri rating & ulasan komunitas, serta lakukan reservasi/booking buku secara mandiri sebelum ke perpustakaan.
+                    <?= htmlspecialchars(__t('library.hero.desc', 'Eksplorasi koleksi literasi, baca e-book secara online, beri rating & ulasan komunitas, serta lakukan reservasi/booking buku secara mandiri sebelum ke perpustakaan.')) ?>
                 </p>
 
                 <!-- Status Akses Terbuka & Ketentuan Peminjaman -->
                 <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5 text-xs">
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/20 font-semibold shadow-sm">
-                        <i class="fa-solid fa-lock-open text-emerald-400"></i> Terbuka untuk Umum Tanpa Perlu Login
+                        <i class="fa-solid fa-lock-open text-emerald-400"></i> <?= htmlspecialchars(__t('library.hero.open_access', 'Terbuka untuk Umum Tanpa Perlu Login')) ?>
                     </span>
                     <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 font-semibold shadow-sm">
-                        <i class="fa-solid fa-id-card text-indigo-400"></i> Peminjaman Fisik & Booking Wajib Akun Resmi
+                        <i class="fa-solid fa-id-card text-indigo-400"></i> <?= htmlspecialchars(__t('library.hero.account_required', 'Peminjaman Fisik & Booking Wajib Akun Resmi')) ?>
                     </span>
                 </div>
 
@@ -356,19 +358,19 @@ function getCategoryColor(string $cat): array {
                             <i class="fa-solid fa-magnifying-glass text-lg"></i>
                         </div>
                         <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>"
-                               placeholder="Cari judul buku, penulis, penerbit, nomor ISBN, atau kode rak..."
+                               placeholder="<?= htmlspecialchars(__t('library.search.placeholder', 'Cari judul buku, penulis, penerbit, nomor ISBN, atau kode rak...'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full bg-transparent px-2 py-2.5 text-sm text-white placeholder-slate-500 focus:outline-none">
                         
                         <?php if (!empty($search_query)): ?>
                             <a href="perpustakaan.php<?= !empty($filter_category) ? '?category=' . urlencode($filter_category) : '' ?>" 
-                               class="text-slate-400 hover:text-white px-2 text-xs" title="Hapus pencarian">
+                               class="text-slate-400 hover:text-white px-2 text-xs" title="<?= htmlspecialchars(__t('library.search.clear', 'Hapus pencarian'), ENT_QUOTES, 'UTF-8') ?>">
                                 <i class="fa-solid fa-xmark"></i>
                             </a>
                         <?php endif; ?>
 
                         <button type="submit" 
                                 class="rounded-xl bg-gradient-to-r from-indigo-600 to-blue-600 hover:from-indigo-500 hover:to-blue-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-indigo-600/30 transition cursor-pointer flex items-center gap-2 shrink-0">
-                            <span>Cari Buku</span>
+                            <span><?= htmlspecialchars(__t('library.search.submit', 'Cari Buku')) ?></span>
                             <i class="fa-solid fa-arrow-right text-xs"></i>
                         </button>
                     </div>
@@ -378,19 +380,19 @@ function getCategoryColor(string $cat): array {
                 <div class="mt-10 grid grid-cols-2 sm:grid-cols-4 gap-4 max-w-4xl mx-auto">
                     <div class="rounded-2xl border border-white/5 bg-slate-900/60 p-4 text-center backdrop-blur">
                         <span class="text-2xl font-black text-white font-mono"><?= number_format($stat_total_titles) ?></span>
-                        <span class="block text-xs text-slate-400 mt-0.5">Judul Buku Terdaftar</span>
+                        <span class="block text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('library.stat.titles', 'Judul Buku Terdaftar')) ?></span>
                     </div>
                     <div class="rounded-2xl border border-white/5 bg-slate-900/60 p-4 text-center backdrop-blur">
                         <span class="text-2xl font-black text-emerald-400 font-mono"><?= number_format($stat_available_copies) ?></span>
-                        <span class="block text-xs text-slate-400 mt-0.5">Eksemplar Tersedia</span>
+                        <span class="block text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('library.stat.copies', 'Eksemplar Tersedia')) ?></span>
                     </div>
                     <div class="rounded-2xl border border-white/5 bg-slate-900/60 p-4 text-center backdrop-blur">
                         <span class="text-2xl font-black text-indigo-400 font-mono"><?= count($categories_with_count) ?></span>
-                        <span class="block text-xs text-slate-400 mt-0.5">Kategori Ilmu</span>
+                        <span class="block text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('library.stat.categories', 'Kategori Ilmu')) ?></span>
                     </div>
                     <div class="rounded-2xl border border-white/5 bg-slate-900/60 p-4 text-center backdrop-blur">
                         <span class="text-2xl font-black text-amber-400 font-mono"><?= number_format($stat_ebooks) ?></span>
-                        <span class="block text-xs text-slate-400 mt-0.5">Buku Digital (E-Book)</span>
+                        <span class="block text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('library.stat.ebooks', 'Buku Digital (E-Book)')) ?></span>
                     </div>
                 </div>
 
@@ -408,7 +410,7 @@ function getCategoryColor(string $cat): array {
                     <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-none">
                         <a href="perpustakaan.php?<?= http_build_query(array_merge($_GET, ['category' => ''])) ?>"
                            class="rounded-xl px-4 py-2 text-xs font-bold whitespace-nowrap transition <?= empty($filter_category) ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'bg-slate-900 text-slate-300 border border-white/10 hover:bg-slate-800' ?>">
-                            Semua Kategori (<?= $stat_total_titles ?>)
+                            <?= htmlspecialchars(__t('library.filter.all_categories', 'Semua Kategori')) ?> (<?= $stat_total_titles ?>)
                         </a>
 
                         <?php foreach ($categories_with_count as $cat): ?>
@@ -425,15 +427,15 @@ function getCategoryColor(string $cat): array {
                         
                         <!-- Status Ketersediaan Pills -->
                         <div class="flex items-center gap-1.5 overflow-x-auto text-xs">
-                            <span class="text-slate-400 text-xs hidden sm:inline mr-1">Status:</span>
+                            <span class="text-slate-400 text-xs hidden sm:inline mr-1"><?= htmlspecialchars(__t('library.filter.status', 'Status:')) ?></span>
                             <a href="perpustakaan.php?<?= http_build_query(array_merge($_GET, ['avail' => 'all'])) ?>"
                                class="rounded-lg px-3 py-1.5 font-medium transition <?= $filter_avail === 'all' ? 'bg-white/15 text-white font-semibold' : 'text-slate-400 hover:text-white' ?>">
-                                Semua Buku
+                                <?= htmlspecialchars(__t('library.filter.all_books', 'Semua Buku')) ?>
                             </a>
                             <a href="perpustakaan.php?<?= http_build_query(array_merge($_GET, ['avail' => 'available'])) ?>"
                                class="rounded-lg px-3 py-1.5 font-medium transition flex items-center gap-1.5 <?= $filter_avail === 'available' ? 'bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30' : 'text-slate-400 hover:text-emerald-300' ?>">
                                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                                Tersedia Dipinjam
+                                <?= htmlspecialchars(__t('library.filter.available', 'Tersedia Dipinjam')) ?>
                             </a>
                             <a href="perpustakaan.php?<?= http_build_query(array_merge($_GET, ['avail' => 'ebook'])) ?>"
                                class="rounded-lg px-3 py-1.5 font-medium transition flex items-center gap-1.5 <?= $filter_avail === 'ebook' ? 'bg-amber-500/20 text-amber-300 font-semibold border border-amber-500/30' : 'text-slate-400 hover:text-amber-300' ?>">
@@ -449,21 +451,21 @@ function getCategoryColor(string $cat): array {
                                 <?php if (!empty($filter_category)): ?><input type="hidden" name="category" value="<?= htmlspecialchars($filter_category) ?>"><?php endif; ?>
                                 <?php if ($filter_avail !== 'all'): ?><input type="hidden" name="avail" value="<?= htmlspecialchars($filter_avail) ?>"><?php endif; ?>
                                 
-                                <label for="sortSelect" class="text-xs text-slate-400 shrink-0 hidden sm:inline">Urutkan:</label>
+                                <label for="sortSelect" class="text-xs text-slate-400 shrink-0 hidden sm:inline"><?= htmlspecialchars(__t('library.sort.label', 'Urutkan:')) ?></label>
                                 <select id="sortSelect" name="sort" onchange="this.form.submit()"
                                         class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 focus:border-indigo-500 focus:outline-none">
-                                    <option value="latest" <?= $sort_by === 'latest' ? 'selected' : '' ?>>Katalog Terbaru</option>
-                                    <option value="title_asc" <?= $sort_by === 'title_asc' ? 'selected' : '' ?>>Judul (A - Z)</option>
-                                    <option value="title_desc" <?= $sort_by === 'title_desc' ? 'selected' : '' ?>>Judul (Z - A)</option>
-                                    <option value="year_desc" <?= $sort_by === 'year_desc' ? 'selected' : '' ?>>Tahun Terbit (Terbaru)</option>
-                                    <option value="stock_desc" <?= $sort_by === 'stock_desc' ? 'selected' : '' ?>>Stok Terbanyak</option>
+                                    <option value="latest" <?= $sort_by === 'latest' ? 'selected' : '' ?>><?= htmlspecialchars(__t('library.sort.latest', 'Katalog Terbaru')) ?></option>
+                                    <option value="title_asc" <?= $sort_by === 'title_asc' ? 'selected' : '' ?>><?= htmlspecialchars(__t('library.sort.title_asc', 'Judul (A - Z)')) ?></option>
+                                    <option value="title_desc" <?= $sort_by === 'title_desc' ? 'selected' : '' ?>><?= htmlspecialchars(__t('library.sort.title_desc', 'Judul (Z - A)')) ?></option>
+                                    <option value="year_desc" <?= $sort_by === 'year_desc' ? 'selected' : '' ?>><?= htmlspecialchars(__t('library.sort.year_desc', 'Tahun Terbit (Terbaru)')) ?></option>
+                                    <option value="stock_desc" <?= $sort_by === 'stock_desc' ? 'selected' : '' ?>><?= htmlspecialchars(__t('library.sort.stock_desc', 'Stok Terbanyak')) ?></option>
                                 </select>
                             </form>
 
                             <?php if (!empty($search_query) || !empty($filter_category) || $filter_avail !== 'all' || $sort_by !== 'latest'): ?>
-                                <a href="perpustakaan.php" class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition flex items-center gap-1.5" title="Reset Semua Filter">
+                                <a href="perpustakaan.php" class="rounded-xl border border-rose-500/20 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition flex items-center gap-1.5" title="<?= htmlspecialchars(__t('library.filter.reset_title', 'Reset Semua Filter'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-rotate-left"></i>
-                                    <span class="hidden sm:inline">Reset</span>
+                                    <span class="hidden sm:inline"><?= htmlspecialchars(__t('library.filter.reset', 'Reset')) ?></span>
                                 </a>
                             <?php endif; ?>
                         </div>
@@ -473,12 +475,12 @@ function getCategoryColor(string $cat): array {
                     <!-- Indikator Jumlah Hasil -->
                     <div class="flex items-center justify-between text-xs text-slate-400 px-1">
                         <div>
-                            Menampilkan <strong class="text-white"><?= number_format($total_filtered) ?></strong> buku
+                            <?= htmlspecialchars(__t('library.results.showing', 'Menampilkan')) ?> <strong class="text-white"><?= number_format($total_filtered) ?></strong> <?= htmlspecialchars(__t('library.results.books', 'buku')) ?>
                             <?php if (!empty($search_query)): ?>
-                                untuk kata kunci <span class="text-indigo-400">"<?= htmlspecialchars($search_query) ?>"</span>
+                                <?= htmlspecialchars(__t('library.results.for_keyword', 'untuk kata kunci')) ?> <span class="text-indigo-400">"<?= htmlspecialchars($search_query) ?>"</span>
                             <?php endif; ?>
                         </div>
-                        <span class="text-[11px] text-slate-500">Pembaruan data otomatis realtime</span>
+                        <span class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('library.results.realtime', 'Pembaruan data otomatis realtime')) ?></span>
                     </div>
 
                 </div>
@@ -489,13 +491,13 @@ function getCategoryColor(string $cat): array {
                         <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-500/10 text-3xl text-indigo-400 mx-auto mb-4 border border-indigo-500/20">
                             <i class="fa-solid fa-book-bookmark"></i>
                         </div>
-                        <h3 class="text-lg font-bold text-white">Tidak Ada Buku yang Cocok</h3>
+                        <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('library.empty.title', 'Tidak Ada Buku yang Cocok')) ?></h3>
                         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                            Koleksi buku dengan kriteria pencarian atau filter yang Anda pilih belum tersedia. Silakan gunakan kata kunci lain atau reset filter.
+                            <?= htmlspecialchars(__t('library.empty.desc', 'Koleksi buku dengan kriteria pencarian atau filter yang Anda pilih belum tersedia. Silakan gunakan kata kunci lain atau reset filter.')) ?>
                         </p>
                         <div class="mt-6">
                             <a href="perpustakaan.php" class="inline-flex items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-xs font-semibold text-white shadow-lg shadow-indigo-600/25 transition">
-                                <i class="fa-solid fa-rotate-left"></i> Tampilkan Semua Koleksi
+                                <i class="fa-solid fa-rotate-left"></i> <?= htmlspecialchars(__t('library.empty.show_all', 'Tampilkan Semua Koleksi')) ?>
                             </a>
                         </div>
                     </div>
@@ -529,12 +531,12 @@ function getCategoryColor(string $cat): array {
                                         <div class="absolute top-2.5 right-2.5 flex flex-col gap-1 items-end">
                                             <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold border backdrop-blur-md shadow-md <?= $is_avail ? 'border-emerald-500/40 bg-emerald-950/80 text-emerald-300' : 'border-rose-500/40 bg-rose-950/80 text-rose-300' ?>">
                                                 <span class="h-1.5 w-1.5 rounded-full <?= $is_avail ? 'bg-emerald-400' : 'bg-rose-400' ?>"></span>
-                                                <?= $is_avail ? "Tersedia ({$b['stock_available']})" : "Dipinjam Habis" ?>
+                                                <?= $is_avail ? htmlspecialchars(__tf('library.book.available', ['count' => $b['stock_available']], 'Tersedia (:count)')) : htmlspecialchars(__t('library.book.out_of_stock', 'Dipinjam Habis')) ?>
                                             </span>
 
                                             <?php if ($user_booked): ?>
                                                 <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold border border-amber-500/40 bg-amber-950/90 text-amber-300 backdrop-blur-md shadow-md">
-                                                    <i class="fa-solid fa-bookmark"></i> Anda Pesan
+                                                    <i class="fa-solid fa-bookmark"></i> <?= htmlspecialchars(__t('library.book.reserved_by_you', 'Anda Pesan')) ?>
                                                 </span>
                                             <?php endif; ?>
                                         </div>
@@ -545,7 +547,7 @@ function getCategoryColor(string $cat): array {
                                                 <button type="button" 
                                                         onclick="openPdfReader('<?= htmlspecialchars(addslashes($b['title'])) ?>', '<?= htmlspecialchars(addslashes($b['ebook_file'])) ?>')"
                                                         class="inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1 text-[10px] font-bold border border-amber-500/40 bg-amber-600/90 hover:bg-amber-500 text-white backdrop-blur-md shadow-md transition cursor-pointer">
-                                                    <i class="fa-solid fa-book-open-reader"></i> Baca E-Book
+                                                    <i class="fa-solid fa-book-open-reader"></i> <?= htmlspecialchars(__t('library.book.read_ebook', 'Baca E-Book')) ?>
                                                 </button>
                                             </div>
                                         <?php endif; ?>
@@ -559,7 +561,7 @@ function getCategoryColor(string $cat): array {
                                         </span>
 
                                         <!-- Star Rating Badge -->
-                                        <div class="flex items-center gap-1 text-[11px] text-amber-400 font-semibold" title="<?= $b_rating ? $b_rating['avg'] . ' dari 5 bintang (' . $b_rating['count'] . ' ulasan)' : 'Belum ada ulasan' ?>">
+                                        <div class="flex items-center gap-1 text-[11px] text-amber-400 font-semibold" title="<?= $b_rating ? __tf('library.book.rating_title', ['avg' => $b_rating['avg'], 'count' => $b_rating['count']], ':avg dari 5 bintang (:count ulasan)') : __t('library.js.no_reviews', 'Belum ada ulasan') ?>">
                                             <i class="fa-solid fa-star text-xs"></i>
                                             <span><?= $b_rating ? number_format($b_rating['avg'], 1) : '-' ?></span>
                                             <span class="text-slate-500 text-[10px]">(<?= $b_rating ? $b_rating['count'] : '0' ?>)</span>
@@ -573,7 +575,7 @@ function getCategoryColor(string $cat): array {
 
                                     <!-- Pengarang & Tahun -->
                                     <p class="text-xs text-slate-400 mt-1.5 line-clamp-1">
-                                        Oleh: <strong class="text-slate-200"><?= htmlspecialchars($b['author']) ?></strong>
+                                        <?= htmlspecialchars(__t('library.book.by', 'Oleh:')) ?> <strong class="text-slate-200"><?= htmlspecialchars($b['author']) ?></strong>
                                     </p>
                                     <div class="flex items-center justify-between text-[11px] text-slate-400 mt-1">
                                         <span><?= htmlspecialchars($b['publisher'] ?: '-') ?> <?= $b['year'] ? "({$b['year']})" : '' ?></span>
@@ -596,7 +598,7 @@ function getCategoryColor(string $cat): array {
                                             onclick='openBookDetailModal(<?= json_encode($b, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= json_encode($b_rating) ?>, <?= json_encode($book_reviews, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>, <?= json_encode($user_booked) ?>)'
                                             class="w-full rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs font-semibold text-slate-200 transition flex items-center justify-center gap-1.5 cursor-pointer">
                                         <i class="fa-solid fa-circle-info text-indigo-400"></i>
-                                        <span>Detail & Ulasan</span>
+                                        <span><?= htmlspecialchars(__t('library.book.details', 'Detail & Ulasan')) ?></span>
                                     </button>
 
                                     <!-- Tombol Reservasi / Booking Mandiri -->
@@ -605,26 +607,26 @@ function getCategoryColor(string $cat): array {
                                             <button type="button" 
                                                     onclick="openCancelReservationModal(<?= $user_booked['id'] ?>, '<?= htmlspecialchars(addslashes($b['title'])) ?>')"
                                                     class="rounded-xl border border-amber-500/40 bg-amber-500/20 hover:bg-rose-500/20 hover:border-rose-500/40 px-3 py-2 text-xs font-bold text-amber-300 hover:text-rose-300 transition flex items-center gap-1 shrink-0 cursor-pointer"
-                                                    title="Pemesanan aktif. Klik untuk batalkan.">
+                                                    title="<?= htmlspecialchars(__t('library.book.cancel_title', 'Pemesanan aktif. Klik untuk batalkan.'), ENT_QUOTES, 'UTF-8') ?>">
                                                 <i class="fa-solid fa-bookmark"></i>
-                                                <span class="hidden sm:inline">Dipesan</span>
+                                                <span class="hidden sm:inline"><?= htmlspecialchars(__t('library.book.reserved', 'Dipesan')) ?></span>
                                             </button>
                                         <?php else: ?>
                                             <button type="button" 
                                                     onclick="openReservationModal(<?= $b['id'] ?>, '<?= htmlspecialchars(addslashes($b['title'])) ?>', '<?= htmlspecialchars(addslashes($b['code'])) ?>', <?= (int)$b['stock_available'] ?>)"
                                                     class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/25 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
-                                                    title="Booking / Pesan buku ini sekarang">
+                                                    title="<?= htmlspecialchars(__t('library.book.book_title', 'Booking / Pesan buku ini sekarang'), ENT_QUOTES, 'UTF-8') ?>">
                                                 <i class="fa-solid fa-bookmark"></i>
-                                                <span>Booking</span>
+                                                <span><?= htmlspecialchars(__t('library.book.book', 'Booking')) ?></span>
                                             </button>
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <button type="button" 
                                                 onclick="promptGuestLogin('<?= htmlspecialchars(addslashes($b['title'])) ?>')"
-                                                title="Klik untuk meminjam atau booking buku (Wajib Login)"
+                                                title="<?= htmlspecialchars(__t('library.book.login_title', 'Klik untuk meminjam atau booking buku (Wajib Login)'), ENT_QUOTES, 'UTF-8') ?>"
                                                 class="rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 px-3 py-2 text-xs font-bold text-indigo-300 transition flex items-center justify-center gap-1 shrink-0 cursor-pointer">
                                             <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                                            <span>Pinjam</span>
+                                            <span><?= htmlspecialchars(__t('library.book.borrow', 'Pinjam')) ?></span>
                                         </button>
                                     <?php endif; ?>
                                 </div>
@@ -643,13 +645,13 @@ function getCategoryColor(string $cat): array {
                 
                 <div class="text-center max-w-2xl mx-auto mb-12">
                     <span class="inline-block rounded-full bg-indigo-500/10 px-3.5 py-1 text-xs font-bold text-indigo-300 border border-indigo-500/20 mb-3">
-                        Layanan Terpadu
+                        <?= htmlspecialchars(__t('library.guide.badge', 'Layanan Terpadu')) ?>
                     </span>
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                        Cara Mudah Booking & Meminjam Buku
+                        <?= htmlspecialchars(__t('library.guide.title', 'Cara Mudah Booking & Meminjam Buku')) ?>
                     </h2>
                     <p class="text-xs sm:text-sm text-slate-400 mt-2">
-                        Perpustakaan <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?> mendukung sirkulasi cepat berbasis barcode, reservasi online, dan koleksi e-book digital.
+                        <?= htmlspecialchars(__t('library.guide.desc_prefix', 'Perpustakaan')) ?> <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?> <?= htmlspecialchars(__t('library.guide.desc_suffix', 'mendukung sirkulasi cepat berbasis barcode, reservasi online, dan koleksi e-book digital.')) ?>
                     </p>
                 </div>
 
@@ -658,9 +660,9 @@ function getCategoryColor(string $cat): array {
                         <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-indigo-600/20 text-indigo-400 text-xl border border-indigo-500/30">
                             <i class="fa-solid fa-bookmark"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">1. Booking Online Mandiri</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('library.guide.step1_title', '1. Booking Online Mandiri')) ?></h3>
                         <p class="text-xs text-slate-400 leading-relaxed">
-                            Cari judul buku di katalog ini, klik tombol <strong>"Booking"</strong>. Buku pilihan Anda otomatis ditahan dan disimpan di meja sirkulasi selama 2 hari kerja.
+                            <?= htmlspecialchars(__t('library.guide.step1_prefix', 'Cari judul buku di katalog ini, klik tombol')) ?> <strong>"Booking"</strong><?= htmlspecialchars(__t('library.guide.step1_suffix', '. Buku pilihan Anda otomatis ditahan dan disimpan di meja sirkulasi selama 2 hari kerja.')) ?>
                         </p>
                     </div>
 
@@ -668,9 +670,9 @@ function getCategoryColor(string $cat): array {
                         <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-600/20 text-teal-400 text-xl border border-teal-500/30">
                             <i class="fa-solid fa-id-card"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">2. Ambil & Scan Kartu</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('library.guide.step2_title', '2. Ambil & Scan Kartu')) ?></h3>
                         <p class="text-xs text-slate-400 leading-relaxed">
-                            Kunjungi perpustakaan dan tunjukkan kartu pelajar atau sebutkan nama Anda ke petugas. Buku langsung diserahkan tanpa perlu antre mencari di rak.
+                            <?= htmlspecialchars(__t('library.guide.step2_desc', 'Kunjungi perpustakaan dan tunjukkan kartu pelajar atau sebutkan nama Anda ke petugas. Buku langsung diserahkan tanpa perlu antre mencari di rak.')) ?>
                         </p>
                     </div>
 
@@ -678,9 +680,9 @@ function getCategoryColor(string $cat): array {
                         <div class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-600/20 text-amber-400 text-xl border border-amber-500/30">
                             <i class="fa-solid fa-star"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">3. Baca & Beri Ulasan</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('library.guide.step3_title', '3. Baca & Beri Ulasan')) ?></h3>
                         <p class="text-xs text-slate-400 leading-relaxed">
-                            Nikmati membaca buku fisik atau e-book langsung di peramban web. Berikan rating bintang dan ulasan untuk menginspirasi teman-teman lainnya!
+                            <?= htmlspecialchars(__t('library.guide.step3_desc', 'Nikmati membaca buku fisik atau e-book langsung di peramban web. Berikan rating bintang dan ulasan untuk menginspirasi teman-teman lainnya!')) ?>
                         </p>
                     </div>
                 </div>
@@ -691,17 +693,17 @@ function getCategoryColor(string $cat): array {
                             <i class="fa-solid fa-clock"></i>
                         </span>
                         <div>
-                            <h4 class="text-sm font-bold text-white">Jam Operasional Layanan Perpustakaan</h4>
-                            <p class="text-xs text-slate-400">Senin – Jumat: 07.30 – 16.00 WIB • Istirahat: 12.00 – 13.00 WIB (Sabtu, Minggu & Libur Tutup)</p>
+                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('library.guide.hours_title', 'Jam Operasional Layanan Perpustakaan')) ?></h4>
+                            <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('library.guide.hours_desc', 'Senin – Jumat: 07.30 – 16.00 WIB • Istirahat: 12.00 – 13.00 WIB (Sabtu, Minggu & Libur Tutup)')) ?></p>
                         </div>
                     </div>
                     <?php if ($is_logged_in): ?>
                         <a href="dashboard/perpustakaan/reservations.php" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/25 transition shrink-0">
-                            Kelola Reservasi Saya →
+                            <?= htmlspecialchars(__t('library.guide.manage_reservations', 'Kelola Reservasi Saya')) ?> →
                         </a>
                     <?php else: ?>
                         <a href="auth/login.php" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/25 transition shrink-0">
-                            Masuk ke Akun Literasi →
+                            <?= htmlspecialchars(__t('library.guide.login', 'Masuk ke Akun Literasi')) ?> →
                         </a>
                     <?php endif; ?>
                 </div>
@@ -728,7 +730,7 @@ function getCategoryColor(string $cat): array {
             <div class="flex flex-col sm:flex-row gap-6 border-b border-white/10 pb-6 mb-6">
                 <!-- Cover / Placeholder -->
                 <div id="modalCoverContainer" class="w-full sm:w-44 aspect-[3/4] shrink-0 rounded-2xl border border-white/10 bg-slate-950 flex flex-col items-center justify-center p-2 overflow-hidden shadow-inner">
-                    <img id="modalCoverImg" src="" alt="Sampul Buku" class="w-full h-full object-cover rounded-xl hidden">
+                    <img id="modalCoverImg" src="" alt="<?= htmlspecialchars(__t('library.modal.cover_alt', 'Sampul Buku'), ENT_QUOTES, 'UTF-8') ?>" class="w-full h-full object-cover rounded-xl hidden">
                     <div id="modalCoverPlaceholder" class="text-center p-4">
                         <i class="fa-solid fa-book-open text-4xl text-indigo-400 mb-2"></i>
                         <span id="modalCodeBadge" class="block text-xs font-mono font-bold text-slate-400"></span>
@@ -746,29 +748,29 @@ function getCategoryColor(string $cat): array {
                     <h2 id="modalTitle" class="text-xl sm:text-2xl font-black text-white leading-snug"></h2>
                     
                     <p class="text-xs text-slate-300">
-                        Penulis: <strong id="modalAuthor" class="text-white"></strong>
+                        <?= htmlspecialchars(__t('library.modal.author', 'Penulis:')) ?> <strong id="modalAuthor" class="text-white"></strong>
                     </p>
 
                     <!-- Meta Specs Table -->
                     <div class="rounded-2xl bg-slate-950/70 border border-white/5 p-3.5 space-y-2 text-xs">
                         <div class="flex justify-between border-b border-white/5 pb-1.5">
-                            <span class="text-slate-400">Nomor Panggil / Barcode:</span>
+                            <span class="text-slate-400"><?= htmlspecialchars(__t('library.modal.call_number', 'Nomor Panggil / Barcode:')) ?></span>
                             <span id="modalCode" class="font-mono font-bold text-indigo-300"></span>
                         </div>
                         <div class="flex justify-between border-b border-white/5 pb-1.5">
-                            <span class="text-slate-400">Nomor ISBN:</span>
+                            <span class="text-slate-400"><?= htmlspecialchars(__t('library.modal.isbn', 'Nomor ISBN:')) ?></span>
                             <span id="modalIsbn" class="font-mono text-slate-200"></span>
                         </div>
                         <div class="flex justify-between border-b border-white/5 pb-1.5">
-                            <span class="text-slate-400">Penerbit & Tahun:</span>
+                            <span class="text-slate-400"><?= htmlspecialchars(__t('library.modal.publisher_year', 'Penerbit & Tahun:')) ?></span>
                             <span id="modalPublisherYear" class="text-slate-200"></span>
                         </div>
                         <div class="flex justify-between border-b border-white/5 pb-1.5">
-                            <span class="text-slate-400">Lokasi Penempatan Rak:</span>
+                            <span class="text-slate-400"><?= htmlspecialchars(__t('library.modal.shelf', 'Lokasi Penempatan Rak:')) ?></span>
                             <span id="modalShelf" class="font-semibold text-emerald-400"></span>
                         </div>
                         <div class="flex justify-between">
-                            <span class="text-slate-400">Ketersediaan Stok Fisik:</span>
+                            <span class="text-slate-400"><?= htmlspecialchars(__t('library.modal.stock', 'Ketersediaan Stok Fisik:')) ?></span>
                             <span id="modalStockText" class="font-bold text-slate-200"></span>
                         </div>
                     </div>
@@ -780,7 +782,7 @@ function getCategoryColor(string $cat): array {
 
             <!-- Sinopsis / Ringkasan -->
             <div class="mb-6">
-                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Sinopsis & Ringkasan Buku:</h4>
+                <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('library.modal.synopsis', 'Sinopsis & Ringkasan Buku:')) ?></h4>
                 <p id="modalDesc" class="text-xs sm:text-sm text-slate-300 leading-relaxed max-h-36 overflow-y-auto pr-1 bg-slate-950/40 p-3.5 rounded-2xl border border-white/5"></p>
             </div>
 
@@ -789,7 +791,7 @@ function getCategoryColor(string $cat): array {
                 <div class="flex items-center justify-between mb-4">
                     <div class="flex items-center gap-2">
                         <i class="fa-solid fa-comments text-indigo-400"></i>
-                        <h4 class="text-sm font-bold text-white">Ulasan & Rating Pembaca</h4>
+                        <h4 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('library.modal.reviews_title', 'Ulasan & Rating Pembaca')) ?></h4>
                     </div>
                     <span id="modalReviewCount" class="text-xs text-slate-400"></span>
                 </div>
@@ -802,12 +804,12 @@ function getCategoryColor(string $cat): array {
                         <input type="hidden" name="book_id" id="reviewFormBookId" value="">
                         
                         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <span class="text-xs font-semibold text-slate-300">Bagikan Pengalaman Membaca Anda:</span>
+                            <span class="text-xs font-semibold text-slate-300"><?= htmlspecialchars(__t('library.modal.share_experience', 'Bagikan Pengalaman Membaca Anda:')) ?></span>
                             
                             <!-- Star Picker Interaktif -->
                             <div class="flex items-center gap-1" id="starPickerContainer">
                                 <input type="hidden" name="rating" id="reviewRatingInput" value="5">
-                                <span class="text-xs text-slate-400 mr-1.5">Rating:</span>
+                                <span class="text-xs text-slate-400 mr-1.5"><?= htmlspecialchars(__t('library.modal.rating', 'Rating:')) ?></span>
                                 <div class="flex items-center gap-1 cursor-pointer text-base text-amber-400" id="starPickerStars">
                                     <i class="fa-solid fa-star star-opt" data-val="1"></i>
                                     <i class="fa-solid fa-star star-opt" data-val="2"></i>
@@ -819,13 +821,13 @@ function getCategoryColor(string $cat): array {
                             </div>
                         </div>
 
-                        <textarea name="review" required rows="2.5" placeholder="Tuliskan ulasan Anda mengenai isi buku, alur cerita, atau wawasan yang Anda dapatkan..."
+                        <textarea name="review" required rows="2.5" placeholder="<?= htmlspecialchars(__t('library.modal.review_placeholder', 'Tuliskan ulasan Anda mengenai isi buku, alur cerita, atau wawasan yang Anda dapatkan...'), ENT_QUOTES, 'UTF-8') ?>"
                                   class="w-full rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none"></textarea>
 
                         <div class="flex justify-end">
                             <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5 cursor-pointer">
                                 <i class="fa-solid fa-paper-plane text-xs"></i>
-                                <span>Kirim Ulasan</span>
+                                <span><?= htmlspecialchars(__t('library.modal.submit_review', 'Kirim Ulasan')) ?></span>
                             </button>
                         </div>
                     </form>
@@ -833,10 +835,10 @@ function getCategoryColor(string $cat): array {
                     <div class="rounded-2xl border border-white/5 bg-slate-950 p-4 mb-6 flex items-center justify-between gap-4">
                         <div class="flex items-center gap-3">
                             <span class="text-indigo-400"><i class="fa-solid fa-circle-question"></i></span>
-                            <span class="text-xs text-slate-400">Sudah membaca buku ini? Masuk ke akun Anda untuk memberikan ulasan dan rating bintang.</span>
+                            <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('library.modal.login_to_review', 'Sudah membaca buku ini? Masuk ke akun Anda untuk memberikan ulasan dan rating bintang.')) ?></span>
                         </div>
                         <a href="auth/login.php" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-1.5 text-xs font-bold text-white transition shrink-0">
-                            Login
+                            <?= htmlspecialchars(__t('library.modal.login', 'Login')) ?>
                         </a>
                     </div>
                 <?php endif; ?>
@@ -848,7 +850,7 @@ function getCategoryColor(string $cat): array {
             <!-- Footer Close -->
             <div class="mt-6 pt-4 border-t border-white/10 flex justify-end">
                 <button type="button" onclick="closeBookDetailModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Tutup
+                    <?= htmlspecialchars(__t('library.modal.close', 'Tutup')) ?>
                 </button>
             </div>
 
@@ -869,22 +871,22 @@ function getCategoryColor(string $cat): array {
 
             <div>
                 <span class="inline-block rounded-full bg-indigo-500/10 px-3 py-1 text-[11px] font-bold text-indigo-300 border border-indigo-500/30 mb-2">
-                    Akses Terbuka & Ketentuan Layanan
+                    <?= htmlspecialchars(__t('library.login_required.badge', 'Akses Terbuka & Ketentuan Layanan')) ?>
                 </span>
-                <h3 class="text-lg font-extrabold text-white">Login Diperlukan untuk Meminjam</h3>
+                <h3 class="text-lg font-extrabold text-white"><?= htmlspecialchars(__t('library.login_required.title', 'Login Diperlukan untuk Meminjam')) ?></h3>
                 <p id="loginRequiredBookTitle" class="text-xs text-indigo-300 font-semibold mt-1 truncate"></p>
                 <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                    Katalog dan modul baca e-book perpustakaan dapat diakses secara online oleh semua orang tanpa perlu login. Namun untuk meminjam buku fisik atau reservasi mandiri, Anda wajib masuk dengan akun Siswa atau Guru resmi sekolah.
+                    <?= htmlspecialchars(__t('library.login_required.desc', 'Katalog dan modul baca e-book perpustakaan dapat diakses secara online oleh semua orang tanpa perlu login. Namun untuk meminjam buku fisik atau reservasi mandiri, Anda wajib masuk dengan akun Siswa atau Guru resmi sekolah.')) ?>
                 </p>
             </div>
 
             <div class="pt-2 flex flex-col sm:flex-row gap-2 justify-center">
                 <a href="auth/login.php" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2">
                     <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                    <span>Masuk ke Akun Sekarang</span>
+                    <span><?= htmlspecialchars(__t('library.login_required.login', 'Masuk ke Akun Sekarang')) ?></span>
                 </a>
                 <button type="button" onclick="closeLoginRequiredModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Lanjut Jelajah
+                    <?= htmlspecialchars(__t('library.login_required.continue', 'Lanjut Jelajah')) ?>
                 </button>
             </div>
         </div>
@@ -903,16 +905,16 @@ function getCategoryColor(string $cat): array {
                     <i class="fa-solid fa-bookmark"></i>
                 </div>
                 <div>
-                    <h3 class="text-lg font-bold text-white">Konfirmasi Booking Buku</h3>
-                    <p class="text-xs text-slate-400">Reservasi mandiri sebelum berkunjung ke perpustakaan</p>
+                    <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('library.booking.title', 'Konfirmasi Booking Buku')) ?></h3>
+                    <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('library.booking.subtitle', 'Reservasi mandiri sebelum berkunjung ke perpustakaan')) ?></p>
                 </div>
             </div>
 
             <div class="rounded-2xl border border-white/5 bg-slate-950 p-4 mb-4 space-y-1.5 text-xs">
-                <span class="text-slate-400 block">Buku yang akan di-booking:</span>
+                <span class="text-slate-400 block"><?= htmlspecialchars(__t('library.booking.book_label', 'Buku yang akan di-booking:')) ?></span>
                 <strong id="bookingBookTitle" class="text-white text-sm block"></strong>
                 <div class="flex items-center justify-between text-[11px] pt-1 text-slate-400">
-                    <span>Kode: <strong id="bookingBookCode" class="text-indigo-400 font-mono"></strong></span>
+                    <span><?= htmlspecialchars(__t('library.booking.code', 'Kode:')) ?> <strong id="bookingBookCode" class="text-indigo-400 font-mono"></strong></span>
                     <span id="bookingStockAvailable"></span>
                 </div>
             </div>
@@ -923,23 +925,23 @@ function getCategoryColor(string $cat): array {
                 <input type="hidden" name="book_id" id="bookingBookIdInput" value="">
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Catatan Peminjam (Opsional)</label>
-                    <input type="text" name="notes" placeholder="Contoh: Diambil jam istirahat pertama untuk tugas kelompok..."
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('library.booking.notes_label', 'Catatan Peminjam (Opsional)')) ?></label>
+                    <input type="text" name="notes" placeholder="<?= htmlspecialchars(__t('library.booking.notes_placeholder', 'Contoh: Diambil jam istirahat pertama untuk tugas kelompok...'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none">
                 </div>
 
                 <div class="rounded-xl border border-indigo-500/20 bg-indigo-500/10 p-3 text-[11px] text-indigo-300 leading-relaxed">
                     <i class="fa-solid fa-circle-info mr-1"></i>
-                    Buku akan disiapkan dan ditahan di meja sirkulasi selama <strong>2 hari kerja</strong>. Harap bawa kartu pelajar Anda saat mengambil buku.
+                    <?= htmlspecialchars(__t('library.booking.info_prefix', 'Buku akan disiapkan dan ditahan di meja sirkulasi selama')) ?> <strong><?= htmlspecialchars(__t('library.booking.info_days', '2 hari kerja')) ?></strong><?= htmlspecialchars(__t('library.booking.info_suffix', '. Harap bawa kartu pelajar Anda saat mengambil buku.')) ?>
                 </div>
 
                 <div class="flex items-center justify-end gap-2.5 pt-2">
                     <button type="button" onclick="closeReservationModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                        Batal
+                        <?= htmlspecialchars(__t('library.booking.cancel', 'Batal')) ?>
                     </button>
                     <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-check"></i>
-                        <span>Konfirmasi Booking</span>
+                        <span><?= htmlspecialchars(__t('library.booking.confirm', 'Konfirmasi Booking')) ?></span>
                     </button>
                 </div>
             </form>
@@ -956,20 +958,20 @@ function getCategoryColor(string $cat): array {
                     <i class="fa-solid fa-book-open-reader text-base"></i>
                 </div>
                 <div>
-                    <h4 id="pdfReaderTitle" class="text-xs sm:text-sm font-bold text-white line-clamp-1 max-w-xs sm:max-w-md">Membaca E-Book</h4>
+                    <h4 id="pdfReaderTitle" class="text-xs sm:text-sm font-bold text-white line-clamp-1 max-w-xs sm:max-w-md"><?= htmlspecialchars(__t('library.reader.title', 'Membaca E-Book')) ?></h4>
                     <p class="text-[10px] text-slate-400">In-Browser Protected Digital Library Reader</p>
                 </div>
             </div>
 
             <div class="flex items-center gap-2">
-                <a id="pdfReaderExternalBtn" href="#" target="_blank" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5" title="Buka di Tab Baru">
-                    <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="hidden sm:inline">Tab Baru</span>
+                <a id="pdfReaderExternalBtn" href="#" target="_blank" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5" title="<?= htmlspecialchars(__t('library.reader.new_tab_title', 'Buka di Tab Baru'), ENT_QUOTES, 'UTF-8') ?>">
+                    <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="hidden sm:inline"><?= htmlspecialchars(__t('library.reader.new_tab', 'Tab Baru')) ?></span>
                 </a>
-                <button onclick="togglePdfFullscreen()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition cursor-pointer" title="Layar Penuh">
+                <button onclick="togglePdfFullscreen()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition cursor-pointer" title="<?= htmlspecialchars(__t('library.reader.fullscreen_title', 'Layar Penuh'), ENT_QUOTES, 'UTF-8') ?>">
                     <i class="fa-solid fa-expand"></i>
                 </button>
                 <button onclick="closePdfReader()" class="rounded-xl bg-rose-600 hover:bg-rose-500 px-3.5 py-1.5 text-xs font-bold text-white transition flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-solid fa-xmark"></i> Tutup
+                    <i class="fa-solid fa-xmark"></i> <?= htmlspecialchars(__t('library.reader.close', 'Tutup')) ?>
                 </button>
             </div>
         </div>
@@ -985,18 +987,18 @@ function getCategoryColor(string $cat): array {
         <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
             <div>
                 <p class="font-semibold text-slate-300">
-                    &copy; <?= date('Y') ?> Perpustakaan Digital <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?>
+                    &copy; <?= date('Y') ?> <?= htmlspecialchars(__t('library.footer.brand', 'Perpustakaan Digital')) ?> <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?>
                 </p>
-                <p class="text-[11px] text-slate-500 mt-0.5">Sistem Informasi Manajemen Sekolah Terintegrasi Berbasis Web.</p>
+                <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('library.footer.tagline', 'Sistem Informasi Manajemen Sekolah Terintegrasi Berbasis Web.')) ?></p>
             </div>
 
             <div class="flex flex-wrap items-center justify-center gap-6 text-xs">
-                <a href="index.php" class="hover:text-indigo-400 transition">Beranda</a>
-                <a href="informasi.php" class="text-sky-400 font-semibold hover:underline">Informasi</a>
-                <a href="about.php" class="hover:text-indigo-400 transition">Tentang Kami</a>
-                <a href="perpustakaan.php" class="text-indigo-400 font-bold hover:underline">Katalog Buku</a>
-                <a href="ppdb/ppdb.php" class="hover:text-emerald-400 transition">PPDB Online</a>
-                <a href="auth/login.php" class="hover:text-white transition">Login Portal</a>
+                <a href="index.php" class="hover:text-indigo-400 transition"><?= htmlspecialchars(__t('library.nav.home', 'Beranda')) ?></a>
+                <a href="informasi.php" class="text-sky-400 font-semibold hover:underline"><?= htmlspecialchars(__t('library.nav.info', 'Informasi')) ?></a>
+                <a href="about.php" class="hover:text-indigo-400 transition"><?= htmlspecialchars(__t('library.nav.about', 'Tentang Kami')) ?></a>
+                <a href="perpustakaan.php" class="text-indigo-400 font-bold hover:underline"><?= htmlspecialchars(__t('library.nav.catalog', 'Katalog Buku')) ?></a>
+                <a href="ppdb/ppdb.php" class="hover:text-emerald-400 transition"><?= htmlspecialchars(__t('library.nav.ppdb', 'PPDB Online')) ?></a>
+                <a href="auth/login.php" class="hover:text-white transition"><?= htmlspecialchars(__t('library.nav.login', 'Login Portal')) ?></a>
             </div>
         </div>
     </footer>
@@ -1057,29 +1059,29 @@ function getCategoryColor(string $cat): array {
         document.getElementById('modalCategory').textContent = book.category || 'Umum';
         document.getElementById('modalCode').textContent = book.code || '-';
         document.getElementById('modalCodeBadge').textContent = book.code || '';
-        document.getElementById('modalIsbn').textContent = book.isbn || 'Tidak tercatat';
+        document.getElementById('modalIsbn').textContent = book.isbn || <?= json_encode(__t('library.js.not_recorded', 'Tidak tercatat')) ?>;
         document.getElementById('modalPublisherYear').textContent = (book.publisher || '-') + (book.year ? ' (' + book.year + ')' : '');
-        document.getElementById('modalShelf').textContent = book.shelf_location || 'Rak Utama';
-        document.getElementById('modalStockText').textContent = book.stock_available + ' eks tersedia (dari total ' + book.stock_total + ' eks)';
-        document.getElementById('modalDesc').textContent = book.description || 'Tidak ada sinopsis atau deskripsi tambahan untuk buku ini.';
+        document.getElementById('modalShelf').textContent = book.shelf_location || <?= json_encode(__t('library.js.main_shelf', 'Rak Utama')) ?>;
+        document.getElementById('modalStockText').textContent = `${book.stock_available} ${<?= json_encode(__t('library.js.copies_available', 'eks tersedia')) ?>} (${<?= json_encode(__t('library.js.from_total', 'dari total')) ?>} ${book.stock_total} ${<?= json_encode(__t('library.js.copies', 'eks')) ?>})`;
+        document.getElementById('modalDesc').textContent = book.description || <?= json_encode(__t('library.js.no_synopsis', 'Tidak ada sinopsis atau deskripsi tambahan untuk buku ini.')) ?>;
 
         // Stock Badge
         const stockBadge = document.getElementById('modalStockBadge');
         if (parseInt(book.stock_available) > 0) {
             stockBadge.className = 'inline-block rounded-lg px-2.5 py-0.5 text-[11px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-            stockBadge.textContent = 'â— Tersedia untuk Dipinjam';
+            stockBadge.textContent = <?= json_encode(__t('library.js.available', 'Tersedia untuk Dipinjam')) ?>;
         } else {
             stockBadge.className = 'inline-block rounded-lg px-2.5 py-0.5 text-[11px] font-bold border border-rose-500/30 bg-rose-500/10 text-rose-300';
-            stockBadge.textContent = 'â— Sedang Dipinjam Habis';
+            stockBadge.textContent = <?= json_encode(__t('library.js.out_of_stock', 'Sedang Dipinjam Habis')) ?>;
         }
 
         // Rating Badge
         const ratingBadge = document.getElementById('modalRatingBadge');
         if (ratingData && ratingData.count > 0) {
-            ratingBadge.innerHTML = `<i class="fa-solid fa-star text-amber-400"></i> ${ratingData.avg} / 5.0 (${ratingData.count} ulasan)`;
+            ratingBadge.innerHTML = `<i class="fa-solid fa-star text-amber-400"></i> ${ratingData.avg} / 5.0 (${ratingData.count} ${<?= json_encode(__t('library.js.reviews', 'ulasan')) ?>})`;
             ratingBadge.classList.remove('hidden');
         } else {
-            ratingBadge.innerHTML = `<i class="fa-regular fa-star text-slate-400"></i> Belum ada ulasan`;
+            ratingBadge.innerHTML = `<i class="fa-regular fa-star text-slate-400"></i> ${<?= json_encode(__t('library.js.no_reviews', 'Belum ada ulasan')) ?>}`;
         }
 
         // Cover
@@ -1107,7 +1109,7 @@ function getCategoryColor(string $cat): array {
             const btnEbook = document.createElement('button');
             btnEbook.type = 'button';
             btnEbook.className = 'rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-amber-600/20 transition flex items-center gap-1.5 cursor-pointer';
-            btnEbook.innerHTML = '<i class="fa-solid fa-book-open-reader"></i> Baca E-Book Digital';
+            btnEbook.innerHTML = '<i class="fa-solid fa-book-open-reader"></i> ' + <?= json_encode(__t('library.js.read_ebook', 'Baca E-Book Digital')) ?>;
             btnEbook.onclick = () => openPdfReader(book.title, book.ebook_file);
             actionCont.appendChild(btnEbook);
         }
@@ -1118,14 +1120,14 @@ function getCategoryColor(string $cat): array {
                 const btnCancel = document.createElement('button');
                 btnCancel.type = 'button';
                 btnCancel.className = 'rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-4 py-2 text-xs font-bold text-rose-300 transition flex items-center gap-1.5 cursor-pointer';
-                btnCancel.innerHTML = '<i class="fa-solid fa-xmark"></i> Batalkan Booking Aktif';
+                btnCancel.innerHTML = '<i class="fa-solid fa-xmark"></i> ' + <?= json_encode(__t('library.js.cancel_booking', 'Batalkan Booking Aktif')) ?>;
                 btnCancel.onclick = () => openCancelReservationModal(userBooked.id, book.title);
                 actionCont.appendChild(btnCancel);
             } else {
                 const btnReserve = document.createElement('button');
                 btnReserve.type = 'button';
                 btnReserve.className = 'rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5 cursor-pointer';
-                btnReserve.innerHTML = '<i class="fa-solid fa-bookmark"></i> Booking / Reservasi Buku Ini';
+                btnReserve.innerHTML = '<i class="fa-solid fa-bookmark"></i> ' + <?= json_encode(__t('library.js.reserve_book', 'Booking / Reservasi Buku Ini')) ?>;
                 btnReserve.onclick = () => {
                     closeBookDetailModal();
                     openReservationModal(book.id, book.title, book.code, parseInt(book.stock_available));
@@ -1136,7 +1138,7 @@ function getCategoryColor(string $cat): array {
             const btnLogin = document.createElement('button');
             btnLogin.type = 'button';
             btnLogin.className = 'rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-indigo-600/30 transition flex items-center gap-1.5 cursor-pointer';
-            btnLogin.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> Login untuk Booking / Pinjam';
+            btnLogin.innerHTML = '<i class="fa-solid fa-arrow-right-to-bracket"></i> ' + <?= json_encode(__t('library.js.login_to_book', 'Login untuk Booking / Pinjam')) ?>;
             btnLogin.onclick = () => {
                 closeBookDetailModal();
                 promptGuestLogin(book.title);
@@ -1150,7 +1152,7 @@ function getCategoryColor(string $cat): array {
         listCont.innerHTML = '';
 
         if (reviews && reviews.length > 0) {
-            countSpan.textContent = reviews.length + ' ulasan terverifikasi';
+            countSpan.textContent = reviews.length + ' ' + <?= json_encode(__t('library.js.reviews_verified', 'ulasan terverifikasi')) ?>;
             reviews.forEach(rv => {
                 const item = document.createElement('div');
                 item.className = 'p-3.5 rounded-2xl bg-slate-950/70 border border-white/5 space-y-1.5';
@@ -1167,7 +1169,7 @@ function getCategoryColor(string $cat): array {
                                 ${escapeHtml(rv.reviewer_name ? rv.reviewer_name.charAt(0) : 'U')}
                             </div>
                             <div>
-                                <strong class="text-white">${escapeHtml(rv.reviewer_name || 'Pembaca')}</strong>
+                                <strong class="text-white">${escapeHtml(rv.reviewer_name || <?= json_encode(__t('library.js.reader', 'Pembaca')) ?>)}</strong>
                                 <span class="text-[10px] text-slate-500 uppercase ml-1">(${escapeHtml(rv.reviewer_role || 'siswa')})</span>
                             </div>
                         </div>
@@ -1178,11 +1180,11 @@ function getCategoryColor(string $cat): array {
                 listCont.appendChild(item);
             });
         } else {
-            countSpan.textContent = '0 ulasan';
+            countSpan.textContent = '0 ' + <?= json_encode(__t('library.js.reviews', 'ulasan')) ?>;
             listCont.innerHTML = `
                 <div class="text-center py-6 text-slate-500 text-xs">
                     <i class="fa-regular fa-comment-dots text-2xl mb-1.5 block text-slate-600"></i>
-                    Belum ada ulasan untuk buku ini. Jadilah yang pertama memberikan ulasan!
+                    <?= htmlspecialchars(__t('library.js.no_reviews_yet', 'Belum ada ulasan untuk buku ini. Jadilah yang pertama memberikan ulasan!')) ?>
                 </div>
             `;
         }
@@ -1201,7 +1203,7 @@ function getCategoryColor(string $cat): array {
         document.getElementById('bookingBookIdInput').value = bookId;
         document.getElementById('bookingBookTitle').textContent = bookTitle;
         document.getElementById('bookingBookCode').textContent = bookCode;
-        document.getElementById('bookingStockAvailable').textContent = (stockAvailable > 0) ? `${stockAvailable} eks tersedia` : 'Sedang dipinjam (masuk antrean reservasi)';
+        document.getElementById('bookingStockAvailable').textContent = (stockAvailable > 0) ? `${stockAvailable} ${<?= json_encode(__t('library.js.copies_available_short', 'eks tersedia')) ?>}` : <?= json_encode(__t('library.js.in_queue', 'Sedang dipinjam (masuk antrean reservasi)')) ?>;
         document.getElementById('bookingModal').classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
     }
@@ -1215,7 +1217,7 @@ function getCategoryColor(string $cat): array {
     function promptGuestLogin(bookTitle = '') {
         const elTitle = document.getElementById('loginRequiredBookTitle');
         if (elTitle) {
-            elTitle.textContent = bookTitle ? `Koleksi: "${bookTitle}"` : '';
+            elTitle.textContent = bookTitle ? `${<?= json_encode(__t('library.js.collection', 'Koleksi:')) ?>} "${bookTitle}"` : '';
         }
         document.getElementById('loginRequiredModal').classList.remove('hidden');
         document.body.classList.add('overflow-hidden');
@@ -1227,7 +1229,7 @@ function getCategoryColor(string $cat): array {
     }
 
     function openCancelReservationModal(resId, bookTitle) {
-        if (confirm(`Apakah Anda yakin ingin membatalkan pemesanan/booking untuk buku "${bookTitle}"?`)) {
+        if (confirm(`${<?= json_encode(__t('library.js.confirm_cancel_prefix', 'Apakah Anda yakin ingin membatalkan pemesanan/booking untuk buku')) ?>} "${bookTitle}"?`)) {
             const form = document.createElement('form');
             form.method = 'POST';
             form.action = 'perpustakaan.php';

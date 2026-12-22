@@ -12,12 +12,12 @@ class MathSolver
         $lower = mb_strtolower(trim($text), 'UTF-8');
 
         // Pertanyaan waktu / tanggal
-        if (preg_match('/\b(jam berapa|pukul berapa|hari apa|tanggal berapa|sekarang jam|waktu sekarang)\b/i', $lower)) {
+        if (preg_match('/\b(jam berapa|pukul berapa|hari apa|tanggal berapa|sekarang jam|waktu sekarang|what time|what day|what date)\b/i', $lower)) {
             return true;
         }
 
         // Kata kunci matematika eksplisit
-        if (preg_match('/\b(hitung|kalkulasi|berapa hasil|berapakah hasil|hasil dari|akar dari|pangkat|persen|diskon|keliling|luas|kalikan|tambahkan|kurangi|kurangkan|bagikan)\b/i', $lower)) {
+        if (preg_match('/\b(hitung|kalkulasi|berapa hasil|berapakah hasil|hasil dari|akar dari|pangkat|persen|diskon|keliling|luas|kalikan|tambahkan|kurangi|kurangkan|bagikan|calculate|compute|square root|percent|discount|area|perimeter|multiply|subtract|divide|plus|minus|times)\b/i', $lower)) {
             return true;
         }
 
@@ -37,30 +37,30 @@ class MathSolver
     /**
      * Selesaikan pertanyaan matematika atau waktu dan kembalikan jawaban terstruktur
      */
-    public static function solve(string $text): ?array
+    public static function solve(string $text, ?string $lang = null): ?array
     {
         $lower = mb_strtolower(trim($text), 'UTF-8');
 
         // 1. Cek pertanyaan waktu & tanggal
-        $timeResult = self::solveTimeQuery($lower);
+        $timeResult = self::solveTimeQuery($lower, $lang);
         if ($timeResult !== null) {
             return $timeResult;
         }
 
         // 2. Cek pertanyaan persentase
-        $percentResult = self::solvePercentage($lower);
+        $percentResult = self::solvePercentage($lower, $lang);
         if ($percentResult !== null) {
             return $percentResult;
         }
 
         // 3. Cek geometri sederhana (luas / keliling)
-        $geomResult = self::solveGeometry($lower);
+        $geomResult = self::solveGeometry($lower, $lang);
         if ($geomResult !== null) {
             return $geomResult;
         }
 
         // 4. Cek ekspresi aritmatika
-        $arithResult = self::solveArithmetic($lower);
+        $arithResult = self::solveArithmetic($lower, $lang);
         if ($arithResult !== null) {
             return $arithResult;
         }
@@ -71,46 +71,36 @@ class MathSolver
     /**
      * Selesaikan pertanyaan terkait jam dan kalender
      */
-    protected static function solveTimeQuery(string $text): ?array
+    protected static function solveTimeQuery(string $text, ?string $lang = null): ?array
     {
         date_default_timezone_set('Asia/Jakarta');
+        $lang = $lang ?? detectTextLanguage($text) ?? getCurrentLang();
 
-        $days = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu'
-        ];
-        $months = [
-            'January' => 'Januari', 'February' => 'Februari', 'March' => 'Maret',
-            'April' => 'April', 'May' => 'Mei', 'June' => 'Juni',
-            'July' => 'Juli', 'August' => 'Agustus', 'September' => 'September',
-            'October' => 'Oktober', 'November' => 'November', 'December' => 'Desember'
-        ];
-
-        $currentDay = $days[date('l')] ?? date('l');
-        $currentMonth = $months[date('F')] ?? date('F');
+        $currentDay = i18nDayNames($lang)[date('l')] ?? date('l');
+        $currentMonth = i18nMonthNames($lang)[(int)date('n')] ?? date('F');
         $currentDate = date('j') . ' ' . $currentMonth . ' ' . date('Y');
         $currentTime = date('H:i:s') . ' WIB';
 
-        if (preg_match('/\b(jam berapa|pukul berapa|sekarang jam|waktu sekarang)\b/i', $text)) {
+        if (preg_match('/\b(jam berapa|pukul berapa|sekarang jam|waktu sekarang|what time)\b/i', $text)) {
             return [
                 'thought' => "Pengguna menanyakan waktu saat ini. Sistem membaca waktu sistem lokal (WIB).",
-                'reply'   => "🕒 Saat ini menunjukkan pukul **{$currentTime}** (Waktu Indonesia Barat).",
+                'reply'   => __tfLang('ai.engine.math.time', ['time' => $currentTime], $lang),
                 'type'    => 'time_query'
             ];
         }
 
-        if (preg_match('/\b(hari apa|hari ini apa)\b/i', $text)) {
+        if (preg_match('/\b(hari apa|hari ini apa|what day)\b/i', $text)) {
             return [
                 'thought' => "Pengguna menanyakan nama hari saat ini.",
-                'reply'   => "📅 Hari ini adalah hari **{$currentDay}**, tanggal **{$currentDate}**.",
+                'reply'   => __tfLang('ai.engine.math.day', ['day' => $currentDay, 'date' => $currentDate], $lang),
                 'type'    => 'day_query'
             ];
         }
 
-        if (preg_match('/\b(tanggal berapa|hari ini tanggal|sekarang tanggal)\b/i', $text)) {
+        if (preg_match('/\b(tanggal berapa|hari ini tanggal|sekarang tanggal|what date|what is the date)\b/i', $text)) {
             return [
                 'thought' => "Pengguna menanyakan tanggal hari ini.",
-                'reply'   => "📆 Sekarang adalah tanggal **{$currentDate}** ({$currentDay}).",
+                'reply'   => __tfLang('ai.engine.math.date', ['date' => $currentDate, 'day' => $currentDay], $lang),
                 'type'    => 'date_query'
             ];
         }
@@ -149,10 +139,11 @@ class MathSolver
     /**
      * Hitung persentase: "diskon 20% dari 500000" atau "15% dari 250000"
      */
-    protected static function solvePercentage(string $text): ?array
+    protected static function solvePercentage(string $text, ?string $lang = null): ?array
     {
+        $lang = $lang ?? detectTextLanguage($text) ?? getCurrentLang();
         // Prioritaskan pola diskon terlebih dahulu agar tidak tertangkap pola persentase umum
-        if (preg_match('/diskon\s*(\d+(?:[\.,]\d+)?)\s*(?:%|persen)\s*dari\s*(?:rp\.?\s*)?([\d\.,]+)/i', $text, $matches)) {
+        if (preg_match('/(?:diskon|discount)\s*(\d+(?:[\.,]\d+)?)\s*(?:%|persen|percent)\s*(?:dari|of)\s*(?:rp\.?\s*)?([\d\.,]+)/i', $text, $matches)) {
             $discount = (float)str_replace(',', '.', $matches[1]);
             $price = self::parseLocalizedNumber($matches[2]);
 
@@ -162,17 +153,19 @@ class MathSolver
 
                 return [
                     'thought' => "Menghitung diskon {$discount}% dari Rp " . number_format($price, 0, ',', '.') . ". Potongan = {$discountAmount}, Total bayar = {$finalPrice}.",
-                    'reply'   => "🏷️ **Kalkulasi Diskon:**\n\n" .
-                                 "- **Harga Asli:** Rp " . number_format($price, 0, ',', '.') . "\n" .
-                                 "- **Besar Diskon:** {$discount}% (Hemat Rp " . number_format($discountAmount, 0, ',', '.') . ")\n" .
-                                 "- **Harga yang Harus Dibayar:** **Rp " . number_format($finalPrice, 0, ',', '.') . "**",
+                    'reply'   => __tfLang('ai.engine.math.discount', [
+                        'price' => number_format($price, 0, ',', '.'),
+                        'discount' => $discount,
+                        'amount' => number_format($discountAmount, 0, ',', '.'),
+                        'final' => number_format($finalPrice, 0, ',', '.'),
+                    ], $lang),
                     'type'    => 'discount'
                 ];
             }
         }
 
         // Misal: "15% dari 250000" atau "15 persen dari 250.000"
-        if (preg_match('/(\d+(?:[\.,]\d+)?)\s*(?:%|persen)\s*dari\s*(?:rp\.?\s*)?([\d\.,]+)/i', $text, $matches)) {
+        if (preg_match('/(\d+(?:[\.,]\d+)?)\s*(?:%|persen|percent)\s*(?:dari|of)\s*(?:rp\.?\s*)?([\d\.,]+)/i', $text, $matches)) {
             $p = (float)str_replace(',', '.', $matches[1]);
             $base = self::parseLocalizedNumber($matches[2]);
 
@@ -184,11 +177,11 @@ class MathSolver
 
                 return [
                     'thought' => "Menghitung persentase: {$p}% dari {$formattedBase}. Rumus: ({$p} / 100) * {$base} = {$result}.",
-                    'reply'   => "🧮 **Hasil Perhitungan Persentase:**\n\n" .
-                                 "- **Persentase:** {$p}%\n" .
-                                 "- **Nilai Dasar:** {$formattedBase}\n" .
-                                 "- **Rumus:** `({$p} / 100) × {$formattedBase}`\n" .
-                                 "- **Hasil Akhir:** **{$formattedResult}**",
+                    'reply'   => __tfLang('ai.engine.math.percentage', [
+                        'percent' => $p,
+                        'base' => $formattedBase,
+                        'result' => $formattedResult,
+                    ], $lang),
                     'type'    => 'percentage'
                 ];
             }
@@ -200,35 +193,30 @@ class MathSolver
     /**
      * Hitung geometri dasar: luas lingkaran, segitiga, persegi panjang
      */
-    protected static function solveGeometry(string $text): ?array
+    protected static function solveGeometry(string $text, ?string $lang = null): ?array
     {
+        $lang = $lang ?? detectTextLanguage($text) ?? getCurrentLang();
         // Luas lingkaran r = ...
-        if (preg_match('/luas\s+lingkaran.*?(?:r|jari[\s\-]*jari|radius)\s*(?:=|adalah)?\s*(\d+(?:[\.,]\d+)?)/i', $text, $m)) {
+        if (preg_match('/(?:luas\s+lingkaran|area\s+of\s+(?:a\s+)?circle).*?(?:r|jari[\s\-]*jari|radius)\s*(?:=|adalah|is)?\s*(\d+(?:[\.,]\d+)?)/i', $text, $m)) {
             $r = (float)str_replace(',', '.', $m[1]);
             $area = pi() * ($r ** 2);
             $formatted = number_format($area, 2, ',', '.');
             return [
                 'thought' => "Menghitung luas lingkaran dengan jari-jari r = {$r}. Rumus: π × r².",
-                'reply'   => "📐 **Luas Lingkaran:**\n\n" .
-                             "- **Jari-jari (r):** {$r}\n" .
-                             "- **Rumus:** `L = π × r² = 3.14159 × {$r}²`\n" .
-                             "- **Hasil:** **{$formatted} satuan luas**",
+                'reply'   => __tfLang('ai.engine.math.circle_area', ['radius' => $r, 'area' => $formatted], $lang),
                 'type'    => 'geometry'
             ];
         }
 
         // Luas segitiga alas ... tinggi ...
-        if (preg_match('/luas\s+segitiga.*?alas\s*(?:=|adalah)?\s*(\d+(?:[\.,]\d+)?).*?tinggi\s*(?:=|adalah)?\s*(\d+(?:[\.,]\d+)?)/i', $text, $m)) {
+        if (preg_match('/(?:luas\s+segitiga|area\s+of\s+(?:a\s+)?triangle).*?(?:alas|base)\s*(?:=|adalah|is)?\s*(\d+(?:[\.,]\d+)?).*?(?:tinggi|height)\s*(?:=|adalah|is)?\s*(\d+(?:[\.,]\d+)?)/i', $text, $m)) {
             $a = (float)str_replace(',', '.', $m[1]);
             $t = (float)str_replace(',', '.', $m[2]);
             $area = 0.5 * $a * $t;
             $formatted = number_format($area, 2, ',', '.');
             return [
                 'thought' => "Menghitung luas segitiga: alas = {$a}, tinggi = {$t}. Rumus: 0.5 × a × t.",
-                'reply'   => "📐 **Luas Segitiga:**\n\n" .
-                             "- **Alas:** {$a}, **Tinggi:** {$t}\n" .
-                             "- **Rumus:** `L = 1/2 × alas × tinggi = 0.5 × {$a} × {$t}`\n" .
-                             "- **Hasil:** **{$formatted} satuan luas**",
+                'reply'   => __tfLang('ai.engine.math.triangle_area', ['base' => $a, 'height' => $t, 'area' => $formatted], $lang),
                 'type'    => 'geometry'
             ];
         }
@@ -239,13 +227,14 @@ class MathSolver
     /**
      * Parser & Evaluator ekspresi matematika aman
      */
-    protected static function solveArithmetic(string $text): ?array
+    protected static function solveArithmetic(string $text, ?string $lang = null): ?array
     {
+        $lang = $lang ?? detectTextLanguage($text) ?? getCurrentLang();
         // Bersihkan teks untuk mengambil ekspresi matematika
         $expr = $text;
 
         // Hilangkan kata awalan seperti "hitung", "berapa hasil dari", "berapakah", "akar", dll
-        $expr = preg_replace('/^(?:tolong\s+)?(?:hitung|kalkulasi|berapa(?:kah)?\s+(?:hasil(?:nya)?)?(?:\s+dari)?)\s*/iu', '', $expr);
+        $expr = preg_replace('/^(?:tolong\s+|please\s+)?(?:hitung|kalkulasi|berapa(?:kah)?\s+(?:hasil(?:nya)?)?(?:\s+dari)?|calculate|compute|what\s+is)\s*/iu', '', $expr);
         $expr = trim($expr, " ?.,;:\t\n\r\0\x0B");
 
         // Pola verbal: "kalikan A dengan B", "tambahkan A dengan B", "kurangi A dengan B", "bagi A dengan B"
@@ -253,32 +242,36 @@ class MathSolver
         $expr = preg_replace('/\btambahkan\s+(\d+(?:[\.,]\d+)?)\s+(?:dengan|ke)?\s*(\d+(?:[\.,]\d+)?)\b/ui', '$1 + $2', $expr);
         $expr = preg_replace('/\bkurangi\s+(\d+(?:[\.,]\d+)?)\s+(?:dengan\s+)?(\d+(?:[\.,]\d+)?)\b/ui', '$1 - $2', $expr);
         $expr = preg_replace('/\bbagikan?\s+(\d+(?:[\.,]\d+)?)\s+(?:dengan\s+)?(\d+(?:[\.,]\d+)?)\b/ui', '$1 / $2', $expr);
+        $expr = preg_replace('/\bmultiply\s+(\d+(?:[\.,]\d+)?)\s+(?:by\s+)?(\d+(?:[\.,]\d+)?)\b/ui', '$1 * $2', $expr);
+        $expr = preg_replace('/\badd\s+(\d+(?:[\.,]\d+)?)\s+(?:and|to)?\s*(\d+(?:[\.,]\d+)?)\b/ui', '$1 + $2', $expr);
+        $expr = preg_replace('/\bsubtract\s+(\d+(?:[\.,]\d+)?)\s+(?:from\s+)?(\d+(?:[\.,]\d+)?)\b/ui', '$2 - $1', $expr);
+        $expr = preg_replace('/\bdivide\s+(\d+(?:[\.,]\d+)?)\s+(?:by\s+)?(\d+(?:[\.,]\d+)?)\b/ui', '$1 / $2', $expr);
 
         // Ganti kata-kata operator bahasa Indonesia / simbol
-        $expr = preg_replace('/\b(?:kali|dikalikan|kalikan)\b/iu', '*', $expr);
-        $expr = preg_replace('/\b(?:bagi|dibagi|bagikan)\b/iu', '/', $expr);
-        $expr = preg_replace('/\b(?:tambah|ditambah|tambahkan)\b/iu', '+', $expr);
-        $expr = preg_replace('/\b(?:kurang|dikurangi|kurangi|kurangkan)\b/iu', '-', $expr);
-        $expr = preg_replace('/\b(?:dengan)\b/iu', ' ', $expr);
-        $expr = preg_replace('/\b(?:pangkat)\b/iu', '^', $expr);
+        $expr = preg_replace('/\b(?:kali|dikalikan|kalikan|multiply|times)\b/iu', '*', $expr);
+        $expr = preg_replace('/\b(?:bagi|dibagi|bagikan|divide|divided\s+by)\b/iu', '/', $expr);
+        $expr = preg_replace('/\b(?:tambah|ditambah|tambahkan|plus|add)\b/iu', '+', $expr);
+        $expr = preg_replace('/\b(?:kurang|dikurangi|kurangi|kurangkan|minus|subtract)\b/iu', '-', $expr);
+        $expr = preg_replace('/\b(?:dengan|by)\b/iu', ' ', $expr);
+        $expr = preg_replace('/\b(?:pangkat|power)\b/iu', '^', $expr);
         $expr = preg_replace('/(?<=\d|\))\s*[xX]\s*(?=\d|\()/', '*', $expr); // 5 x 4 -> 5 * 4 tanpa merusak huruf x di dalam kata
         // Konversi koma desimal (misal 1,5 -> 1.5) sebelum sanitasi
         $expr = preg_replace('/(\d),(\d+)/', '$1.$2', $expr);
 
         // Deteksi "akar 81" atau "akar dari 81" atau "sqrt(81)"
-        if (preg_match('/(?:akar|sqrt)(?:\s+dari)?\s*(\d+(?:[\.,]\d+)?)/iu', $expr, $m)) {
+        if (preg_match('/(?:akar|sqrt|square\s+root)(?:\s+dari|\s+of)?\s*(\d+(?:[\.,]\d+)?)/iu', $expr, $m)) {
             $val = (float)str_replace(',', '.', $m[1]);
             if ($val < 0) {
                 return [
                     'thought' => "Mencoba menghitung akar kuadrat dari bilangan negatif.",
-                    'reply'   => "Akar kuadrat dari bilangan negatif menghasilkan bilangan imajiner (√{$val} = " . sqrt(abs($val)) . "i).",
+                    'reply'   => __tfLang('ai.engine.math.sqrt_negative', ['value' => $val, 'imaginary' => sqrt(abs($val))], $lang),
                     'type'    => 'math'
                 ];
             }
             $ans = sqrt($val);
             return [
                 'thought' => "Menghitung akar kuadrat dari {$val}: √{$val} = {$ans}.",
-                'reply'   => "🧮 **Hasil Akar Kuadrat:**\n\n`√{$val} = " . (round($ans, 6)) . "`",
+                'reply'   => __tfLang('ai.engine.math.sqrt', ['value' => $val, 'result' => round($ans, 6)], $lang),
                 'type'    => 'math'
             ];
         }
@@ -307,10 +300,7 @@ class MathSolver
 
             return [
                 'thought' => "Menemukan ekspresi aritmatika: `{$sanitized}`. Evaluasi hierarki operator (* / sebelum + -) menghasilkan {$result}.",
-                'reply'   => "🧮 **Hasil Perhitungan:**\n\n" .
-                             '$$\text{Operasi: } ' . $sanitized . ' = \mathbf{' . $cleanResult . "}$$\n\n" .
-                             "- **Ekspresi:** `{$sanitized}`\n" .
-                             "- **Hasil Akhir:** **{$cleanResult}**",
+                'reply'   => __tfLang('ai.engine.math.arithmetic', ['expression' => $sanitized, 'result' => $cleanResult], $lang),
                 'type'    => 'arithmetic'
             ];
         } catch (\Throwable $e) {

@@ -6,6 +6,11 @@
  */
 declare(strict_types=1);
 
+// Pastikan helper i18n tersedia meskipun halaman tidak memuat config/database.php.
+if (!function_exists('__t')) {
+    require_once __DIR__ . '/../config/i18n.php';
+}
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -43,7 +48,7 @@ if ($widget_root_dir && $widget_script_dir) {
 $widget_api_url = $widget_api_root . 'api/live_support.php';
 
 // Pengaturan Sekolah
-$widget_school_name = 'Pusat Layanan Sekolah';
+$widget_school_name = __t('chat.school_service_default', 'Pusat Layanan Sekolah');
 if (isset($school_info) && !empty($school_info['school_name'])) {
     $widget_school_name = $school_info['school_name'];
 } elseif (isset($pdo) && function_exists('getSchoolSettings')) {
@@ -67,13 +72,13 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
              class="hidden sm:flex items-center gap-2.5 mr-3 px-3.5 py-2 rounded-2xl bg-slate-900/95 text-slate-200 border border-white/10 shadow-2xl backdrop-blur-md text-xs font-medium transition-all duration-300 hover:border-teal-400/40">
             <div onclick="openSchoolLiveChat()" class="flex items-center gap-2 cursor-pointer">
                 <span class="flex h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.8)]"></span>
-                <span>Butuh bantuan? Chat kami</span>
+                <span><?= htmlspecialchars(__t('chat.tooltip.help', 'Butuh bantuan? Chat kami')) ?></span>
                 <i class="fa-solid fa-chevron-right text-[10px] text-teal-400"></i>
             </div>
             <button type="button" 
                     onclick="dismissLiveChatTooltip(event)" 
                     class="ml-1 text-slate-400 hover:text-white transition p-0.5 rounded cursor-pointer" 
-                    title="Tutup pesan ini">
+                    title="<?= htmlspecialchars(__t('chat.tooltip.dismiss', 'Tutup pesan ini'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-xmark text-[11px]"></i>
             </button>
         </div>
@@ -82,7 +87,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         <button id="btnToggleLiveChat" 
                 type="button" 
                 onclick="toggleSchoolLiveChat()"
-                aria-label="Buka Live Chat Layanan Bantuan" 
+                aria-label="<?= htmlspecialchars(__t('chat.launcher.aria', 'Buka Live Chat Layanan Bantuan'), ENT_QUOTES, 'UTF-8') ?>" 
                 class="group relative flex h-13 w-13 items-center justify-center rounded-2xl bg-gradient-to-tr from-teal-600 via-emerald-600 to-teal-500 text-white shadow-xl shadow-teal-950/40 hover:shadow-teal-500/30 hover:scale-105 active:scale-95 transition-all duration-300 cursor-pointer border border-white/20">
             
             <!-- Ikon Buka (Headset / Pesan) -->
@@ -124,7 +129,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 </div>
                 <div class="min-w-0">
                     <h3 class="text-sm font-bold text-white truncate flex items-center gap-1.5">
-                        <span>Live Chat Sekolah</span>
+                        <span><?= htmlspecialchars(__t('chat.header.title', 'Live Chat Sekolah')) ?></span>
                         <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-teal-500/20 text-teal-300 border border-teal-500/30 flex items-center gap-1">
                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span> Sentinel AI
                         </span>
@@ -132,7 +137,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                     <p id="liveChatHeaderSubtitle" class="text-[11px] text-slate-400 truncate">
                         <?= $widget_is_logged_in 
                             ? '👤 ' . htmlspecialchars($widget_user_name) . ' (' . htmlspecialchars(ucfirst($widget_user_role)) . ')' 
-                            : 'Petugas TU & Sentinel AI' ?>
+                            : htmlspecialchars(__t('chat.header.guest_subtitle', 'Petugas TU & Sentinel AI')) ?>
                     </p>
                 </div>
             </div>
@@ -144,21 +149,21 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                         id="btnLiveChatSound" 
                         onclick="toggleLiveChatSound()" 
                         class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition cursor-pointer" 
-                        title="Bunyi Notifikasi">
+                        title="<?= htmlspecialchars(__t('chat.header.sound', 'Bunyi Notifikasi'), ENT_QUOTES, 'UTF-8') ?>">
                     <i id="liveChatSoundIcon" class="fa-solid fa-volume-high text-xs"></i>
                 </button>
                 <!-- Minimize Button -->
                 <button type="button" 
                         onclick="toggleSchoolLiveChat()" 
                         class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition cursor-pointer" 
-                        title="Kecilkan Obrolan">
+                        title="<?= htmlspecialchars(__t('chat.header.minimize', 'Kecilkan Obrolan'), ENT_QUOTES, 'UTF-8') ?>">
                     <i class="fa-solid fa-minus text-xs"></i>
                 </button>
                 <!-- Close Button -->
                 <button type="button" 
                         onclick="toggleSchoolLiveChat()" 
                         class="p-2 rounded-xl text-slate-400 hover:text-rose-400 hover:bg-white/5 transition cursor-pointer" 
-                        title="Tutup Obrolan">
+                        title="<?= htmlspecialchars(__t('chat.header.close', 'Tutup Obrolan'), ENT_QUOTES, 'UTF-8') ?>">
                     <i class="fa-solid fa-xmark text-sm"></i>
                 </button>
             </div>
@@ -173,54 +178,54 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                     <div class="inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-500/10 text-teal-400 border border-teal-500/20 mb-2 shadow-inner">
                         <i class="fa-solid fa-comments text-xl"></i>
                     </div>
-                    <h4 class="text-base font-bold text-white">Layanan Bantuan Terpadu</h4>
+                    <h4 class="text-base font-bold text-white"><?= htmlspecialchars(__t('chat.guest.heading', 'Layanan Bantuan Terpadu')) ?></h4>
                     <p class="text-xs text-slate-400 mt-1 max-w-xs mx-auto">
-                        Silakan lengkapi nama Anda untuk terhubung langsung dengan tim administrasi <?= htmlspecialchars($widget_school_name) ?> & Sentinel AI.
+                        <?= htmlspecialchars(__tf('chat.guest.intro', ['school' => $widget_school_name], 'Silakan lengkapi nama Anda untuk terhubung langsung dengan tim administrasi :school & Sentinel AI.')) ?>
                     </p>
                 </div>
 
                 <!-- Formulir Mulai Chat -->
                 <form id="formStartLiveChat" onsubmit="handleStartLiveChat(event)" class="space-y-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Lengkap <span class="text-rose-400">*</span></label>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('chat.guest.name_label', 'Nama Lengkap')) ?> <span class="text-rose-400">*</span></label>
                         <input type="text" 
                                id="liveChatInputName" 
                                required 
-                               placeholder="Contoh: Budi Santoso"
+                               placeholder="<?= htmlspecialchars(__t('chat.guest.name_placeholder', 'Contoh: Budi Santoso'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition">
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Email / No. WhatsApp <span class="text-slate-500">(Opsional)</span></label>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('chat.guest.contact_label', 'Email / No. WhatsApp')) ?> <span class="text-slate-500"><?= htmlspecialchars(__t('chat.guest.optional', '(Opsional)')) ?></span></label>
                         <input type="text" 
                                id="liveChatInputContact" 
-                               placeholder="Untuk tindak lanjut jawaban"
+                               placeholder="<?= htmlspecialchars(__t('chat.guest.contact_placeholder', 'Untuk tindak lanjut jawaban'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition">
                     </div>
 
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori Pertanyaan</label>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('chat.guest.category_label', 'Kategori Pertanyaan')) ?></label>
                         <select id="liveChatSelectDept" class="w-full rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2.5 text-xs text-white focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition cursor-pointer">
-                            <option value="Layanan Umum">Layanan Umum & Informasi</option>
-                            <option value="PPDB Online">Penerimaan Siswa Baru (PPDB)</option>
-                            <option value="Akademik & Nilai">Akademik & Kegiatan Belajar</option>
-                            <option value="Keuangan & SPP">Biaya Pendidikan & SPP</option>
-                            <option value="Bantuan Teknis">Bantuan Login & Teknis</option>
+                            <option value="Layanan Umum"><?= htmlspecialchars(__t('chat.guest.dept.general', 'Layanan Umum & Informasi')) ?></option>
+                            <option value="PPDB Online"><?= htmlspecialchars(__t('chat.guest.dept.ppdb', 'Penerimaan Siswa Baru (PPDB)')) ?></option>
+                            <option value="Akademik & Nilai"><?= htmlspecialchars(__t('chat.guest.dept.academic', 'Akademik & Kegiatan Belajar')) ?></option>
+                            <option value="Keuangan & SPP"><?= htmlspecialchars(__t('chat.guest.dept.finance', 'Biaya Pendidikan & SPP')) ?></option>
+                            <option value="Bantuan Teknis"><?= htmlspecialchars(__t('chat.guest.dept.tech', 'Bantuan Login & Teknis')) ?></option>
                         </select>
                     </div>
 
                     <!-- Topik Cepat -->
                     <div class="pt-1">
-                        <p class="text-[11px] font-semibold text-slate-400 mb-2">Atau pilih topik cepat:</p>
+                        <p class="text-[11px] font-semibold text-slate-400 mb-2"><?= htmlspecialchars(__t('chat.guest.quick_topics', 'Atau pilih topik cepat:')) ?></p>
                         <div class="flex flex-wrap gap-1.5">
                             <button type="button" onclick="selectQuickTopic('PPDB Online', 'Halo, saya ingin menanyakan syarat dan jadwal PPDB siswa baru.')" class="rounded-xl border border-teal-500/20 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-[11px] font-medium text-teal-300 transition cursor-pointer">
-                                🎓 Info PPDB
+                                <?= htmlspecialchars(__t('chat.guest.quick.ppdb', '🎓 Info PPDB')) ?>
                             </button>
                             <button type="button" onclick="selectQuickTopic('Keuangan & SPP', 'Halo, bagaimana informasi pembayaran biaya SPP/sekolah?')" class="rounded-xl border border-amber-500/20 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-[11px] font-medium text-amber-300 transition cursor-pointer">
-                                💳 Biaya SPP
+                                <?= htmlspecialchars(__t('chat.guest.quick.fee', '💳 Biaya SPP')) ?>
                             </button>
                             <button type="button" onclick="selectQuickTopic('Layanan Umum', 'Halo, jam berapa operasional kantor tata usaha?')" class="rounded-xl border border-sky-500/20 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-[11px] font-medium text-sky-300 transition cursor-pointer">
-                                ⏰ Jam Buka TU
+                                <?= htmlspecialchars(__t('chat.guest.quick.hours', '⏰ Jam Buka TU')) ?>
                             </button>
                         </div>
                     </div>
@@ -231,7 +236,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                         <button type="submit" 
                                 id="btnSubmitStartChat"
                                 class="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-teal-600 via-emerald-600 to-teal-500 hover:from-teal-500 hover:to-emerald-500 py-3 text-xs font-bold text-white shadow-lg shadow-teal-600/30 transition cursor-pointer">
-                            <span>Mulai Percakapan</span>
+                            <span><?= htmlspecialchars(__t('chat.guest.start', 'Mulai Percakapan')) ?></span>
                             <i class="fa-solid fa-arrow-right text-xs"></i>
                         </button>
                     </div>
@@ -240,7 +245,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
 
             <div class="pt-4 text-center border-t border-white/5 mt-4">
                 <p class="text-[10px] text-slate-500">
-                    Punya akun civitas? <a href="<?= $widget_api_root ?>auth/login.php" class="text-teal-400 hover:underline">Masuk di sini</a> untuk riwayat percakapan permanen.
+                    <?= htmlspecialchars(__t('chat.guest.account_hint', 'Punya akun civitas?')) ?> <a href="<?= $widget_api_root ?>auth/login.php" class="text-teal-400 hover:underline"><?= htmlspecialchars(__t('chat.guest.login_link', 'Masuk di sini')) ?></a> <?= htmlspecialchars(__t('chat.guest.account_suffix', 'untuk riwayat percakapan permanen.')) ?>
                 </p>
             </div>
         </div>
@@ -253,7 +258,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 <div class="bg-teal-500/10 border-b border-teal-500/20 px-4 py-2 text-[11px] text-teal-300 flex items-center justify-between">
                     <span class="flex items-center gap-1.5 truncate">
                         <i class="fa-solid fa-circle-check text-teal-400 text-xs"></i>
-                        <span>Terhubung: <strong><?= htmlspecialchars($widget_user_name) ?></strong></span>
+                        <span><?= htmlspecialchars(__t('chat.session.connected', 'Terhubung:')) ?> <strong><?= htmlspecialchars($widget_user_name) ?></strong></span>
                     </span>
                     <span class="text-[10px] uppercase font-bold bg-teal-500/20 px-2 py-0.5 rounded-md border border-teal-500/30">
                         <?= htmlspecialchars($widget_user_role) ?>
@@ -270,16 +275,16 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             <div class="px-3 py-2 border-t border-white/[0.06] bg-slate-900/60 flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px] shrink-0">
                 <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0">FAQ:</span>
                 <button type="button" onclick="triggerQuickFaq('ppdb')" class="shrink-0 px-3 py-1 rounded-full bg-white/[0.04] hover:bg-teal-500/15 border border-white/10 hover:border-teal-500/30 text-slate-300 hover:text-teal-200 transition-all cursor-pointer">
-                    📋 Info PPDB
+                    <?= htmlspecialchars(__t('chat.faq.ppdb', '📋 Info PPDB')) ?>
                 </button>
                 <button type="button" onclick="triggerQuickFaq('biaya')" class="shrink-0 px-3 py-1 rounded-full bg-white/[0.04] hover:bg-teal-500/15 border border-white/10 hover:border-teal-500/30 text-slate-300 hover:text-teal-200 transition-all cursor-pointer">
-                    💳 Biaya/SPP
+                    <?= htmlspecialchars(__t('chat.faq.fee', '💳 Biaya/SPP')) ?>
                 </button>
                 <button type="button" onclick="triggerQuickFaq('jadwal')" class="shrink-0 px-3 py-1 rounded-full bg-white/[0.04] hover:bg-teal-500/15 border border-white/10 hover:border-teal-500/30 text-slate-300 hover:text-teal-200 transition-all cursor-pointer">
-                    ⏰ Jam Layanan
+                    <?= htmlspecialchars(__t('chat.faq.hours', '⏰ Jam Layanan')) ?>
                 </button>
                 <button type="button" onclick="triggerQuickFaq('kontak')" class="shrink-0 px-3 py-1 rounded-full bg-white/[0.04] hover:bg-teal-500/15 border border-white/10 hover:border-teal-500/30 text-slate-300 hover:text-teal-200 transition-all cursor-pointer">
-                    📞 Kontak Kami
+                    <?= htmlspecialchars(__t('chat.faq.contact', '📞 Kontak Kami')) ?>
                 </button>
             </div>
 
@@ -300,9 +305,9 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 <div id="liveChatVoiceRecordingBadge" class="hidden mb-2 items-center justify-between text-[11px] text-rose-300 bg-rose-500/10 px-3 py-1.5 rounded-xl border border-rose-500/20 animate-pulse">
                     <span class="flex items-center gap-2">
                         <span class="h-2 w-2 rounded-full bg-rose-500 animate-ping"></span>
-                        <span class="font-medium">Sedang mendengarkan suara Anda...</span>
+                        <span class="font-medium"><?= htmlspecialchars(__t('chat.voice.listening', 'Sedang mendengarkan suara Anda...')) ?></span>
                     </span>
-                    <button type="button" onclick="toggleLiveChatVoiceInput()" class="text-[10px] font-bold uppercase tracking-wider text-rose-400 hover:text-white transition cursor-pointer">Selesai</button>
+                    <button type="button" onclick="toggleLiveChatVoiceInput()" class="text-[10px] font-bold uppercase tracking-wider text-rose-400 hover:text-white transition cursor-pointer"><?= htmlspecialchars(__t('chat.voice.done', 'Selesai')) ?></button>
                 </div>
 
                 <!-- Modern AI Prompt Box -->
@@ -315,7 +320,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                             <button type="button" 
                                     onclick="document.getElementById('liveChatAttachmentInput').click()" 
                                     class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 hover:text-teal-300 hover:bg-white/5 transition cursor-pointer" 
-                                    title="Kirim Foto / Lampiran">
+                                    title="<?= htmlspecialchars(__t('chat.input.attach_title', 'Kirim Foto / Lampiran'), ENT_QUOTES, 'UTF-8') ?>">
                                 <i class="fa-solid fa-paperclip text-xs"></i>
                             </button>
 
@@ -324,7 +329,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                                     id="btnLiveChatVoice"
                                     onclick="toggleLiveChatVoiceInput()" 
                                     class="flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 hover:text-amber-300 hover:bg-white/5 transition cursor-pointer" 
-                                    title="Dikte Suara (Bicara)">
+                                    title="<?= htmlspecialchars(__t('chat.input.voice_title', 'Dikte Suara (Bicara)'), ENT_QUOTES, 'UTF-8') ?>">
                                 <i id="iconLiveChatVoice" class="fa-solid fa-microphone text-xs"></i>
                             </button>
                         </div>
@@ -333,7 +338,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                             <textarea id="liveChatInputMessage" 
                                       rows="1" 
                                       maxlength="3000"
-                                      placeholder="Tulis pertanyaan Anda..." 
+                                      placeholder="<?= htmlspecialchars(__t('chat.input.placeholder', 'Tulis pertanyaan Anda...'), ENT_QUOTES, 'UTF-8') ?>" 
                                       onkeydown="handleLiveChatKeyDown(event)"
                                       oninput="autoResizeLiveChatInput(this)"
                                       class="w-full resize-none bg-transparent px-1 py-0.5 text-xs text-white placeholder-slate-500 focus:outline-none transition leading-relaxed max-h-24 scrollbar-thin scrollbar-thumb-slate-700/60"></textarea>
@@ -351,14 +356,14 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 <div class="mt-2.5 flex items-center justify-between text-[10px] text-slate-400 px-1">
                     <div class="flex items-center gap-3">
                         <button type="button" onclick="confirmCloseChatSession()" class="hover:text-rose-400 transition cursor-pointer flex items-center gap-1">
-                            <i class="fa-solid fa-power-off text-[9px]"></i> Akhiri Sesi
+                            <i class="fa-solid fa-power-off text-[9px]"></i> <?= htmlspecialchars(__t('chat.footer.end_session', 'Akhiri Sesi')) ?>
                         </button>
                         <button type="button" onclick="printChatTranscript()" class="hover:text-teal-400 transition cursor-pointer flex items-center gap-1">
-                            <i class="fa-solid fa-print text-[9px]"></i> Cetak Transkrip
+                            <i class="fa-solid fa-print text-[9px]"></i> <?= htmlspecialchars(__t('chat.footer.print', 'Cetak Transkrip')) ?>
                         </button>
                     </div>
                     <span class="flex items-center gap-1 text-slate-400">
-                        <i class="fa-solid fa-shield-halved text-[9px] text-teal-400/70"></i> Terenkripsi & Aman
+                        <i class="fa-solid fa-shield-halved text-[9px] text-teal-400/70"></i> <?= htmlspecialchars(__t('chat.footer.secure', 'Terenkripsi & Aman')) ?>
                     </span>
                 </div>
             </div>
@@ -470,18 +475,18 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         };
     }
 
-    function formatTransportError(result, fallbackText = 'Gagal terhubung ke server.') {
+    function formatTransportError(result, fallbackText = <?= json_encode(__t('chat.js.error.connect', 'Gagal terhubung ke server.')) ?>) {
         if (result.networkError) {
-            return 'Tidak dapat menghubungi server. Periksa koneksi internet Anda lalu coba lagi.';
+            return <?= json_encode(__t('chat.js.error.network', 'Tidak dapat menghubungi server. Periksa koneksi internet Anda lalu coba lagi.')) ?>;
         }
         if (result.data && result.data.message) {
             return result.data.message;
         }
         if (!result.httpOk) {
-            return 'Layanan chat saat ini belum dapat terhubung (Kode: ' + result.status + '). Silakan hubungi kami via menu Kontak.';
+            return <?= json_encode(__tf('chat.js.error.service', ['code' => '%%CODE%%'], 'Layanan chat saat ini belum dapat terhubung (Kode: :code). Silakan hubungi kami via menu Kontak.')) ?>.replace('%%CODE%%', result.status);
         }
         if (result.nonJson) {
-            return 'Server mengembalikan respons tidak valid (bukan JSON). Pastikan file api/live_support.php aktif dan tidak terblokir firewall hosting.';
+            return <?= json_encode(__t('chat.js.error.non_json', 'Server mengembalikan respons tidak valid (bukan JSON). Pastikan file api/live_support.php aktif dan tidak terblokir firewall hosting.')) ?>;
         }
         return fallbackText;
     }
@@ -620,13 +625,13 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         const dept = document.getElementById('liveChatSelectDept')?.value;
 
         if (!name) {
-            errElem.textContent = 'Nama lengkap wajib diisi.';
+            errElem.textContent = <?= json_encode(__t('chat.js.name_required', 'Nama lengkap wajib diisi.')) ?>;
             errElem.classList.remove('hidden');
             return;
         }
 
         submitBtn.disabled = true;
-        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menghubungkan...';
+        submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> ' + <?= json_encode(__t('chat.js.connecting', 'Menghubungkan...')) ?>;
 
         try {
             const formData = new FormData();
@@ -644,7 +649,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 if (result.networkError) {
                     console.error('Start live chat error:', result.error);
                 }
-                errElem.textContent = formatTransportError(result, 'Gagal memulai sesi.');
+                errElem.textContent = formatTransportError(result, <?= json_encode(__t('chat.js.error.start', 'Gagal memulai sesi.')) ?>);
                 errElem.classList.remove('hidden');
                 return;
             }
@@ -659,12 +664,12 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 renderMessages(data.messages || [], false);
                 playChimeSound();
             } else {
-                errElem.textContent = data.message || 'Gagal memulai sesi.';
+                errElem.textContent = data.message || <?= json_encode(__t('chat.js.error.start', 'Gagal memulai sesi.')) ?>;
                 errElem.classList.remove('hidden');
             }
         } finally {
             submitBtn.disabled = false;
-            submitBtn.innerHTML = '<span>Mulai Percakapan</span> <i class="fa-solid fa-arrow-right text-xs"></i>';
+            submitBtn.innerHTML = '<span>' + <?= json_encode(__t('chat.guest.start', 'Mulai Percakapan')) ?> + '</span> <i class="fa-solid fa-arrow-right text-xs"></i>';
         }
     };
 
@@ -714,8 +719,8 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         appendMessage({
             id: tempId,
             sender_type: IS_LOGGED_IN ? 'user' : 'guest',
-            sender_name: IS_LOGGED_IN ? CURRENT_USER.name : (currentSession?.guest_name || 'Anda'),
-            message: msg || (selectedAttachmentFile ? `[Mengunggah: ${selectedAttachmentFile.name}]` : ''),
+            sender_name: IS_LOGGED_IN ? CURRENT_USER.name : (currentSession?.guest_name || <?= json_encode(__t('chat.js.you', 'Anda')) ?>),
+            message: msg || (selectedAttachmentFile ? (<?= json_encode(__tf('chat.js.uploading', ['file' => '%%FILE%%'], '[Mengunggah: :file]')) ?>).replace('%%FILE%%', selectedAttachmentFile.name) : ''),
             time_str: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }),
             is_pending: true
         });
@@ -750,7 +755,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             if (tempNode) {
                 const statusCheck = tempNode.querySelector('.msg-status');
                 if (statusCheck) {
-                    statusCheck.innerHTML = '<span class="text-rose-400">Gagal</span>';
+                    statusCheck.innerHTML = '<span class="text-rose-400">' + <?= json_encode(__t('chat.js.failed', 'Gagal')) ?> + '</span>';
                 }
             }
             if (result.data && result.data.clear_token) {
@@ -758,7 +763,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 sessionToken = '';
                 currentSession = null;
             }
-            alert(formatTransportError(result, 'Gagal mengirim pesan.'));
+            alert(formatTransportError(result, <?= json_encode(__t('chat.js.error.send', 'Gagal mengirim pesan.')) ?>));
             return;
         }
 
@@ -780,7 +785,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                 appendMessage({
                     id: data.ai_info.message_id || ('bot_' + Date.now()),
                     sender_type: 'bot',
-                    sender_name: data.ai_info.bot_name || 'AI Asisten Sekolah',
+                    sender_name: data.ai_info.bot_name || <?= json_encode(__t('chat.js.ai_assistant', 'AI Asisten Sekolah')) ?>,
                     message: data.ai_info.message,
                     time_str: new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })
                 });
@@ -805,7 +810,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-teal-500/10 text-[10px] text-teal-400 border border-teal-500/20">
                 <i class="fa-solid fa-sparkles"></i>
             </span>
-            <span class="italic font-medium text-slate-400">Sentinel AI sedang merumuskan jawaban...</span>
+            <span class="italic font-medium text-slate-400"><?= htmlspecialchars(__t('chat.js.typing', 'Sentinel AI sedang merumuskan jawaban...')) ?></span>
             <span class="inline-flex gap-1 ml-1">
                 <span class="h-1.5 w-1.5 rounded-full bg-teal-400 animate-bounce"></span>
                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:0.2s]"></span>
@@ -877,8 +882,8 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             if (isImg) {
                 attachmentHtml = `
                     <div class="mt-2 rounded-xl overflow-hidden border border-white/10 max-w-[220px]">
-                        <a href="${safeAttUrl}" target="_blank" rel="noopener noreferrer" title="Klik untuk memperbesar gambar">
-                            <img src="${safeAttUrl}" alt="Lampiran Foto" class="w-full h-auto max-h-44 object-cover hover:opacity-90 transition cursor-zoom-in rounded-lg" loading="lazy">
+                        <a href="${safeAttUrl}" target="_blank" rel="noopener noreferrer" title="<?= htmlspecialchars(__t('chat.js.attach.zoom', 'Klik untuk memperbesar gambar'), ENT_QUOTES, 'UTF-8') ?>">
+                            <img src="${safeAttUrl}" alt="<?= htmlspecialchars(__t('chat.js.attach.photo_alt', 'Lampiran Foto'), ENT_QUOTES, 'UTF-8') ?>" class="w-full h-auto max-h-44 object-cover hover:opacity-90 transition cursor-zoom-in rounded-lg" loading="lazy">
                         </a>
                     </div>
                 `;
@@ -887,7 +892,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                     <div class="mt-2">
                         <a href="${safeAttUrl}" target="_blank" rel="noopener noreferrer" download class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-teal-300 transition border border-white/10">
                             <i class="fa-solid fa-file-arrow-down"></i>
-                            <span class="truncate max-w-[140px]">Unduh Dokumen</span>
+                            <span class="truncate max-w-[140px]"><?= htmlspecialchars(__t('chat.js.attach.download', 'Unduh Dokumen')) ?></span>
                         </a>
                     </div>
                 `;
@@ -909,7 +914,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             `;
         } else {
             // Bubble Admin / Bot (Kiri - Asymmetric glass squircle)
-            const badgeLabel = isBot ? (msg.sender_name || 'Sentinel AI') : 'Petugas Staf';
+            const badgeLabel = isBot ? (msg.sender_name || 'Sentinel AI') : <?= json_encode(__t('chat.js.staff', 'Petugas Staf')) ?>;
             const badgeColor = isBot 
                 ? 'bg-teal-500/15 text-teal-300 border-teal-500/30' 
                 : 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30';
@@ -920,16 +925,16 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             if (isBot) {
                 const rating = parseInt(msg.feedback_rating) || 0;
                 if (rating === 1) {
-                    feedbackHtml = `<span class="text-emerald-400 text-[10px] font-semibold flex items-center gap-1"><i class="fa-solid fa-thumbs-up"></i> Terbantu</span>`;
+                    feedbackHtml = `<span class="text-emerald-400 text-[10px] font-semibold flex items-center gap-1"><i class="fa-solid fa-thumbs-up"></i> <?= htmlspecialchars(__t('chat.js.feedback.helpful', 'Terbantu')) ?></span>`;
                 } else if (rating === -1) {
-                    feedbackHtml = `<span class="text-rose-400 text-[10px] font-semibold flex items-center gap-1"><i class="fa-solid fa-thumbs-down"></i> Kurang tepat</span>`;
+                    feedbackHtml = `<span class="text-rose-400 text-[10px] font-semibold flex items-center gap-1"><i class="fa-solid fa-thumbs-down"></i> <?= htmlspecialchars(__t('chat.js.feedback.wrong', 'Kurang tepat')) ?></span>`;
                 } else {
                     feedbackHtml = `
                         <div class="inline-flex items-center gap-1 bg-white/[0.03] border border-white/[0.06] rounded-lg px-1 py-0.5" id="feedback_box_${msg.id}">
-                            <button type="button" onclick="submitMessageFeedback(${msg.id}, 1, this)" class="text-slate-400 hover:text-emerald-400 transition cursor-pointer p-1 rounded hover:bg-white/5" title="Jawaban ini membantu">
+                            <button type="button" onclick="submitMessageFeedback(${msg.id}, 1, this)" class="text-slate-400 hover:text-emerald-400 transition cursor-pointer p-1 rounded hover:bg-white/5" title="<?= htmlspecialchars(__t('chat.js.feedback.helpful_title', 'Jawaban ini membantu'), ENT_QUOTES, 'UTF-8') ?>">
                                 <i class="fa-regular fa-thumbs-up text-[10px]"></i>
                             </button>
-                            <button type="button" onclick="submitMessageFeedback(${msg.id}, -1, this)" class="text-slate-400 hover:text-rose-400 transition cursor-pointer p-1 rounded hover:bg-white/5" title="Jawaban ini kurang tepat">
+                            <button type="button" onclick="submitMessageFeedback(${msg.id}, -1, this)" class="text-slate-400 hover:text-rose-400 transition cursor-pointer p-1 rounded hover:bg-white/5" title="<?= htmlspecialchars(__t('chat.js.feedback.wrong_title', 'Jawaban ini kurang tepat'), ENT_QUOTES, 'UTF-8') ?>">
                                 <i class="fa-regular fa-thumbs-down text-[10px]"></i>
                             </button>
                         </div>
@@ -938,7 +943,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             }
 
             const ttsBtn = isBot ? `
-                <button type="button" onclick="speakMessageText(this)" data-msg="${escapeHtml(msg.message)}" class="text-slate-400 hover:text-teal-300 transition cursor-pointer p-1 rounded-md hover:bg-white/5" title="Dengarkan dengan Suara">
+                <button type="button" onclick="speakMessageText(this)" data-msg="${escapeHtml(msg.message)}" class="text-slate-400 hover:text-teal-300 transition cursor-pointer p-1 rounded-md hover:bg-white/5" title="<?= htmlspecialchars(__t('chat.js.tts.title', 'Dengarkan dengan Suara'), ENT_QUOTES, 'UTF-8') ?>">
                     <i class="fa-solid fa-volume-high text-[10px]"></i>
                 </button>
             ` : '';
@@ -949,7 +954,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
                         <i class="fa-solid ${icon}"></i>
                     </span>
                     <span class="text-[11px] font-semibold text-slate-200">${escapeHtml(msg.sender_name || badgeLabel)}</span>
-                    <span class="text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${badgeColor}">${isBot ? 'Sentinel AI' : 'Staf TU'}</span>
+                    <span class="text-[8px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full border ${badgeColor}">${isBot ? 'Sentinel AI' : <?= json_encode(__t('chat.js.staff_badge', 'Staf TU')) ?>}</span>
                 </div>
                 <div class="max-w-[88%] rounded-2xl rounded-bl-xs ${bubbleBg} px-4 py-2.5 text-xs shadow-md leading-relaxed break-words">
                     ${safeText}
@@ -1027,17 +1032,17 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
     window.printChatTranscript = function() {
         const chatNodes = messagesContainer.querySelectorAll('.flex.flex-col');
         if (!chatNodes || chatNodes.length === 0) {
-            alert('Belum ada riwayat pesan untuk dicetak.');
+            alert(<?= json_encode(__t('chat.print.empty', 'Belum ada riwayat pesan untuk dicetak.')) ?>);
             return;
         }
 
-        const clientName = escapeHtml(CURRENT_USER.name || currentSession?.guest_name || 'Tamu Pengunjung');
+        const clientName = escapeHtml(CURRENT_USER.name || currentSession?.guest_name || <?= json_encode(__t('chat.print.guest', 'Tamu Pengunjung')) ?>);
         let printContent = `
             <!DOCTYPE html>
-            <html lang="id">
+            <html lang="<?= function_exists('getCurrentLang') ? getCurrentLang() : 'id' ?>">
             <head>
                 <meta charset="UTF-8">
-                <title>Transkrip Live Chat - ${clientName}</title>
+                <title><?= htmlspecialchars(__t('chat.print.title', 'Transkrip Live Chat')) ?> - ${clientName}</title>
                 <style>
                     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 28px; color: #1e293b; line-height: 1.5; font-size: 13px; }
                     .header { border-bottom: 2px solid #0d9488; padding-bottom: 14px; margin-bottom: 22px; }
@@ -1055,8 +1060,8 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             </head>
             <body>
                 <div class="header">
-                    <h2>Transkrip Resmi Layanan Live Chat Sekolah</h2>
-                    <p>Nama: <strong>${clientName}</strong> • Sesi: ${escapeHtml(sessionToken)} • Tanggal Cetak: ${new Date().toLocaleString('id-ID')}</p>
+                    <h2><?= htmlspecialchars(__t('chat.print.heading', 'Transkrip Resmi Layanan Live Chat Sekolah')) ?></h2>
+                    <p><?= htmlspecialchars(__t('chat.print.name_label', 'Nama:')) ?> <strong>${clientName}</strong> • <?= htmlspecialchars(__t('chat.print.session_label', 'Sesi:')) ?> ${escapeHtml(sessionToken)} • <?= htmlspecialchars(__t('chat.print.date_label', 'Tanggal Cetak:')) ?> ${new Date().toLocaleString('id-ID')}</p>
                 </div>
         `;
 
@@ -1074,7 +1079,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
 
         printContent += `
                 <div class="footer-note">
-                    Dokumen digital ini dicetak dari Pusat Layanan Live Chat Sistem Manajemen Sekolah.
+                    <?= htmlspecialchars(__t('chat.print.footer', 'Dokumen digital ini dicetak dari Pusat Layanan Live Chat Sistem Manajemen Sekolah.')) ?>
                 </div>
                 <script>window.onload = function() { window.print(); }<\/script>
             </body>
@@ -1107,7 +1112,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
 
     // 11. Akhiri Sesi
     window.confirmCloseChatSession = async function() {
-        if (!confirm('Apakah Anda yakin ingin mengakhiri sesi obrolan ini?')) return;
+        if (!confirm(<?= json_encode(__t('chat.js.confirm_end', 'Apakah Anda yakin ingin mengakhiri sesi obrolan ini?')) ?>)) return;
         if (!sessionToken) return;
 
         const formData = new FormData();
@@ -1119,7 +1124,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
             body: formData
         });
         if (!result.ok) {
-            alert(formatTransportError(result, 'Gagal mengakhiri sesi obrolan.'));
+            alert(formatTransportError(result, <?= json_encode(__t('chat.js.error.end', 'Gagal mengakhiri sesi obrolan.')) ?>));
             return;
         }
 
@@ -1196,7 +1201,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         stopTitleBlink();
         let show = true;
         titleBlinkInterval = setInterval(() => {
-            document.title = show ? `(1) Pesan Baru - Live Chat` : originalDocTitle;
+            document.title = show ? <?= json_encode(__t('chat.js.new_message_title', '(1) Pesan Baru - Live Chat')) ?> : originalDocTitle;
             show = !show;
         }, 1200);
     }
@@ -1226,8 +1231,8 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         const box = document.getElementById('feedback_box_' + messageId);
         if (box) {
             box.innerHTML = (rating === 1) 
-                ? '<span class="text-emerald-400 text-[9px] font-semibold"><i class="fa-solid fa-thumbs-up mr-1"></i> Terbantu</span>'
-                : '<span class="text-rose-400 text-[9px] font-semibold"><i class="fa-solid fa-thumbs-down mr-1"></i> Kurang tepat</span>';
+                ? '<span class="text-emerald-400 text-[9px] font-semibold"><i class="fa-solid fa-thumbs-up mr-1"></i> ' + <?= json_encode(__t('chat.js.feedback.helpful', 'Terbantu')) ?> + '</span>'
+                : '<span class="text-rose-400 text-[9px] font-semibold"><i class="fa-solid fa-thumbs-down mr-1"></i> ' + <?= json_encode(__t('chat.js.feedback.wrong', 'Kurang tepat')) ?> + '</span>';
         }
 
         const formData = new FormData();
@@ -1244,7 +1249,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
 
     window.speakMessageText = function(btn) {
         if (!('speechSynthesis' in window)) {
-            alert('Peramban Anda belum mendukung Text-to-Speech.');
+            alert(<?= json_encode(__t('chat.js.tts.unsupported', 'Peramban Anda belum mendukung Text-to-Speech.')) ?>);
             return;
         }
 
@@ -1255,7 +1260,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
         }
 
         const raw = btn.getAttribute('data-msg') || '';
-        const clean = raw.replace(/[*#`_~]/g, '').replace(/https?:\/\/\S+/g, 'tautan web');
+        const clean = raw.replace(/[*#`_~]/g, '').replace(/https?:\/\/\S+/g, <?= json_encode(__t('chat.js.tts.web_link', 'tautan web')) ?>);
         if (!clean) return;
 
         const utter = new SpeechSynthesisUtterance(clean);
@@ -1291,7 +1296,7 @@ if (isset($school_info) && !empty($school_info['school_name'])) {
     window.toggleLiveChatVoiceInput = function() {
         const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
         if (!SpeechRec) {
-            alert('Peramban Anda belum mendukung pengenalan suara (Speech Recognition). Silakan gunakan Google Chrome atau Microsoft Edge.');
+            alert(<?= json_encode(__t('chat.js.voice.unsupported', 'Peramban Anda belum mendukung pengenalan suara (Speech Recognition). Silakan gunakan Google Chrome atau Microsoft Edge.')) ?>);
             return;
         }
 

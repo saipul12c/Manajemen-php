@@ -16,14 +16,14 @@ $applicant = null;
 
 // 1. Validasi Calon Siswa
 if (empty($reg_no)) {
-    $error_msg = "Nomor registrasi PPDB tidak ditemukan. Silakan akses melalui portal Cek Status PPDB.";
+    $error_msg = __t('ppdb.cbt.reg_not_found', 'Nomor registrasi PPDB tidak ditemukan. Silakan akses melalui portal Cek Status PPDB.');
 } else {
     $stmt_app = $pdo->prepare("SELECT * FROM ppdb_registrations WHERE registration_no = ? LIMIT 1");
     $stmt_app->execute([$reg_no]);
     $applicant = $stmt_app->fetch();
 
     if (!$applicant) {
-        $error_msg = "Data pendaftar dengan nomor registrasi '$reg_no' tidak terdaftar.";
+        $error_msg = __tf('ppdb.cbt.not_registered', ['reg' => $reg_no], 'Data pendaftar dengan nomor registrasi \':reg\' tidak terdaftar.');
     } elseif ($applicant['cbt_score'] !== null || ($applicant['cbt_status'] ?? '') === 'selesai') {
         header("Location: ppdb.php?tab=cek&reg=" . urlencode($reg_no) . "&msg=cbt_completed");
         exit;
@@ -43,12 +43,12 @@ if ($applicant) {
         $_SESSION['ppdb_verified_reg'] = $applicant['registration_no'];
     } elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'auth_cbt') {
         if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-            $auth_error = "Sesi keamanan Anda telah berakhir. Silakan muat ulang halaman.";
+            $auth_error = __t('ppdb.cbt.session_expired', 'Sesi keamanan Anda telah berakhir. Silakan muat ulang halaman.');
         } else {
             $fail_key = 'cbt_auth_fails_' . $applicant['id'];
             $fails = (int)($_SESSION[$fail_key] ?? 0);
             if ($fails >= 5) {
-                $auth_error = "Terlalu banyak percobaan gagal. Silakan tunggu beberapa saat atau hubungi panitia PPDB.";
+                $auth_error = __t('ppdb.cbt.too_many_attempts', 'Terlalu banyak percobaan gagal. Silakan tunggu beberapa saat atau hubungi panitia PPDB.');
             } else {
                 $birth_date_input = trim($_POST['birth_date'] ?? '');
                 if (!empty($birth_date_input) && $birth_date_input === $applicant['birth_date']) {
@@ -58,7 +58,7 @@ if ($applicant) {
                 } else {
                     $_SESSION[$fail_key] = $fails + 1;
                     $rem = max(0, 5 - ($fails + 1));
-                    $auth_error = "Tanggal lahir yang dimasukkan tidak cocok dengan berkas pendaftaran. Sisa kesempatan: {$rem} kali.";
+                    $auth_error = __tf('ppdb.cbt.birth_mismatch', ['remaining' => $rem], 'Tanggal lahir yang dimasukkan tidak cocok dengan berkas pendaftaran. Sisa kesempatan: :remaining kali.');
                 }
             }
         }
@@ -74,14 +74,14 @@ if ($applicant) {
     $exam = $stmt_ex->fetch();
 
     if (!$exam) {
-        $error_msg = "Saat ini belum ada paket Ujian CBT Seleksi PPDB yang aktif dari pihak panitia sekolah.";
+        $error_msg = __t('ppdb.cbt.no_exam', 'Saat ini belum ada paket Ujian CBT Seleksi PPDB yang aktif dari pihak panitia sekolah.');
     } else {
         $stmt_q = $pdo->prepare("SELECT * FROM exam_questions WHERE exam_id = ? ORDER BY id ASC");
         $stmt_q->execute([$exam['id']]);
         $questions = $stmt_q->fetchAll();
 
         if (empty($questions)) {
-            $error_msg = "Bank soal untuk paket ujian seleksi ini belum diisi oleh panitia.";
+            $error_msg = __t('ppdb.cbt.no_questions', 'Bank soal untuk paket ujian seleksi ini belum diisi oleh panitia.');
         }
     }
 }
@@ -92,11 +92,11 @@ if ($applicant) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_single_answer' && $applicant && $exam) {
     header('Content-Type: application/json; charset=utf-8');
     if (!$is_authenticated) {
-        echo json_encode(['success' => false, 'error' => 'Akses otentikasi tidak sah.']);
+        echo json_encode(['success' => false, 'error' => __t('ppdb.cbt.auth_invalid', 'Akses otentikasi tidak sah.')]);
         exit;
     }
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        echo json_encode(['success' => false, 'error' => 'Sesi keamanan berakhir. Muat ulang halaman.']);
+        echo json_encode(['success' => false, 'error' => __t('ppdb.cbt.session_ended', 'Sesi keamanan berakhir. Muat ulang halaman.')]);
         exit;
     }
 
@@ -143,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         ]);
     } catch (Exception $e) {
         error_log("PPDB CBT save answer error: " . $e->getMessage());
-        echo json_encode(['success' => false, 'error' => 'Gagal menyimpan jawaban. Terjadi kesalahan pada server.']);
+        echo json_encode(['success' => false, 'error' => __t('ppdb.cbt.save_failed', 'Gagal menyimpan jawaban. Terjadi kesalahan pada server.')]);
     }
     exit;
 }
@@ -180,11 +180,11 @@ if (!is_array($saved_doubts)) $saved_doubts = [];
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_cbt' && $applicant && $exam && !empty($questions)) {
     $elapsed_submit = !empty($applicant['cbt_start_time']) ? (time() - strtotime($applicant['cbt_start_time'])) : 0;
     if (!$is_authenticated) {
-        $error_msg = "Akses tidak diizinkan. Silakan verifikasi identitas pendaftar terlebih dahulu.";
+        $error_msg = __t('ppdb.cbt.not_allowed', 'Akses tidak diizinkan. Silakan verifikasi identitas pendaftar terlebih dahulu.');
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $error_msg = "Sesi keamanan telah berakhir. Silakan muat ulang halaman.";
+        $error_msg = __t('ppdb.cbt.session_ended_reload', 'Sesi keamanan telah berakhir. Silakan muat ulang halaman.');
     } elseif (($applicant['cbt_status'] ?? '') === 'selesai') {
-        $error_msg = "Ujian seleksi Anda sudah dikumpulkan sebelumnya.";
+        $error_msg = __t('ppdb.cbt.already_submitted', 'Ujian seleksi Anda sudah dikumpulkan sebelumnya.');
     } else {
         // Jika terlambat jauh (>180 detik dari batas waktu), gunakan jawaban auto-save terakhir agar status tidak tersangkut di 'sedang_mengerjakan'
         $is_late_auto = ($elapsed_submit > ($duration_seconds + 180));
@@ -258,10 +258,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     }
 }
 
-$page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($applicant['full_name']) : 'Portal PPDB');
+$page_title = __t('ppdb.cbt.page_title', 'Ujian CBT Seleksi PPDB') . ' - ' . ($applicant ? htmlspecialchars($applicant['full_name']) : __t('ppdb.cbt.portal_fallback', 'Portal PPDB'));
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="<?= getCurrentLang() ?>" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -295,7 +295,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     <span class="hidden sm:inline-block px-2 py-0.5 rounded-md text-[10px] uppercase font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">CBT PPDB</span>
                 </h1>
                 <p class="text-[11px] text-slate-400 font-mono">
-                    <?= $applicant ? htmlspecialchars($applicant['registration_no']) . ' • ' . htmlspecialchars($applicant['full_name']) : 'Portal Ujian Masuk' ?>
+                    <?= $applicant ? htmlspecialchars($applicant['registration_no']) . ' • ' . htmlspecialchars($applicant['full_name']) : __t('ppdb.cbt.portal_exam', 'Portal Ujian Masuk') ?>
                 </p>
             </div>
         </div>
@@ -305,7 +305,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                 <!-- Status Auto-Save Indicator -->
                 <div id="saveStatusIndicator" class="hidden sm:flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 transition-all opacity-0">
                     <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
-                    <span>Tersimpan</span>
+                    <span><?= htmlspecialchars(__t('ppdb.cbt.saved', 'Tersimpan')) ?></span>
                 </div>
 
                 <!-- Server Synced Countdown Timer -->
@@ -315,7 +315,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                 </div>
 
                 <!-- Tombol Buka Lembar Nomor Soal (Mobile) -->
-                <button type="button" onclick="toggleMobileNavGrid()" class="lg:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white" title="Papan Nomor Soal">
+                <button type="button" onclick="toggleMobileNavGrid()" class="lg:hidden p-2 rounded-xl bg-white/5 border border-white/10 text-slate-300 hover:text-white" title="<?= htmlspecialchars(__t('ppdb.cbt.nav_board', 'Papan Nomor Soal')) ?>">
                     <i class="fa-solid fa-grip text-base"></i>
                 </button>
             </div>
@@ -330,11 +330,11 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                 <div class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/10 text-rose-400 text-3xl border border-rose-500/20">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
-                <h3 class="text-lg font-bold text-white">Tidak Dapat Mengakses Ujian</h3>
+                <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('ppdb.cbt.cannot_access', 'Tidak Dapat Mengakses Ujian')) ?></h3>
                 <p class="text-xs text-slate-400 leading-relaxed"><?= htmlspecialchars($error_msg) ?></p>
                 <div class="pt-2">
                     <a href="ppdb.php?tab=cek" class="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 px-5 py-2.5 text-xs font-bold text-white transition">
-                        <i class="fa-solid fa-arrow-left"></i> Kembali ke Cek Status PPDB
+                        <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('ppdb.cbt.back_to_status', 'Kembali ke Cek Status PPDB')) ?>
                     </a>
                 </div>
             </div>
@@ -346,16 +346,16 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     <div class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-400 text-3xl border border-indigo-500/20 mb-1">
                         <i class="fa-solid fa-shield-halved"></i>
                     </div>
-                    <h2 class="text-xl font-black text-white">Verifikasi Identitas Peserta</h2>
+                    <h2 class="text-xl font-black text-white"><?= htmlspecialchars(__t('ppdb.cbt.verify_title', 'Verifikasi Identitas Peserta')) ?></h2>
                     <p class="text-xs text-slate-400">
-                        Untuk keamanan seleksi, silakan konfirmasi tanggal lahir calon peserta didik sesuai data pendaftaran.
+                        <?= htmlspecialchars(__t('ppdb.cbt.verify_desc', 'Untuk keamanan seleksi, silakan konfirmasi tanggal lahir calon peserta didik sesuai data pendaftaran.')) ?>
                     </p>
                 </div>
 
                 <div class="p-4 rounded-2xl bg-slate-950/70 border border-white/5 space-y-1 text-xs">
-                    <div class="text-slate-400">Nama Calon Siswa: <strong class="text-white"><?= htmlspecialchars($applicant['full_name']) ?></strong></div>
-                    <div class="text-slate-400">Nomor Registrasi: <strong class="text-emerald-400 font-mono"><?= htmlspecialchars($applicant['registration_no']) ?></strong></div>
-                    <div class="text-slate-400">Peminatan: <strong class="text-white"><?= htmlspecialchars($applicant['chosen_major']) ?></strong></div>
+                    <div class="text-slate-400"><?= htmlspecialchars(__t('ppdb.cbt.name_label', 'Nama Calon Siswa:')) ?> <strong class="text-white"><?= htmlspecialchars($applicant['full_name']) ?></strong></div>
+                    <div class="text-slate-400"><?= htmlspecialchars(__t('ppdb.cbt.reg_label', 'Nomor Registrasi:')) ?> <strong class="text-emerald-400 font-mono"><?= htmlspecialchars($applicant['registration_no']) ?></strong></div>
+                    <div class="text-slate-400"><?= htmlspecialchars(__t('ppdb.cbt.major_label', 'Peminatan:')) ?> <strong class="text-white"><?= htmlspecialchars($applicant['chosen_major']) ?></strong></div>
                 </div>
 
                 <?php if (!empty($auth_error)): ?>
@@ -369,12 +369,12 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="auth_cbt">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Lahir Calon Siswa *</label>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('ppdb.cbt.birth_date', 'Tanggal Lahir Calon Siswa *')) ?></label>
                         <input type="date" name="birth_date" required autofocus
                                class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none focus:ring-1 focus:ring-indigo-500 font-mono">
                     </div>
                     <button type="submit" class="w-full rounded-xl bg-indigo-600 hover:bg-indigo-500 py-3 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition flex items-center justify-center gap-2 cursor-pointer">
-                        <span>Konfirmasi & Mulai Ujian</span>
+                        <span><?= htmlspecialchars(__t('ppdb.cbt.confirm_start', 'Konfirmasi & Mulai Ujian')) ?></span>
                         <i class="fa-solid fa-arrow-right"></i>
                     </button>
                 </form>
@@ -404,11 +404,11 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                                 <h3 class="font-bold text-white text-sm"><?= htmlspecialchars($exam['title']) ?></h3>
                             </div>
                             <div class="flex items-center gap-3 text-slate-400 font-mono">
-                                <span><i class="fa-solid fa-list-check text-indigo-400 mr-1"></i><span id="currentQuestionNumDisplay">1</span> / <?= count($questions) ?> Soal</span>
+                                <span><i class="fa-solid fa-list-check text-indigo-400 mr-1"></i><span id="currentQuestionNumDisplay">1</span> / <?= count($questions) ?> <?= htmlspecialchars(__t('ppdb.cbt.questions_unit', 'Soal')) ?></span>
                                 <span>•</span>
-                                <span><i class="fa-solid fa-bullseye text-emerald-400 mr-1"></i>KKM: <?= (float)$exam['passing_grade'] ?></span>
-                                <button type="button" onclick="toggleFullscreenMode()" id="btnFullscreenToggle" class="px-2 py-1 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition inline-flex items-center gap-1.5" title="Buka Layar Penuh (Fullscreen)">
-                                    <i class="fa-solid fa-expand"></i> <span class="hidden sm:inline">Layar Penuh</span>
+                                <span><i class="fa-solid fa-bullseye text-emerald-400 mr-1"></i><?= htmlspecialchars(__t('ppdb.cbt.kkm', 'KKM:')) ?> <?= (float)$exam['passing_grade'] ?></span>
+                                <button type="button" onclick="toggleFullscreenMode()" id="btnFullscreenToggle" class="px-2 py-1 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition inline-flex items-center gap-1.5" title="<?= htmlspecialchars(__t('ppdb.cbt.fullscreen_title', 'Buka Layar Penuh (Fullscreen)'), ENT_QUOTES, 'UTF-8') ?>">
+                                    <i class="fa-solid fa-expand"></i> <span class="hidden sm:inline"><?= htmlspecialchars(__t('ppdb.cbt.fullscreen', 'Layar Penuh')) ?></span>
                                 </button>
                             </div>
                         </div>
@@ -428,18 +428,18 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                                         </span>
                                         <div>
                                             <span class="text-xs uppercase font-extrabold tracking-wider text-indigo-400 font-mono block">
-                                                Pilihan Ganda
+                                                <?= htmlspecialchars(__t('ppdb.cbt.multiple_choice', 'Pilihan Ganda')) ?>
                                             </span>
-                                            <span class="text-[11px] text-slate-400 font-mono">Bobot: <?= (float)$q['max_score'] ?> Poin</span>
+                                            <span class="text-[11px] text-slate-400 font-mono"><?= htmlspecialchars(__t('ppdb.cbt.weight', 'Bobot:')) ?> <?= (float)$q['max_score'] ?> <?= htmlspecialchars(__t('ppdb.cbt.points', 'Poin')) ?></span>
                                         </div>
                                     </div>
 
                                     <div class="flex items-center gap-2">
                                         <span id="badgeDoubt_<?= $qid ?>" class="<?= $is_doubt ? '' : 'hidden' ?> px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                                            <i class="fa-solid fa-triangle-exclamation mr-1"></i> Ragu-Ragu
+                                            <i class="fa-solid fa-triangle-exclamation mr-1"></i> <?= htmlspecialchars(__t('ppdb.cbt.doubt', 'Ragu-Ragu')) ?>
                                         </span>
                                         <span id="badgeAnswered_<?= $qid ?>" class="<?= !empty($saved_val) ? '' : 'hidden' ?> px-2.5 py-0.5 rounded-md text-[10px] font-extrabold uppercase bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                            <i class="fa-solid fa-circle-check mr-1"></i> Terjawab: <span id="badgeAnswerVal_<?= $qid ?>"><?= htmlspecialchars($saved_val) ?></span>
+                                            <i class="fa-solid fa-circle-check mr-1"></i> <?= htmlspecialchars(__t('ppdb.cbt.answered_badge', 'Terjawab:')) ?> <span id="badgeAnswerVal_<?= $qid ?>"><?= htmlspecialchars($saved_val) ?></span>
                                         </span>
                                     </div>
                                 </div>
@@ -452,10 +452,10 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                                 <!-- Audio Soal (Jika Tersedia) -->
                                 <?php if (!empty($q['audio_url'])): ?>
                                     <div class="p-3 rounded-2xl border border-indigo-500/30 bg-indigo-500/10 max-w-lg">
-                                        <span class="text-xs font-bold text-indigo-300 block mb-1.5"><i class="fa-solid fa-volume-high mr-1"></i> Audio Soal (Listening)</span>
+                                        <span class="text-xs font-bold text-indigo-300 block mb-1.5"><i class="fa-solid fa-volume-high mr-1"></i> <?= htmlspecialchars(__t('ppdb.cbt.audio_question', 'Audio Soal (Listening)')) ?></span>
                                         <audio controls class="w-full h-8" preload="metadata">
                                             <source src="../<?= htmlspecialchars($q['audio_url']) ?>">
-                                            Browser Anda tidak mendukung pemutar audio.
+                                            <?= htmlspecialchars(__t('ppdb.cbt.audio_unsupported', 'Browser Anda tidak mendukung pemutar audio.')) ?>
                                         </audio>
                                     </div>
                                 <?php endif; ?>
@@ -463,7 +463,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                                 <!-- Gambar Soal (Jika Tersedia) -->
                                 <?php if (!empty($q['image_url'])): ?>
                                     <div class="rounded-2xl overflow-hidden border border-white/10 max-w-lg bg-slate-950/80 p-2">
-                                        <img src="../<?= htmlspecialchars($q['image_url']) ?>" alt="Ilustrasi Soal" class="w-full h-auto object-contain rounded-xl">
+                                        <img src="../<?= htmlspecialchars($q['image_url']) ?>" alt="<?= htmlspecialchars(__t('ppdb.cbt.question_image_alt', 'Ilustrasi Soal'), ENT_QUOTES, 'UTF-8') ?>" class="w-full h-auto object-contain rounded-xl">
                                     </div>
                                 <?php endif; ?>
 
@@ -538,23 +538,23 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                         <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3 shadow-xl backdrop-blur">
                             <button type="button" id="btnPrev" onclick="navigateQuestion(-1)" 
                                     class="px-5 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-bold text-slate-300 hover:text-white transition flex items-center gap-2 cursor-pointer disabled:opacity-30 disabled:pointer-events-none">
-                                <i class="fa-solid fa-arrow-left"></i> Soal Sebelumnya
+                                <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('ppdb.cbt.prev_question', 'Soal Sebelumnya')) ?>
                             </button>
 
                             <button type="button" id="btnDoubt" onclick="toggleDoubtLive()" 
                                     class="px-5 py-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-xs font-bold text-amber-300 transition flex items-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-triangle-exclamation"></i>
-                                <span id="doubtBtnText">Tandai Ragu-Ragu</span>
+                                <span id="doubtBtnText"><?= htmlspecialchars(__t('ppdb.cbt.doubt_mark', 'Tandai Ragu-Ragu')) ?></span>
                             </button>
 
                             <button type="button" id="btnNext" onclick="navigateQuestion(1)" 
                                     class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow-lg shadow-indigo-600/30 transition flex items-center gap-2 cursor-pointer">
-                                <span>Soal Selanjutnya</span> <i class="fa-solid fa-arrow-right"></i>
+                                <span><?= htmlspecialchars(__t('ppdb.cbt.next_question', 'Soal Selanjutnya')) ?></span> <i class="fa-solid fa-arrow-right"></i>
                             </button>
 
                             <button type="button" id="btnFinishPrompt" onclick="openFinishModal()" 
                                     class="hidden px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-xs font-extrabold text-white shadow-lg shadow-emerald-600/30 transition flex items-center gap-2 cursor-pointer">
-                                <i class="fa-solid fa-circle-check"></i> Selesaikan Ujian
+                                <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars(__t('ppdb.cbt.finish_exam', 'Selesaikan Ujian')) ?>
                             </button>
                         </div>
                     </div>
@@ -567,23 +567,23 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                             <div class="flex items-center justify-between border-b border-white/10 pb-3">
                                 <h4 class="font-extrabold text-white text-xs uppercase tracking-wider flex items-center gap-2">
                                     <i class="fa-solid fa-grip text-indigo-400"></i>
-                                    <span>Papan Nomor Soal</span>
+                                    <span><?= htmlspecialchars(__t('ppdb.cbt.nav_board', 'Papan Nomor Soal')) ?></span>
                                 </h4>
-                                <span class="text-[11px] font-mono text-slate-400">Total: <?= count($questions) ?></span>
+                                <span class="text-[11px] font-mono text-slate-400"><?= htmlspecialchars(__t('ppdb.cbt.total', 'Total:')) ?> <?= count($questions) ?></span>
                             </div>
 
                             <!-- Statistik Status Jawaban -->
                             <div class="grid grid-cols-3 gap-2 text-center text-[10px]">
                                 <div class="p-2 rounded-xl bg-slate-950/70 border border-white/5">
-                                    <span class="text-slate-400 block">Terjawab</span>
+                                    <span class="text-slate-400 block"><?= htmlspecialchars(__t('ppdb.cbt.answered', 'Terjawab')) ?></span>
                                     <strong id="statAnsweredCount" class="text-emerald-400 font-mono text-sm mt-0.5 block"><?= count($saved_answers) ?></strong>
                                 </div>
                                 <div class="p-2 rounded-xl bg-slate-950/70 border border-white/5">
-                                    <span class="text-slate-400 block">Ragu-Ragu</span>
+                                    <span class="text-slate-400 block"><?= htmlspecialchars(__t('ppdb.cbt.doubt', 'Ragu-Ragu')) ?></span>
                                     <strong id="statDoubtCount" class="text-amber-400 font-mono text-sm mt-0.5 block"><?= count($saved_doubts) ?></strong>
                                 </div>
                                 <div class="p-2 rounded-xl bg-slate-950/70 border border-white/5">
-                                    <span class="text-slate-400 block">Belum</span>
+                                    <span class="text-slate-400 block"><?= htmlspecialchars(__t('ppdb.cbt.unanswered', 'Belum')) ?></span>
                                     <strong id="statUnansweredCount" class="text-slate-300 font-mono text-sm mt-0.5 block"><?= max(0, count($questions) - count($saved_answers)) ?></strong>
                                 </div>
                             </div>
@@ -617,10 +617,10 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                                 <button type="button" onclick="openFinishModal()" 
                                         class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-extrabold text-xs shadow-xl shadow-emerald-600/20 transition flex items-center justify-center gap-2 cursor-pointer">
                                     <i class="fa-solid fa-paper-plane"></i>
-                                    <span>Kumpulkan & Selesai Ujian</span>
+                                    <span><?= htmlspecialchars(__t('ppdb.cbt.collect_finish', 'Kumpulkan & Selesai Ujian')) ?></span>
                                 </button>
                                 <span class="block text-[10px] text-slate-500 text-center mt-2">
-                                    Jawaban otomatis disimpan ke server secara langsung.
+                                    <?= htmlspecialchars(__t('ppdb.cbt.autosave_hint', 'Jawaban otomatis disimpan ke server secara langsung.')) ?>
                                 </span>
                             </div>
                         </div>
@@ -637,41 +637,41 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     </div>
 
                     <div>
-                        <h3 class="text-xl font-black text-white">Konfirmasi Pengumpulan Ujian</h3>
+                        <h3 class="text-xl font-black text-white"><?= htmlspecialchars(__t('ppdb.cbt.confirm_title', 'Konfirmasi Pengumpulan Ujian')) ?></h3>
                         <p class="text-xs text-slate-300 mt-1 leading-relaxed">
-                            Apakah Anda yakin ingin menyelesaikan dan mengumpulkan lembar jawaban ujian CBT ini?
+                            <?= htmlspecialchars(__t('ppdb.cbt.confirm_desc', 'Apakah Anda yakin ingin menyelesaikan dan mengumpulkan lembar jawaban ujian CBT ini?')) ?>
                         </p>
                     </div>
 
                     <!-- Rekap Pengerjaan di Modal -->
                     <div class="grid grid-cols-3 gap-2.5 p-3 rounded-2xl bg-slate-950 border border-white/10 text-xs text-center font-mono">
                         <div>
-                            <span class="text-slate-400 text-[10px] block">Terjawab</span>
+                            <span class="text-slate-400 text-[10px] block"><?= htmlspecialchars(__t('ppdb.cbt.answered', 'Terjawab')) ?></span>
                             <strong id="modalRecapAnswered" class="text-emerald-400 font-bold text-base"><?= count($saved_answers) ?></strong>
                         </div>
                         <div>
-                            <span class="text-slate-400 text-[10px] block">Ragu-Ragu</span>
+                            <span class="text-slate-400 text-[10px] block"><?= htmlspecialchars(__t('ppdb.cbt.doubt', 'Ragu-Ragu')) ?></span>
                             <strong id="modalRecapDoubt" class="text-amber-400 font-bold text-base"><?= count($saved_doubts) ?></strong>
                         </div>
                         <div>
-                            <span class="text-slate-400 text-[10px] block">Belum Diisi</span>
+                            <span class="text-slate-400 text-[10px] block"><?= htmlspecialchars(__t('ppdb.cbt.unanswered_filled', 'Belum Diisi')) ?></span>
                             <strong id="modalRecapUnanswered" class="text-rose-400 font-bold text-base"><?= max(0, count($questions) - count($saved_answers)) ?></strong>
                         </div>
                     </div>
 
                     <div id="unansweredWarningAlert" class="hidden p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 text-xs text-left flex items-start gap-2">
                         <i class="fa-solid fa-triangle-exclamation mt-0.5 shrink-0"></i>
-                        <span>Perhatian: Masih terdapat soal yang belum dijawab atau bertanda ragu-ragu.</span>
+                        <span><?= htmlspecialchars(__t('ppdb.cbt.unanswered_warning', 'Perhatian: Masih terdapat soal yang belum dijawab atau bertanda ragu-ragu.')) ?></span>
                     </div>
 
                     <div class="flex items-center justify-center gap-3 pt-2">
                         <button type="button" onclick="closeFinishModal()" 
                                 class="px-5 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                            Periksa Kembali
+                            <?= htmlspecialchars(__t('ppdb.cbt.review', 'Periksa Kembali')) ?>
                         </button>
                         <button type="button" onclick="submitFinalExam()" 
                                 class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-extrabold transition shadow-lg shadow-emerald-600/30 flex items-center gap-1.5 cursor-pointer">
-                            <i class="fa-solid fa-check-double"></i> Ya, Kumpulkan Sekarang
+                            <i class="fa-solid fa-check-double"></i> <?= htmlspecialchars(__t('ppdb.cbt.yes_submit', 'Ya, Kumpulkan Sekarang')) ?>
                         </button>
                     </div>
                 </div>
@@ -683,12 +683,12 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     <div class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400 text-3xl border border-rose-500/30">
                         <i class="fa-solid fa-shield-halved"></i>
                     </div>
-                    <h3 class="text-lg font-black text-rose-300">Peringatan: Aktivitas Mencurigakan!</h3>
+                    <h3 class="text-lg font-black text-rose-300"><?= htmlspecialchars(__t('ppdb.cbt.cheat_title', 'Peringatan: Aktivitas Mencurigakan!')) ?></h3>
                     <p class="text-xs text-slate-300 leading-relaxed">
-                        Sistem mendeteksi Anda berpindah jendela / tab browser atau membuka aplikasi lain. Aktivitas ini dicatat dalam log pengawasan panitia ujian.
+                        <?= htmlspecialchars(__t('ppdb.cbt.cheat_desc', 'Sistem mendeteksi Anda berpindah jendela / tab browser atau membuka aplikasi lain. Aktivitas ini dicatat dalam log pengawasan panitia ujian.')) ?>
                     </p>
                     <div class="p-3 rounded-xl bg-slate-950 border border-white/10 text-xs font-mono">
-                        Jumlah Pelanggaran: <strong id="tabSwitchCountDisplay" class="text-rose-400 font-bold">1</strong> / 3 Toleransi
+                        <?= htmlspecialchars(__t('ppdb.cbt.violation_count', 'Jumlah Pelanggaran:')) ?> <strong id="tabSwitchCountDisplay" class="text-rose-400 font-bold">1</strong> / 3 <?= htmlspecialchars(__t('ppdb.cbt.tolerance', 'Toleransi')) ?>
                     </div>
                     <button type="button" onclick="dismissWarningModal()" class="w-full rounded-xl bg-rose-600 hover:bg-rose-500 py-2.5 text-xs font-bold text-white transition cursor-pointer">
                         Saya Mengerti & Kembali Mengerjakan
@@ -705,7 +705,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                 let remainingSeconds = <?= (int)$remaining_seconds ?>;
                 let isExamSubmitted = false;
 
-                // State Jawaban & Ragu-Ragu di Client
+                // State Jawaban & <?= htmlspecialchars(__t('ppdb.cbt.doubt', 'Ragu-Ragu')) ?> di Client
                 let clientAnswers = <?= json_encode($saved_answers) ?> || {};
                 let clientDoubts = <?= json_encode($saved_doubts) ?> || [];
                 let tabSwitchViolations = 0;
@@ -845,11 +845,11 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     if (clientDoubts.includes(qid)) {
                         btn.classList.add('bg-amber-500', 'text-slate-950', 'border-amber-400');
                         btn.classList.remove('bg-amber-500/10', 'text-amber-300', 'border-amber-500/40');
-                        textSpan.textContent = 'Lepas Tanda Ragu';
+                        textSpan.textContent = <?= json_encode(__t('ppdb.cbt.doubt_unmark', 'Lepas Tanda Ragu')) ?>;
                     } else {
                         btn.classList.remove('bg-amber-500', 'text-slate-950', 'border-amber-400');
                         btn.classList.add('bg-amber-500/10', 'text-amber-300', 'border-amber-500/40');
-                        textSpan.textContent = 'Tandai Ragu-Ragu';
+                        textSpan.textContent = <?= json_encode(__t('ppdb.cbt.doubt_mark', 'Tandai Ragu-Ragu')) ?>;
                     }
                 }
 
@@ -917,7 +917,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
 
                         if (remainingSeconds <= 0) {
                             isExamSubmitted = true;
-                            alert('Waktu ujian seleksi telah habis! Seluruh jawaban Anda otomatis dikumpulkan ke server.');
+                            alert(<?= json_encode(__t('ppdb.cbt.time_up', 'Waktu ujian seleksi telah habis! Seluruh jawaban Anda otomatis dikumpulkan ke server.')) ?>);
                             document.getElementById('cbtExamForm').submit();
                         } else {
                             remainingSeconds--;
@@ -978,7 +978,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     if (warnModal) warnModal.classList.remove('hidden');
 
                     if (tabSwitchViolations >= 3) {
-                        alert('Batas toleransi berpindah jendela / tab telah habis (3 kali). Ujian seleksi Anda otomatis dikumpulkan demi integritas seleksi.');
+                        alert(<?= json_encode(__t('ppdb.cbt.violation_limit', 'Batas toleransi berpindah jendela / tab telah habis (3 kali). Ujian seleksi Anda otomatis dikumpulkan demi integritas seleksi.')) ?>);
                         submitFinalExam();
                     }
                 }
@@ -995,7 +995,7 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                 document.addEventListener('copy', e => { e.preventDefault(); return false; });
                 document.addEventListener('cut', e => { e.preventDefault(); return false; });
 
-                // Fitur Layar Penuh (Fullscreen)
+                // Fitur <?= htmlspecialchars(__t('ppdb.cbt.fullscreen', 'Layar Penuh')) ?> (Fullscreen)
                 function toggleFullscreenMode() {
                     if (!document.fullscreenElement) {
                         document.documentElement.requestFullscreen().catch(err => {
@@ -1012,10 +1012,10 @@ $page_title = "Ujian CBT Seleksi PPDB - " . ($applicant ? htmlspecialchars($appl
                     const btn = document.getElementById('btnFullscreenToggle');
                     if (btn) {
                         if (document.fullscreenElement) {
-                            btn.innerHTML = '<i class="fa-solid fa-compress"></i> <span class="hidden sm:inline">Keluar Penuh</span>';
+                            btn.innerHTML = '<i class="fa-solid fa-compress"></i> <span class="hidden sm:inline">' + <?= json_encode(__t('ppdb.cbt.exit_fullscreen', 'Keluar Penuh')) ?> + '</span>';
                             btn.classList.add('border-indigo-500/40', 'bg-indigo-500/20', 'text-indigo-300');
                         } else {
-                            btn.innerHTML = '<i class="fa-solid fa-expand"></i> <span class="hidden sm:inline">Layar Penuh</span>';
+                            btn.innerHTML = '<i class="fa-solid fa-expand"></i> <span class="hidden sm:inline">' + <?= json_encode(__t('ppdb.cbt.fullscreen', 'Layar Penuh')) ?> + '</span>';
                             btn.classList.remove('border-indigo-500/40', 'bg-indigo-500/20', 'text-indigo-300');
                         }
                     }

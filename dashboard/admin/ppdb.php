@@ -7,10 +7,11 @@ declare(strict_types=1);
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator', 'staf']);
+requireStaffCapability('students.manage');
 
 $user_id   = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'];
-$page_title = "Manajemen PPDB Online";
+$page_title = __t('admin.ppdb.page_title', 'Manajemen PPDB Online');
 
 $message = "";
 $message_type = "";
@@ -20,7 +21,7 @@ $message_type = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_ppdb_status') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $reg_id           = (int)($_POST['registration_id'] ?? 0);
@@ -36,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         $valid_statuses = ['menunggu_verifikasi', 'diverifikasi', 'lulus_seleksi', 'tidak_lulus', 'diterima'];
         if (!in_array($status, $valid_statuses, true)) {
-            $message = "Status seleksi yang dipilih tidak valid.";
+            $message = __t('admin.ppdb.msg_invalid_status', 'Status seleksi yang dipilih tidak valid.');
             $message_type = "error";
         } else {
             try {
@@ -49,10 +50,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt->execute([$status, $score, $notes, $document_status, $rejection_reason ?: null, $exam_date, $exam_time, $exam_room, $exam_session, $reg_id]);
 
                 logActivity($pdo, 'UPDATE_PPDB', "Memperbarui status pendaftar ID $reg_id menjadi: $status (Berkas: $document_status, Ruang: $exam_room)");
-                $message = "Status seleksi, berkas dokumen, jadwal ujian, dan penilaian pendaftar berhasil diperbarui!";
+                $message = __t('admin.ppdb.msg_status_updated', 'Status seleksi, berkas dokumen, jadwal ujian, dan penilaian pendaftar berhasil diperbarui!');
                 $message_type = "success";
             } catch (Exception $e) {
-                $message = "Gagal memperbarui status: " . $e->getMessage();
+                $message = __tf('admin.ppdb.msg_status_update_failed', ['error' => $e->getMessage()], "Gagal memperbarui status: " . $e->getMessage());
                 $message_type = "error";
             }
         }
@@ -64,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'batch_allocate_rooms') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $exam_date_input = trim($_POST['batch_exam_date'] ?? '');
@@ -77,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $session_list = array_values(array_filter(array_map('trim', explode("\n", $sessions_raw))));
 
         if (empty($exam_date_input) || empty($room_list) || empty($session_list)) {
-            $message = "Harap lengkapi tanggal ujian, minimal 1 ruangan, dan minimal 1 sesi waktu.";
+            $message = __t('admin.ppdb.msg_alloc_required', 'Harap lengkapi tanggal ujian, minimal 1 ruangan, dan minimal 1 sesi waktu.');
             $message_type = "error";
         } else {
             try {
@@ -89,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $candidates = $stmt_fetch_cands->fetchAll(PDO::FETCH_COLUMN);
 
                 if (empty($candidates)) {
-                    $message = "Tidak ada calon siswa yang memenuhi kriteria untuk didistribusikan.";
+                    $message = __t('admin.ppdb.msg_no_candidates_alloc', 'Tidak ada calon siswa yang memenuhi kriteria untuk didistribusikan.');
                     $message_type = "info";
                 } else {
                     $total_assigned = 0;
@@ -121,12 +122,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $pdo->commit();
 
                     logActivity($pdo, 'BATCH_ROOM_ALLOCATE', "Distribusi massal $total_assigned calon siswa ke ruangan/sesi ujian tanggal $exam_date_input");
-                    $message = "Sukses! Berhasil mendistribusikan $total_assigned calon siswa ke ruangan dan sesi ujian secara otomatis.";
+                    $message = __tf('admin.ppdb.msg_alloc_success', ['count' => $total_assigned], "Sukses! Berhasil mendistribusikan $total_assigned calon siswa ke ruangan dan sesi ujian secara otomatis.");
                     $message_type = "success";
                 }
             } catch (Exception $e_alloc) {
                 if ($pdo->inTransaction()) $pdo->rollBack();
-                $message = "Gagal memproses alokasi ruangan: " . $e_alloc->getMessage();
+                $message = __tf('admin.ppdb.msg_alloc_failed', ['error' => $e_alloc->getMessage()], "Gagal memproses alokasi ruangan: " . $e_alloc->getMessage());
                 $message_type = "error";
             }
         }
@@ -156,7 +157,7 @@ function processAcceptStudent($pdo, $applicant, $class_id) {
     $target_user_id = null;
     if ($existing_user) {
         if (in_array($existing_user['role'], ['administrator', 'staf', 'guru'], true)) {
-            throw new Exception("Email {$applicant['email']} sudah digunakan oleh akun {$existing_user['role']}. Tidak dapat mengubah akun staf/guru menjadi siswa.");
+            throw new Exception(__tf('admin.ppdb.msg_email_staff_conflict', ['email' => $applicant['email'], 'role' => $existing_user['role']], "Email {$applicant['email']} sudah digunakan oleh akun {$existing_user['role']}. Tidak dapat mengubah akun staf/guru menjadi siswa."));
         }
         $target_user_id = (int)$existing_user['id'];
         $stmt_up_u = $pdo->prepare("UPDATE users SET role = 'siswa', class_id = ?, nisn = ?, gender = ?, address = ?, phone = ? WHERE id = ?");
@@ -279,7 +280,7 @@ function processAcceptStudent($pdo, $applicant, $class_id) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'accept_and_create_account') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $reg_id   = (int)($_POST['registration_id'] ?? 0);
@@ -291,21 +292,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $applicant = $stmt_app->fetch();
 
             if (!$applicant) {
-                $message = "Data pendaftar tidak ditemukan.";
+                $message = __t('admin.ppdb.msg_applicant_not_found', 'Data pendaftar tidak ditemukan.');
                 $message_type = "error";
             } elseif ($applicant['status'] === 'diterima' && !empty($applicant['user_id'])) {
-                $message = "Pendaftar ini sudah pernah diterima dan akun siswa telah aktif.";
+                $message = __t('admin.ppdb.msg_already_accepted', 'Pendaftar ini sudah pernah diterima dan akun siswa telah aktif.');
                 $message_type = "info";
             } else {
                 $created_info = processAcceptStudent($pdo, $applicant, $class_id);
                 $_SESSION['newly_activated'] = $created_info;
 
                 logActivity($pdo, 'ACCEPT_PPDB_STUDENT', "Menerima pendaftar {$applicant['full_name']} dan membuat akun siswa ID {$created_info['student_id']}");
-                $message = "Sukses! Calon siswa '{$applicant['full_name']}' resmi diterima. Akun Siswa & Akun Orang Tua berhasil dibuat serta tagihan awal diterbitkan.";
+                $message = __tf('admin.ppdb.msg_accepted', ['name' => $applicant['full_name']], "Sukses! Calon siswa '{$applicant['full_name']}' resmi diterima. Akun Siswa & Akun Orang Tua berhasil dibuat serta tagihan awal diterbitkan.");
                 $message_type = "success";
             }
         } catch (Exception $e) {
-            $message = "Terjadi kesalahan saat memproses akun siswa: " . $e->getMessage();
+            $message = __tf('admin.ppdb.msg_accept_failed', ['error' => $e->getMessage()], "Terjadi kesalahan saat memproses akun siswa: " . $e->getMessage());
             $message_type = "error";
         }
     }
@@ -316,14 +317,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'batch_accept_students') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $selected_ids = $_POST['selected_ids'] ?? [];
         $class_id = (int)($_POST['batch_class_id'] ?? 1);
 
         if (empty($selected_ids) || !is_array($selected_ids)) {
-            $message = "Pilih minimal satu calon siswa pada checkbox tabel untuk diterima secara massal.";
+            $message = __t('admin.ppdb.msg_select_for_batch', 'Pilih minimal satu calon siswa pada checkbox tabel untuk diterima secara massal.');
             $message_type = "error";
         } else {
             $success_count = 0;
@@ -346,15 +347,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                 if ($success_count > 0) {
                     logActivity($pdo, 'BATCH_ACCEPT_PPDB', "Menerima massal $success_count calon siswa ke kelas ID $class_id");
-                    $message = "Sukses! Sebanyak $success_count calon siswa berhasil diterima dan akun siswa + orang tua telah diaktifkan serentak.";
+                    $message = __tf('admin.ppdb.msg_batch_accepted', ['count' => $success_count], "Sukses! Sebanyak $success_count calon siswa berhasil diterima dan akun siswa + orang tua telah diaktifkan serentak.");
                     $message_type = "success";
                 } else {
-                    $message = "Tidak ada calon siswa yang diproses atau calon siswa terpilih sudah pernah diterima.";
+                    $message = __t('admin.ppdb.msg_batch_none', 'Tidak ada calon siswa yang diproses atau calon siswa terpilih sudah pernah diterima.');
                     $message_type = "info";
                 }
             } catch (Exception $e) {
                 if ($pdo->inTransaction()) $pdo->rollBack();
-                $message = "Gagal memproses penerimaan massal: " . $e->getMessage();
+                $message = __tf('admin.ppdb.msg_batch_failed', ['error' => $e->getMessage()], "Gagal memproses penerimaan massal: " . $e->getMessage());
                 $message_type = "error";
             }
         }
@@ -366,7 +367,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'publish_graduation_announcement') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $min_score = (float)($_POST['min_score'] ?? 70.0);
@@ -430,12 +431,23 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
 
             $pdo->commit();
+            if ($create_announcement) {
+                queueAnnouncementPushNotification(
+                    $pdo,
+                    'semua',
+                    null,
+                    $user_id,
+                    __t('admin.ppdb.new_school_announcement', 'Pengumuman sekolah baru'),
+                    $ann_title . ': ' . mb_strimwidth($ann_content, 0, 180, '...'),
+                    'informasi/announcements.php'
+                );
+            }
             logActivity($pdo, 'PUBLISH_PPDB_ANNOUNCEMENT', "Mempublikasikan pengumuman kelulusan PPDB (Lulus: $count_lulus, Tidak Lulus: $count_tl, Passing Grade: $min_score)");
-            $message = "Sukses! Pengumuman kelulusan seleksi berhasil dipublikasikan. Sebanyak $count_lulus calon siswa berstatus LULUS SELEKSI, berita portal & pengumuman resmi telah terbit otomatis.";
+            $message = __tf('admin.ppdb.msg_announce_success', ['count' => $count_lulus], "Sukses! Pengumuman kelulusan seleksi berhasil dipublikasikan. Sebanyak $count_lulus calon siswa berstatus LULUS SELEKSI, berita portal & pengumuman resmi telah terbit otomatis.");
             $message_type = "success";
         } catch (Exception $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            $message = "Gagal memproses pengumuman kelulusan: " . $e->getMessage();
+            $message = __tf('admin.ppdb.msg_announce_failed', ['error' => $e->getMessage()], "Gagal memproses pengumuman kelulusan: " . $e->getMessage());
             $message_type = "error";
         }
     }
@@ -446,7 +458,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'auto_allocate_classes') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $target_grade = trim($_POST['target_grade'] ?? '10');
@@ -468,7 +480,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
 
             if (empty($target_classes)) {
-                throw new Exception("Belum ada data kelas rombel yang terdaftar di sistem. Silakan buat kelas rombel terlebih dahulu di menu Manajemen Kelas.");
+                throw new Exception(__t('admin.ppdb.msg_no_classes', 'Belum ada data kelas rombel yang terdaftar di sistem. Silakan buat kelas rombel terlebih dahulu di menu Manajemen Kelas.'));
             }
 
             // 2. Ambil calon siswa yang berstatus lulus_seleksi atau diterima yang belum dialokasikan ke kelas
@@ -482,7 +494,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $candidates_to_alloc = $stmt_cand->fetchAll();
 
             if (empty($candidates_to_alloc)) {
-                $message = "Tidak ada calon siswa dengan status Lulus Seleksi yang belum mendapatkan kelas.";
+                $message = __t('admin.ppdb.msg_no_unallocated', 'Tidak ada calon siswa dengan status Lulus Seleksi yang belum mendapatkan kelas.');
                 $message_type = "info";
             } else {
                 $alloc_count = 0;
@@ -496,11 +508,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
 
                 logActivity($pdo, 'AUTO_ALLOCATE_CLASSES', "Mengalokasikan otomatis $alloc_count siswa baru ke $num_classes rombel kelas $target_grade");
-                $message = "Sukses! Sebanyak $alloc_count calon siswa berhasil dialokasikan secara merata ke $num_classes kelas rombel lengkap dengan penetapan wali kelas dan penerbitan akun resmi.";
+                $message = __tf('admin.ppdb.msg_auto_alloc_success', ['count' => $alloc_count, 'classes' => $num_classes], "Sukses! Sebanyak $alloc_count calon siswa berhasil dialokasikan secara merata ke $num_classes kelas rombel lengkap dengan penetapan wali kelas dan penerbitan akun resmi.");
                 $message_type = "success";
             }
         } catch (Exception $e) {
-            $message = "Gagal memproses alokasi kelas otomatis: " . $e->getMessage();
+            $message = __tf('admin.ppdb.msg_auto_alloc_failed', ['error' => $e->getMessage()], "Gagal memproses alokasi kelas otomatis: " . $e->getMessage());
             $message_type = "error";
         }
     }
@@ -511,10 +523,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'revoke_acceptance') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } elseif ($user_role !== 'administrator' && $user_role !== 'staf') {
-        $message = "Anda tidak memiliki wewenang untuk membatalkan penerimaan.";
+        $message = __t('admin.ppdb.msg_revoke_forbidden', 'Anda tidak memiliki wewenang untuk membatalkan penerimaan.');
         $message_type = "error";
     } else {
         $reg_id = (int)($_POST['registration_id'] ?? 0);
@@ -524,10 +536,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $applicant = $stmt_app->fetch();
 
             if (!$applicant) {
-                $message = "Data pendaftar tidak ditemukan.";
+                $message = __t('admin.ppdb.msg_applicant_not_found', 'Data pendaftar tidak ditemukan.');
                 $message_type = "error";
             } elseif ($applicant['status'] !== 'diterima') {
-                $message = "Pendaftar ini belum berstatus diterima resmi.";
+                $message = __t('admin.ppdb.msg_not_accepted', 'Pendaftar ini belum berstatus diterima resmi.');
                 $message_type = "info";
             } else {
                 $pdo->beginTransaction();
@@ -552,12 +564,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $pdo->commit();
 
                 logActivity($pdo, 'REVOKE_PPDB_ACCEPTANCE', "Membatalkan penerimaan pendaftar {$applicant['full_name']} (ID: $reg_id)");
-                $message = "Penerimaan calon siswa '{$applicant['full_name']}' berhasil dibatalkan. Status dikembalikan ke Lulus Seleksi dan tagihan administrasi belum lunas telah dibatalkan.";
+                $message = __tf('admin.ppdb.msg_revoked', ['name' => $applicant['full_name']], "Penerimaan calon siswa '{$applicant['full_name']}' berhasil dibatalkan. Status dikembalikan ke Lulus Seleksi dan tagihan administrasi belum lunas telah dibatalkan.");
                 $message_type = "success";
             }
         } catch (Exception $e) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            $message = "Gagal membatalkan penerimaan: " . $e->getMessage();
+            $message = __tf('admin.ppdb.msg_revoke_failed', ['error' => $e->getMessage()], "Gagal membatalkan penerimaan: " . $e->getMessage());
             $message_type = "error";
         }
     }
@@ -568,10 +580,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_registration') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.ppdb.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } elseif ($user_role !== 'administrator') {
-        $message = "Hanya administrator yang diizinkan menghapus data registrasi PPDB.";
+        $message = __t('admin.ppdb.msg_delete_forbidden', 'Hanya administrator yang diizinkan menghapus data registrasi PPDB.');
         $message_type = "error";
     } else {
         $del_id = (int)($_POST['registration_id'] ?? 0);
@@ -579,10 +591,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt_del = $pdo->prepare("DELETE FROM ppdb_registrations WHERE id = ?");
             $stmt_del->execute([$del_id]);
             logActivity($pdo, 'DELETE_PPDB', "Menghapus pendaftar PPDB ID $del_id");
-            $message = "Data pendaftar berhasil dihapus.";
+            $message = __t('admin.ppdb.msg_registration_deleted', 'Data pendaftar berhasil dihapus.');
             $message_type = "success";
         } catch (Exception $e) {
-            $message = "Gagal menghapus data: " . $e->getMessage();
+            $message = __tf('admin.ppdb.msg_delete_failed', ['error' => $e->getMessage()], "Gagal menghapus data: " . $e->getMessage());
             $message_type = "error";
         }
     }
@@ -661,40 +673,40 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_csv') {
 
     // Header CSV
     fputcsv($output, [
-        'No. Registrasi',
-        'Tanggal Daftar',
-        'Nama Lengkap Siswa',
-        'NISN',
-        'NIK',
-        'Jenis Kelamin',
-        'Tempat Lahir',
-        'Tanggal Lahir',
-        'Agama',
-        'No. HP / WA Siswa',
-        'Email Siswa',
-        'Alamat Tinggal',
-        'Asal Sekolah',
-        'Pilihan Peminatan/Jurusan',
-        'Jalur Masuk PPDB',
-        'Jarak Domisili (KM)',
-        'Tingkat Prestasi',
-        'Keterangan Prestasi',
-        'No. KIP/Afirmasi',
-        'Nilai MTK',
-        'Nilai IPA',
-        'Nilai B.Indo',
-        'Nilai B.Inggris',
-        'Skor Kalkulasi Rapor',
-        'Status Berkas Dokumen',
-        'Catatan / Alasan Penolakan Berkas',
-        'Nama Orang Tua / Wali',
-        'No. HP Orang Tua',
-        'Pekerjaan Orang Tua',
-        'Status Seleksi',
-        'Skor Final Panitia',
-        'Catatan Panitia',
-        'Status Akun Portal',
-        'Kelas Terdaftar'
+        __t('admin.ppdb.csv_reg_no', 'No. Registrasi'),
+        __t('admin.ppdb.csv_reg_date', 'Tanggal Daftar'),
+        __t('admin.ppdb.csv_full_name', 'Nama Lengkap Siswa'),
+        __t('admin.ppdb.csv_nisn', 'NISN'),
+        __t('admin.ppdb.csv_nik', 'NIK'),
+        __t('admin.ppdb.csv_gender', 'Jenis Kelamin'),
+        __t('admin.ppdb.csv_birth_place', 'Tempat Lahir'),
+        __t('admin.ppdb.csv_birth_date', 'Tanggal Lahir'),
+        __t('admin.ppdb.csv_religion', 'Agama'),
+        __t('admin.ppdb.csv_phone', 'No. HP / WA Siswa'),
+        __t('admin.ppdb.csv_email', 'Email Siswa'),
+        __t('admin.ppdb.csv_address', 'Alamat Tinggal'),
+        __t('admin.ppdb.csv_prev_school', 'Asal Sekolah'),
+        __t('admin.ppdb.csv_major', 'Pilihan Peminatan/Jurusan'),
+        __t('admin.ppdb.csv_track', 'Jalur Masuk PPDB'),
+        __t('admin.ppdb.csv_distance', 'Jarak Domisili (KM)'),
+        __t('admin.ppdb.csv_achievement_level', 'Tingkat Prestasi'),
+        __t('admin.ppdb.csv_achievement_desc', 'Keterangan Prestasi'),
+        __t('admin.ppdb.csv_affirmation', 'No. KIP/Afirmasi'),
+        __t('admin.ppdb.csv_score_math', 'Nilai MTK'),
+        __t('admin.ppdb.csv_score_science', 'Nilai IPA'),
+        __t('admin.ppdb.csv_score_indo', 'Nilai B.Indo'),
+        __t('admin.ppdb.csv_score_eng', 'Nilai B.Inggris'),
+        __t('admin.ppdb.csv_calc_score', 'Skor Kalkulasi Rapor'),
+        __t('admin.ppdb.csv_doc_status', 'Status Berkas Dokumen'),
+        __t('admin.ppdb.csv_rejection', 'Catatan / Alasan Penolakan Berkas'),
+        __t('admin.ppdb.csv_parent_name', 'Nama Orang Tua / Wali'),
+        __t('admin.ppdb.csv_parent_phone', 'No. HP Orang Tua'),
+        __t('admin.ppdb.csv_parent_job', 'Pekerjaan Orang Tua'),
+        __t('admin.ppdb.csv_status', 'Status Seleksi'),
+        __t('admin.ppdb.csv_final_score', 'Skor Final Panitia'),
+        __t('admin.ppdb.csv_committee_notes', 'Catatan Panitia'),
+        __t('admin.ppdb.csv_account_status', 'Status Akun Portal'),
+        __t('admin.ppdb.csv_class', 'Kelas Terdaftar')
     ]);
 
     foreach ($export_rows as $row) {
@@ -704,7 +716,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_csv') {
             sanitizeCsvCell($row['full_name']),
             sanitizeCsvCell("'" . $row['nisn']),
             sanitizeCsvCell($row['nik'] ? "'" . $row['nik'] : '-'),
-            sanitizeCsvCell($row['gender'] === 'L' ? 'Laki-Laki (L)' : 'Perempuan (P)'),
+            sanitizeCsvCell($row['gender'] === 'L' ? __t('admin.ppdb.gender_male', 'Laki-Laki (L)') : __t('admin.ppdb.gender_female', 'Perempuan (P)')),
             sanitizeCsvCell($row['birth_place']),
             sanitizeCsvCell($row['birth_date']),
             sanitizeCsvCell($row['religion'] ?: 'Islam'),
@@ -731,7 +743,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_csv') {
             sanitizeCsvCell(getPpdbStatusLabel($row['status'])),
             $row['selection_score'] !== null ? $row['selection_score'] : '-',
             sanitizeCsvCell($row['notes'] ?: '-'),
-            sanitizeCsvCell(!empty($row['user_account_id']) ? 'Aktif (ID: ' . $row['user_account_id'] . ')' : 'Belum Dibuat'),
+            sanitizeCsvCell(!empty($row['user_account_id']) ? __t('admin.ppdb.csv_account_active', 'Aktif (ID: ') . $row['user_account_id'] . ')' : __t('admin.ppdb.csv_account_none', 'Belum Dibuat')),
             sanitizeCsvCell($row['assigned_class'] ?: '-')
         ]);
     }
@@ -767,28 +779,28 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_dapodik') {
 
     // Header Standar Template Impor DAPODIKdasmen Kemendikbudristek
     fputcsv($output, [
-        'No',
-        'Nama Peserta Didik',
-        'Jenis Kelamin',
-        'NISN',
-        'NIK / No. Paspor',
-        'No. Kartu Keluarga',
-        'Tempat Lahir',
-        'Tanggal Lahir (YYYY-MM-DD)',
-        'Agama',
-        'Alamat Lengkap',
-        'Nomor Telepon Seluler / WA',
-        'Email Siswa',
-        'Nama Ayah / Wali',
-        'Pekerjaan Orang Tua',
-        'Sekolah Asal',
-        'Jalur Pendaftaran',
-        'Peminatan / Jurusan',
-        'Rombel Saat Ini (Kelas)',
-        'Wali Kelas',
-        'Skor CBT',
-        'Skor Seleksi Akhir',
-        'Status Penerimaan'
+        __t('admin.ppdb.dap_no', 'No'),
+        __t('admin.ppdb.dap_name', 'Nama Peserta Didik'),
+        __t('admin.ppdb.dap_gender', 'Jenis Kelamin'),
+        __t('admin.ppdb.dap_nisn', 'NISN'),
+        __t('admin.ppdb.dap_nik', 'NIK / No. Paspor'),
+        __t('admin.ppdb.dap_kk', 'No. Kartu Keluarga'),
+        __t('admin.ppdb.dap_birth_place', 'Tempat Lahir'),
+        __t('admin.ppdb.dap_birth_date', 'Tanggal Lahir (YYYY-MM-DD)'),
+        __t('admin.ppdb.dap_religion', 'Agama'),
+        __t('admin.ppdb.dap_address', 'Alamat Lengkap'),
+        __t('admin.ppdb.dap_phone', 'Nomor Telepon Seluler / WA'),
+        __t('admin.ppdb.dap_email', 'Email Siswa'),
+        __t('admin.ppdb.dap_parent', 'Nama Ayah / Wali'),
+        __t('admin.ppdb.dap_parent_job', 'Pekerjaan Orang Tua'),
+        __t('admin.ppdb.dap_prev_school', 'Sekolah Asal'),
+        __t('admin.ppdb.dap_track', 'Jalur Pendaftaran'),
+        __t('admin.ppdb.dap_major', 'Peminatan / Jurusan'),
+        __t('admin.ppdb.dap_class', 'Rombel Saat Ini (Kelas)'),
+        __t('admin.ppdb.dap_homeroom', 'Wali Kelas'),
+        __t('admin.ppdb.dap_cbt_score', 'Skor CBT'),
+        __t('admin.ppdb.dap_final_score', 'Skor Seleksi Akhir'),
+        __t('admin.ppdb.dap_status', 'Status Penerimaan')
     ]);
 
     foreach ($dapodik_rows as $idx => $row) {
@@ -810,11 +822,11 @@ if (isset($_GET['action']) && $_GET['action'] === 'export_dapodik') {
             sanitizeCsvCell($row['previous_school']),
             sanitizeCsvCell(strtoupper($row['track_type'] ?? 'REGULER')),
             sanitizeCsvCell($row['chosen_major']),
-            sanitizeCsvCell($row['assigned_class'] ?: 'Kelas X'),
+            sanitizeCsvCell($row['assigned_class'] ?: __t('admin.ppdb.dap_default_class', 'Kelas X')),
             sanitizeCsvCell($row['homeroom_name'] ?: '-'),
             $row['cbt_score'] !== null ? number_format((float)$row['cbt_score'], 1) : '-',
             $row['selection_score'] !== null ? number_format((float)$row['selection_score'], 1) : '-',
-            'DITERIMA RESMI'
+            __t('admin.ppdb.dap_status_accepted', 'DITERIMA RESMI')
         ]);
     }
     fclose($output);
@@ -974,84 +986,84 @@ include __DIR__ . "/../includes/header.php";
     <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
             <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-400 mb-2">
-                <i class="fa-solid fa-graduation-cap"></i> Panitia Penerimaan Siswa Baru
+                <i class="fa-solid fa-graduation-cap"></i> <?= htmlspecialchars(__t('admin.ppdb.badge_committee', 'Panitia Penerimaan Siswa Baru')) ?>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Manajemen PPDB Online</h1>
-            <p class="text-sm text-slate-400 mt-1">Verifikasi berkas, pembobotan skor seleksi otomatis/manual, status revisi, dan 1-klik terbitkan akun siswa baru.</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white"><?= htmlspecialchars(__t('admin.ppdb.title', 'Manajemen PPDB Online')) ?></h1>
+            <p class="text-sm text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.ppdb.subtitle', 'Verifikasi berkas, pembobotan skor seleksi otomatis/manual, status revisi, dan 1-klik terbitkan akun siswa baru.')) ?></p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
             <!-- Tombol Publikasi Kelulusan & Berita Otomatis -->
             <button onclick="openAnnounceModal()"
                     class="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-amber-300 transition flex items-center gap-2 cursor-pointer shadow-sm"
-                    title="Publikasikan pengumuman kelulusan siswa, buat berita artikel website, dan notifikasi jadwal daftar ulang secara otomatis">
-                <i class="fa-solid fa-bullhorn text-amber-400"></i> Publikasi Kelulusan & Berita
+                    title="<?= htmlspecialchars(__t('admin.ppdb.btn_publish_title', 'Publikasikan pengumuman kelulusan siswa, buat berita artikel website, dan notifikasi jadwal daftar ulang secara otomatis'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-bullhorn text-amber-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_publish', 'Publikasi Kelulusan & Berita')) ?>
             </button>
 
             <!-- Tombol Alokasi Rombel & Wali Kelas Otomatis -->
             <button onclick="openAutoClassModal()"
                     class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-emerald-300 transition flex items-center gap-2 cursor-pointer shadow-sm"
-                    title="Alokasikan seluruh calon siswa berstatus Lulus ke rombel kelas 10 secara otomatis dan tetapkan wali kelasnya">
-                <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> Alokasi Rombel Otomatis
+                    title="<?= htmlspecialchars(__t('admin.ppdb.btn_auto_class_title', 'Alokasikan seluruh calon siswa berstatus Lulus ke rombel kelas 10 secara otomatis dan tetapkan wali kelasnya'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-wand-magic-sparkles text-emerald-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_auto_class', 'Alokasi Rombel Otomatis')) ?>
             </button>
 
             <!-- Tombol Export Format DAPODIK -->
             <a href="ppdb.php?action=export_dapodik"
                class="rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-blue-300 transition flex items-center gap-2 shadow-sm"
-               title="Unduh data siswa baru yang diterima dalam format resmi impor DAPODIK Kemendikbudristek">
-                <i class="fa-solid fa-cloud-arrow-down text-blue-400"></i> Export DAPODIK
+               title="<?= htmlspecialchars(__t('admin.ppdb.btn_dapodik_title', 'Unduh data siswa baru yang diterima dalam format resmi impor DAPODIK Kemendikbudristek'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-cloud-arrow-down text-blue-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_dapodik', 'Export DAPODIK')) ?>
             </a>
 
             <!-- Tombol Export CSV / Excel -->
             <a href="ppdb.php?action=export_csv&status=<?= urlencode($filter_status) ?>&major=<?= urlencode($filter_major) ?>&track=<?= urlencode($filter_track) ?>&doc_status=<?= urlencode($filter_doc) ?>&start_date=<?= urlencode($filter_start_date) ?>&end_date=<?= urlencode($filter_end_date) ?>&q=<?= urlencode($search_query) ?>"
                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-300 transition flex items-center gap-2"
-               title="Unduh seluruh data pendaftar atau sesuai filter saat ini ke Excel/CSV">
-                <i class="fa-solid fa-file-excel text-emerald-400"></i> Export Excel/CSV
+               title="<?= htmlspecialchars(__t('admin.ppdb.btn_export_title', 'Unduh seluruh data pendaftar atau sesuai filter saat ini ke Excel/CSV'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-file-excel text-emerald-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_export', 'Export Excel/CSV')) ?>
             </a>
 
             <!-- Tombol Distribusi Sesi & Ruangan Massal -->
             <button onclick="openBatchRoomModal()"
                     class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-indigo-300 transition flex items-center gap-2 cursor-pointer"
-                    title="Alokasikan calon siswa ke ruangan dan sesi ujian offline secara massal otomatis">
-                <i class="fa-solid fa-users-gear text-indigo-400"></i> Distribusi Ruang & Sesi
+                    title="<?= htmlspecialchars(__t('admin.ppdb.btn_rooms_title', 'Alokasikan calon siswa ke ruangan dan sesi ujian offline secara massal otomatis'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-users-gear text-indigo-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_rooms', 'Distribusi Ruang & Sesi')) ?>
             </button>
 
             <!-- Tombol Kelola Paket Soal Ujian CBT PPDB -->
             <a href="../Modul-ujian/exams.php"
                class="rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-rose-300 transition flex items-center gap-2"
-               title="Kelola paket soal, token, dan pengaturan ujian CBT seleksi PPDB">
-                <i class="fa-solid fa-file-pen text-rose-400"></i> Paket Ujian CBT
+               title="<?= htmlspecialchars(__t('admin.ppdb.btn_exam_package_title', 'Kelola paket soal, token, dan pengaturan ujian CBT seleksi PPDB'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-file-pen text-rose-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_exam_package', 'Paket Ujian CBT')) ?>
             </a>
 
             <!-- Tombol Buka Portal Ujian CBT Masuk -->
             <a href="../../ppdb/ppdb_cbt.php" target="_blank"
                class="rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-purple-300 transition flex items-center gap-2"
-               title="Lihat / Uji antarmuka ujian CBT calon siswa di lab komputer">
-                <i class="fa-solid fa-desktop text-purple-400"></i> Portal Ujian CBT
+               title="<?= htmlspecialchars(__t('admin.ppdb.btn_cbt_portal_title', 'Lihat / Uji antarmuka ujian CBT calon siswa di lab komputer'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-desktop text-purple-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_cbt_portal', 'Portal Ujian CBT')) ?>
             </a>
 
             <!-- Tombol Cetak Daftar Hadir Ujian (DHPU) -->
             <a href="ppdb_attendance_print.php" target="_blank"
                class="rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-teal-300 transition flex items-center gap-2"
-               title="Cetak lembar daftar hadir dan berita acara ujian per ruangan & sesi">
-                <i class="fa-solid fa-print text-teal-400"></i> Cetak DHPU Ruang
+               title="<?= htmlspecialchars(__t('admin.ppdb.btn_dhpu_title', 'Cetak lembar daftar hadir dan berita acara ujian per ruangan & sesi'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-print text-teal-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_dhpu', 'Cetak DHPU Ruang')) ?>
             </a>
 
             <!-- Tombol Pengaturan Kuota & Buka/Tutup -->
             <a href="settings.php"
                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition flex items-center gap-2"
-               title="Atur status buka/tutup pendaftaran dan batas kuota di Pengaturan Sekolah">
-                <i class="fa-solid fa-sliders text-amber-400"></i> Atur Kuota & Status
+               title="<?= htmlspecialchars(__t('admin.ppdb.btn_quota_title', 'Atur status buka/tutup pendaftaran dan batas kuota di Pengaturan Sekolah'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-sliders text-amber-400"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_quota', 'Atur Kuota & Status')) ?>
             </a>
 
             <a href="../../ppdb/ppdb.php" target="_blank"
                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition flex items-center gap-2">
-                <i class="fa-solid fa-globe text-xs"></i> Portal Publik
+                <i class="fa-solid fa-globe text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_public_portal', 'Portal Publik')) ?>
             </a>
 
             <a href="../../ppdb/ppdb.php?tab=daftar" target="_blank"
                class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-emerald-600/20 transition flex items-center gap-2">
-                <i class="fa-solid fa-plus text-xs"></i> Input Siswa Baru
+                <i class="fa-solid fa-plus text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.btn_new_student', 'Input Siswa Baru')) ?>
             </a>
         </div>
     </div>
@@ -1067,7 +1079,7 @@ include __DIR__ . "/../includes/header.php";
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-xs font-bold <?= $ppdb_is_open ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/30' : 'bg-rose-500/20 text-rose-400 border border-rose-500/30' ?>">
                             <span class="h-2 w-2 rounded-full <?= $ppdb_is_open ? 'bg-emerald-400 animate-pulse' : 'bg-rose-400' ?>"></span>
-                            <?= $ppdb_is_open ? 'PENDAFTARAN DIBUKA' : 'PENDAFTARAN DITUTUP' ?>
+                            <?= $ppdb_is_open ? htmlspecialchars(__t('admin.ppdb.registration_open', 'PENDAFTARAN DIBUKA')) : htmlspecialchars(__t('admin.ppdb.registration_closed', 'PENDAFTARAN DITUTUP')) ?>
                         </span>
                         <span class="rounded-lg bg-white/5 border border-white/10 px-2.5 py-0.5 text-xs font-semibold text-slate-300">
                             <?= htmlspecialchars($ppdb_wave_name) ?>
@@ -1075,9 +1087,9 @@ include __DIR__ . "/../includes/header.php";
                     </div>
                     <p class="text-xs text-slate-400 mt-1.5">
                         <?php if ($ppdb_is_open): ?>
-                            Formulir pendaftaran online di portal publik sedang menerima berkas calon siswa baru.
+                            <?= htmlspecialchars(__t('admin.ppdb.form_open_desc', 'Formulir pendaftaran online di portal publik sedang menerima berkas calon siswa baru.')) ?>
                         <?php else: ?>
-                            Formulir publik dinonaktifkan. Pengunjung hanya dapat melacak status registrasi sebelumnya.
+                            <?= htmlspecialchars(__t('admin.ppdb.form_closed_desc', 'Formulir publik dinonaktifkan. Pengunjung hanya dapat melacak status registrasi sebelumnya.')) ?>
                         <?php endif; ?>
                     </p>
                 </div>
@@ -1085,15 +1097,15 @@ include __DIR__ . "/../includes/header.php";
 
             <div class="w-full md:w-80 bg-slate-950/80 border border-white/5 rounded-2xl p-4 shrink-0">
                 <div class="flex items-center justify-between text-xs mb-2">
-                    <span class="text-slate-400 font-semibold">Kapasitas Kuota Pendaftar</span>
+                    <span class="text-slate-400 font-semibold"><?= htmlspecialchars(__t('admin.ppdb.quota_capacity', 'Kapasitas Kuota Pendaftar')) ?></span>
                     <span class="font-mono font-bold text-white"><?= $stats['total'] ?> / <?= $ppdb_quota ?> (<?= $quota_percentage ?>%)</span>
                 </div>
                 <div class="w-full bg-slate-800 rounded-full h-2.5 overflow-hidden">
                     <div class="h-2.5 rounded-full transition-all duration-500 <?= $quota_percentage >= 100 ? 'bg-rose-500' : ($quota_percentage >= 80 ? 'bg-amber-500' : 'bg-emerald-500') ?>" style="width: <?= $quota_percentage ?>%"></div>
                 </div>
                 <div class="flex items-center justify-between text-[11px] text-slate-500 mt-2">
-                    <span>Sisa Slot: <strong class="text-slate-300"><?= max(0, $ppdb_quota - $stats['total']) ?> kursi</strong></span>
-                    <a href="settings.php" class="text-blue-400 hover:underline">Ubah Kuota →</a>
+                    <span><?= htmlspecialchars(__t('admin.ppdb.remaining_slots', 'Sisa Slot')) ?>: <strong class="text-slate-300"><?= __tf('admin.ppdb.seats', ['count' => max(0, $ppdb_quota - $stats['total'])], max(0, $ppdb_quota - $stats['total']) . ' kursi') ?></strong></span>
+                    <a href="settings.php" class="text-blue-400 hover:underline"><?= htmlspecialchars(__t('admin.ppdb.change_quota', 'Ubah Kuota')) ?> →</a>
                 </div>
             </div>
         </div>
@@ -1123,37 +1135,37 @@ include __DIR__ . "/../includes/header.php";
                 </span>
                 <div class="flex-1">
                     <div class="flex items-center gap-2">
-                        <span class="rounded-lg bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-400">AKTIVASI BERHASIL</span>
-                        <span class="text-xs text-slate-400">Akun Siswa, Akun Orang Tua & Tagihan SPP Telah Diterbitkan Otomatis</span>
+                        <span class="rounded-lg bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-400"><?= htmlspecialchars(__t('admin.ppdb.activation_success', 'AKTIVASI BERHASIL')) ?></span>
+                        <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.activation_desc', 'Akun Siswa, Akun Orang Tua & Tagihan SPP Telah Diterbitkan Otomatis')) ?></span>
                     </div>
-                    <h3 class="text-lg font-bold text-white mt-1">Calon Siswa Diterima: <?= htmlspecialchars($activated['student_name']) ?></h3>
+                    <h3 class="text-lg font-bold text-white mt-1"><?= htmlspecialchars(__t('admin.ppdb.accepted_candidate', 'Calon Siswa Diterima')) ?>: <?= htmlspecialchars($activated['student_name']) ?></h3>
                     
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                         <div class="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
                             <div class="flex items-center gap-2 text-xs font-bold text-emerald-400 mb-2">
-                                <i class="fa-solid fa-user"></i> AKUN SISWA
+                                <i class="fa-solid fa-user"></i> <?= htmlspecialchars(__t('admin.ppdb.account_student', 'AKUN SISWA')) ?>
                             </div>
                             <div class="space-y-1 text-xs">
-                                <div class="flex justify-between"><span class="text-slate-400">Email:</span> <span class="font-mono text-white font-semibold select-all"><?= htmlspecialchars($activated['student_email']) ?></span></div>
-                                <div class="flex justify-between"><span class="text-slate-400">Password Default:</span> <span class="font-mono text-amber-300 font-bold select-all"><?= htmlspecialchars($activated['student_pass']) ?></span></div>
-                                <div class="flex justify-between"><span class="text-slate-400">Status Portal:</span> <span class="text-emerald-400 font-semibold">Aktif & Siap Login</span></div>
+                                <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.label_email', 'Email')) ?>:</span> <span class="font-mono text-white font-semibold select-all"><?= htmlspecialchars($activated['student_email']) ?></span></div>
+                                <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.label_default_password', 'Password Default')) ?>:</span> <span class="font-mono text-amber-300 font-bold select-all"><?= htmlspecialchars($activated['student_pass']) ?></span></div>
+                                <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.label_portal_status', 'Status Portal')) ?>:</span> <span class="text-emerald-400 font-semibold"><?= htmlspecialchars(__t('admin.ppdb.portal_active', 'Aktif & Siap Login')) ?></span></div>
                             </div>
                         </div>
 
                         <div class="rounded-2xl border border-white/10 bg-slate-950/60 p-4">
                             <div class="flex items-center gap-2 text-xs font-bold text-blue-400 mb-2">
-                                <i class="fa-solid fa-users"></i> AKUN ORANG TUA / WALI
+                                <i class="fa-solid fa-users"></i> <?= htmlspecialchars(__t('admin.ppdb.account_parent', 'AKUN ORANG TUA / WALI')) ?>
                             </div>
                             <div class="space-y-1 text-xs">
-                                <div class="flex justify-between"><span class="text-slate-400">Nama Wali:</span> <span class="text-white font-semibold"><?= htmlspecialchars($activated['parent_name']) ?></span></div>
-                                <div class="flex justify-between"><span class="text-slate-400">Email:</span> <span class="font-mono text-white font-semibold select-all"><?= htmlspecialchars($activated['parent_email']) ?></span></div>
-                                <div class="flex justify-between"><span class="text-slate-400">Password Default:</span> <span class="font-mono text-amber-300 font-bold select-all"><?= htmlspecialchars($activated['parent_pass']) ?></span></div>
+                                <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.label_parent_name', 'Nama Wali')) ?>:</span> <span class="text-white font-semibold"><?= htmlspecialchars($activated['parent_name']) ?></span></div>
+                                <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.label_email', 'Email')) ?>:</span> <span class="font-mono text-white font-semibold select-all"><?= htmlspecialchars($activated['parent_email']) ?></span></div>
+                                <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.label_default_password', 'Password Default')) ?>:</span> <span class="font-mono text-amber-300 font-bold select-all"><?= htmlspecialchars($activated['parent_pass']) ?></span></div>
                             </div>
                         </div>
                     </div>
 
                     <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-                        <span><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i> Tagihan SPP bulan berjalan telah otomatis diterbitkan pada modul Keuangan.</span>
+                        <span><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i> <?= htmlspecialchars(__t('admin.ppdb.bill_notice', 'Tagihan SPP bulan berjalan telah otomatis diterbitkan pada modul Keuangan.')) ?></span>
                         <div class="flex items-center gap-2">
                             <?php 
                             $raw_p_wa = preg_replace('/[^0-9]/', '', $activated['parent_phone'] ?? '');
@@ -1169,12 +1181,12 @@ include __DIR__ . "/../includes/header.php";
                             ?>
                                 <a href="https://wa.me/<?= $raw_p_wa ?>?text=<?= $wa_cred_msg ?>" target="_blank"
                                    class="rounded-xl border border-emerald-500/30 bg-emerald-600/20 hover:bg-emerald-600/30 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5">
-                                    <i class="fa-brands fa-whatsapp text-emerald-400"></i> Kirim Akses ke WA Wali
+                                    <i class="fa-brands fa-whatsapp text-emerald-400"></i> <?= htmlspecialchars(__t('admin.ppdb.send_wa_access', 'Kirim Akses ke WA Wali')) ?>
                                 </a>
                             <?php endif; ?>
-                            <button onclick="navigator.clipboard.writeText('Login Siswa: <?= htmlspecialchars($activated['student_email']) ?> / <?= htmlspecialchars($activated['student_pass']) ?>\nLogin Wali: <?= htmlspecialchars($activated['parent_email']) ?> / <?= htmlspecialchars($activated['parent_pass']) ?>'); alert('Kredensial berhasil disalin ke clipboard!');"
+                            <button onclick="navigator.clipboard.writeText('Login Siswa: <?= htmlspecialchars($activated['student_email']) ?> / <?= htmlspecialchars($activated['student_pass']) ?>\nLogin Wali: <?= htmlspecialchars($activated['parent_email']) ?> / <?= htmlspecialchars($activated['parent_pass']) ?>'); alert(<?= htmlspecialchars(json_encode(__t('admin.ppdb.js_credentials_copied', 'Kredensial berhasil disalin ke clipboard!')), ENT_QUOTES, 'UTF-8') ?>);"
                                     class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-200 transition flex items-center gap-1.5 cursor-pointer">
-                                <i class="fa-solid fa-copy"></i> Salin Kredensial
+                                <i class="fa-solid fa-copy"></i> <?= htmlspecialchars(__t('admin.ppdb.copy_credentials', 'Salin Kredensial')) ?>
                             </button>
                         </div>
                     </div>
@@ -1186,39 +1198,39 @@ include __DIR__ . "/../includes/header.php";
     <!-- Statistik Cards -->
     <div class="grid grid-cols-2 sm:grid-cols-6 gap-3">
         <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4">
-            <span class="text-xs font-semibold text-slate-400">Total Pendaftar</span>
+            <span class="text-xs font-semibold text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.stat_total', 'Total Pendaftar')) ?></span>
             <p class="text-2xl font-black text-white mt-1"><?= $stats['total'] ?></p>
-            <span class="text-[11px] text-slate-500">Semua Jalur</span>
+            <span class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('admin.ppdb.stat_total_hint', 'Semua Jalur')) ?></span>
         </div>
 
         <div class="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4">
-            <span class="text-xs font-semibold text-amber-400">Menunggu Verifikasi</span>
+            <span class="text-xs font-semibold text-amber-400"><?= htmlspecialchars(__t('admin.ppdb.stat_waiting', 'Menunggu Verifikasi')) ?></span>
             <p class="text-2xl font-black text-amber-300 mt-1"><?= $stats['menunggu'] ?></p>
-            <span class="text-[11px] text-amber-400/70">Perlu ditinjau</span>
+            <span class="text-[11px] text-amber-400/70"><?= htmlspecialchars(__t('admin.ppdb.stat_waiting_hint', 'Perlu ditinjau')) ?></span>
         </div>
 
         <div class="rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
-            <span class="text-xs font-semibold text-orange-400">Perlu Revisi</span>
+            <span class="text-xs font-semibold text-orange-400"><?= htmlspecialchars(__t('admin.ppdb.stat_revision', 'Perlu Revisi')) ?></span>
             <p class="text-2xl font-black text-orange-300 mt-1"><?= $stats['perlu_revisi'] ?></p>
-            <span class="text-[11px] text-orange-400/70">Berkas buram/kurang</span>
+            <span class="text-[11px] text-orange-400/70"><?= htmlspecialchars(__t('admin.ppdb.stat_revision_hint', 'Berkas buram/kurang')) ?></span>
         </div>
 
         <div class="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
-            <span class="text-xs font-semibold text-blue-400">Terverifikasi</span>
+            <span class="text-xs font-semibold text-blue-400"><?= htmlspecialchars(__t('admin.ppdb.stat_verified', 'Terverifikasi')) ?></span>
             <p class="text-2xl font-black text-blue-300 mt-1"><?= $stats['verif'] ?></p>
-            <span class="text-[11px] text-blue-400/70">Siap seleksi/tes</span>
+            <span class="text-[11px] text-blue-400/70"><?= htmlspecialchars(__t('admin.ppdb.stat_verified_hint', 'Siap seleksi/tes')) ?></span>
         </div>
 
         <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-            <span class="text-xs font-semibold text-emerald-400">Lulus Seleksi</span>
+            <span class="text-xs font-semibold text-emerald-400"><?= htmlspecialchars(__t('admin.ppdb.stat_passed', 'Lulus Seleksi')) ?></span>
             <p class="text-2xl font-black text-emerald-300 mt-1"><?= $stats['lulus'] ?></p>
-            <span class="text-[11px] text-emerald-400/70">Telah dinilai</span>
+            <span class="text-[11px] text-emerald-400/70"><?= htmlspecialchars(__t('admin.ppdb.stat_passed_hint', 'Telah dinilai')) ?></span>
         </div>
 
         <div class="col-span-2 sm:col-span-1 rounded-2xl border border-purple-500/20 bg-purple-500/5 p-4">
-            <span class="text-xs font-semibold text-purple-400">Resmi Siswa</span>
+            <span class="text-xs font-semibold text-purple-400"><?= htmlspecialchars(__t('admin.ppdb.stat_official', 'Resmi Siswa')) ?></span>
             <p class="text-2xl font-black text-purple-300 mt-1"><?= $stats['diterima'] ?></p>
-            <span class="text-[11px] text-purple-400/70">Akun portal aktif</span>
+            <span class="text-[11px] text-purple-400/70"><?= htmlspecialchars(__t('admin.ppdb.stat_official_hint', 'Akun portal aktif')) ?></span>
         </div>
     </div>
 
@@ -1227,24 +1239,24 @@ include __DIR__ . "/../includes/header.php";
         <form method="GET" class="space-y-3">
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
                 <div class="sm:col-span-4">
-                    <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>" placeholder="Cari nama siswa, NISN, atau no registrasi..."
+                    <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>" placeholder="<?= htmlspecialchars(__t('admin.ppdb.search_placeholder', 'Cari nama siswa, NISN, atau no registrasi...'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-emerald-500 focus:outline-none transition">
                 </div>
 
                 <div class="sm:col-span-3">
                     <select name="status" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
-                        <option value="">-- Semua Status --</option>
-                        <option value="menunggu_verifikasi" <?= $filter_status === 'menunggu_verifikasi' ? 'selected' : '' ?>>Menunggu Verifikasi</option>
-                        <option value="diverifikasi" <?= $filter_status === 'diverifikasi' ? 'selected' : '' ?>>Terverifikasi</option>
-                        <option value="lulus_seleksi" <?= $filter_status === 'lulus_seleksi' ? 'selected' : '' ?>>Lulus Seleksi</option>
-                        <option value="tidak_lulus" <?= $filter_status === 'tidak_lulus' ? 'selected' : '' ?>>Tidak Lulus</option>
-                        <option value="diterima" <?= $filter_status === 'diterima' ? 'selected' : '' ?>>Diterima (Resmi Siswa)</option>
+                        <option value="">-- <?= htmlspecialchars(__t('admin.ppdb.filter_all_status', 'Semua Status')) ?> --</option>
+                        <option value="menunggu_verifikasi" <?= $filter_status === 'menunggu_verifikasi' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.stat_waiting', 'Menunggu Verifikasi')) ?></option>
+                        <option value="diverifikasi" <?= $filter_status === 'diverifikasi' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.stat_verified', 'Terverifikasi')) ?></option>
+                        <option value="lulus_seleksi" <?= $filter_status === 'lulus_seleksi' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.stat_passed', 'Lulus Seleksi')) ?></option>
+                        <option value="tidak_lulus" <?= $filter_status === 'tidak_lulus' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.filter_not_passed', 'Tidak Lulus')) ?></option>
+                        <option value="diterima" <?= $filter_status === 'diterima' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.filter_accepted', 'Diterima (Resmi Siswa)')) ?></option>
                     </select>
                 </div>
 
                 <div class="sm:col-span-3">
                     <select name="track" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
-                        <option value="">-- Semua Jalur --</option>
+                        <option value="">-- <?= htmlspecialchars(__t('admin.ppdb.filter_all_tracks', 'Semua Jalur')) ?> --</option>
                         <?php foreach (PPDB_TRACKS as $tk => $ti): ?>
                             <option value="<?= $tk ?>" <?= $filter_track === $tk ? 'selected' : '' ?>><?= htmlspecialchars($ti['label']) ?></option>
                         <?php endforeach; ?>
@@ -1253,10 +1265,10 @@ include __DIR__ . "/../includes/header.php";
 
                 <div class="sm:col-span-2">
                     <select name="doc_status" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
-                        <option value="">-- Status Berkas --</option>
-                        <option value="lengkap" <?= $filter_doc === 'lengkap' ? 'selected' : '' ?>>Berkas Lengkap</option>
-                        <option value="perlu_revisi" <?= $filter_doc === 'perlu_revisi' ? 'selected' : '' ?>>Perlu Revisi</option>
-                        <option value="ditolak" <?= $filter_doc === 'ditolak' ? 'selected' : '' ?>>Berkas Ditolak</option>
+                        <option value="">-- <?= htmlspecialchars(__t('admin.ppdb.filter_doc_status', 'Status Berkas')) ?> --</option>
+                        <option value="lengkap" <?= $filter_doc === 'lengkap' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.filter_doc_complete', 'Berkas Lengkap')) ?></option>
+                        <option value="perlu_revisi" <?= $filter_doc === 'perlu_revisi' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.stat_revision', 'Perlu Revisi')) ?></option>
+                        <option value="ditolak" <?= $filter_doc === 'ditolak' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.filter_doc_rejected', 'Berkas Ditolak')) ?></option>
                     </select>
                 </div>
             </div>
@@ -1264,39 +1276,39 @@ include __DIR__ . "/../includes/header.php";
             <!-- Baris Filter Tambahan (Tanggal, Urutan, dan Limit) -->
             <div class="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-white/5">
                 <div class="sm:col-span-2">
-                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Dari Tanggal:</label>
+                    <label class="block text-[10px] font-semibold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.ppdb.filter_from_date', 'Dari Tanggal')) ?>:</label>
                     <input type="date" name="start_date" value="<?= htmlspecialchars($filter_start_date) ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Sampai Tanggal:</label>
+                    <label class="block text-[10px] font-semibold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.ppdb.filter_to_date', 'Sampai Tanggal')) ?>:</label>
                     <input type="date" name="end_date" value="<?= htmlspecialchars($filter_end_date) ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
                 </div>
 
                 <div class="sm:col-span-3">
-                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Urutkan Berdasarkan:</label>
+                    <label class="block text-[10px] font-semibold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.ppdb.filter_sort_by', 'Urutkan Berdasarkan')) ?>:</label>
                     <select name="sort" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
-                        <option value="id" <?= $sort_by === 'id' ? 'selected' : '' ?>>Pendaftaran Terkini</option>
-                        <option value="score" <?= $sort_by === 'score' ? 'selected' : '' ?>>Skor Seleksi Panitia</option>
-                        <option value="calc_score" <?= $sort_by === 'calc_score' ? 'selected' : '' ?>>Nilai Rapor Siswa</option>
-                        <option value="cbt" <?= $sort_by === 'cbt' ? 'selected' : '' ?>>Nilai CBT Masuk</option>
-                        <option value="name" <?= $sort_by === 'name' ? 'selected' : '' ?>>Nama Siswa (A - Z)</option>
-                        <option value="reg" <?= $sort_by === 'reg' ? 'selected' : '' ?>>Nomor Registrasi</option>
+                        <option value="id" <?= $sort_by === 'id' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_newest', 'Pendaftaran Terkini')) ?></option>
+                        <option value="score" <?= $sort_by === 'score' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_score', 'Skor Seleksi Panitia')) ?></option>
+                        <option value="calc_score" <?= $sort_by === 'calc_score' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_calc', 'Nilai Rapor Siswa')) ?></option>
+                        <option value="cbt" <?= $sort_by === 'cbt' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_cbt', 'Nilai CBT Masuk')) ?></option>
+                        <option value="name" <?= $sort_by === 'name' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_name', 'Nama Siswa (A - Z)')) ?></option>
+                        <option value="reg" <?= $sort_by === 'reg' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_reg', 'Nomor Registrasi')) ?></option>
                     </select>
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Arah Urutan:</label>
+                    <label class="block text-[10px] font-semibold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.ppdb.filter_sort_dir', 'Arah Urutan')) ?>:</label>
                     <select name="dir" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
-                        <option value="desc" <?= $sort_dir === 'DESC' ? 'selected' : '' ?>>Menurun (Tertinggi / Terkini)</option>
-                        <option value="asc" <?= $sort_dir === 'ASC' ? 'selected' : '' ?>>Menaik (Terendah / Terlama)</option>
+                        <option value="desc" <?= $sort_dir === 'DESC' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_desc', 'Menurun (Tertinggi / Terkini)')) ?></option>
+                        <option value="asc" <?= $sort_dir === 'ASC' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.ppdb.sort_asc', 'Menaik (Terendah / Terlama)')) ?></option>
                     </select>
                 </div>
 
                 <div class="sm:col-span-1">
-                    <label class="block text-[10px] font-semibold text-slate-400 mb-1">Baris:</label>
+                    <label class="block text-[10px] font-semibold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.ppdb.filter_rows', 'Baris')) ?>:</label>
                     <select name="limit" class="w-full rounded-xl border border-white/10 bg-slate-950 px-2 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none transition">
                         <option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10</option>
                         <option value="25" <?= $limit === 25 ? 'selected' : '' ?>>25</option>
@@ -1307,10 +1319,10 @@ include __DIR__ . "/../includes/header.php";
 
                 <div class="sm:col-span-2 flex items-end gap-2">
                     <button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-500 py-1.5 text-xs font-semibold text-white transition flex items-center justify-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-magnifying-glass text-xs"></i> Terapkan
+                        <i class="fa-solid fa-magnifying-glass text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.apply_filter', 'Terapkan')) ?>
                     </button>
                     <?php if (!empty($filter_status) || !empty($filter_major) || !empty($filter_track) || !empty($filter_doc) || !empty($filter_start_date) || !empty($filter_end_date) || !empty($search_query) || $sort_by !== 'id' || $limit !== 25): ?>
-                        <a href="ppdb.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs text-slate-300 transition" title="Reset Filter">
+                        <a href="ppdb.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs text-slate-300 transition" title="<?= htmlspecialchars(__t('admin.ppdb.reset_filter', 'Reset Filter'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-xmark"></i>
                         </a>
                     <?php endif; ?>
@@ -1328,29 +1340,29 @@ include __DIR__ . "/../includes/header.php";
                 </span>
                 <div>
                     <div class="font-bold text-white text-sm">
-                        <span id="selectedCount" class="text-emerald-400 font-mono text-base">0</span> Calon Siswa Dipilih
+                        <span id="selectedCount" class="text-emerald-400 font-mono text-base">0</span> <?= htmlspecialchars(__t('admin.ppdb.selected_candidates', 'Calon Siswa Dipilih')) ?>
                     </div>
                     <div class="text-[11px] text-slate-400">
-                        Aktivasi massal akan otomatis membuat akun Siswa, akun Orang Tua, dan menerbitkan tagihan SPP awal.
+                        <?= htmlspecialchars(__t('admin.ppdb.batch_hint', 'Aktivasi massal akan otomatis membuat akun Siswa, akun Orang Tua, dan menerbitkan tagihan SPP awal.')) ?>
                     </div>
                 </div>
             </div>
 
-            <form id="formBatchPPDB" method="POST" action="ppdb.php" class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto" onsubmit="return confirm('Apakah Anda yakin ingin menerima dan mengaktifkan seluruh calon siswa terpilih secara massal?');">
+            <form id="formBatchPPDB" method="POST" action="ppdb.php" class="flex flex-wrap items-center gap-2.5 w-full sm:w-auto" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.ppdb.confirm_batch_accept', 'Apakah Anda yakin ingin menerima dan mengaktifkan seluruh calon siswa terpilih secara massal?')), ENT_QUOTES, 'UTF-8') ?>);">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="batch_accept_students">
                 
                 <div class="flex items-center gap-2">
-                    <label class="text-xs text-slate-300 font-medium whitespace-nowrap">Tempatkan di Kelas:</label>
+                    <label class="text-xs text-slate-300 font-medium whitespace-nowrap"><?= htmlspecialchars(__t('admin.ppdb.place_in_class', 'Tempatkan di Kelas')) ?>:</label>
                     <select name="batch_class_id" required class="rounded-xl border border-white/20 bg-slate-900 px-3 py-1.5 text-xs text-white focus:border-emerald-500 focus:outline-none">
                         <?php foreach ($classes as $c): ?>
-                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?><?= !empty($c['homeroom_name']) ? ' &bull; Wali: ' . htmlspecialchars($c['homeroom_name']) : '' ?></option>
+                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?><?= !empty($c['homeroom_name']) ? ' &bull; ' . htmlspecialchars(__t('admin.ppdb.homeroom_prefix', 'Wali')) . ': ' . htmlspecialchars($c['homeroom_name']) : '' ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
 
                 <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 transition cursor-pointer flex items-center gap-1.5">
-                    <i class="fa-solid fa-rocket"></i> Terima & Aktivasi Massal
+                    <i class="fa-solid fa-rocket"></i> <?= htmlspecialchars(__t('admin.ppdb.accept_activate_batch', 'Terima & Aktivasi Massal')) ?>
                 </button>
             </form>
         </div>
@@ -1363,36 +1375,36 @@ include __DIR__ . "/../includes/header.php";
                 <thead class="border-b border-white/10 bg-white/5 text-slate-300 font-bold uppercase text-[11px] tracking-wider">
                     <tr>
                         <th class="px-3 py-3.5 text-center w-10">
-                            <input type="checkbox" id="selectAllPPDB" onchange="toggleSelectAll(this)" title="Pilih Semua" class="rounded border-white/20 bg-slate-950 text-emerald-500 focus:ring-0 cursor-pointer">
+                            <input type="checkbox" id="selectAllPPDB" onchange="toggleSelectAll(this)" title="<?= htmlspecialchars(__t('admin.ppdb.select_all', 'Pilih Semua'), ENT_QUOTES, 'UTF-8') ?>" class="rounded border-white/20 bg-slate-950 text-emerald-500 focus:ring-0 cursor-pointer">
                         </th>
                         <th class="px-4 py-3.5">
-                            <a href="<?= ppdbSortUrl('reg', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition" title="Urutkan No. Registrasi">
-                                <span>No. Registrasi</span>
+                            <a href="<?= ppdbSortUrl('reg', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition" title="<?= htmlspecialchars(__t('admin.ppdb.sort_by_reg', 'Urutkan No. Registrasi'), ENT_QUOTES, 'UTF-8') ?>">
+                                <span><?= htmlspecialchars(__t('admin.ppdb.col_reg_no', 'No. Registrasi')) ?></span>
                                 <i class="fa-solid <?= $sort_by === 'reg' ? ($sort_dir === 'ASC' ? 'fa-arrow-up-short-wide text-emerald-400' : 'fa-arrow-down-wide-short text-emerald-400') : 'fa-sort opacity-40' ?> text-[10px]"></i>
                             </a>
                         </th>
                         <th class="px-4 py-3.5">
-                            <a href="<?= ppdbSortUrl('name', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition" title="Urutkan Nama Siswa">
-                                <span>Nama & NISN</span>
+                            <a href="<?= ppdbSortUrl('name', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition" title="<?= htmlspecialchars(__t('admin.ppdb.sort_by_name', 'Urutkan Nama Siswa'), ENT_QUOTES, 'UTF-8') ?>">
+                                <span><?= htmlspecialchars(__t('admin.ppdb.col_name_nisn', 'Nama & NISN')) ?></span>
                                 <i class="fa-solid <?= $sort_by === 'name' ? ($sort_dir === 'ASC' ? 'fa-arrow-up-a-z text-emerald-400' : 'fa-arrow-down-z-a text-emerald-400') : 'fa-sort opacity-40' ?> text-[10px]"></i>
                             </a>
                         </th>
-                        <th class="px-4 py-3.5">Asal Sekolah</th>
-                        <th class="px-4 py-3.5">Peminatan & Jalur</th>
-                        <th class="px-4 py-3.5 text-center">Status Berkas</th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('admin.ppdb.col_prev_school', 'Asal Sekolah')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('admin.ppdb.col_major_track', 'Peminatan & Jalur')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('admin.ppdb.col_doc_status', 'Status Berkas')) ?></th>
                         <th class="px-4 py-3.5 text-center">
-                            <a href="<?= ppdbSortUrl('score', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition justify-center" title="Urutkan Nilai / Skor Seleksi">
-                                <span>Skor Seleksi</span>
+                            <a href="<?= ppdbSortUrl('score', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition justify-center" title="<?= htmlspecialchars(__t('admin.ppdb.sort_by_score', 'Urutkan Nilai / Skor Seleksi'), ENT_QUOTES, 'UTF-8') ?>">
+                                <span><?= htmlspecialchars(__t('admin.ppdb.col_selection_score', 'Skor Seleksi')) ?></span>
                                 <i class="fa-solid <?= $sort_by === 'score' ? ($sort_dir === 'ASC' ? 'fa-arrow-up-1-9 text-emerald-400' : 'fa-arrow-down-9-1 text-emerald-400') : 'fa-sort opacity-40' ?> text-[10px]"></i>
                             </a>
                         </th>
                         <th class="px-4 py-3.5">
-                            <a href="<?= ppdbSortUrl('status', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition" title="Urutkan Status">
-                                <span>Status</span>
+                            <a href="<?= ppdbSortUrl('status', $sort_by, $sort_dir) ?>" class="inline-flex items-center gap-1 hover:text-white transition" title="<?= htmlspecialchars(__t('admin.ppdb.sort_by_status', 'Urutkan Status'), ENT_QUOTES, 'UTF-8') ?>">
+                                <span><?= htmlspecialchars(__t('admin.ppdb.col_status', 'Status')) ?></span>
                                 <i class="fa-solid <?= $sort_by === 'status' ? ($sort_dir === 'ASC' ? 'fa-arrow-up text-emerald-400' : 'fa-arrow-down text-emerald-400') : 'fa-sort opacity-40' ?> text-[10px]"></i>
                             </a>
                         </th>
-                        <th class="px-4 py-3.5 text-right">Aksi</th>
+                        <th class="px-4 py-3.5 text-right"><?= htmlspecialchars(__t('admin.ppdb.col_actions', 'Aksi')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-200">
@@ -1400,7 +1412,7 @@ include __DIR__ . "/../includes/header.php";
                         <tr>
                             <td colspan="9" class="px-6 py-12 text-center text-slate-400">
                                 <i class="fa-solid fa-file-lines text-3xl block mb-2 text-slate-500"></i>
-                                Tidak ada data pendaftar yang sesuai kriteria pencarian.
+                                <?= htmlspecialchars(__t('admin.ppdb.empty', 'Tidak ada data pendaftar yang sesuai kriteria pencarian.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -1432,7 +1444,7 @@ include __DIR__ . "/../includes/header.php";
                                     <div class="font-bold text-white flex items-center gap-1.5">
                                         <span><?= htmlspecialchars($r['full_name']) ?></span>
                                         <?php if (!empty($raw_phone)): ?>
-                                            <a href="https://wa.me/<?= $raw_phone ?>?text=<?= urlencode('Halo ' . $r['full_name'] . ' (No. PPDB: ' . $r['registration_no'] . '), ') ?>" target="_blank" class="text-emerald-400 hover:text-emerald-300 transition" title="Kirim WhatsApp ke Siswa">
+                                            <a href="https://wa.me/<?= $raw_phone ?>?text=<?= urlencode(__tf('admin.ppdb.wa_student_hello', ['name' => $r['full_name'], 'reg' => $r['registration_no']], 'Halo ' . $r['full_name'] . ' (No. PPDB: ' . $r['registration_no'] . '), ')) ?>" target="_blank" class="text-emerald-400 hover:text-emerald-300 transition" title="<?= htmlspecialchars(__t('admin.ppdb.wa_student_title', 'Kirim WhatsApp ke Siswa'), ENT_QUOTES, 'UTF-8') ?>">
                                                 <i class="fa-brands fa-whatsapp text-xs"></i>
                                             </a>
                                         <?php endif; ?>
@@ -1444,8 +1456,8 @@ include __DIR__ . "/../includes/header.php";
                                         <span><i class="fa-solid fa-phone text-[10px] text-slate-500"></i> <?= htmlspecialchars($r['phone']) ?></span>
                                         <?php if (!empty($r['parent_phone']) && $r['parent_phone'] !== '-' && !empty($raw_p_phone)): ?>
                                             <span class="text-slate-600">&bull;</span>
-                                            <a href="https://wa.me/<?= $raw_p_phone ?>?text=<?= urlencode('Yth. Bapak/Ibu ' . $r['parent_name'] . ' (Wali dari ' . $r['full_name'] . ', No. PPDB: ' . $r['registration_no'] . '), ') ?>" target="_blank" class="text-blue-400 hover:underline flex items-center gap-1" title="Kirim WA ke Wali Murid">
-                                                <i class="fa-brands fa-whatsapp text-emerald-400 text-xs"></i> Wali: <?= htmlspecialchars($r['parent_phone']) ?>
+                                            <a href="https://wa.me/<?= $raw_p_phone ?>?text=<?= urlencode(__tf('admin.ppdb.wa_parent_hello', ['name' => $r['parent_name'], 'student' => $r['full_name'], 'reg' => $r['registration_no']], 'Yth. Bapak/Ibu ' . $r['parent_name'] . ' (Wali dari ' . $r['full_name'] . ', No. PPDB: ' . $r['registration_no'] . '), ')) ?>" target="_blank" class="text-blue-400 hover:underline flex items-center gap-1" title="<?= htmlspecialchars(__t('admin.ppdb.wa_parent_title', 'Kirim WA ke Wali Murid'), ENT_QUOTES, 'UTF-8') ?>">
+                                                <i class="fa-brands fa-whatsapp text-emerald-400 text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.guardian_prefix', 'Wali')) ?>: <?= htmlspecialchars($r['parent_phone']) ?>
                                             </a>
                                         <?php endif; ?>
                                     </div>
@@ -1472,7 +1484,7 @@ include __DIR__ . "/../includes/header.php";
                                 <td class="px-4 py-3.5 text-center font-bold font-mono">
                                     <?= $r['selection_score'] !== null ? number_format((float)$r['selection_score'], 1) : '<span class="text-slate-500 font-normal">-</span>' ?>
                                     <?php if ($r['calculated_score'] !== null): ?>
-                                        <span class="block text-[9px] font-sans font-normal text-slate-400">Rapor: <?= number_format((float)$r['calculated_score'], 1) ?></span>
+                                        <span class="block text-[9px] font-sans font-normal text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.report_prefix', 'Rapor')) ?>: <?= number_format((float)$r['calculated_score'], 1) ?></span>
                                     <?php endif; ?>
                                     <?php if (isset($r['cbt_score']) && $r['cbt_score'] !== null): ?>
                                         <span class="inline-block mt-0.5 px-1.5 py-0.2 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-[9px] font-bold">CBT: <?= number_format((float)$r['cbt_score'], 1) ?></span>
@@ -1490,11 +1502,11 @@ include __DIR__ . "/../includes/header.php";
                                         <?php if (!empty($r['bill_status'])): ?>
                                             <?php if ($r['bill_status'] === 'lunas'): ?>
                                                 <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[9px] font-bold">
-                                                    <i class="fa-solid fa-receipt"></i> DU Lunas
+                                                    <i class="fa-solid fa-receipt"></i> <?= htmlspecialchars(__t('admin.ppdb.bill_paid', 'DU Lunas')) ?>
                                                 </span>
                                             <?php else: ?>
                                                 <span class="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[9px] font-bold">
-                                                    <i class="fa-solid fa-clock"></i> Belum Lunas
+                                                    <i class="fa-solid fa-clock"></i> <?= htmlspecialchars(__t('admin.ppdb.bill_unpaid', 'Belum Lunas')) ?>
                                                 </span>
                                             <?php endif; ?>
                                         <?php endif; ?>
@@ -1506,14 +1518,14 @@ include __DIR__ . "/../includes/header.php";
                                         <!-- Tombol Review & Berkas Modal -->
                                         <button onclick="openReviewModal(<?= htmlspecialchars(json_encode($r, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP), ENT_QUOTES, 'UTF-8') ?>)"
                                                 class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/15 px-2.5 py-1 text-xs font-semibold text-slate-200 transition inline-flex items-center gap-1 cursor-pointer"
-                                                title="Lihat Detail & Dokumen">
-                                            <i class="fa-solid fa-magnifying-glass text-xs"></i> Review
+                                                title="<?= htmlspecialchars(__t('admin.ppdb.review_title', 'Lihat Detail & Dokumen'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-magnifying-glass text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.review', 'Review')) ?>
                                         </button>
 
                                         <!-- Tombol Cetak Kartu / Surat Penerimaan -->
                                         <a href="../../ppdb/ppdb_card.php?reg=<?= urlencode($r['registration_no']) ?>" target="_blank"
                                            class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/15 px-2.5 py-1 text-xs font-semibold text-slate-300 transition"
-                                           title="Cetak Surat Penerimaan & Kartu">
+                                           title="<?= htmlspecialchars(__t('admin.ppdb.print_acceptance_title', 'Cetak Surat Penerimaan & Kartu'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-print text-xs"></i>
                                         </a>
 
@@ -1521,8 +1533,8 @@ include __DIR__ . "/../includes/header.php";
                                         <?php if ($r['status'] === 'diterima' || $r['status'] === 'lulus_seleksi'): ?>
                                             <a href="../../ppdb/ppdb_statement.php?reg=<?= urlencode($r['registration_no']) ?>" target="_blank"
                                                class="rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-1 text-[11px] font-bold text-amber-300 transition inline-flex items-center gap-1"
-                                               title="Cetak Surat Pakta Integritas Bermaterai Rp 10.000">
-                                                <i class="fa-solid fa-file-contract text-xs"></i> Pakta
+                                               title="<?= htmlspecialchars(__t('admin.ppdb.print_statement_title', 'Cetak Surat Pakta Integritas Bermaterai Rp 10.000'), ENT_QUOTES, 'UTF-8') ?>">
+                                                <i class="fa-solid fa-file-contract text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.pact', 'Pakta')) ?>
                                             </a>
                                         <?php endif; ?>
 
@@ -1530,7 +1542,7 @@ include __DIR__ . "/../includes/header.php";
                                         <?php if ($r['status'] === 'diterima' && !empty($r['user_account_id'])): ?>
                                             <a href="../presensi/qr_card.php?mode=single&user_id=<?= $r['user_account_id'] ?>" target="_blank"
                                                class="rounded-lg border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-2 py-1 text-[11px] font-bold text-indigo-300 transition inline-flex items-center gap-1"
-                                               title="Cetak KTA / Kartu Pelajar Digital">
+                                               title="<?= htmlspecialchars(__t('admin.ppdb.print_kta_title', 'Cetak KTA / Kartu Pelajar Digital'), ENT_QUOTES, 'UTF-8') ?>">
                                                 <i class="fa-solid fa-id-card text-xs"></i> KTA
                                             </a>
                                         <?php endif; ?>
@@ -1539,28 +1551,28 @@ include __DIR__ . "/../includes/header.php";
                                         <?php if ($r['status'] !== 'diterima'): ?>
                                             <button onclick="openAcceptModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['full_name']), ENT_QUOTES, 'UTF-8') ?>', '<?= htmlspecialchars(addslashes($r['chosen_major']), ENT_QUOTES, 'UTF-8') ?>')"
                                                     class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition cursor-pointer inline-flex items-center gap-1"
-                                                    title="Terima & Otomatis Buat Akun Siswa">
-                                                <i class="fa-solid fa-check text-xs"></i> Terima
+                                                    title="<?= htmlspecialchars(__t('admin.ppdb.accept_title', 'Terima & Otomatis Buat Akun Siswa'), ENT_QUOTES, 'UTF-8') ?>">
+                                                <i class="fa-solid fa-check text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.accept', 'Terima')) ?>
                                             </button>
                                         <?php else: ?>
                                             <span class="rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[10px] font-bold text-purple-300 inline-flex items-center gap-1">
-                                                Resmi Siswa <i class="fa-solid fa-graduation-cap"></i>
+                                                <?= htmlspecialchars(__t('admin.ppdb.official_student', 'Resmi Siswa')) ?> <i class="fa-solid fa-graduation-cap"></i>
                                             </span>
 
                                             <!-- Tombol Batalkan Penerimaan (Rollback) -->
                                             <button onclick="openRevokeModal(<?= $r['id'] ?>, '<?= htmlspecialchars(addslashes($r['full_name']), ENT_QUOTES, 'UTF-8') ?>', '<?= htmlspecialchars(addslashes($r['registration_no']), ENT_QUOTES, 'UTF-8') ?>')"
                                                     class="rounded-lg border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-1 text-[11px] font-semibold text-amber-300 transition inline-flex items-center gap-1 cursor-pointer"
-                                                    title="Batalkan Status Penerimaan Siswa (Kembalikan ke Lulus Seleksi)">
-                                                <i class="fa-solid fa-rotate-left text-xs"></i> Batal Terima
+                                                    title="<?= htmlspecialchars(__t('admin.ppdb.revoke_title', 'Batalkan Status Penerimaan Siswa (Kembalikan ke Lulus Seleksi)'), ENT_QUOTES, 'UTF-8') ?>">
+                                                <i class="fa-solid fa-rotate-left text-xs"></i> <?= htmlspecialchars(__t('admin.ppdb.revoke', 'Batal Terima')) ?>
                                             </button>
                                         <?php endif; ?>
 
                                         <?php if ($user_role === 'administrator'): ?>
-                                            <form method="POST" class="inline" onsubmit="return confirm('Hapus data pendaftar ini secara permanen?');">
+                                            <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.ppdb.confirm_delete_registration', 'Hapus data pendaftar ini secara permanen?')), ENT_QUOTES, 'UTF-8') ?>);">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="delete_registration">
                                                 <input type="hidden" name="registration_id" value="<?= $r['id'] ?>">
-                                                <button type="submit" class="rounded-lg border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-1 text-xs text-rose-400 transition cursor-pointer" title="Hapus Data">
+                                                <button type="submit" class="rounded-lg border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-1 text-xs text-rose-400 transition cursor-pointer" title="<?= htmlspecialchars(__t('admin.ppdb.delete_data', 'Hapus Data'), ENT_QUOTES, 'UTF-8') ?>">
                                                     <i class="fa-solid fa-trash text-xs"></i>
                                                 </button>
                                             </form>
@@ -1577,7 +1589,7 @@ include __DIR__ . "/../includes/header.php";
         <!-- Paginasi & Rangkuman Data -->
         <div class="border-t border-white/10 bg-slate-950/40 px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
             <div class="flex items-center gap-2">
-                <span>Menampilkan <strong><?= $total_filtered > 0 ? ($offset + 1) : 0 ?></strong> - <strong><?= min($total_filtered, $offset + $limit) ?></strong> dari <strong><?= number_format($total_filtered) ?></strong> calon siswa</span>
+                <span><?= htmlspecialchars(__t('admin.ppdb.showing', 'Menampilkan')) ?> <strong><?= $total_filtered > 0 ? ($offset + 1) : 0 ?></strong> - <strong><?= min($total_filtered, $offset + $limit) ?></strong> <?= htmlspecialchars(__t('admin.ppdb.from_total', 'dari')) ?> <strong><?= number_format($total_filtered) ?></strong> <?= htmlspecialchars(__t('admin.ppdb.candidates_suffix', 'calon siswa')) ?></span>
             </div>
 
             <?php if ($total_pages > 1): ?>
@@ -1591,15 +1603,15 @@ include __DIR__ . "/../includes/header.php";
                     ?>
 
                     <?php if ($page > 1): ?>
-                        <a href="<?= $build_page_url(1) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="Halaman Pertama">
+                        <a href="<?= $build_page_url(1) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="<?= htmlspecialchars(__t('admin.ppdb.first_page', 'Halaman Pertama'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-angles-left text-[10px]"></i>
                         </a>
-                        <a href="<?= $build_page_url($page - 1) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="Halaman Sebelumnya">
-                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                        <a href="<?= $build_page_url($page - 1) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="<?= htmlspecialchars(__t('admin.ppdb.prev_page', 'Halaman Sebelumnya'), ENT_QUOTES, 'UTF-8') ?>">
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> <?= htmlspecialchars(__t('admin.ppdb.prev', 'Prev')) ?>
                         </a>
                     <?php else: ?>
                         <span class="rounded-lg border border-white/5 bg-white/5 px-2.5 py-1 text-slate-600 opacity-50 cursor-not-allowed">
-                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> <?= htmlspecialchars(__t('admin.ppdb.prev', 'Prev')) ?>
                         </span>
                     <?php endif; ?>
 
@@ -1620,15 +1632,15 @@ include __DIR__ . "/../includes/header.php";
                     <?php endif; ?>
 
                     <?php if ($page < $total_pages): ?>
-                        <a href="<?= $build_page_url($page + 1) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="Halaman Berikutnya">
-                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        <a href="<?= $build_page_url($page + 1) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="<?= htmlspecialchars(__t('admin.ppdb.next_page', 'Halaman Berikutnya'), ENT_QUOTES, 'UTF-8') ?>">
+                            <?= htmlspecialchars(__t('admin.ppdb.next', 'Next')) ?> <i class="fa-solid fa-chevron-right text-[10px]"></i>
                         </a>
-                        <a href="<?= $build_page_url($total_pages) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="Halaman Terakhir">
+                        <a href="<?= $build_page_url($total_pages) ?>" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-slate-300 transition" title="<?= htmlspecialchars(__t('admin.ppdb.last_page', 'Halaman Terakhir'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-angles-right text-[10px]"></i>
                         </a>
                     <?php else: ?>
                         <span class="rounded-lg border border-white/5 bg-white/5 px-2.5 py-1 text-slate-600 opacity-50 cursor-not-allowed">
-                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            <?= htmlspecialchars(__t('admin.ppdb.next', 'Next')) ?> <i class="fa-solid fa-chevron-right text-[10px]"></i>
                         </span>
                     <?php endif; ?>
                 </div>
@@ -1643,7 +1655,7 @@ include __DIR__ . "/../includes/header.php";
     <div class="relative w-full max-w-3xl rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 my-8 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
             <div>
-                <h3 class="text-xl font-bold text-white">Review Berkas & Penilaian Calon Siswa</h3>
+                <h3 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('admin.ppdb.review_modal_title', 'Review Berkas & Penilaian Calon Siswa')) ?></h3>
                 <p id="modalRegNo" class="text-xs font-mono text-emerald-400 mt-0.5"></p>
             </div>
             <button onclick="closeReviewModal()" class="text-slate-400 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
@@ -1657,23 +1669,23 @@ include __DIR__ . "/../includes/header.php";
             <!-- Data Singkat & Dokumen -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs bg-slate-950/60 p-4 rounded-2xl border border-white/5">
                 <div>
-                    <span class="text-slate-400">Nama Lengkap:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.review_name', 'Nama Lengkap')) ?>:</span>
                     <p id="modalName" class="font-bold text-white text-sm mt-0.5"></p>
                 </div>
                 <div>
-                    <span class="text-slate-400">NISN / Asal Sekolah:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.review_nisn_school', 'NISN / Asal Sekolah')) ?>:</span>
                     <p id="modalNisnSchool" class="font-bold text-white text-sm mt-0.5"></p>
                 </div>
                 <div>
-                    <span class="text-slate-400">Jalur & Peminatan:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.review_track_major', 'Jalur & Peminatan')) ?>:</span>
                     <p id="modalTrackMajor" class="font-semibold text-emerald-400 mt-0.5"></p>
                 </div>
                 <div>
-                    <span class="text-slate-400">Orang Tua / Kontak:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.review_parent_contact', 'Orang Tua / Kontak')) ?>:</span>
                     <p id="modalParent" class="font-semibold text-slate-300 mt-0.5"></p>
                 </div>
                 <div class="sm:col-span-2 border-t border-white/5 pt-2">
-                    <span class="text-slate-400">Parameter Jalur Khusus:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.review_track_params', 'Parameter Jalur Khusus')) ?>:</span>
                     <p id="modalTrackParams" class="text-xs text-amber-300 mt-0.5"></p>
                 </div>
             </div>
@@ -1681,24 +1693,24 @@ include __DIR__ . "/../includes/header.php";
             <!-- Rincian Nilai Rapor -->
             <div class="rounded-2xl border border-white/5 bg-slate-950/80 p-4">
                 <div class="flex items-center justify-between mb-3">
-                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Nilai Rapor 4 Mapel Utama:</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.review_report_scores', 'Nilai Rapor 4 Mapel Utama')) ?>:</span>
                     <span id="modalCalcScoreBadge" class="text-xs font-mono font-bold text-teal-400"></span>
                 </div>
                 <div class="grid grid-cols-4 gap-2 text-center text-xs">
                     <div class="rounded-xl bg-slate-900/80 p-2 border border-white/5">
-                        <span class="text-[10px] text-slate-400 block">Matematika</span>
+                        <span class="text-[10px] text-slate-400 block"><?= htmlspecialchars(__t('admin.ppdb.subject_math', 'Matematika')) ?></span>
                         <strong id="modalScoreMath" class="font-mono text-white text-sm"></strong>
                     </div>
                     <div class="rounded-xl bg-slate-900/80 p-2 border border-white/5">
-                        <span class="text-[10px] text-slate-400 block">IPA</span>
+                        <span class="text-[10px] text-slate-400 block"><?= htmlspecialchars(__t('admin.ppdb.subject_science', 'IPA')) ?></span>
                         <strong id="modalScoreSci" class="font-mono text-white text-sm"></strong>
                     </div>
                     <div class="rounded-xl bg-slate-900/80 p-2 border border-white/5">
-                        <span class="text-[10px] text-slate-400 block">B. Indonesia</span>
+                        <span class="text-[10px] text-slate-400 block"><?= htmlspecialchars(__t('admin.ppdb.subject_indo', 'B. Indonesia')) ?></span>
                         <strong id="modalScoreIndo" class="font-mono text-white text-sm"></strong>
                     </div>
                     <div class="rounded-xl bg-slate-900/80 p-2 border border-white/5">
-                        <span class="text-[10px] text-slate-400 block">B. Inggris</span>
+                        <span class="text-[10px] text-slate-400 block"><?= htmlspecialchars(__t('admin.ppdb.subject_english', 'B. Inggris')) ?></span>
                         <strong id="modalScoreEng" class="font-mono text-white text-sm"></strong>
                     </div>
                 </div>
@@ -1707,58 +1719,58 @@ include __DIR__ . "/../includes/header.php";
             <!-- Download / Preview Berkas Dokumen -->
             <div>
                 <div class="flex items-center justify-between mb-2">
-                    <label class="text-xs font-bold text-slate-300 uppercase tracking-wider">Dokumen Berkas Terunggah:</label>
-                    <span class="text-[10px] text-slate-400">Klik "Pratinjau" untuk melihat langsung tanpa membuka tab baru</span>
+                    <label class="text-xs font-bold text-slate-300 uppercase tracking-wider"><?= htmlspecialchars(__t('admin.ppdb.uploaded_documents', 'Dokumen Berkas Terunggah')) ?>:</label>
+                    <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.preview_hint', 'Klik "Pratinjau" untuk melihat langsung tanpa membuka tab baru')) ?></span>
                 </div>
                 <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
                     <div id="docRapor" class="p-3 rounded-xl border border-white/5 bg-slate-950 text-center">
                         <i class="fa-solid fa-file-lines text-xl block mb-1 text-blue-400"></i>
-                        <span class="text-[11px] font-semibold text-slate-300 block mt-1">Rapor Siswa</span>
+                        <span class="text-[11px] font-semibold text-slate-300 block mt-1"><?= htmlspecialchars(__t('admin.ppdb.doc_report_card', 'Rapor Siswa')) ?></span>
                         <div class="flex items-center justify-center gap-1.5 mt-2">
-                            <button type="button" onclick="previewDocSlot('linkRapor', 'Rapor Nilai Siswa')" class="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-[10px] font-semibold transition cursor-pointer">
-                                <i class="fa-solid fa-eye"></i> Pratinjau
+                            <button type="button" onclick="previewDocSlot('linkRapor', <?= htmlspecialchars(json_encode(__t('admin.ppdb.doc_report_card_preview', 'Rapor Nilai Siswa')), ENT_QUOTES, 'UTF-8') ?>)" class="px-2 py-0.5 rounded bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 text-[10px] font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-eye"></i> <?= htmlspecialchars(__t('admin.ppdb.preview', 'Pratinjau')) ?>
                             </button>
-                            <a id="linkRapor" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-blue-300 underline">Tab ↗</a>
+                            <a id="linkRapor" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-blue-300 underline"><?= htmlspecialchars(__t('admin.ppdb.tab_link', 'Tab ↗')) ?></a>
                         </div>
                     </div>
                     <div id="docKK" class="p-3 rounded-xl border border-white/5 bg-slate-950 text-center">
                         <i class="fa-solid fa-id-card text-xl block mb-1 text-emerald-400"></i>
-                        <span class="text-[11px] font-semibold text-slate-300 block mt-1">Kartu Keluarga</span>
+                        <span class="text-[11px] font-semibold text-slate-300 block mt-1"><?= htmlspecialchars(__t('admin.ppdb.doc_family_card', 'Kartu Keluarga')) ?></span>
                         <div class="flex items-center justify-center gap-1.5 mt-2">
-                            <button type="button" onclick="previewDocSlot('linkKK', 'Kartu Keluarga (KK)')" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-semibold transition cursor-pointer">
-                                <i class="fa-solid fa-eye"></i> Pratinjau
+                            <button type="button" onclick="previewDocSlot('linkKK', <?= htmlspecialchars(json_encode(__t('admin.ppdb.doc_family_card_preview', 'Kartu Keluarga (KK)')), ENT_QUOTES, 'UTF-8') ?>)" class="px-2 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-[10px] font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-eye"></i> <?= htmlspecialchars(__t('admin.ppdb.preview', 'Pratinjau')) ?>
                             </button>
-                            <a id="linkKK" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-emerald-300 underline">Tab ↗</a>
+                            <a id="linkKK" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-emerald-300 underline"><?= htmlspecialchars(__t('admin.ppdb.tab_link', 'Tab ↗')) ?></a>
                         </div>
                     </div>
                     <div id="docAkta" class="p-3 rounded-xl border border-white/5 bg-slate-950 text-center">
                         <i class="fa-solid fa-certificate text-xl block mb-1 text-amber-400"></i>
-                        <span class="text-[11px] font-semibold text-slate-300 block mt-1">Akta Kelahiran</span>
+                        <span class="text-[11px] font-semibold text-slate-300 block mt-1"><?= htmlspecialchars(__t('admin.ppdb.doc_birth_cert', 'Akta Kelahiran')) ?></span>
                         <div class="flex items-center justify-center gap-1.5 mt-2">
-                            <button type="button" onclick="previewDocSlot('linkAkta', 'Akta Kelahiran')" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-semibold transition cursor-pointer">
-                                <i class="fa-solid fa-eye"></i> Pratinjau
+                            <button type="button" onclick="previewDocSlot('linkAkta', <?= htmlspecialchars(json_encode(__t('admin.ppdb.doc_birth_cert_preview', 'Akta Kelahiran')), ENT_QUOTES, 'UTF-8') ?>)" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-eye"></i> <?= htmlspecialchars(__t('admin.ppdb.preview', 'Pratinjau')) ?>
                             </button>
-                            <a id="linkAkta" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-amber-300 underline">Tab ↗</a>
+                            <a id="linkAkta" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-amber-300 underline"><?= htmlspecialchars(__t('admin.ppdb.tab_link', 'Tab ↗')) ?></a>
                         </div>
                     </div>
                     <div id="docFoto" class="p-3 rounded-xl border border-white/5 bg-slate-950 text-center">
                         <i class="fa-solid fa-image text-xl block mb-1 text-purple-400"></i>
-                        <span class="text-[11px] font-semibold text-slate-300 block mt-1">Pas Foto 3x4</span>
+                        <span class="text-[11px] font-semibold text-slate-300 block mt-1"><?= htmlspecialchars(__t('admin.ppdb.doc_photo', 'Pas Foto 3x4')) ?></span>
                         <div class="flex items-center justify-center gap-1.5 mt-2">
-                            <button type="button" onclick="previewDocSlot('linkFoto', 'Pas Foto Calon Siswa')" class="px-2 py-0.5 rounded bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 text-[10px] font-semibold transition cursor-pointer">
-                                <i class="fa-solid fa-eye"></i> Pratinjau
+                            <button type="button" onclick="previewDocSlot('linkFoto', <?= htmlspecialchars(json_encode(__t('admin.ppdb.doc_photo_preview', 'Pas Foto Calon Siswa')), ENT_QUOTES, 'UTF-8') ?>)" class="px-2 py-0.5 rounded bg-purple-500/20 hover:bg-purple-500/30 text-purple-300 text-[10px] font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-eye"></i> <?= htmlspecialchars(__t('admin.ppdb.preview', 'Pratinjau')) ?>
                             </button>
-                            <a id="linkFoto" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-purple-300 underline">Tab ↗</a>
+                            <a id="linkFoto" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-purple-300 underline"><?= htmlspecialchars(__t('admin.ppdb.tab_link', 'Tab ↗')) ?></a>
                         </div>
                     </div>
                     <div id="docSertifikat" class="p-3 rounded-xl border border-white/5 bg-slate-950 text-center">
                         <i class="fa-solid fa-trophy text-xl block mb-1 text-amber-400"></i>
-                        <span class="text-[11px] font-semibold text-slate-300 block mt-1">Sertifikat</span>
+                        <span class="text-[11px] font-semibold text-slate-300 block mt-1"><?= htmlspecialchars(__t('admin.ppdb.doc_certificate', 'Sertifikat')) ?></span>
                         <div class="flex items-center justify-center gap-1.5 mt-2">
-                            <button type="button" onclick="previewDocSlot('linkSertifikat', 'Sertifikat Prestasi')" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-semibold transition cursor-pointer">
-                                <i class="fa-solid fa-eye"></i> Pratinjau
+                            <button type="button" onclick="previewDocSlot('linkSertifikat', <?= htmlspecialchars(json_encode(__t('admin.ppdb.doc_certificate_preview', 'Sertifikat Prestasi')), ENT_QUOTES, 'UTF-8') ?>)" class="px-2 py-0.5 rounded bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 text-[10px] font-semibold transition cursor-pointer">
+                                <i class="fa-solid fa-eye"></i> <?= htmlspecialchars(__t('admin.ppdb.preview', 'Pratinjau')) ?>
                             </button>
-                            <a id="linkSertifikat" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-amber-300 underline">Tab ↗</a>
+                            <a id="linkSertifikat" href="#" target="_blank" class="text-[10px] text-slate-400 hover:text-amber-300 underline"><?= htmlspecialchars(__t('admin.ppdb.tab_link', 'Tab ↗')) ?></a>
                         </div>
                     </div>
                 </div>
@@ -1770,11 +1782,11 @@ include __DIR__ . "/../includes/header.php";
                             <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-500/20 text-blue-400 text-xs">
                                 <i class="fa-solid fa-eye"></i>
                             </span>
-                            <span id="previewDocTitle" class="text-xs font-bold text-white">Pratinjau Berkas</span>
+                            <span id="previewDocTitle" class="text-xs font-bold text-white"><?= htmlspecialchars(__t('admin.ppdb.preview_title', 'Pratinjau Berkas')) ?></span>
                         </div>
                         <div class="flex items-center gap-2">
                             <a id="previewExternalLink" href="#" target="_blank" class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 px-2.5 py-1 text-[11px] text-blue-300 transition flex items-center gap-1">
-                                <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> Buka Tab Baru
+                                <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i> <?= htmlspecialchars(__t('admin.ppdb.open_new_tab', 'Buka Tab Baru')) ?>
                             </a>
                             <button type="button" onclick="closeInlinePreview()" class="text-slate-400 hover:text-white text-sm cursor-pointer px-1">
                                 <i class="fa-solid fa-xmark"></i>
@@ -1791,9 +1803,9 @@ include __DIR__ . "/../includes/header.php";
                     <div class="flex items-center justify-between">
                         <span class="text-xs font-bold text-amber-300 uppercase tracking-wider flex items-center gap-1.5">
                             <i class="fa-solid fa-trophy text-amber-400"></i>
-                            <span>Daftar Sertifikat Terunggah (<span id="modalCertCount">0</span> Berkas):</span>
+                            <span><?= htmlspecialchars(__t('admin.ppdb.cert_list_title', 'Daftar Sertifikat Terunggah')) ?> (<span id="modalCertCount">0</span> <?= htmlspecialchars(__t('admin.ppdb.files_suffix', 'Berkas')) ?>):</span>
                         </span>
-                        <span class="text-[10px] text-amber-400/80 font-mono">Maks. 10 Sertifikat</span>
+                        <span class="text-[10px] text-amber-400/80 font-mono"><?= htmlspecialchars(__t('admin.ppdb.max_certificates', 'Maks. 10 Sertifikat')) ?></span>
                     </div>
                     <div id="modalCertList" class="space-y-2"></div>
                 </div>
@@ -1802,27 +1814,27 @@ include __DIR__ . "/../includes/header.php";
             <!-- Status Berkas & Revisi -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 rounded-2xl border border-white/5 bg-slate-950 p-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Status Validitas Berkas Dokumen *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.doc_validity_label', 'Status Validitas Berkas Dokumen')) ?> *</label>
                     <select name="document_status" id="modalDocStatus" required
                             class="w-full rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none">
-                        <option value="lengkap">Lengkap & Valid</option>
-                        <option value="perlu_revisi">Perlu Revisi (Minta Upload Ulang)</option>
-                        <option value="ditolak">Berkas Ditolak / Tidak Sah</option>
+                        <option value="lengkap"><?= htmlspecialchars(__t('admin.ppdb.doc_validity_complete', 'Lengkap & Valid')) ?></option>
+                        <option value="perlu_revisi"><?= htmlspecialchars(__t('admin.ppdb.doc_validity_revision', 'Perlu Revisi (Minta Upload Ulang)')) ?></option>
+                        <option value="ditolak"><?= htmlspecialchars(__t('admin.ppdb.doc_validity_rejected', 'Berkas Ditolak / Tidak Sah')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Instruksi Revisi Berkas (Tampil ke Pendaftar)</label>
-                    <input type="text" name="rejection_reason" id="modalDocNotes" placeholder="Contoh: Foto KK terpotong / Rapor semester 5 belum diunggah"
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.revision_instruction_label', 'Instruksi Revisi Berkas (Tampil ke Pendaftar)')) ?></label>
+                    <input type="text" name="rejection_reason" id="modalDocNotes" placeholder="<?= htmlspecialchars(__t('admin.ppdb.revision_instruction_placeholder', 'Contoh: Foto KK terpotong / Rapor semester 5 belum diunggah'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2.5 text-xs text-white focus:border-amber-400 focus:outline-none">
                 </div>
 
                 <div class="sm:col-span-2 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/5">
                     <span class="text-[11px] text-slate-400 flex items-center gap-1">
-                        <i class="fa-solid fa-bell text-amber-400"></i> Kirim catatan perbaikan dokumen langsung ke WhatsApp pendaftar:
+                        <i class="fa-solid fa-bell text-amber-400"></i> <?= htmlspecialchars(__t('admin.ppdb.send_revision_wa_label', 'Kirim catatan perbaikan dokumen langsung ke WhatsApp pendaftar')) ?>:
                     </span>
                     <button type="button" onclick="sendWaRevisiPrompt()" class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5 cursor-pointer">
-                        <i class="fa-brands fa-whatsapp text-emerald-400"></i> Buka WhatsApp Arahan Revisi
+                        <i class="fa-brands fa-whatsapp text-emerald-400"></i> <?= htmlspecialchars(__t('admin.ppdb.open_wa_revision', 'Buka WhatsApp Arahan Revisi')) ?>
                     </button>
                 </div>
             </div>
@@ -1830,31 +1842,31 @@ include __DIR__ . "/../includes/header.php";
             <!-- Input Nilai & Update Status -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Status Seleksi Panitia *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.selection_status_label', 'Status Seleksi Panitia')) ?> *</label>
                     <select name="status" id="modalStatusSelect" required
                             class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none transition">
-                        <option value="menunggu_verifikasi">Menunggu Verifikasi</option>
-                        <option value="diverifikasi">Diverifikasi (Berkas Lengkap)</option>
-                        <option value="lulus_seleksi">Lulus Seleksi</option>
-                        <option value="tidak_lulus">Tidak Lulus</option>
-                        <option value="diterima">Diterima Resmi Siswa</option>
+                        <option value="menunggu_verifikasi"><?= htmlspecialchars(__t('admin.ppdb.stat_waiting', 'Menunggu Verifikasi')) ?></option>
+                        <option value="diverifikasi"><?= htmlspecialchars(__t('admin.ppdb.selection_verified', 'Diverifikasi (Berkas Lengkap)')) ?></option>
+                        <option value="lulus_seleksi"><?= htmlspecialchars(__t('admin.ppdb.stat_passed', 'Lulus Seleksi')) ?></option>
+                        <option value="tidak_lulus"><?= htmlspecialchars(__t('admin.ppdb.filter_not_passed', 'Tidak Lulus')) ?></option>
+                        <option value="diterima"><?= htmlspecialchars(__t('admin.ppdb.selection_accepted', 'Diterima Resmi Siswa')) ?></option>
                     </select>
                 </div>
 
                 <div>
                     <div class="flex items-center justify-between mb-1.5">
-                        <label class="block text-xs font-semibold text-slate-300">Skor Seleksi (0 - 100)</label>
+                        <label class="block text-xs font-semibold text-slate-300"><?= htmlspecialchars(__t('admin.ppdb.selection_score_label', 'Skor Seleksi (0 - 100)')) ?></label>
                         <button type="button" onclick="useCalculatedScore()" id="btnUseCalc" class="text-[10px] text-teal-400 hover:underline cursor-pointer">
-                            Gunakan Skor Kalkulasi Rapor
+                            <?= htmlspecialchars(__t('admin.ppdb.use_calc_score', 'Gunakan Skor Kalkulasi Rapor')) ?>
                         </button>
                     </div>
-                    <input type="number" step="0.01" min="0" max="100" name="selection_score" id="modalScore" placeholder="Contoh: 85.50"
+                    <input type="number" step="0.01" min="0" max="100" name="selection_score" id="modalScore" placeholder="<?= htmlspecialchars(__t('admin.ppdb.score_placeholder', 'Contoh: 85.50'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none transition font-mono">
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Catatan Tambahan Panitia Seleksi</label>
-                    <textarea name="notes" id="modalNotes" rows="2" placeholder="Catatan hasil verifikasi atau arahan daftar ulang..."
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.committee_notes_label', 'Catatan Tambahan Panitia Seleksi')) ?></label>
+                    <textarea name="notes" id="modalNotes" rows="2" placeholder="<?= htmlspecialchars(__t('admin.ppdb.committee_notes_placeholder', 'Catatan hasil verifikasi atau arahan daftar ulang...'), ENT_QUOTES, 'UTF-8') ?>"
                               class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none transition"></textarea>
                 </div>
             </div>
@@ -1864,29 +1876,29 @@ include __DIR__ . "/../includes/header.php";
                 <div class="flex items-center justify-between">
                     <span class="text-xs font-bold text-indigo-300 uppercase tracking-wider flex items-center gap-1.5">
                         <i class="fa-solid fa-calendar-check text-indigo-400"></i>
-                        <span>Penjadwalan Ujian Masuk & Ruang Seleksi Offline</span>
+                        <span><?= htmlspecialchars(__t('admin.ppdb.exam_schedule_title', 'Penjadwalan Ujian Masuk & Ruang Seleksi Offline')) ?></span>
                     </span>
-                    <span class="text-[10px] text-slate-400">Tercetak pada Kartu Ujian Fisik Siswa</span>
+                    <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.exam_schedule_hint', 'Tercetak pada Kartu Ujian Fisik Siswa')) ?></span>
                 </div>
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Ujian</label>
+                        <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.ppdb.exam_date', 'Tanggal Ujian')) ?></label>
                         <input type="date" name="exam_date" id="modalExamDate"
                                class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Waktu / Jam Ujian</label>
-                        <input type="text" name="exam_time" id="modalExamTime" placeholder="Contoh: 08.00 - 10.00 WIB"
+                        <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.ppdb.exam_time', 'Waktu / Jam Ujian')) ?></label>
+                        <input type="text" name="exam_time" id="modalExamTime" placeholder="<?= htmlspecialchars(__t('admin.ppdb.exam_time_placeholder', 'Contoh: 08.00 - 10.00 WIB'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Ruangan / Lab Ujian</label>
-                        <input type="text" name="exam_room" id="modalExamRoom" placeholder="Contoh: Lab Komputer 1 / Ruang 102"
+                        <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.ppdb.exam_room', 'Ruangan / Lab Ujian')) ?></label>
+                        <input type="text" name="exam_room" id="modalExamRoom" placeholder="<?= htmlspecialchars(__t('admin.ppdb.exam_room_placeholder', 'Contoh: Lab Komputer 1 / Ruang 102'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none">
                     </div>
                     <div>
-                        <label class="block text-xs font-semibold text-slate-300 mb-1">Sesi Ujian</label>
-                        <input type="text" name="exam_session" id="modalExamSession" placeholder="Contoh: Sesi 1 (Pagi)"
+                        <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.ppdb.exam_session', 'Sesi Ujian')) ?></label>
+                        <input type="text" name="exam_session" id="modalExamSession" placeholder="<?= htmlspecialchars(__t('admin.ppdb.exam_session_placeholder', 'Contoh: Sesi 1 (Pagi)'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none">
                     </div>
                 </div>
@@ -1894,10 +1906,10 @@ include __DIR__ . "/../includes/header.php";
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeReviewModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.ppdb.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-6 py-2 text-xs font-bold text-white shadow-lg shadow-blue-600/20 transition cursor-pointer flex items-center gap-1.5">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Penilaian & Berkas
+                    <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('admin.ppdb.save_review', 'Simpan Penilaian & Berkas')) ?>
                 </button>
             </div>
         </form>
@@ -1911,8 +1923,8 @@ include __DIR__ . "/../includes/header.php";
             <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/10 text-2xl text-emerald-400 mx-auto mb-3">
                 <i class="fa-solid fa-graduation-cap"></i>
             </span>
-            <h3 class="text-xl font-bold text-white">Terima & Buat Akun Siswa</h3>
-            <p class="text-xs text-slate-400 mt-1">Siswa akan otomatis dimasukkan ke kelas dan diberikan akun login portal.</p>
+            <h3 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('admin.ppdb.accept_modal_title', 'Terima & Buat Akun Siswa')) ?></h3>
+            <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.ppdb.accept_modal_desc', 'Siswa akan otomatis dimasukkan ke kelas dan diberikan akun login portal.')) ?></p>
         </div>
 
         <form method="POST" action="ppdb.php" class="space-y-4">
@@ -1921,32 +1933,32 @@ include __DIR__ . "/../includes/header.php";
             <input type="hidden" name="registration_id" id="acceptRegId">
 
             <div class="rounded-xl bg-slate-950 p-4 border border-white/5">
-                <span class="text-xs text-slate-400 block">Nama Calon Siswa:</span>
+                <span class="text-xs text-slate-400 block"><?= htmlspecialchars(__t('admin.ppdb.accept_modal_candidate', 'Nama Calon Siswa')) ?>:</span>
                 <strong id="acceptStudentName" class="text-sm text-white block mt-0.5"></strong>
                 <span id="acceptStudentMajor" class="text-xs text-emerald-400 font-semibold block mt-1"></span>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tempatkan di Rombel / Kelas Baru *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.accept_modal_class', 'Tempatkan di Rombel / Kelas Baru')) ?> *</label>
                 <select name="class_id" required
                         class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none transition">
                     <?php foreach ($classes as $c): ?>
-                        <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?><?= !empty($c['homeroom_name']) ? ' &bull; Wali: ' . htmlspecialchars($c['homeroom_name']) : '' ?></option>
+                        <option value="<?= $c['id'] ?>"><?= htmlspecialchars($c['name']) ?><?= !empty($c['homeroom_name']) ? ' &bull; ' . htmlspecialchars(__t('admin.ppdb.homeroom_prefix', 'Wali')) . ': ' . htmlspecialchars($c['homeroom_name']) : '' ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
             <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-3 text-xs text-emerald-300 flex items-start gap-2">
                 <i class="fa-solid fa-lightbulb text-amber-400 mt-0.5"></i>
-                <span>Password login awal siswa akan diset ke <strong>password</strong> secara default. Siswa dapat langsung login menggunakan email pendaftarannya.</span>
+                <span><?= htmlspecialchars(__t('admin.ppdb.accept_modal_hint_1', 'Password login awal siswa akan diset ke')) ?> <strong>password</strong> <?= htmlspecialchars(__t('admin.ppdb.accept_modal_hint_2', 'secara default. Siswa dapat langsung login menggunakan email pendaftarannya.')) ?></span>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeAcceptModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.ppdb.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 transition cursor-pointer flex items-center gap-1.5">
-                    <i class="fa-solid fa-rocket"></i> Terima & Terbitkan Akun
+                    <i class="fa-solid fa-rocket"></i> <?= htmlspecialchars(__t('admin.ppdb.accept_modal_submit', 'Terima & Terbitkan Akun')) ?>
                 </button>
             </div>
         </form>
@@ -1962,8 +1974,8 @@ include __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-users-gear"></i>
                 </span>
                 <div>
-                    <h3 class="text-lg font-bold text-white">Distribusi Ruang & Sesi Ujian Massal</h3>
-                    <p class="text-xs text-slate-400">Alokasikan peserta ujian ke lab & sesi secara otomatis berurutan.</p>
+                    <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('admin.ppdb.room_modal_title', 'Distribusi Ruang & Sesi Ujian Massal')) ?></h3>
+                    <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.room_modal_desc', 'Alokasikan peserta ujian ke lab & sesi secara otomatis berurutan.')) ?></p>
                 </div>
             </div>
             <button type="button" onclick="closeBatchRoomModal()" class="text-slate-400 hover:text-white transition">
@@ -1971,51 +1983,51 @@ include __DIR__ . "/../includes/header.php";
             </button>
         </div>
 
-        <form method="POST" action="ppdb.php" class="space-y-4" onsubmit="return confirm('Apakah Anda yakin ingin mendistribusikan calon siswa ke ruangan dan sesi tersebut?');">
+        <form method="POST" action="ppdb.php" class="space-y-4" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.ppdb.confirm_room_alloc', 'Apakah Anda yakin ingin mendistribusikan calon siswa ke ruangan dan sesi tersebut?')), ENT_QUOTES, 'UTF-8') ?>);">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="batch_allocate_rooms">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Pelaksanaan Ujian *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.room_modal_date', 'Tanggal Pelaksanaan Ujian')) ?> *</label>
                 <input type="date" name="batch_exam_date" required value="<?= date('Y-m-d', strtotime('+3 days')) ?>"
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none transition">
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Daftar Ruangan / Lab Komputer *</label>
-                <textarea name="batch_rooms" rows="2" required placeholder="Lab Komputer 1, Lab Komputer 2, Ruang Multimedia"
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.room_modal_rooms', 'Daftar Ruangan / Lab Komputer')) ?> *</label>
+                <textarea name="batch_rooms" rows="2" required placeholder="<?= htmlspecialchars(__t('admin.ppdb.room_modal_rooms_placeholder', 'Lab Komputer 1, Lab Komputer 2, Ruang Multimedia'), ENT_QUOTES, 'UTF-8') ?>"
                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none transition">Lab Komputer 1, Lab Komputer 2</textarea>
-                <p class="text-[11px] text-slate-400 mt-1">Pisahkan tiap nama ruangan dengan tanda koma (,).</p>
+                <p class="text-[11px] text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.ppdb.room_modal_rooms_hint', 'Pisahkan tiap nama ruangan dengan tanda koma (,).')) ?></p>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Daftar Sesi & Waktu Ujian *</label>
-                <textarea name="batch_sessions" rows="3" required placeholder="Sesi 1 | 07.30 - 09.30 WIB&#10;Sesi 2 | 10.00 - 12.00 WIB"
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.room_modal_sessions', 'Daftar Sesi & Waktu Ujian')) ?> *</label>
+                <textarea name="batch_sessions" rows="3" required placeholder="<?= htmlspecialchars(__t('admin.ppdb.room_modal_sessions_placeholder', "Sesi 1 | 07.30 - 09.30 WIB\nSesi 2 | 10.00 - 12.00 WIB"), ENT_QUOTES, 'UTF-8') ?>"
                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-indigo-500 focus:outline-none transition font-mono text-xs">Sesi 1 | 08.00 - 10.00 WIB
 Sesi 2 | 10.30 - 12.30 WIB</textarea>
-                <p class="text-[11px] text-slate-400 mt-1">Format: <code>Nama Sesi | Waktu / Jam</code> (satu sesi per baris).</p>
+                <p class="text-[11px] text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.ppdb.room_modal_sessions_hint', 'Format:')) ?> <code><?= htmlspecialchars(__t('admin.ppdb.room_modal_sessions_format', 'Nama Sesi | Waktu / Jam')) ?></code> <?= htmlspecialchars(__t('admin.ppdb.room_modal_sessions_hint2', '(satu sesi per baris).')) ?></p>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Kapasitas Maksimal Siswa per Ruangan per Sesi *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.room_modal_capacity', 'Kapasitas Maksimal Siswa per Ruangan per Sesi')) ?> *</label>
                 <input type="number" name="batch_capacity" value="30" min="1" max="100" required
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-indigo-500 focus:outline-none transition">
-                <p class="text-[11px] text-slate-400 mt-1">Sistem akan mengisi ruangan hingga kapasitas ini tercapai sebelum lanjut ke ruangan/sesi berikutnya.</p>
+                <p class="text-[11px] text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.ppdb.room_modal_capacity_hint', 'Sistem akan mengisi ruangan hingga kapasitas ini tercapai sebelum lanjut ke ruangan/sesi berikutnya.')) ?></p>
             </div>
 
             <div class="pt-2">
                 <label class="flex items-center gap-2.5 text-xs text-slate-300 cursor-pointer select-none">
                     <input type="checkbox" name="only_unallocated" value="1" checked class="rounded border-white/20 bg-slate-950 text-indigo-600 focus:ring-0">
-                    <span>Hanya distribusikan peserta yang <strong>belum memiliki ruangan</strong> (Aman dari timpa jadwal lama).</span>
+                    <span><?= htmlspecialchars(__t('admin.ppdb.room_modal_only_unallocated_1', 'Hanya distribusikan peserta yang')) ?> <strong><?= htmlspecialchars(__t('admin.ppdb.room_modal_only_unallocated_2', 'belum memiliki ruangan')) ?></strong> <?= htmlspecialchars(__t('admin.ppdb.room_modal_only_unallocated_3', '(Aman dari timpa jadwal lama).')) ?></span>
                 </label>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeBatchRoomModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.ppdb.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-indigo-600/25 transition cursor-pointer flex items-center gap-1.5">
-                    <i class="fa-solid fa-arrows-split-up-and-left"></i> Mulai Distribusi Massal
+                    <i class="fa-solid fa-arrows-split-up-and-left"></i> <?= htmlspecialchars(__t('admin.ppdb.room_modal_submit', 'Mulai Distribusi Massal')) ?>
                 </button>
             </div>
         </form>
@@ -2031,8 +2043,8 @@ Sesi 2 | 10.30 - 12.30 WIB</textarea>
                     <i class="fa-solid fa-bullhorn"></i>
                 </span>
                 <div>
-                    <h3 class="text-base font-bold text-white">Publikasikan Kelulusan & Buat Berita</h3>
-                    <p class="text-xs text-slate-400">Terbitkan pengumuman resmi dan artikel website secara otomatis</p>
+                    <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('admin.ppdb.announce_modal_title', 'Publikasikan Kelulusan & Buat Berita')) ?></h3>
+                    <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.announce_modal_desc', 'Terbitkan pengumuman resmi dan artikel website secara otomatis')) ?></p>
                 </div>
             </div>
             <button type="button" onclick="closeAnnounceModal()" class="text-slate-400 hover:text-white transition">
@@ -2040,48 +2052,48 @@ Sesi 2 | 10.30 - 12.30 WIB</textarea>
             </button>
         </div>
 
-        <form method="POST" action="ppdb.php" class="space-y-4" onsubmit="return confirm('Apakah Anda yakin ingin mempublikasikan pengumuman kelulusan seleksi ini?');">
+        <form method="POST" action="ppdb.php" class="space-y-4" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.ppdb.confirm_publish', 'Apakah Anda yakin ingin mempublikasikan pengumuman kelulusan seleksi ini?')), ENT_QUOTES, 'UTF-8') ?>);">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="publish_graduation_announcement">
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nilai Minimal Kelulusan (Passing Grade) *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.announce_min_score', 'Nilai Minimal Kelulusan (Passing Grade)')) ?> *</label>
                     <input type="number" step="0.1" name="min_score" value="70.0" min="0" max="100" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none transition">
-                    <p class="text-[11px] text-slate-400 mt-1">Skor seleksi (CBT + Rapor) &ge; nilai ini dinyatakan <strong>Lulus Seleksi</strong>.</p>
+                    <p class="text-[11px] text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.ppdb.announce_min_score_hint_1', 'Skor seleksi (CBT + Rapor) ≥ nilai ini dinyatakan')) ?> <strong><?= htmlspecialchars(__t('admin.ppdb.announce_min_score_hint_2', 'Lulus Seleksi')) ?></strong>.</p>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Pengumuman Resmi *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.announce_date_label', 'Tanggal Pengumuman Resmi')) ?> *</label>
                     <input type="text" name="announcement_date" value="<?= date('d F Y') ?>" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none transition">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Jadwal Daftar Ulang & Verifikasi Fisik *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.announce_rereg_label', 'Jadwal Daftar Ulang & Verifikasi Fisik')) ?> *</label>
                 <input type="text" name="re_registration_date" value="20 - 25 Juli <?= date('Y') ?>" required
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-400 focus:outline-none transition">
             </div>
 
             <div class="space-y-2 rounded-2xl border border-white/5 bg-slate-950 p-4 text-xs">
-                <span class="font-bold text-slate-300 block mb-1">Otomasi Konten Publikasi:</span>
+                <span class="font-bold text-slate-300 block mb-1"><?= htmlspecialchars(__t('admin.ppdb.announce_automation', 'Otomasi Konten Publikasi')) ?>:</span>
                 <label class="flex items-center gap-2.5 text-slate-300 cursor-pointer select-none">
                     <input type="checkbox" name="create_news" value="1" checked class="rounded border-white/20 bg-slate-900 text-amber-500 focus:ring-0">
-                    <span>Buat artikel Berita Resmi di Portal Website (<a href="../../berita.php" target="_blank" class="text-blue-400 underline">berita.php</a>)</span>
+                    <span><?= htmlspecialchars(__t('admin.ppdb.announce_create_news_1', 'Buat artikel Berita Resmi di Portal Website')) ?> (<a href="../../berita.php" target="_blank" class="text-blue-400 underline">berita.php</a>)</span>
                 </label>
                 <label class="flex items-center gap-2.5 text-slate-300 cursor-pointer select-none">
                     <input type="checkbox" name="create_announcement" value="1" checked class="rounded border-white/20 bg-slate-900 text-amber-500 focus:ring-0">
-                    <span>Terbitkan Pengumuman Sekolah Resmi di Dashboard (<a href="../../pengumuman.php" target="_blank" class="text-blue-400 underline">pengumuman.php</a>)</span>
+                    <span><?= htmlspecialchars(__t('admin.ppdb.announce_create_ann_1', 'Terbitkan Pengumuman Sekolah Resmi di Dashboard')) ?> (<a href="../../pengumuman.php" target="_blank" class="text-blue-400 underline">pengumuman.php</a>)</span>
                 </label>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeAnnounceModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.ppdb.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-amber-600/25 transition cursor-pointer flex items-center gap-1.5">
-                    <i class="fa-solid fa-bullhorn"></i> Publikasikan Sekarang
+                    <i class="fa-solid fa-bullhorn"></i> <?= htmlspecialchars(__t('admin.ppdb.announce_submit', 'Publikasikan Sekarang')) ?>
                 </button>
             </div>
         </form>
@@ -2097,8 +2109,8 @@ Sesi 2 | 10.30 - 12.30 WIB</textarea>
                     <i class="fa-solid fa-wand-magic-sparkles"></i>
                 </span>
                 <div>
-                    <h3 class="text-base font-bold text-white">Alokasi Rombel & Wali Kelas Otomatis</h3>
-                    <p class="text-xs text-slate-400">Distribusikan siswa lulus ke rombel kelas 10 secara proporsional</p>
+                    <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('admin.ppdb.auto_class_modal_title', 'Alokasi Rombel & Wali Kelas Otomatis')) ?></h3>
+                    <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('admin.ppdb.auto_class_modal_desc', 'Distribusikan siswa lulus ke rombel kelas 10 secara proporsional')) ?></p>
                 </div>
             </div>
             <button type="button" onclick="closeAutoClassModal()" class="text-slate-400 hover:text-white transition">
@@ -2106,38 +2118,38 @@ Sesi 2 | 10.30 - 12.30 WIB</textarea>
             </button>
         </div>
 
-        <form method="POST" action="ppdb.php" class="space-y-4" onsubmit="return confirm('Apakah Anda yakin ingin mengalokasikan seluruh siswa lulus seleksi ke rombel kelas 10 secara otomatis?');">
+        <form method="POST" action="ppdb.php" class="space-y-4" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.ppdb.confirm_auto_class', 'Apakah Anda yakin ingin mengalokasikan seluruh siswa lulus seleksi ke rombel kelas 10 secara otomatis?')), ENT_QUOTES, 'UTF-8') ?>);">
             <?= csrfField() ?>
             <input type="hidden" name="action" value="auto_allocate_classes">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Target Tingkat Rombongan Belajar *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.ppdb.auto_class_target', 'Target Tingkat Rombongan Belajar')) ?> *</label>
                 <select name="target_grade" required
                         class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none transition">
-                    <option value="10">Kelas 10 (Fase E - Tingkat Pertama)</option>
-                    <option value="X">Kelas X</option>
-                    <option value="semua">Semua Tingkat Terbuka</option>
+                    <option value="10"><?= htmlspecialchars(__t('admin.ppdb.auto_class_grade_10', 'Kelas 10 (Fase E - Tingkat Pertama)')) ?></option>
+                    <option value="X"><?= htmlspecialchars(__t('admin.ppdb.auto_class_grade_x', 'Kelas X')) ?></option>
+                    <option value="semua"><?= htmlspecialchars(__t('admin.ppdb.auto_class_grade_all', 'Semua Tingkat Terbuka')) ?></option>
                 </select>
             </div>
 
             <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs text-emerald-200 space-y-2">
                 <div class="font-bold flex items-center gap-1.5 text-white">
-                    <i class="fa-solid fa-circle-check text-emerald-400"></i> Cara Kerja Alokasi Otomatis:
+                    <i class="fa-solid fa-circle-check text-emerald-400"></i> <?= htmlspecialchars(__t('admin.ppdb.auto_class_how_title', 'Cara Kerja Alokasi Otomatis')) ?>:
                 </div>
                 <p class="text-[11px] leading-relaxed text-slate-300">
-                    1. Sistem mengurutkan seluruh calon siswa yang <strong>Lulus Seleksi</strong> berdasarkan peringkat nilai tertinggi.<br>
-                    2. Siswa didistribusikan secara berurutan (*round-robin*) ke seluruh rombel kelas 10 aktif.<br>
-                    3. Setiap siswa otomatis terdaftar resmi di buku induk sekolah dan langsung terhubung dengan <strong>Wali Kelas</strong> masing-masing.<br>
-                    4. Akun Portal Pembelajaran E-Learning siswa dan akun wali murid otomatis aktif seketika.
+                    1. <?= htmlspecialchars(__t('admin.ppdb.auto_class_step1_1', 'Sistem mengurutkan seluruh calon siswa yang')) ?> <strong><?= htmlspecialchars(__t('admin.ppdb.auto_class_step1_2', 'Lulus Seleksi')) ?></strong> <?= htmlspecialchars(__t('admin.ppdb.auto_class_step1_3', 'berdasarkan peringkat nilai tertinggi.')) ?><br>
+                    2. <?= htmlspecialchars(__t('admin.ppdb.auto_class_step2', 'Siswa didistribusikan secara berurutan (*round-robin*) ke seluruh rombel kelas 10 aktif.')) ?><br>
+                    3. <?= htmlspecialchars(__t('admin.ppdb.auto_class_step3_1', 'Setiap siswa otomatis terdaftar resmi di buku induk sekolah dan langsung terhubung dengan')) ?> <strong><?= htmlspecialchars(__t('admin.ppdb.auto_class_step3_2', 'Wali Kelas')) ?></strong> <?= htmlspecialchars(__t('admin.ppdb.auto_class_step3_3', 'masing-masing.')) ?><br>
+                    4. <?= htmlspecialchars(__t('admin.ppdb.auto_class_step4', 'Akun Portal Pembelajaran E-Learning siswa dan akun wali murid otomatis aktif seketika.')) ?>
                 </p>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeAutoClassModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.ppdb.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 transition cursor-pointer flex items-center gap-1.5">
-                    <i class="fa-solid fa-wand-magic-sparkles"></i> Jalankan Alokasi Otomatis
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> <?= htmlspecialchars(__t('admin.ppdb.auto_class_submit', 'Jalankan Alokasi Otomatis')) ?>
                 </button>
             </div>
         </form>
@@ -2151,8 +2163,8 @@ Sesi 2 | 10.30 - 12.30 WIB</textarea>
             <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-500/10 text-2xl text-amber-400 mx-auto mb-3">
                 <i class="fa-solid fa-rotate-left"></i>
             </span>
-            <h3 class="text-lg font-bold text-white">Batalkan Penerimaan Siswa</h3>
-            <p class="text-xs text-slate-400 mt-1">Kembalikan status calon siswa dan batalkan tagihan awal.</p>
+            <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('admin.ppdb.revoke_modal_title', 'Batalkan Penerimaan Siswa')) ?></h3>
+            <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.ppdb.revoke_modal_desc', 'Kembalikan status calon siswa dan batalkan tagihan awal.')) ?></p>
         </div>
 
         <form method="POST" action="ppdb.php" class="space-y-4">
@@ -2161,28 +2173,28 @@ Sesi 2 | 10.30 - 12.30 WIB</textarea>
             <input type="hidden" name="registration_id" id="revokeRegId">
 
             <div class="rounded-xl bg-slate-950 p-4 border border-white/5 space-y-1">
-                <span class="text-xs text-slate-400 block">Calon Siswa:</span>
+                <span class="text-xs text-slate-400 block"><?= htmlspecialchars(__t('admin.ppdb.revoke_modal_candidate', 'Calon Siswa')) ?>:</span>
                 <strong id="revokeStudentName" class="text-sm text-white block"></strong>
                 <span id="revokeStudentReg" class="text-xs font-mono text-emerald-400 block"></span>
             </div>
 
             <div class="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200 space-y-1.5">
                 <div class="font-bold flex items-center gap-1.5 text-amber-300">
-                    <i class="fa-solid fa-triangle-exclamation"></i> Konsekuensi Pembatalan:
+                    <i class="fa-solid fa-triangle-exclamation"></i> <?= htmlspecialchars(__t('admin.ppdb.revoke_consequences_title', 'Konsekuensi Pembatalan')) ?>:
                 </div>
                 <p class="text-[11px] text-slate-300 leading-relaxed">
-                    1. Status pendaftar dikembalikan menjadi <strong>Lulus Seleksi</strong>.<br>
-                    2. Tagihan SPP / Biaya Awal yang <em>belum lunas</em> akan otomatis dihapus.<br>
-                    3. Tautan akun login siswa akan dilepaskan dari pendaftaran PPDB.
+                    1. <?= htmlspecialchars(__t('admin.ppdb.revoke_step1_1', 'Status pendaftar dikembalikan menjadi')) ?> <strong><?= htmlspecialchars(__t('admin.ppdb.stat_passed', 'Lulus Seleksi')) ?></strong>.<br>
+                    2. <?= htmlspecialchars(__t('admin.ppdb.revoke_step2_1', 'Tagihan SPP / Biaya Awal yang')) ?> <em><?= htmlspecialchars(__t('admin.ppdb.revoke_step2_2', 'belum lunas')) ?></em> <?= htmlspecialchars(__t('admin.ppdb.revoke_step2_3', 'akan otomatis dihapus.')) ?><br>
+                    3. <?= htmlspecialchars(__t('admin.ppdb.revoke_step3', 'Tautan akun login siswa akan dilepaskan dari pendaftaran PPDB.')) ?>
                 </p>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="closeRevokeModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.ppdb.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-5 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-amber-600/25 transition cursor-pointer flex items-center gap-1.5">
-                    <i class="fa-solid fa-rotate-left"></i> Ya, Batalkan Penerimaan
+                    <i class="fa-solid fa-rotate-left"></i> <?= htmlspecialchars(__t('admin.ppdb.revoke_submit', 'Ya, Batalkan Penerimaan')) ?>
                 </button>
             </div>
         </form>
@@ -2232,20 +2244,20 @@ function openReviewModal(data) {
     closeInlinePreview();
 
     document.getElementById('modalRegId').value = data.id;
-    document.getElementById('modalRegNo').textContent = 'No. Registrasi: ' + data.registration_no;
+    document.getElementById('modalRegNo').textContent = <?= json_encode(__t('admin.ppdb.js_reg_no', 'No. Registrasi')) ?> + ': ' + data.registration_no;
     document.getElementById('modalName').textContent = data.full_name;
     document.getElementById('modalNisnSchool').textContent = data.nisn + ' (' + data.previous_school + ')';
     document.getElementById('modalTrackMajor').textContent = (data.track_type ? data.track_type.toUpperCase() : 'REGULER') + ' — ' + data.chosen_major;
     document.getElementById('modalParent').textContent = data.parent_name + ' / ' + data.parent_phone;
     
     // Parameter Jalur
-    let trackDetails = 'Jalur Reguler (Tes/Rapor)';
+    let trackDetails = <?= json_encode(__t('admin.ppdb.js_track_regular', 'Jalur Reguler (Tes/Rapor)')) ?>;
     if (data.track_type === 'zonasi') {
-        trackDetails = 'Jarak Domisili: ' + (data.distance_km ? data.distance_km + ' KM' : 'Belum diisi');
+        trackDetails = <?= json_encode(__t('admin.ppdb.js_distance', 'Jarak Domisili')) ?> + ': ' + (data.distance_km ? data.distance_km + ' KM' : <?= json_encode(__t('admin.ppdb.js_not_filled', 'Belum diisi')) ?>);
     } else if (data.track_type === 'prestasi') {
-        trackDetails = 'Prestasi: ' + (data.achievement_level ? data.achievement_level.toUpperCase() : '-') + (data.achievement_desc ? ' (' + data.achievement_desc + ')' : '');
+        trackDetails = <?= json_encode(__t('admin.ppdb.js_achievement', 'Prestasi')) ?> + ': ' + (data.achievement_level ? data.achievement_level.toUpperCase() : '-') + (data.achievement_desc ? ' (' + data.achievement_desc + ')' : '');
     } else if (data.track_type === 'afirmasi') {
-        trackDetails = 'No. Kartu KIP/Afirmasi: ' + (data.affirmation_no || '-');
+        trackDetails = <?= json_encode(__t('admin.ppdb.js_kip', 'No. Kartu KIP/Afirmasi')) ?> + ': ' + (data.affirmation_no || '-');
     }
     document.getElementById('modalTrackParams').textContent = trackDetails;
 
@@ -2256,7 +2268,7 @@ function openReviewModal(data) {
     document.getElementById('modalScoreEng').textContent = data.score_english !== null ? data.score_english : '-';
     
     currentCalculatedScore = data.calculated_score;
-    document.getElementById('modalCalcScoreBadge').textContent = data.calculated_score !== null ? 'Skor Kalkulasi Rapor: ' + data.calculated_score : '';
+    document.getElementById('modalCalcScoreBadge').textContent = data.calculated_score !== null ? <?= json_encode(__t('admin.ppdb.js_calc_score', 'Skor Kalkulasi Rapor')) ?> + ': ' + data.calculated_score : '';
 
     // Document Status & Notes
     document.getElementById('modalDocStatus').value = data.document_status || 'lengkap';
@@ -2300,16 +2312,16 @@ function openReviewModal(data) {
             const resolveUrl = (p) => p.startsWith('http') ? p : (p.startsWith('uploads/') ? '../../' + p : '../../' + p.replace(/^(\.\.\/)+/, ''));
             const filePath = ach.file ? resolveUrl(ach.file) : '';
             const safeFilePath = escapePpdbHtml(filePath);
-            const rawTitle = ach.title ? ach.title : 'Prestasi #' + (idx + 1);
+            const rawTitle = ach.title ? ach.title : <?= json_encode(__t('admin.ppdb.js_achievement_prefix', 'Prestasi')) ?> + ' #' + (idx + 1);
             const safeTitleJs = escapePpdbHtml(rawTitle.replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
-            const safeTitleHtml = escapePpdbHtml(ach.title || 'Sertifikat #' + (idx + 1));
-            const previewBtn = filePath ? `<button type="button" onclick="previewDirectUrl('${safeFilePath}', 'Sertifikat: ${safeTitleJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-600/20 hover:bg-teal-600 text-teal-300 hover:text-white text-[11px] font-semibold transition cursor-pointer"><i class="fa-solid fa-eye"></i> Pratinjau</button>` : '';
-            const fileLink = ach.file ? `<a href="${safeFilePath}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-[11px] font-semibold transition"><i class="fa-solid fa-arrow-up-right-from-square"></i> Tab ↗</a>` : `<span class="text-xs text-slate-500 italic">Tidak ada berkas</span>`;
+            const safeTitleHtml = escapePpdbHtml(ach.title || <?= json_encode(__t('admin.ppdb.js_certificate_prefix', 'Sertifikat')) ?> + ' #' + (idx + 1));
+            const previewBtn = filePath ? `<button type="button" onclick="previewDirectUrl('${safeFilePath}', '<?= htmlspecialchars(__t('admin.ppdb.js_certificate_prefix', 'Sertifikat'), ENT_QUOTES, 'UTF-8') ?>: ${safeTitleJs}')" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-teal-600/20 hover:bg-teal-600 text-teal-300 hover:text-white text-[11px] font-semibold transition cursor-pointer"><i class="fa-solid fa-eye"></i> <?= htmlspecialchars(__t('admin.ppdb.preview', 'Pratinjau'), ENT_QUOTES, 'UTF-8') ?></button>` : '';
+            const fileLink = ach.file ? `<a href="${safeFilePath}" target="_blank" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-blue-600/20 hover:bg-blue-600 text-blue-300 hover:text-white text-[11px] font-semibold transition"><i class="fa-solid fa-arrow-up-right-from-square"></i> <?= htmlspecialchars(__t('admin.ppdb.tab_link', 'Tab ↗'), ENT_QUOTES, 'UTF-8') ?></a>` : `<span class="text-xs text-slate-500 italic"><?= htmlspecialchars(__t('admin.ppdb.js_no_file', 'Tidak ada berkas'), ENT_QUOTES, 'UTF-8') ?></span>`;
             return `
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-950/80 border border-white/5 text-xs">
                     <div class="flex items-center gap-2.5 min-w-0 pr-2">
                         <span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/30 text-amber-300 font-bold uppercase text-[10px] shrink-0">
-                            ${escapePpdbHtml(ach.level || 'Prestasi')}
+                            ${escapePpdbHtml(ach.level || <?= json_encode(__t('admin.ppdb.js_achievement_label', 'Prestasi')) ?>)}
                         </span>
                         <span class="font-semibold text-white truncate">${safeTitleHtml}</span>
                     </div>
@@ -2331,7 +2343,7 @@ function openReviewModal(data) {
 function previewDocSlot(linkId, title) {
     const link = document.getElementById(linkId);
     if (!link || !link.href || link.href === '#' || link.classList.contains('pointer-events-none')) {
-        alert('Berkas belum diunggah oleh calon peserta didik.');
+        alert(<?= json_encode(__t('admin.ppdb.js_file_not_uploaded', 'Berkas belum diunggah oleh calon peserta didik.')) ?>);
         return;
     }
     previewDirectUrl(link.href, title);
@@ -2370,13 +2382,13 @@ function sendWaRevisiPrompt() {
     if (!currentReviewData) return;
     const phone = (currentReviewData.parent_phone && currentReviewData.parent_phone !== '-') ? currentReviewData.parent_phone : currentReviewData.phone;
     if (!phone || phone === '-') {
-        alert('Nomor HP / WhatsApp pendaftar atau orang tua tidak ditemukan.');
+        alert(<?= json_encode(__t('admin.ppdb.js_phone_not_found', 'Nomor HP / WhatsApp pendaftar atau orang tua tidak ditemukan.')) ?>);
         return;
     }
     let cleanPhone = phone.replace(/[^0-9]/g, '');
     if (cleanPhone.startsWith('0')) cleanPhone = '62' + cleanPhone.substring(1);
 
-    const reason = document.getElementById('modalDocNotes').value.trim() || 'Berkas dokumen pendaftaran memerlukan perbaikan/pengunggahan ulang.';
+    const reason = document.getElementById('modalDocNotes').value.trim() || <?= json_encode(__t('admin.ppdb.js_reason_default', 'Berkas dokumen pendaftaran memerlukan perbaikan/pengunggahan ulang.')) ?>;
     const host = window.location.origin;
     const basePath = window.location.pathname.replace(/\/dashboard\/.*$/, '');
     const reuploadUrl = `${host}${basePath}/ppdb/ppdb.php?tab=cek&search=${encodeURIComponent(currentReviewData.registration_no)}`;
@@ -2395,7 +2407,7 @@ function useCalculatedScore() {
     if (currentCalculatedScore !== null) {
         document.getElementById('modalScore').value = currentCalculatedScore;
     } else {
-        alert('Data nilai rapor tidak lengkap untuk melakukan kalkulasi otomatis.');
+        alert(<?= json_encode(__t('admin.ppdb.js_report_incomplete', 'Data nilai rapor tidak lengkap untuk melakukan kalkulasi otomatis.')) ?>);
     }
 }
 
@@ -2404,13 +2416,13 @@ function setupDocLink(linkId, boxId, path) {
     const box = document.getElementById(boxId);
     if (path) {
         link.href = path.startsWith('http') ? path : (path.startsWith('uploads/') ? '../../' + path : '../../' + path.replace(/^(\.\.\/)+/, ''));
-        link.textContent = 'Tab ↗';
+        link.textContent = <?= json_encode(__t('admin.ppdb.tab_link', 'Tab ↗')) ?>;
         link.classList.remove('text-slate-600', 'pointer-events-none');
         link.classList.add('text-slate-400');
         box.classList.remove('opacity-40');
     } else {
         link.removeAttribute('href');
-        link.textContent = 'Kosong';
+        link.textContent = <?= json_encode(__t('admin.ppdb.js_empty_file', 'Kosong')) ?>;
         link.classList.remove('text-slate-400', 'text-blue-400');
         link.classList.add('text-slate-600', 'pointer-events-none');
         box.classList.add('opacity-40');
@@ -2425,7 +2437,7 @@ function closeReviewModal() {
 function openAcceptModal(id, name, major) {
     document.getElementById('acceptRegId').value = id;
     document.getElementById('acceptStudentName').textContent = name;
-    document.getElementById('acceptStudentMajor').textContent = 'Pilihan: ' + major;
+    document.getElementById('acceptStudentMajor').textContent = <?= json_encode(__t('admin.ppdb.js_major_choice', 'Pilihan')) ?> + ': ' + major;
     document.getElementById('acceptModal').classList.remove('hidden');
 }
 
@@ -2436,7 +2448,7 @@ function closeAcceptModal() {
 function openRevokeModal(id, name, regNo) {
     document.getElementById('revokeRegId').value = id;
     document.getElementById('revokeStudentName').textContent = name;
-    document.getElementById('revokeStudentReg').textContent = 'No. Registrasi: ' + regNo;
+    document.getElementById('revokeStudentReg').textContent = <?= json_encode(__t('admin.ppdb.js_reg_no', 'No. Registrasi')) ?> + ': ' + regNo;
     document.getElementById('revokeModal').classList.remove('hidden');
 }
 

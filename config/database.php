@@ -7,7 +7,8 @@
 // Pengaturan keamanan sesi & cookie terpusat
 if (!function_exists('initSecureSession')) {
     function initSecureSession(): void {
-        if (session_status() === PHP_SESSION_NONE) {
+        // Lewati bila output sudah terkirim (mis. dari CLI/test runner) agar tidak muncul warning.
+        if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
             $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
                 || (isset($_SERVER['SERVER_PORT']) && $_SERVER['SERVER_PORT'] == 443)
                 || (!empty($_SERVER['HTTP_X_FORWARDED_PROTO']) && strtolower($_SERVER['HTTP_X_FORWARDED_PROTO']) === 'https');
@@ -401,6 +402,21 @@ try {
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             UNIQUE KEY `uk_student_attendance_date` (`student_id`, `date`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+        CREATE TABLE IF NOT EXISTS `attendance_scan_events` (
+            `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+            `request_id` CHAR(36) NOT NULL,
+            `recorded_by` INT NOT NULL,
+            `student_id` INT NOT NULL,
+            `attend_mode` ENUM('masuk', 'pulang') NOT NULL,
+            `is_late` TINYINT(1) NOT NULL DEFAULT 0,
+            `scan_time` DATETIME NOT NULL,
+            `status_message` VARCHAR(100) NOT NULL,
+            `client_scanned_at` VARCHAR(32) DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE KEY `uk_attendance_scan_request` (`recorded_by`, `request_id`),
+            KEY `idx_attendance_scan_created` (`created_at`)
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
         CREATE TABLE IF NOT EXISTS `calendar_events` (
@@ -816,7 +832,7 @@ try {
             `message` TEXT NOT NULL,
             `category` ENUM('presensi', 'keuangan', 'pengumuman', 'akademik', 'sistem') NOT NULL DEFAULT 'sistem',
             `status` ENUM('terkirim', 'pending', 'gagal') NOT NULL DEFAULT 'terkirim',
-            `gateway_provider` VARCHAR(50) NOT NULL DEFAULT 'Fonnte (Simulated)',
+            `gateway_provider` VARCHAR(50) NOT NULL DEFAULT 'Fonnte',
             `response_payload` TEXT DEFAULT NULL,
             `sent_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -931,6 +947,24 @@ try {
             `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
             UNIQUE KEY `uk_student_report_period` (`student_id`, `academic_year`, `semester`)
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS `student_report_finalizations` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `student_id` INT NOT NULL,
+            `academic_year` VARCHAR(50) NOT NULL,
+            `semester` VARCHAR(20) NOT NULL,
+            `status` ENUM('draft', 'final', 'locked') NOT NULL DEFAULT 'draft',
+            `snapshot_json` LONGTEXT DEFAULT NULL,
+            `average_score` DECIMAL(5,2) DEFAULT NULL,
+            `finalized_by` INT DEFAULT NULL,
+            `finalized_at` DATETIME DEFAULT NULL,
+            `approved_by` INT DEFAULT NULL,
+            `approved_at` DATETIME DEFAULT NULL,
+            `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            UNIQUE KEY `uk_report_finalization` (`student_id`, `academic_year`, `semester`),
+            KEY `idx_report_final_status` (`status`),
+            CONSTRAINT `fk_report_final_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
         "ALTER TABLE `library_loans` ADD COLUMN `renewal_count` TINYINT NOT NULL DEFAULT 0 AFTER `status`",
         "CREATE TABLE IF NOT EXISTS `library_visitors` (
@@ -1051,7 +1085,7 @@ try {
             `message` TEXT NOT NULL,
             `category` ENUM('presensi', 'keuangan', 'pengumuman', 'akademik', 'sistem') NOT NULL DEFAULT 'sistem',
             `status` ENUM('terkirim', 'pending', 'gagal') NOT NULL DEFAULT 'terkirim',
-            `gateway_provider` VARCHAR(50) NOT NULL DEFAULT 'Fonnte (Simulated)',
+            `gateway_provider` VARCHAR(50) NOT NULL DEFAULT 'Fonnte',
             `response_payload` TEXT DEFAULT NULL,
             `sent_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
@@ -1098,8 +1132,87 @@ try {
         "ALTER TABLE `student_report_notes` ADD COLUMN `subject_descriptions` LONGTEXT DEFAULT NULL AFTER `target_next_class`",
         "ALTER TABLE `student_report_notes` ADD COLUMN `pkl_internship` LONGTEXT DEFAULT NULL AFTER `subject_descriptions`",
         "ALTER TABLE `student_report_notes` ADD COLUMN `ukk_vocational` LONGTEXT DEFAULT NULL AFTER `pkl_internship`",
-        "ALTER TABLE `subjects` ADD COLUMN `kkm` INT NOT NULL DEFAULT 75 AFTER `code`"
+        "ALTER TABLE `subjects` ADD COLUMN `kkm` INT NOT NULL DEFAULT 75 AFTER `code`",
+        "ALTER TABLE `p5_projects` ADD COLUMN `semester` VARCHAR(20) DEFAULT NULL AFTER `academic_year`",
+        "ALTER TABLE `teacher_payrolls` ADD COLUMN `bpjs_deduction` DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER `attendance_deductions`",
+        "ALTER TABLE `teacher_payrolls` ADD COLUMN `tax_deduction` DECIMAL(12,2) NOT NULL DEFAULT 0.00 AFTER `bpjs_deduction`",
+        "ALTER TABLE `users` ADD COLUMN `bank_name` VARCHAR(60) DEFAULT NULL AFTER `phone`",
+        "ALTER TABLE `users` ADD COLUMN `bank_account_number` VARCHAR(40) DEFAULT NULL AFTER `bank_name`",
+        "ALTER TABLE `users` ADD COLUMN `bank_account_holder` VARCHAR(120) DEFAULT NULL AFTER `bank_account_number`",
+        "ALTER TABLE `users` ADD COLUMN `rfid_uid` VARCHAR(60) DEFAULT NULL AFTER `bank_account_holder`"
     ];
+
+    // Auto-migration tabel Modul Kantin / Koperasi Cashless & Manajemen Asrama
+    $extra_tables = [
+        "CREATE TABLE IF NOT EXISTS `kantin_products` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `name` VARCHAR(150) NOT NULL,
+            `category` ENUM('makanan', 'minuman', 'atk', 'seragam', 'lainnya') NOT NULL DEFAULT 'makanan',
+            `price` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+            `stock` INT NOT NULL DEFAULT 0,
+            `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS `kantin_orders` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `order_code` VARCHAR(40) NOT NULL UNIQUE,
+            `student_id` INT NOT NULL,
+            `officer_id` INT NOT NULL,
+            `total_amount` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+            `payment_method` ENUM('cashless_savings', 'tunai') NOT NULL DEFAULT 'cashless_savings',
+            `items_json` LONGTEXT DEFAULT NULL,
+            `notes` VARCHAR(255) DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS `asrama_rooms` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `building_name` VARCHAR(100) NOT NULL,
+            `room_number` VARCHAR(40) NOT NULL,
+            `gender` ENUM('L', 'P') NOT NULL DEFAULT 'L',
+            `capacity` INT NOT NULL DEFAULT 4,
+            `supervisor_name` VARCHAR(120) DEFAULT NULL,
+            `status` ENUM('tersedia', 'penuh', 'perbaikan') NOT NULL DEFAULT 'tersedia',
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS `asrama_placements` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `room_id` INT NOT NULL,
+            `student_id` INT NOT NULL,
+            `check_in_date` DATE NOT NULL,
+            `status` ENUM('aktif', 'keluar') NOT NULL DEFAULT 'aktif',
+            `notes` VARCHAR(255) DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS `asrama_permissions` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `student_id` INT NOT NULL,
+            `type` ENUM('pulang', 'keluar_sementara', 'sakit') NOT NULL DEFAULT 'keluar_sementara',
+            `reason` TEXT NOT NULL,
+            `departure_at` DATETIME NOT NULL,
+            `expected_return_at` DATETIME NOT NULL,
+            `actual_return_at` DATETIME DEFAULT NULL,
+            `status` ENUM('menunggu', 'disetujui', 'ditolak', 'kembali') NOT NULL DEFAULT 'menunggu',
+            `approved_by` INT DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "CREATE TABLE IF NOT EXISTS `asrama_duties` (
+            `id` INT AUTO_INCREMENT PRIMARY KEY,
+            `room_id` INT NOT NULL,
+            `duty_date` DATE NOT NULL,
+            `duty_type` VARCHAR(100) NOT NULL DEFAULT 'Piket Harian',
+            `pic_student_name` VARCHAR(120) DEFAULT NULL,
+            `cleanliness_score` TINYINT UNSIGNED DEFAULT NULL,
+            `notes` VARCHAR(255) DEFAULT NULL,
+            `recorded_by` INT DEFAULT NULL,
+            `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+        "ALTER TABLE `student_savings_accounts` ADD COLUMN `daily_spend_limit` DECIMAL(12,2) DEFAULT NULL AFTER `balance`"
+    ];
+    foreach ($extra_tables as $et) {
+        try {
+            $pdo->exec($et);
+        } catch (PDOException $e_et) {}
+    }
     foreach ($alter_queries as $aq) {
         try {
             $pdo->exec($aq);
@@ -1142,6 +1255,7 @@ try {
                 `rank_group` VARCHAR(30) DEFAULT 'Penata Muda (III/a)',
                 `position` VARCHAR(100) DEFAULT 'Guru Mata Pelajaran',
                 `staff_department` VARCHAR(100) DEFAULT 'Tata Usaha Umum',
+                `staff_level` VARCHAR(30) DEFAULT NULL,
                 `tmt_rank` DATE DEFAULT NULL,
                 `tmt_position` DATE DEFAULT NULL,
                 `tmt_kgb` DATE DEFAULT NULL,
@@ -1164,6 +1278,9 @@ try {
     try {
         $pdo->exec("ALTER TABLE `gtk_profiles` ADD COLUMN `staff_department` VARCHAR(100) DEFAULT 'Tata Usaha Umum' AFTER `position`");
     } catch (Exception $e_gtk_dept) {}
+    try {
+        $pdo->exec("ALTER TABLE `gtk_profiles` ADD COLUMN `staff_level` VARCHAR(30) DEFAULT NULL AFTER `staff_department`");
+    } catch (Exception $e_gtk_level) {}
 
     // Auto-create tabel legalisir_requests untuk Layanan Mandiri Siswa & Alumni
     try {
@@ -1681,8 +1798,8 @@ try {
         // Auto-seed konfigurasi default tambahan di school_settings (WA, CBT, Geofencing, Payroll)
         $pdo->exec("
             INSERT IGNORE INTO `school_settings` (`setting_key`, `setting_value`) VALUES
-            ('wa_gateway_provider', 'Fonnte (Simulated)'),
-            ('wa_gateway_token', 'fonnte_demo_token_2026'),
+            ('wa_gateway_provider', 'Fonnte'),
+            ('wa_gateway_token', ''),
             ('wa_gateway_enabled', '1'),
             ('wa_sender_number', '081234567890'),
             ('school_latitude', '-6.208800'),
@@ -1702,9 +1819,9 @@ try {
                 INSERT INTO `wa_notification_logs` 
                 (`recipient_phone`, `recipient_name`, `message`, `category`, `status`, `gateway_provider`)
                 VALUES
-                ('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Bpk/Ibu Hendra Wijaya, ananda Ahmad Fauzi hari ini Jumat, 26 Sep 2026 tercatat HADIR tepat waktu di SMA Bina Bangsa. Terima kasih.', 'presensi', 'terkirim', 'Fonnte (Simulated)'),
-                ('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Wali Murid Ahmad Fauzi, tagihan SPP Bulan September 2026 sebesar Rp 350.000 telah LUNAS terverifikasi otomatis melalui Virtual Account BCA. Kuitansi resmi dapat diunduh pada portal.', 'keuangan', 'terkirim', 'Fonnte (Simulated)'),
-                ('081298765432', 'Ibu Siti Rahmawati', 'Pemberitahuan: Jadwal Ujian Tengah Semester (UTS) Gasal akan diselenggarakan mulai Senin pekan depan. Harap mendampingi belajar ananda di rumah.', 'pengumuman', 'terkirim', 'Fonnte (Simulated)');
+                ('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Bpk/Ibu Hendra Wijaya, ananda Ahmad Fauzi hari ini Jumat, 26 Sep 2026 tercatat HADIR tepat waktu di SMA Bina Bangsa. Terima kasih.', 'presensi', 'terkirim', 'Fonnte'),
+                ('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Wali Murid Ahmad Fauzi, tagihan SPP Bulan September 2026 sebesar Rp 350.000 telah LUNAS terverifikasi otomatis melalui Virtual Account BCA. Kuitansi resmi dapat diunduh pada portal.', 'keuangan', 'terkirim', 'Fonnte'),
+                ('081298765432', 'Ibu Siti Rahmawati', 'Pemberitahuan: Jadwal Ujian Tengah Semester (UTS) Gasal akan diselenggarakan mulai Senin pekan depan. Harap mendampingi belajar ananda di rumah.', 'pengumuman', 'terkirim', 'Fonnte');
             ");
         }
 
@@ -1728,10 +1845,9 @@ try {
                 INSERT IGNORE INTO `external_apis` 
                 (`api_code`, `name`, `category`, `provider`, `endpoint_url`, `api_key`, `api_secret`, `auth_type`, `auth_header_name`, `http_method`, `custom_headers`, `payload_template`, `is_active`, `environment`, `timeout_seconds`, `description`)
                 VALUES
-                ('wa_gateway', 'WhatsApp Notification Gateway', 'whatsapp', 'Fonnte (Official/Demo)', 'https://api.fonnte.com/send', 'fonnte_demo_token_2026', '', 'header', 'Authorization', 'POST', '{\"Accept\":\"application/json\"}', '{\n  \"target\": \"{target_phone}\",\n  \"message\": \"{message_text}\"\n}', 1, 'production', 10, 'Layanan API pengiriman pesan WhatsApp otomatis untuk notifikasi presensi, tagihan SPP, dan pengumuman sekolah.'),
-                ('payment_gateway', 'Payment Gateway & Virtual Account (Midtrans)', 'payment', 'Midtrans Snap & Core API', 'https://app.sandbox.midtrans.com/snap/v1/transactions', 'SB-Mid-server-demo-token-2026', 'SB-Mid-client-demo-token-2026', 'basic', 'Authorization', 'POST', '{\"Accept\":\"application/json\",\"Content-Type\":\"application/json\"}', '{\n  \"transaction_details\": {\n    \"order_id\": \"BILL-EXAMPLE-001\",\n    \"gross_amount\": 350000\n  }\n}', 1, 'sandbox', 15, 'Integrasi gateway pembayaran online instan untuk tagihan SPP siswa (QRIS, VA BCA, Mandiri, BNI, BRI).'),
-                ('ai_service', 'AI Assistant & Auto-Grading (Gemini / OpenAI)', 'ai', 'Google Gemini AI', 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', 'AIzaSyDemoKeyExample2026', '', 'query', 'key', 'POST', '{\"Content-Type\":\"application/json\"}', '{\n  \"contents\": [\n    {\n      \"parts\": [\n        {\"text\": \"Analisis dan beri penilaian ringkas untuk jawaban esai ini...\"}\n      ]\n    }\n  ]\n}', 1, 'production', 20, 'Kecerdasan Buatan (LLM) untuk asisten penyusunan materi KBM, bank soal otomatis, dan evaluasi esai siswa CBT.'),
-                ('email_service', 'Layanan Email Transaksional & SMTP API', 'mail', 'SendGrid / Resend API', 'https://api.sendgrid.com/v3/mail/send', 'SG.demo_sendgrid_token_example', '', 'bearer', 'Authorization', 'POST', '{\"Content-Type\":\"application/json\"}', '{\n  \"personalizations\": [\n    {\"to\": [{\"email\": \"{recipient_email}\"}]}\n  ],\n  \"from\": {\"email\": \"noreply@binabangsa.sch.id\"},\n  \"subject\": \"{subject}\",\n  \"content\": [{\"type\": \"text/plain\", \"value\": \"{body}\"}]\n}', 1, 'production', 10, 'Pengiriman surat elektronik otomatis untuk kuitansi pembayaran SPP, kartu ujian siswa, dan verifikasi PPDB.'),
+                ('wa_gateway', 'WhatsApp Notification Gateway', 'whatsapp', 'Fonnte', 'https://api.fonnte.com/send', '', '', 'header', 'Authorization', 'POST', '{\"Accept\":\"application/json\"}', '{\n  \"target\": \"{target_phone}\",\n  \"message\": \"{message_text}\"\n}', 1, 'production', 10, 'Layanan API pengiriman pesan WhatsApp otomatis untuk notifikasi presensi, tagihan SPP, dan pengumuman sekolah.'),
+                ('payment_gateway', 'Payment Gateway & Virtual Account (Midtrans)', 'payment', 'Midtrans Snap & Core API', 'https://app.midtrans.com/snap/v1/transactions', '', '', 'basic', 'Authorization', 'POST', '{\"Accept\":\"application/json\",\"Content-Type\":\"application/json\"}', '{\n  \"transaction_details\": {\n    \"order_id\": \"BILL-EXAMPLE-001\",\n    \"gross_amount\": 350000\n  }\n}', 1, 'production', 15, 'Integrasi gateway pembayaran online instan untuk tagihan SPP siswa (QRIS, VA BCA, Mandiri, BNI, BRI).'),
+                ('email_service', 'Layanan Email Transaksional & SMTP API', 'mail', 'SendGrid / Resend API', 'https://api.sendgrid.com/v3/mail/send', '', '', 'bearer', 'Authorization', 'POST', '{\"Content-Type\":\"application/json\"}', '{\n  \"personalizations\": [\n    {\"to\": [{\"email\": \"{recipient_email}\"}]}\n  ],\n  \"from\": {\"email\": \"noreply@binabangsa.sch.id\"},\n  \"subject\": \"{subject}\",\n  \"content\": [{\"type\": \"text/plain\", \"value\": \"{body}\"}]\n}', 1, 'production', 10, 'Pengiriman surat elektronik otomatis untuk kuitansi pembayaran SPP, kartu ujian siswa, dan verifikasi PPDB.'),
                 ('maps_geocoding', 'Peta Lokasi & Geocoding Geofencing', 'maps', 'Nominatim OpenStreetMap', 'https://nominatim.openstreetmap.org/search', '', '', 'none', 'Authorization', 'GET', '{\"User-Agent\":\"ManajemenPHP-SchoolSystem/1.0\"}', '{}', 1, 'production', 10, 'Verifikasi koordinat GPS latitude/longitude sekolah dan validasi radius geofencing presensi mandiri guru.'),
                 ('weather_api', 'Prakiraan Cuaca Terbuka (BMKG / Open-Meteo)', 'weather', 'Open-Meteo Weather API', 'https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current_weather=true', '', '', 'none', '', 'GET', '{\"Accept\":\"application/json\"}', '{}', 1, 'production', 8, 'Data cuaca dan prakiraan suhu lingkungan sekolah secara langsung untuk monitoring kegiatan upacara dan olahraga luar ruangan.'),
                 ('rfid_gateway', 'REST API Gerbang Presensi RFID / IoT', 'iot', 'ESP32 / Arduino RFID Gate', 'api/rfid_attendance.php', 'rfid_school_gate_token_2026', '', 'header', 'X-API-KEY', 'POST', '{\"Content-Type\":\"application/json\"}', '{\\n  \"card_uid\": \"04A1B2C3D4\",\\n  \"device_id\": \"GATE-01-MAIN\"\\n}', 1, 'production', 5, 'Kunci otentikasi API perangkat keras gerbang sekolah (ESP32/RFID/Barcode Scanner) untuk presensi tap kartu otomatis.');
@@ -2048,6 +2164,7 @@ try {
                 `theme` VARCHAR(100) NOT NULL,
                 `description` TEXT NOT NULL,
                 `academic_year` VARCHAR(30) NOT NULL DEFAULT '2026/2027',
+                `semester` VARCHAR(20) DEFAULT NULL,
                 `phase` VARCHAR(20) NOT NULL DEFAULT 'Fase E',
                 `target_class_ids` VARCHAR(255) DEFAULT NULL,
                 `coordinator_teacher_id` INT NOT NULL,
@@ -2159,6 +2276,12 @@ try {
         }
     } catch (Exception $e_p5_seed) {}
 
+    // Lengkapi semester projek P5 lama berdasarkan bulan pembuatannya
+    // (Juli-Desember = Ganjil, Januari-Juni = Genap).
+    try {
+        $pdo->exec("UPDATE `p5_projects` SET `semester` = CASE WHEN MONTH(`created_at`) BETWEEN 7 AND 12 THEN 'Ganjil' ELSE 'Genap' END WHERE `semester` IS NULL");
+    } catch (Throwable $e_p5_semester) {}
+
     // =========================================================
     // MIGRATION v20: MODUL EKSTRAKURIKULER & PRESTASI SISWA TERPADU
     // =========================================================
@@ -2234,10 +2357,13 @@ try {
                 `certificate_doc` VARCHAR(255) DEFAULT NULL,
                 `description` TEXT DEFAULT NULL,
                 `verified_by` INT DEFAULT NULL,
+                `verification_status` ENUM('menunggu', 'terverifikasi', 'ditolak') NOT NULL DEFAULT 'terverifikasi',
+                `verification_notes` TEXT DEFAULT NULL,
                 `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 INDEX (`student_id`),
                 INDEX (`extracurricular_id`),
-                INDEX (`level`)
+                INDEX (`level`),
+                INDEX (`verification_status`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
         ");
 
@@ -2550,7 +2676,8 @@ try {
                     `id` INT AUTO_INCREMENT PRIMARY KEY,
                     `title` VARCHAR(200) NOT NULL,
                     `description` TEXT DEFAULT NULL,
-                    `target_role` ENUM('semua','siswa','guru','staf') NOT NULL DEFAULT 'siswa',
+                    `target_role` ENUM('semua','siswa','guru','staf','orang_tua') NOT NULL DEFAULT 'siswa',
+                    `target_class_id` INT DEFAULT NULL,
                     `start_at` DATETIME NOT NULL,
                     `end_at` DATETIME NOT NULL,
                     `status` ENUM('draft','active','closed') NOT NULL DEFAULT 'draft',
@@ -2568,7 +2695,8 @@ try {
                     `vision` TEXT DEFAULT NULL,
                     `mission` TEXT DEFAULT NULL,
                     `photo_url` VARCHAR(255) DEFAULT NULL,
-                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY `uk_election_candidate_number` (`election_id`, `candidate_number`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
                 CREATE TABLE IF NOT EXISTS `evoting_votes` (
@@ -2624,7 +2752,20 @@ try {
                     `due_date` DATE NOT NULL,
                     `status` ENUM('belum_bayar','lunas') NOT NULL DEFAULT 'belum_bayar',
                     `paid_at` DATETIME DEFAULT NULL,
-                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    UNIQUE KEY `uk_bill_installment_no` (`bill_id`, `installment_no`)
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+                CREATE TABLE IF NOT EXISTS `email_notification_logs` (
+                    `id` INT AUTO_INCREMENT PRIMARY KEY,
+                    `recipient_email` VARCHAR(191) NOT NULL,
+                    `subject` VARCHAR(200) DEFAULT NULL,
+                    `category` VARCHAR(40) NOT NULL DEFAULT 'sistem',
+                    `status` ENUM('terkirim', 'gagal') NOT NULL DEFAULT 'gagal',
+                    `provider` VARCHAR(100) DEFAULT NULL,
+                    `response_payload` TEXT DEFAULT NULL,
+                    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    KEY `idx_email_logs_created` (`created_at`)
                 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
                 CREATE TABLE IF NOT EXISTS `uks_health_records` (
@@ -2688,6 +2829,336 @@ try {
         @file_put_contents($entLockFile, date('Y-m-d H:i:s'));
     }
 
+    // Feature enrichment schema: notifications, approvals, privacy, analytics, sync history, and support desk.
+    $featureLockFile = __DIR__ . '/.db_migrated_v24_feature_enrichment';
+    if (!isset($_SESSION['db_migrated_v24_feature_enrichment']) && !file_exists($featureLockFile)) {
+        $featureTables = [
+            "CREATE TABLE IF NOT EXISTS `user_notifications` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `user_id` INT NOT NULL,
+                `category` VARCHAR(40) NOT NULL DEFAULT 'system',
+                `title` VARCHAR(200) NOT NULL,
+                `body` TEXT NOT NULL,
+                `target_url` VARCHAR(500) DEFAULT NULL,
+                `read_at` DATETIME DEFAULT NULL,
+                `push_status` ENUM('not_requested', 'pending', 'sent', 'failed', 'skipped') NOT NULL DEFAULT 'not_requested',
+                `push_attempted_at` DATETIME DEFAULT NULL,
+                `push_error` VARCHAR(255) DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY `idx_user_notifications_unread` (`user_id`, `read_at`, `created_at`),
+                KEY `idx_user_notifications_created` (`created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `notification_preferences` (
+                `user_id` INT NOT NULL,
+                `category` VARCHAR(40) NOT NULL DEFAULT 'system',
+                `in_app_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                `push_enabled` TINYINT(1) NOT NULL DEFAULT 1,
+                `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`user_id`, `category`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `workflow_approvals` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `workflow_type` VARCHAR(60) NOT NULL,
+                `record_id` BIGINT UNSIGNED NOT NULL,
+                `action` VARCHAR(60) NOT NULL,
+                `requested_by` INT NOT NULL,
+                `approver_role` VARCHAR(40) NOT NULL,
+                `status` ENUM('pending', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
+                `payload_json` LONGTEXT DEFAULT NULL,
+                `decision_notes` TEXT DEFAULT NULL,
+                `decided_by` INT DEFAULT NULL,
+                `decided_at` DATETIME DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY `idx_workflow_approvals_queue` (`status`, `approver_role`, `created_at`),
+                KEY `idx_workflow_approvals_record` (`workflow_type`, `record_id`, `action`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `workflow_approval_history` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `approval_id` BIGINT UNSIGNED NOT NULL,
+                `actor_id` INT NOT NULL,
+                `event_type` VARCHAR(40) NOT NULL,
+                `notes` TEXT DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY `idx_approval_history_record` (`approval_id`, `created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `student_risk_reviews` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `student_id` INT NOT NULL,
+                `indicator` VARCHAR(60) NOT NULL,
+                `period_key` VARCHAR(20) NOT NULL,
+                `severity` ENUM('low', 'medium', 'high') NOT NULL DEFAULT 'medium',
+                `evidence_json` LONGTEXT NOT NULL,
+                `status` ENUM('open', 'in_review', 'resolved', 'dismissed') NOT NULL DEFAULT 'open',
+                `assigned_to` INT DEFAULT NULL,
+                `review_notes` TEXT DEFAULT NULL,
+                `reviewed_by` INT DEFAULT NULL,
+                `reviewed_at` DATETIME DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                UNIQUE KEY `uk_student_risk_period` (`student_id`, `indicator`, `period_key`),
+                KEY `idx_student_risk_queue` (`status`, `severity`, `updated_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `school_feature_settings` (
+                `setting_key` VARCHAR(100) NOT NULL PRIMARY KEY,
+                `setting_value` LONGTEXT NOT NULL,
+                `updated_by` INT DEFAULT NULL,
+                `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `integration_sync_runs` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `integration_code` VARCHAR(60) NOT NULL,
+                `direction` ENUM('import', 'export', 'push', 'pull') NOT NULL,
+                `status` ENUM('running', 'succeeded', 'partial', 'failed') NOT NULL DEFAULT 'running',
+                `initiated_by` INT DEFAULT NULL,
+                `request_id` VARCHAR(80) DEFAULT NULL,
+                `records_read` INT UNSIGNED NOT NULL DEFAULT 0,
+                `records_created` INT UNSIGNED NOT NULL DEFAULT 0,
+                `records_updated` INT UNSIGNED NOT NULL DEFAULT 0,
+                `records_skipped` INT UNSIGNED NOT NULL DEFAULT 0,
+                `error_message` TEXT DEFAULT NULL,
+                `started_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `completed_at` DATETIME DEFAULT NULL,
+                KEY `idx_sync_runs_status` (`integration_code`, `status`, `started_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `privacy_consents` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `user_id` INT NOT NULL,
+                `purpose` VARCHAR(80) NOT NULL,
+                `policy_version` VARCHAR(40) NOT NULL,
+                `status` ENUM('granted', 'revoked') NOT NULL,
+                `source` VARCHAR(40) NOT NULL DEFAULT 'portal',
+                `recorded_by` INT DEFAULT NULL,
+                `granted_at` DATETIME DEFAULT NULL,
+                `revoked_at` DATETIME DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY `idx_privacy_consent_user` (`user_id`, `purpose`, `created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `privacy_access_logs` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `actor_id` INT DEFAULT NULL,
+                `subject_user_id` INT NOT NULL,
+                `data_category` VARCHAR(60) NOT NULL,
+                `action` VARCHAR(40) NOT NULL,
+                `reason` VARCHAR(255) DEFAULT NULL,
+                `ip_address` VARCHAR(45) DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY `idx_privacy_access_subject` (`subject_user_id`, `created_at`),
+                KEY `idx_privacy_access_actor` (`actor_id`, `created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `data_retention_policies` (
+                `record_type` VARCHAR(80) NOT NULL PRIMARY KEY,
+                `retention_days` INT UNSIGNED NOT NULL DEFAULT 0,
+                `auto_delete_enabled` TINYINT(1) NOT NULL DEFAULT 0,
+                `updated_by` INT DEFAULT NULL,
+                `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `learning_competencies` (
+                `id` INT AUTO_INCREMENT PRIMARY KEY,
+                `subject_name` VARCHAR(120) NOT NULL,
+                `competency_code` VARCHAR(40) NOT NULL,
+                `title` VARCHAR(200) NOT NULL,
+                `grade_level` VARCHAR(30) DEFAULT NULL,
+                `description` TEXT DEFAULT NULL,
+                `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+                `created_by` INT NOT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY `uk_learning_competency` (`subject_name`, `competency_code`, `grade_level`),
+                KEY `idx_learning_competency_subject` (`subject_name`, `is_active`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `learning_competency_assessments` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `competency_id` INT NOT NULL,
+                `assessment_type` ENUM('assignment', 'exam') NOT NULL,
+                `assessment_id` INT NOT NULL,
+                `weight` DECIMAL(6,3) NOT NULL DEFAULT 1.000,
+                `created_by` INT NOT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                UNIQUE KEY `uk_competency_assessment` (`competency_id`, `assessment_type`, `assessment_id`),
+                KEY `idx_competency_assessment_source` (`assessment_type`, `assessment_id`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `support_tickets` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `ticket_code` VARCHAR(32) NOT NULL UNIQUE,
+                `requester_id` INT NOT NULL,
+                `student_id` INT DEFAULT NULL,
+                `category` VARCHAR(60) NOT NULL DEFAULT 'general',
+                `subject` VARCHAR(200) NOT NULL,
+                `description` TEXT NOT NULL,
+                `priority` ENUM('low', 'normal', 'high', 'urgent') NOT NULL DEFAULT 'normal',
+                `status` ENUM('open', 'in_progress', 'waiting_user', 'resolved', 'closed') NOT NULL DEFAULT 'open',
+                `assigned_to` INT DEFAULT NULL,
+                `first_response_due_at` DATETIME DEFAULT NULL,
+                `resolution_due_at` DATETIME DEFAULT NULL,
+                `first_response_at` DATETIME DEFAULT NULL,
+                `resolved_at` DATETIME DEFAULT NULL,
+                `closed_at` DATETIME DEFAULT NULL,
+                `feedback_rating` TINYINT UNSIGNED DEFAULT NULL,
+                `feedback_comment` VARCHAR(500) DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                KEY `idx_support_ticket_queue` (`status`, `priority`, `resolution_due_at`),
+                KEY `idx_support_ticket_requester` (`requester_id`, `created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `support_ticket_messages` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `ticket_id` BIGINT UNSIGNED NOT NULL,
+                `user_id` INT NOT NULL,
+                `message` TEXT NOT NULL,
+                `is_internal` TINYINT(1) NOT NULL DEFAULT 0,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY `idx_support_ticket_messages` (`ticket_id`, `created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `support_ticket_history` (
+                `id` BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                `ticket_id` BIGINT UNSIGNED NOT NULL,
+                `actor_id` INT NOT NULL,
+                `event_type` VARCHAR(40) NOT NULL,
+                `old_value` VARCHAR(255) DEFAULT NULL,
+                `new_value` VARCHAR(255) DEFAULT NULL,
+                `notes` TEXT DEFAULT NULL,
+                `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                KEY `idx_support_ticket_history` (`ticket_id`, `created_at`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4",
+            "CREATE TABLE IF NOT EXISTS `support_sla_policies` (
+                `category` VARCHAR(60) NOT NULL,
+                `priority` ENUM('low', 'normal', 'high', 'urgent') NOT NULL,
+                `first_response_minutes` INT UNSIGNED NOT NULL DEFAULT 480,
+                `resolution_minutes` INT UNSIGNED NOT NULL DEFAULT 2880,
+                `is_active` TINYINT(1) NOT NULL DEFAULT 1,
+                `updated_by` INT DEFAULT NULL,
+                `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+                PRIMARY KEY (`category`, `priority`)
+            ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4"
+        ];
+
+        $featureMigrationSucceeded = true;
+        foreach ($featureTables as $featureTableSql) {
+            try {
+                $pdo->exec($featureTableSql);
+            } catch (Throwable $featureMigrationError) {
+                $featureMigrationSucceeded = false;
+                error_log('Feature schema migration failed: ' . $featureMigrationError->getMessage());
+            }
+        }
+        if ($featureMigrationSucceeded) {
+            try {
+                $pdo->exec("
+                    INSERT IGNORE INTO `support_sla_policies`
+                        (`category`, `priority`, `first_response_minutes`, `resolution_minutes`)
+                    VALUES
+                        ('general', 'low', 1440, 10080),
+                        ('general', 'normal', 480, 2880),
+                        ('general', 'high', 120, 1440),
+                        ('general', 'urgent', 30, 240)
+                ");
+                $_SESSION['db_migrated_v24_feature_enrichment'] = true;
+                @file_put_contents($featureLockFile, date('Y-m-d H:i:s'));
+            } catch (Throwable $featureSeedError) {
+                error_log('Feature schema seed failed: ' . $featureSeedError->getMessage());
+            }
+        }
+    }
+
+    // v25: structured addressee and document-specific facts for official letters.
+    $letterMigrationLock = __DIR__ . '/.db_migrated_v25_letter_fields';
+    if (!isset($_SESSION['db_migrated_v25_letter_fields']) && !file_exists($letterMigrationLock)) {
+        $letterColumns = [
+            'recipient_name' => 'ALTER TABLE `service_requests` ADD COLUMN `recipient_name` VARCHAR(200) DEFAULT NULL',
+            'recipient_organization' => 'ALTER TABLE `service_requests` ADD COLUMN `recipient_organization` VARCHAR(200) DEFAULT NULL',
+            'recipient_address' => 'ALTER TABLE `service_requests` ADD COLUMN `recipient_address` TEXT DEFAULT NULL',
+            'document_data_json' => 'ALTER TABLE `service_requests` ADD COLUMN `document_data_json` LONGTEXT DEFAULT NULL',
+        ];
+        $letterMigrationSucceeded = true;
+        foreach ($letterColumns as $columnName => $alterSql) {
+            try {
+                $stmtColumn = $pdo->prepare("
+                    SELECT COUNT(*)
+                    FROM information_schema.COLUMNS
+                    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service_requests' AND COLUMN_NAME = ?
+                ");
+                $stmtColumn->execute([$columnName]);
+                if ((int)$stmtColumn->fetchColumn() === 0) {
+                    $pdo->exec($alterSql);
+                }
+            } catch (Throwable $letterMigrationError) {
+                $letterMigrationSucceeded = false;
+                error_log('Official letter schema migration failed for ' . $columnName . ': ' . $letterMigrationError->getMessage());
+            }
+        }
+        if ($letterMigrationSucceeded) {
+            $_SESSION['db_migrated_v25_letter_fields'] = true;
+            @file_put_contents($letterMigrationLock, date('Y-m-d H:i:s'));
+        }
+    }
+
+    // v26: kolom persuratan yang sebelumnya hanya dibuat dari halaman register,
+    // catatan disposisi, alasan penolakan, dan status pembatalan permohonan.
+    $registryMigrationLock = __DIR__ . '/.db_migrated_v26_letter_registry';
+    if (!isset($_SESSION['db_migrated_v26_letter_registry']) && !file_exists($registryMigrationLock)) {
+        $registryColumns = [
+            'service_requests' => [
+                'rejection_notes' => "ALTER TABLE `service_requests` ADD COLUMN `rejection_notes` TEXT DEFAULT NULL",
+            ],
+            'mail_archives' => [
+                'previous_reference_no' => "ALTER TABLE `mail_archives` ADD COLUMN `previous_reference_no` VARCHAR(150) DEFAULT NULL",
+                'letter_number_updated_at' => "ALTER TABLE `mail_archives` ADD COLUMN `letter_number_updated_at` DATETIME DEFAULT NULL",
+                'disposition_due_date' => "ALTER TABLE `mail_archives` ADD COLUMN `disposition_due_date` DATE DEFAULT NULL",
+                'disposition_target_id' => "ALTER TABLE `mail_archives` ADD COLUMN `disposition_target_id` INT DEFAULT NULL",
+            ],
+            'staff_leaves' => [
+                'letter_number' => "ALTER TABLE `staff_leaves` ADD COLUMN `letter_number` VARCHAR(150) DEFAULT NULL",
+                'previous_letter_number' => "ALTER TABLE `staff_leaves` ADD COLUMN `previous_letter_number` VARCHAR(150) DEFAULT NULL",
+                'letter_number_updated_at' => "ALTER TABLE `staff_leaves` ADD COLUMN `letter_number_updated_at` DATETIME DEFAULT NULL",
+            ],
+            'student_mutations' => [
+                'previous_letter_number' => "ALTER TABLE `student_mutations` ADD COLUMN `previous_letter_number` VARCHAR(150) DEFAULT NULL",
+                'previous_letter_no' => "ALTER TABLE `student_mutations` ADD COLUMN `previous_letter_no` VARCHAR(150) DEFAULT NULL",
+                'letter_number_updated_at' => "ALTER TABLE `student_mutations` ADD COLUMN `letter_number_updated_at` DATETIME DEFAULT NULL",
+            ],
+            'official_travel_orders' => [
+                'previous_sppd_number' => "ALTER TABLE `official_travel_orders` ADD COLUMN `previous_sppd_number` VARCHAR(150) DEFAULT NULL",
+                'letter_number_updated_at' => "ALTER TABLE `official_travel_orders` ADD COLUMN `letter_number_updated_at` DATETIME DEFAULT NULL",
+            ],
+        ];
+        $registryMigrationSucceeded = true;
+        foreach ($registryColumns as $tableName => $columns) {
+            foreach ($columns as $columnName => $alterSql) {
+                try {
+                    $stmtColumn = $pdo->prepare("
+                        SELECT COUNT(*)
+                        FROM information_schema.COLUMNS
+                        WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = ? AND COLUMN_NAME = ?
+                    ");
+                    $stmtColumn->execute([$tableName, $columnName]);
+                    if ((int)$stmtColumn->fetchColumn() === 0) {
+                        $pdo->exec($alterSql);
+                    }
+                } catch (Throwable $registryMigrationError) {
+                    $registryMigrationSucceeded = false;
+                    error_log("Letter registry schema migration failed for {$tableName}.{$columnName}: " . $registryMigrationError->getMessage());
+                }
+            }
+        }
+        // Perluas status permohonan dengan 'dibatalkan' (penarikan oleh pemohon).
+        try {
+            $stmtStatusType = $pdo->query("
+                SELECT COLUMN_TYPE FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'service_requests' AND COLUMN_NAME = 'status'
+            ");
+            $statusType = (string)$stmtStatusType->fetchColumn();
+            if ($statusType !== '' && strpos($statusType, 'dibatalkan') === false) {
+                $pdo->exec("ALTER TABLE `service_requests` MODIFY `status` ENUM('menunggu', 'diproses', 'selesai', 'ditolak', 'dibatalkan') NOT NULL DEFAULT 'menunggu'");
+            }
+        } catch (Throwable $statusMigrationError) {
+            $registryMigrationSucceeded = false;
+            error_log('Service request status migration failed: ' . $statusMigrationError->getMessage());
+        }
+        if ($registryMigrationSucceeded) {
+            $_SESSION['db_migrated_v26_letter_registry'] = true;
+            @file_put_contents($registryMigrationLock, date('Y-m-d H:i:s'));
+        }
+    }
+
 } catch (PDOException $e) {
     error_log("Database connection failed: " . $e->getMessage());
 
@@ -2740,7 +3211,56 @@ const ROLES = [
     'staf'          => 'Staf',
     'guru'          => 'Guru',
     'orang_tua'     => 'Orang Tua',
-    'siswa'         => 'Siswa'
+    'siswa'         => 'Siswa',
+    'mitra_kantin'  => 'Mitra Kantin'
+];
+
+/**
+ * Tingkatan (level) di dalam role staf.
+ * Level bersifat vertikal; sub-bidang (staff_department) bersifat horizontal.
+ * Nilai tersimpan di gtk_profiles.staff_level.
+ */
+const STAFF_LEVELS = [
+    'magang'       => 'Staf Magang',
+    'pelaksana'    => 'Staf Pelaksana',
+    'administrasi' => 'Staf Administrasi',
+    'koordinator'  => 'Koordinator Tata Usaha',
+    'kepala_tu'    => 'Kepala Tata Usaha'
+];
+
+/**
+ * Level efektif untuk staf yang belum dipetakan.
+ * null = akses penuh (mode transisi, agar staf lama tidak kehilangan akses).
+ * Setelah seluruh staf memiliki level, ganti menjadi 'magang' atau 'pelaksana'
+ * untuk menutup celah akses penuh.
+ */
+const STAFF_UNASSIGNED_LEVEL = null;
+
+/**
+ * Kapabilitas yang terbuka untuk setiap tingkatan staf.
+ * Administrator tidak dibatasi. Staf tanpa level (data lama) dianggap penuh
+ * agar tidak kehilangan akses secara mendadak saat migrasi.
+ */
+const STAFF_LEVEL_CAPABILITIES = [
+    'magang' => [
+        'front_office',
+    ],
+    'pelaksana' => [
+        'front_office', 'letters', 'finance.cashier', 'assets.manage',
+    ],
+    'administrasi' => [
+        'front_office', 'letters', 'letters.registry', 'finance.cashier', 'finance.bookkeeping',
+        'students.manage', 'assets.manage',
+    ],
+    'koordinator' => [
+        'front_office', 'letters', 'letters.registry', 'finance.cashier', 'finance.bookkeeping',
+        'students.manage', 'assets.manage', 'assets.preventive', 'academic.mass', 'hr.manage', 'hr.payroll',
+    ],
+    'kepala_tu' => [
+        'front_office', 'letters', 'letters.registry', 'finance.cashier', 'finance.bookkeeping',
+        'students.manage', 'assets.manage', 'assets.preventive', 'academic.mass', 'hr.manage', 'hr.payroll',
+        'hr.payroll.finalize', 'hr.broadcast',
+    ],
 ];
 
 /**
@@ -2763,6 +3283,8 @@ function getRoleBadge(string $role): string {
             return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
         case 'orang_tua':
             return 'border-purple-500/30 bg-purple-500/10 text-purple-300';
+        case 'mitra_kantin':
+            return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
         case 'siswa':
         default:
             return 'border-blue-500/30 bg-blue-500/10 text-blue-300';
@@ -2782,6 +3304,8 @@ function getRoleIcon(string $role): string {
             return 'fa-solid fa-chalkboard-user';
         case 'orang_tua':
             return 'fa-solid fa-users';
+        case 'mitra_kantin':
+            return 'fa-solid fa-store';
         case 'siswa':
         default:
             return 'fa-solid fa-user-graduate';
@@ -2799,6 +3323,8 @@ function getStatusBadge(string $status): string {
             return 'border-blue-500/30 bg-blue-500/10 text-blue-300';
         case 'ditolak':
             return 'border-rose-500/30 bg-rose-500/10 text-rose-300';
+        case 'dibatalkan':
+            return 'border-slate-500/30 bg-slate-500/10 text-slate-300';
         case 'menunggu':
         default:
             return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
@@ -3241,6 +3767,109 @@ function requireRole(array $allowedRoles): void {
 }
 
 /**
+ * Tingkatan staf yang sedang login (null bila belum diatur / data lama).
+ */
+function currentStaffLevel(): ?string {
+    $level = $_SESSION['staff_level'] ?? null;
+    return (is_string($level) && $level !== '') ? $level : null;
+}
+
+/**
+ * Label tingkatan staf yang ramah pengguna.
+ */
+function getStaffLevelLabel(?string $level): string {
+    if ($level === null || $level === '') {
+        return function_exists('__t') ? __t('staff.level.unassigned', 'Staf (tanpa tingkatan)') : 'Staf (tanpa tingkatan)';
+    }
+    $fallback = STAFF_LEVELS[$level] ?? ucfirst(str_replace('_', ' ', $level));
+    return function_exists('__t') ? __t('staff.level.' . $level, $fallback) : $fallback;
+}
+
+/**
+ * Apakah pengguna saat ini memiliki kapabilitas tertentu.
+ * - Administrator: selalu ya.
+ * - Role selain staf: ya (batasan role lain tetap diatur requireRole).
+ * - Staf dengan level: dicek terhadap STAFF_LEVEL_CAPABILITIES.
+ * - Staf tanpa level (data lama): ya, demi kompatibilitas.
+ */
+function staffCan(string $capability): bool {
+    $role = $_SESSION['user_role'] ?? 'siswa';
+    if ($role === 'administrator') {
+        return true;
+    }
+    if ($role !== 'staf') {
+        return true;
+    }
+
+    // Sekali per request: segarkan level dari database agar perubahan dari
+    // administrator langsung berlaku tanpa menunggu login ulang. Bila query
+    // gagal, level dari session dipertahankan.
+    static $levelRefreshed = false;
+    if (!$levelRefreshed) {
+        $levelRefreshed = true;
+        $activePdo = $GLOBALS['pdo'] ?? null;
+        if ($activePdo instanceof PDO) {
+            refreshStaffLevelSession($activePdo, (int)($_SESSION['user_id'] ?? 0), $role);
+        }
+    }
+
+    $level = currentStaffLevel();
+    if ($level === null) {
+        $level = STAFF_UNASSIGNED_LEVEL;
+    }
+    if ($level === null || !isset(STAFF_LEVEL_CAPABILITIES[$level])) {
+        return true;
+    }
+    return in_array($capability, STAFF_LEVEL_CAPABILITIES[$level], true);
+}
+
+/**
+ * Batasi aksi berdasarkan kapabilitas tingkatan staf.
+ * Hanya menolak role staf; role lain dibiarkan agar aturan halaman tetap berlaku.
+ */
+function requireStaffCapability(string $capability): void {
+    requireLogin();
+    if (!staffCan($capability)) {
+        $parentFolder = basename(dirname($_SERVER['PHP_SELF']));
+        $dashIndex = ($parentFolder === 'dashboard') ? 'index.php?error=unauthorized' : '../index.php?error=unauthorized';
+        header("Location: " . $dashIndex);
+        exit;
+    }
+}
+
+/**
+ * Segarkan tingkatan staf di session dari database tanpa menghapus level lama
+ * bila query gagal (tabel/kolom belum ada atau DB sedang offline).
+ */
+function refreshStaffLevelSession(PDO $pdo, int $userId, string $role): void {
+    if ($role !== 'staf' || $userId <= 0) {
+        return;
+    }
+    try {
+        $stmt = $pdo->prepare("SELECT staff_level FROM gtk_profiles WHERE user_id = ? LIMIT 1");
+        $stmt->execute([$userId]);
+        $level = $stmt->fetchColumn();
+        if ($level === false) {
+            return; // baris profil belum ada: pertahankan level session
+        }
+        $_SESSION['staff_level'] = (is_string($level) && $level !== '' && isset(STAFF_LEVEL_CAPABILITIES[$level])) ? $level : null;
+    } catch (Throwable $e) {
+        // Kolom/tabel belum tersedia: pertahankan level yang sudah ada di session.
+    }
+}
+
+/**
+ * Sinkronkan tingkatan staf ke session saat login (reset lalu muat dari DB).
+ */
+function syncStaffLevelSession(PDO $pdo, int $userId, string $role): void {
+    $_SESSION['staff_level'] = null;
+    if ($role !== 'staf') {
+        return;
+    }
+    refreshStaffLevelSession($pdo, $userId, $role);
+}
+
+/**
  * Helper Audit Trail Log
  */
 function logActivity(PDO $pdo, string $action, string $details = ''): void {
@@ -3541,6 +4170,13 @@ function getSchoolSettings(PDO $pdo, bool $forceRefresh = false): array {
         'doc_verification_enabled' => '1',
         'academic_year'       => '2026/2027',
         'academic_semester'   => 'Ganjil',
+        'report_ministry_name' => '',
+        'report_dinas_name'   => '',
+        'report_weight_tugas' => '20',
+        'report_weight_uh'    => '20',
+        'report_weight_sts'   => '25',
+        'report_weight_sas'   => '25',
+        'report_weight_presensi' => '0',
         'school_logo'         => '',
         'ppdb_status'         => 'buka',
         'ppdb_wave_name'      => 'Gelombang 1',
@@ -3572,7 +4208,6 @@ function getSchoolSettings(PDO $pdo, bool $forceRefresh = false): array {
         'hero_description'           => 'Platform cerdas operasional sekolah yang mengintegrasikan Papan Pengumuman Resmi, Katalog Perpustakaan & E-Book, PPDB Online, hingga portal akademik terpadu untuk 5 role pengguna.',
         // Pengaturan Live Chat & Kecerdasan Buatan (Sentinel AI Lokal)
         'livechat_ai_enabled'        => '1',
-        'livechat_ai_provider'       => 'local',
         'livechat_ai_bot_name'       => 'AI Asisten Sekolah',
         'livechat_ai_system_prompt'  => 'Anda adalah Asisten Virtual Resmi Sekolah yang cerdas, santun, ramah, dan solutif. Bantu pengunjung, calon siswa, orang tua murid, dan civitas sekolah dengan memberikan informasi yang akurat seputar profil sekolah, PPDB, kurikulum, kegiatan belajar, keuangan/SPP, perpustakaan, fasilitas, dan jadwal operasional berdasarkan data resmi sekolah.',
         'livechat_ai_auto_handoff'   => '1'
@@ -4063,6 +4698,21 @@ function sendWhatsAppNotification(PDO $pdo, string $phone, string $param3, strin
         $category = !empty($param5) ? strtolower($param5) : 'sistem';
     }
 
+    // Peringatan sekali tampil di halaman pemicu (dashboard): hasil pengiriman yang
+    // tidak berhasil dicatat ke session agar operator langsung mengetahuinya, bukan
+    // hanya tercatat di log. Hanya berlaku untuk sesi dashboard (user_id terisi);
+    // konteks CLI/API publik tidak terpengaruh.
+    $recordWaOutcome = static function (bool $success, bool $disabled = false): void {
+        if (session_status() !== PHP_SESSION_ACTIVE || empty($_SESSION['user_id'])) {
+            return;
+        }
+        if ($success) {
+            unset($_SESSION['wa_delivery_warning']);
+        } else {
+            $_SESSION['wa_delivery_warning'] = $disabled ? 'not_configured' : 'failed';
+        }
+    };
+
     // Normalisasi nomor telepon ke format internasional (misal 0812 -> 62812)
     $clean_phone = preg_replace('/[^0-9]/', '', $phone);
     if (str_starts_with($clean_phone, '0')) {
@@ -4091,24 +4741,25 @@ function sendWhatsAppNotification(PDO $pdo, string $phone, string $param3, strin
             while ($row = $stmt->fetch()) {
                 $settings[$row['setting_key']] = $row['setting_value'];
             }
-            $provider = $settings['wa_gateway_provider'] ?? 'Fonnte (Simulated)';
+            $provider = $settings['wa_gateway_provider'] ?? 'Fonnte';
             $token = $settings['wa_gateway_token'] ?? '';
             $is_enabled = ($settings['wa_gateway_enabled'] ?? '1') === '1';
         }
     } catch (Exception $e) {
-        $provider = 'Fonnte (Simulated)';
+        $provider = 'Fonnte';
         $token = '';
         $is_enabled = true;
     }
 
     // Jika WhatsApp Gateway nonaktif atau API key belum dikonfigurasi (kosong / masih demo), nonaktifkan fitur
     if (!$is_enabled || empty(trim((string)$token)) || stripos((string)$token, 'demo') !== false || stripos((string)$token, 'example') !== false) {
+        $recordWaOutcome(false, true);
         return [
             'success'  => false,
             'disabled' => true,
             'status'   => 'nonaktif',
             'provider' => 'Nonaktif (Belum Dikonfigurasi)',
-            'message'  => 'Fitur WhatsApp Gateway sedang dinonaktifkan / dalam pengembangan karena API key belum dikonfigurasi.'
+            'message'  => 'Fitur WhatsApp Gateway belum dikonfigurasi karena API key kosong atau belum diisi.'
         ];
     }
 
@@ -4190,8 +4841,10 @@ function sendWhatsAppNotification(PDO $pdo, string $phone, string $param3, strin
         $log_id = null;
     }
 
+    $waSuccess = ($status === 'terkirim');
+    $recordWaOutcome($waSuccess);
     return [
-        'success' => ($status === 'terkirim'),
+        'success' => $waSuccess,
         'log_id' => $log_id,
         'status' => $status,
         'provider' => $provider
@@ -4863,46 +5516,26 @@ function recordServiceRequestToArchive(PDO $pdo, int $requestId, int $recordedBy
         $existing = $stmt_chk->fetchColumn();
         if ($existing) return (int)$existing;
 
-        // Hitung nomor urut agenda tahun ini
-        $stmt_cnt = $pdo->prepare("SELECT COUNT(*) FROM mail_archives WHERE mail_type = 'keluar' AND YEAR(created_at) = YEAR(CURDATE())");
-        $stmt_cnt->execute();
-        $cnt = ((int)$stmt_cnt->fetchColumn()) + 1;
-        $agenda_no = 'AG-OUT/' . date('Y/m/') . sprintf('%03d', $cnt);
+        // Nomor agenda & nomor surat harus sama dengan yang tercetak pada dokumen.
+        $agenda_no = generateNextAgendaNumber($pdo, 'keluar');
+        $ref_no = getServiceRequestLetterNumber($pdo, $req);
 
-        // Format nomor surat resmi standar Kemendikbud & Kearsipan Kedinasan
-        $prefix_code = '421.3';
-        if (stripos($req['request_type'], 'SPT') !== false || stripos($req['request_type'], 'Tugas') !== false) {
-            $prefix_code = '800/SPT-GTK';
-        } elseif (stripos($req['request_type'], 'Mengajar') !== false) {
-            $prefix_code = '800/KET-MENGAJAR';
-        } elseif (stripos($req['request_type'], 'Cuti') !== false) {
-            $prefix_code = '800/CUTI-GTK';
-        } elseif (stripos($req['request_type'], 'Keputusan') !== false || stripos($req['request_type'], 'SK') !== false) {
-            $prefix_code = '800/SK-KS';
-        } elseif (stripos($req['request_type'], 'Edaran') !== false) {
-            $prefix_code = '005/EDARAN';
-        } elseif (stripos($req['request_type'], 'Permohonan') !== false || stripos($req['request_type'], 'Kunjungan') !== false) {
-            $prefix_code = '005/PERMOHONAN';
-        } elseif (stripos($req['request_type'], 'Undangan') !== false || stripos($req['request_type'], 'Panggilan') !== false) {
-            $prefix_code = '005/UND-ORTU';
-        } elseif (stripos($req['request_type'], 'Mutasi') !== false || stripos($req['request_type'], 'Pindah') !== false) {
-            $prefix_code = '422.1/MUTASI';
-        } elseif (stripos($req['request_type'], 'PIP') !== false || stripos($req['request_type'], 'KIP') !== false) {
-            $prefix_code = '421.4/REK-PIP';
-        } elseif (stripos($req['request_type'], 'Rekomendasi') !== false) {
-            $prefix_code = '421.4/REK';
-        } elseif (stripos($req['request_type'], 'BAST') !== false) {
-            $prefix_code = '421.3/BAST-IJAZAH';
-        } elseif (stripos($req['request_type'], 'BAP') !== false) {
-            $prefix_code = '421.3/BAP-UJIAN';
-        } elseif (stripos($req['request_type'], 'Ranking') !== false || stripos($req['request_type'], 'Peringkat') !== false) {
-            $prefix_code = '421.3/KET-RANKING';
-        } elseif (stripos($req['request_type'], 'SKPI') !== false || stripos($req['request_type'], 'Ralat') !== false || stripos($req['request_type'], 'Pembetulan') !== false) {
-            $prefix_code = '421.3/SKPI';
+        // Bekukan nomor surat pada permohonan agar tidak berubah bila pengaturan
+        // sekolah (kode sekolah, tahun ajaran) diubah di kemudian hari.
+        try {
+            $stmt_freeze = $pdo->prepare("UPDATE service_requests SET letter_number = ? WHERE id = ? AND (letter_number IS NULL OR letter_number = '')");
+            $stmt_freeze->execute([$ref_no, $requestId]);
+        } catch (Throwable $e_freeze) {
+            error_log('Freeze service request letter number failed: ' . $e_freeze->getMessage());
         }
-        $ref_no = $prefix_code . '/' . sprintf('%03d', $requestId) . '/SMA-BB/' . date('Y');
 
-        $recip_label = $req['user_name'] . ' (' . ucfirst($req['user_role']) . ($req['nisn'] ? ' - NISN: ' . $req['nisn'] : '') . ')';
+        $recip_label = trim((string)($req['recipient_name'] ?? ''));
+        if (!empty($req['recipient_organization'])) {
+            $recip_label = trim($recip_label . ' · ' . $req['recipient_organization']);
+        }
+        if ($recip_label === '') {
+            $recip_label = $req['user_name'] . ' (' . ucfirst($req['user_role']) . ($req['nisn'] ? ' - NISN: ' . $req['nisn'] : '') . ')';
+        }
         $subject = 'Penerbitan ' . $req['request_type'];
         $desc = 'Diterbitkan otomatis dari Layanan Surat TU (Permohonan #' . $requestId . '). Catatan: ' . ($req['notes'] ?: '-');
         $link = 'dashboard/surat/request_print.php?id=' . $requestId;
@@ -5232,6 +5865,18 @@ function getStudent360Data(PDO $pdo, int $studentId): ?array {
         ");
         $stmt_ach->execute([$studentId]);
         $student_achievements = $stmt_ach->fetchAll();
+
+        $stmt_lc = $pdo->prepare("
+            SELECT lca.status, lca.joined_at, lca.left_at, lca.minutes_attended,
+                   lc.title, lc.subject, lc.scheduled_at, lc.platform
+            FROM live_class_attendance lca
+            JOIN live_classes lc ON lca.live_class_id = lc.id
+            WHERE lca.user_id = ?
+            ORDER BY lc.scheduled_at DESC
+            LIMIT 10
+        ");
+        $stmt_lc->execute([$studentId]);
+        $live_class_history = $stmt_lc->fetchAll();
     } catch (Exception $e_stu_ekskul) {}
 
     return [
@@ -5270,7 +5915,8 @@ function getStudent360Data(PDO $pdo, int $studentId): ?array {
         'requests' => $service_requests,
         'clearance' => $clearance,
         'extracurriculars' => $ekskul_memberships,
-        'achievements' => $student_achievements
+        'achievements' => $student_achievements,
+        'live_classes' => $live_class_history ?? []
     ];
 }
 
@@ -5549,6 +6195,117 @@ const P5_PREDICATES = [
  * HELPER MODUL EKSTRAKURIKULER & PRESTASI SISWA
  * =========================================================
  */
+function normalizeEkskulCategory(?string $category): string {
+    $cat = strtolower(trim((string)$category));
+    return in_array($cat, ['wajib', 'pilihan'], true) ? $cat : 'pilihan';
+}
+
+function isEkskulMandatory(?string $category): bool {
+    return normalizeEkskulCategory($category) === 'wajib';
+}
+
+function getEkskulPredicateLabel(?string $predicate): string {
+    $map = [
+        'A' => 'Sangat Baik',
+        'B' => 'Baik',
+        'C' => 'Cukup',
+        'D' => 'Kurang',
+    ];
+    return $map[strtoupper(trim((string)$predicate))] ?? 'Baik';
+}
+
+function getEkskulVerificationLabel(?string $status): string {
+    return match ($status) {
+        'terverifikasi' => 'Terverifikasi',
+        'ditolak'       => 'Ditolak',
+        default         => 'Menunggu Verifikasi',
+    };
+}
+
+function getEkskulVerificationBadge(?string $status): string {
+    return match ($status) {
+        'terverifikasi' => 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        'ditolak'       => 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        default         => 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    };
+}
+
+/**
+ * Cek sisa kuota anggota aktif sebuah ekstrakurikuler.
+ * Dipakai saat pendaftaran siswa maupun saat pembina menyetujui pendaftar.
+ */
+function hasEkskulQuota(PDO $pdo, int $ekskulId, int $maxMembers): bool {
+    if ($maxMembers <= 0) {
+        return true; // 0 / negatif berarti tanpa batas kuota
+    }
+    $stmt = $pdo->prepare("SELECT COUNT(*) FROM extracurricular_members WHERE extracurricular_id = ? AND status = 'aktif'");
+    $stmt->execute([$ekskulId]);
+    return (int)$stmt->fetchColumn() < $maxMembers;
+}
+
+/**
+ * Hak akses cetak sertifikat/piagam ekstrakurikuler.
+ * Siswa hanya boleh dokumennya sendiri, orang tua hanya anak yang terhubung,
+ * guru/administrator/staf boleh seluruh dokumen sekolah.
+ */
+function canAccessEkskulCertificate(PDO $pdo, string $role, int $viewerId, int $studentId): bool {
+    if (in_array($role, ['administrator', 'staf', 'guru'], true)) {
+        return true;
+    }
+    if ($role === 'siswa') {
+        return $viewerId === $studentId;
+    }
+    if ($role === 'orang_tua') {
+        $stmt = $pdo->prepare("SELECT 1 FROM parent_students WHERE parent_id = ? AND student_id = ? LIMIT 1");
+        $stmt->execute([$viewerId, $studentId]);
+        return (bool)$stmt->fetchColumn();
+    }
+    return false;
+}
+
+/**
+ * Migrasi idempoten khusus modul ekstrakurikuler (kolom verifikasi prestasi,
+ * normalisasi kategori lama 'Wajib'/'Pilihan', dan index pendukung).
+ */
+function initEkskulTables(PDO $pdo): void {
+    static $initialized = false;
+    if ($initialized || $pdo instanceof OfflinePDO) {
+        return;
+    }
+    $lockFile = __DIR__ . '/.ekskul_migrated';
+    if (file_exists($lockFile)) {
+        $initialized = true;
+        return;
+    }
+    $statements = [
+        "ALTER TABLE `extracurricular_achievements` ADD COLUMN `verification_status` ENUM('menunggu', 'terverifikasi', 'ditolak') NOT NULL DEFAULT 'terverifikasi' AFTER `verified_by`",
+        "ALTER TABLE `extracurricular_achievements` ADD COLUMN `verification_notes` TEXT DEFAULT NULL AFTER `verification_status`",
+        "UPDATE `extracurriculars` SET `category` = LOWER(`category`)",
+        "UPDATE `extracurricular_achievements` SET `verification_status` = 'menunggu' WHERE `verified_by` IS NULL AND `verification_status` = 'terverifikasi'",
+        "ALTER TABLE `extracurricular_members` ADD INDEX `idx_ekskul_members_student` (`student_id`)",
+        "ALTER TABLE `extracurricular_activities` ADD INDEX `idx_ekskul_activities_ekskul` (`extracurricular_id`)",
+        "ALTER TABLE `extracurricular_attendance` ADD INDEX `idx_ekskul_attendance_student` (`student_id`)",
+        "ALTER TABLE `extracurricular_achievements` ADD INDEX `idx_ekskul_achievements_student` (`student_id`)",
+    ];
+    foreach ($statements as $stmt) {
+        try {
+            $pdo->exec($stmt);
+        } catch (PDOException $e_stmt) {
+            // Kolom/index sudah ada atau engine tidak mendukung.
+        }
+    }
+    // Tandai selesai hanya jika kolom kunci benar-benar tersedia.
+    try {
+        $column_ready = (bool)$pdo->query("SHOW COLUMNS FROM `extracurricular_achievements` LIKE 'verification_status'")->fetch();
+    } catch (Throwable $e_check) {
+        $column_ready = false;
+    }
+    if ($column_ready) {
+        @file_put_contents($lockFile, date('c'));
+        $initialized = true;
+    }
+}
+
 function getExtracurriculars(PDO $pdo, ?string $category = null, bool $only_active = true): array {
     $sql = "SELECT e.*, u.name as leader_name, u.email as leader_email,
                    (SELECT COUNT(*) FROM extracurricular_members em WHERE em.extracurricular_id = e.id AND em.status = 'aktif') as active_members_count,
@@ -5562,11 +6319,12 @@ function getExtracurriculars(PDO $pdo, ?string $category = null, bool $only_acti
     if ($only_active) {
         $sql .= " AND e.is_active = 1";
     }
-    if ($category !== null && in_array($category, ['wajib', 'pilihan'], true)) {
-        $sql .= " AND e.category = ?";
-        $params[] = $category;
+    $normalizedCategory = $category !== null ? strtolower(trim($category)) : null;
+    if ($normalizedCategory !== null && in_array($normalizedCategory, ['wajib', 'pilihan'], true)) {
+        $sql .= " AND LOWER(e.category) = ?";
+        $params[] = $normalizedCategory;
     }
-    $sql .= " ORDER BY e.category DESC, e.name ASC";
+    $sql .= " ORDER BY LOWER(e.category) DESC, e.name ASC";
     $stmt = $pdo->prepare($sql);
     $stmt->execute($params);
     return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -5673,7 +6431,7 @@ function initLiveChatTables(PDO $pdo): void {
                 `category` VARCHAR(100) NOT NULL DEFAULT 'pembelajaran_mandiri',
                 `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-                UNIQUE KEY `uk_snk_question` (`question`(250))
+                UNIQUE KEY `uk_snk_question` (`question`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
             CREATE TABLE IF NOT EXISTS `sentinel_nlp_sessions` (
@@ -5694,6 +6452,25 @@ function initLiveChatTables(PDO $pdo): void {
                 INDEX `idx_snd_session` (`session_id`)
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
         ");
+
+        // Indeks unik pertanyaan: migrasikan prefix 250 karakter ke kolom penuh.
+        try {
+            // Indeks unik pertanyaan harus memakai kolom penuh, bukan prefix 250
+            // karakter, agar dua pertanyaan panjang yang berbeda tidak saling menimpa.
+            $idxRows = $pdo->query("SHOW INDEX FROM `sentinel_nlp_knowledge` WHERE Key_name = 'uk_snk_question'")->fetchAll(PDO::FETCH_ASSOC);
+            $prefixIndex = false;
+            foreach ($idxRows as $idxRow) {
+                if (($idxRow['Sub_part'] ?? null) !== null) {
+                    $prefixIndex = true;
+                    break;
+                }
+            }
+            if ($prefixIndex) {
+                $pdo->exec("ALTER TABLE `sentinel_nlp_knowledge` DROP INDEX `uk_snk_question`, ADD UNIQUE KEY `uk_snk_question` (`question`)");
+            }
+        } catch (Throwable $e) {
+            // Hosting dengan batas panjang indeks lama tetap memakai indeks prefix.
+        }
 
         // Defensively check and add columns ai_enabled & needs_human if migrating existing table
         try {
@@ -6121,3 +6898,4 @@ require_once __DIR__ . '/upload_helper.php';
 require_once __DIR__ . '/i18n.php';
 require_once __DIR__ . '/jwt_helper.php';
 require_once __DIR__ . '/push_helper.php';
+require_once __DIR__ . '/feature_helper.php';

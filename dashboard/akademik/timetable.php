@@ -45,7 +45,7 @@ if ($user_role === 'guru' && !isset($_GET['class_id']) && !isset($_GET['view']))
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_timetable' && $can_manage) {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('faq.invalid_token', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $class_id = (int)($_POST['class_id'] ?? 0);
@@ -67,7 +67,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
 
         if (empty($class_id) || empty($subject_name) || empty($teacher_id) || empty($start_time) || empty($end_time)) {
-            $message = "Seluruh field wajib diisi lengkap.";
+            $message = __t('akademik.timetable.seluruh_field_wajib_diisi_lengkap', 'Seluruh field wajib diisi lengkap.');
             $message_type = "error";
         } else {
             $stmt_in = $pdo->prepare("
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt_in->execute([$class_id, $subject_id ?: null, $subject_name, $teacher_id, $day, $start_time, $end_time, $room ?: 'R. Kelas']);
             
             logActivity($pdo, 'CREATE_TIMETABLE', "Menambahkan jadwal $subject_name kelas ID $class_id hari $day");
-            $message = "Jadwal pelajaran baru berhasil ditambahkan.";
+            $message = __t('akademik.timetable.jadwal_pelajaran_baru_berhasil_ditambahkan', 'Jadwal pelajaran baru berhasil ditambahkan.');
             $message_type = "success";
             $selected_class_id = $class_id;
         }
@@ -100,10 +100,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         if ($stmt_del->rowCount() > 0) {
             logActivity($pdo, 'DELETE_TIMETABLE', "Menghapus jadwal ID $delete_id");
-            $message = "Jadwal pelajaran berhasil dihapus.";
+            $message = __t('akademik.timetable.jadwal_pelajaran_berhasil_dihapus', 'Jadwal pelajaran berhasil dihapus.');
             $message_type = "success";
         } else {
-            $message = "Jadwal tidak ditemukan atau Anda tidak berhak menghapus jadwal ini.";
+            $message = __t('akademik.timetable.jadwal_tidak_ditemukan_atau_anda_tidak', 'Jadwal tidak ditemukan atau Anda tidak berhak menghapus jadwal ini.');
             $message_type = "error";
         }
     }
@@ -148,7 +148,7 @@ foreach ($schedule_rows as $row) {
     }
 }
 
-$page_title = "Jadwal Pelajaran Mingguan";
+$page_title = __t('akademik.common.jadwal_pelajaran_mingguan', 'Jadwal Pelajaran Mingguan');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -187,20 +187,20 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between no-print">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-                <i class="fa-solid fa-calendar-week text-blue-400"></i> Jadwal Pelajaran Mingguan
+                <i class="fa-solid fa-calendar-week text-blue-400"></i> <?= htmlspecialchars(__t('akademik.common.jadwal_pelajaran_mingguan', 'Jadwal Pelajaran Mingguan')) ?>
             </h1>
             <p class="text-sm text-slate-400 mt-1">
-                Penyusunan dan monitoring alokasi waktu mata pelajaran, guru pengampu, serta ruangan kelas.
+                <?= htmlspecialchars(__t('akademik.timetable.penyusunan_dan_monitoring_alokasi_waktu', 'Penyusunan dan monitoring alokasi waktu mata pelajaran, guru pengampu, serta ruangan kelas.')) ?>
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
             <button onclick="window.print()" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5 cursor-pointer">
-                <i class="fa-solid fa-print"></i> Cetak Jadwal
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('akademik.timetable.cetak_jadwal', 'Cetak Jadwal')) ?>
             </button>
             <?php if ($can_manage): ?>
                 <button onclick="document.getElementById('modalAddSchedule').classList.remove('hidden')" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-500 cursor-pointer">
-                    <i class="fa-solid fa-plus"></i> Tambah Jadwal
+                    <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('akademik.timetable.tambah_jadwal', 'Tambah Jadwal')) ?>
                 </button>
             <?php endif; ?>
         </div>
@@ -218,12 +218,12 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex flex-wrap items-center gap-2">
             <?php if ($user_role === 'guru'): ?>
                 <a href="timetable.php?view=my_teaching" class="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition <?= $view_mode === 'my_teaching' ? 'bg-blue-600 text-white shadow-md' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
-                    <i class="fa-solid fa-chalkboard-user"></i> Jadwal Mengajar Saya
+                    <i class="fa-solid fa-chalkboard-user"></i> <?= htmlspecialchars(__t('akademik.timetable.jadwal_mengajar_saya', 'Jadwal Mengajar Saya')) ?>
                 </a>
             <?php endif; ?>
 
             <div class="flex items-center gap-2">
-                <span class="text-xs uppercase font-bold tracking-wider text-slate-400">Pilih Kelas:</span>
+                <span class="text-xs uppercase font-bold tracking-wider text-slate-400"><?= htmlspecialchars(__t('akademik.timetable.pilih_kelas', 'Pilih Kelas:')) ?></span>
                 <div class="flex flex-wrap gap-1.5">
                     <?php foreach ($classes as $c): ?>
                         <a href="timetable.php?class_id=<?= $c['id'] ?>&view=class" class="rounded-xl px-3 py-1.5 text-xs font-semibold transition <?= ($view_mode === 'class' && $selected_class_id == $c['id']) ? 'bg-white/10 text-blue-400 border border-blue-500/30 font-bold' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200 border border-transparent' ?>">
@@ -235,7 +235,7 @@ require_once __DIR__ . "/../includes/header.php";
         </div>
 
         <div class="text-xs text-slate-400 flex items-center gap-2">
-            <span>Tahun Ajaran: <strong class="text-slate-200">2026/2027 Ganjil</strong></span>
+            <span><?= htmlspecialchars(__t('akademik.common.tahun_ajaran_2', 'Tahun Ajaran:')) ?> <strong class="text-slate-200"><?= htmlspecialchars(__t('akademik.timetable.2026_2027_ganjil', '2026/2027 Ganjil')) ?></strong></span>
         </div>
     </div>
 
@@ -243,7 +243,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="hidden print:block text-center mb-6">
         <h2 class="text-xl font-bold uppercase text-black">SMA BINA BANGSA NUSANTARA</h2>
         <?php 
-            $print_class_name = 'Semua';
+            $print_class_name = __t('akademik.timetable.semua', 'Semua');
             foreach ($classes as $c_item) {
                 if ((int)$c_item['id'] === (int)$selected_class_id) {
                     $print_class_name = $c_item['name'];
@@ -251,7 +251,7 @@ require_once __DIR__ . "/../includes/header.php";
                 }
             }
         ?>
-        <p class="text-sm text-gray-600">Jadwal Pelajaran Kelas <?= htmlspecialchars($print_class_name) ?> - Tahun Pelajaran 2026/2027</p>
+        <p class="text-sm text-gray-600"><?= htmlspecialchars(__t('akademik.timetable.jadwal_pelajaran_kelas', 'Jadwal Pelajaran Kelas')) ?> <?= htmlspecialchars($print_class_name) ?> <?= htmlspecialchars(__t('akademik.timetable.tahun_pelajaran_2026_2027', '- Tahun Pelajaran 2026/2027')) ?></p>
         <hr class="border-black my-2">
     </div>
 
@@ -269,12 +269,12 @@ require_once __DIR__ . "/../includes/header.php";
                         <span class="text-base font-bold text-white"><?= $day_name ?></span>
                         <?php if ($is_today): ?>
                             <span class="rounded-md bg-blue-500/20 border border-blue-500/30 px-2 py-0.5 text-[10px] font-bold text-blue-300 uppercase tracking-wider">
-                                Hari Ini
+                                <?= htmlspecialchars(__t('akademik.timetable.hari_ini', 'Hari Ini')) ?>
                             </span>
                         <?php endif; ?>
                     </div>
                     <span class="text-xs font-semibold text-slate-400">
-                        <?= count($day_schedules) ?> Sesi KBM
+                        <?= count($day_schedules) ?> <?= htmlspecialchars(__t('akademik.timetable.sesi_kbm', 'Sesi KBM')) ?>
                     </span>
                 </div>
 
@@ -282,7 +282,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <div class="p-3.5 space-y-3 flex-1">
                     <?php if (empty($day_schedules)): ?>
                         <div class="py-8 text-center text-xs text-slate-500">
-                            Tidak ada jadwal kegiatan belajar mengajar pada hari ini.
+                            <?= htmlspecialchars(__t('akademik.timetable.tidak_ada_jadwal_kegiatan_belajar', 'Tidak ada jadwal kegiatan belajar mengajar pada hari ini.')) ?>
                         </div>
                     <?php else: ?>
                         <?php foreach ($day_schedules as $idx => $item): ?>
@@ -294,7 +294,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <i class="fa-regular fa-clock mr-1 text-slate-400"></i><?= substr($item['start_time'], 0, 5) ?> - <?= substr($item['end_time'], 0, 5) ?>
                                             </span>
                                             <span class="rounded-md bg-purple-500/10 border border-purple-500/20 px-1.5 py-0.5 text-[10px] font-bold text-purple-300">
-                                                <?= htmlspecialchars($item['room'] ?: 'R. Kelas') ?>
+                                                <?= htmlspecialchars($item['room'] ?: __t('akademik.timetable.r_kelas', 'R. Kelas')) ?>
                                             </span>
                                         </div>
                                         <h3 class="text-sm font-bold text-white mt-1.5">
@@ -303,18 +303,18 @@ require_once __DIR__ . "/../includes/header.php";
                                         <p class="text-xs text-slate-400 mt-0.5 flex items-center gap-1.5">
                                             <span><i class="fa-solid fa-chalkboard-user mr-1 text-slate-500"></i><?= htmlspecialchars($item['teacher_name']) ?></span>
                                             <?php if ($view_mode === 'my_teaching'): ?>
-                                                <span class="text-blue-400 font-medium">(Kelas <?= htmlspecialchars($item['class_name']) ?>)</span>
+                                                <span class="text-blue-400 font-medium"><?= htmlspecialchars(__t('akademik.timetable.kelas', '(Kelas')) ?> <?= htmlspecialchars($item['class_name']) ?>)</span>
                                             <?php endif; ?>
                                         </p>
                                     </div>
 
                                     <?php if ($can_manage): ?>
                                         <div class="no-print opacity-0 group-hover:opacity-100 transition">
-                                            <form method="POST" onsubmit="return confirm('Hapus jadwal mata pelajaran ini?');">
+                                            <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('akademik.timetable.hapus_jadwal_mata_pelajaran_ini', 'Hapus jadwal mata pelajaran ini?')), ENT_QUOTES, 'UTF-8') ?>);">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="delete_timetable">
                                                 <input type="hidden" name="delete_id" value="<?= $item['id'] ?>">
-                                                <button type="submit" title="Hapus Jadwal" class="rounded-lg p-1 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer">
+                                                <button type="submit" title="<?= htmlspecialchars(__t('akademik.timetable.hapus_jadwal', 'Hapus Jadwal'), ENT_QUOTES, 'UTF-8') ?>" class="rounded-lg p-1 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer">
                                                     <i class="fa-solid fa-trash"></i>
                                                 </button>
                                             </form>
@@ -337,7 +337,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-calendar-plus text-blue-400"></i> Tambah Jadwal Pelajaran
+                <i class="fa-solid fa-calendar-plus text-blue-400"></i> <?= htmlspecialchars(__t('akademik.timetable.tambah_jadwal_pelajaran', 'Tambah Jadwal Pelajaran')) ?>
             </h3>
             <button onclick="document.getElementById('modalAddSchedule').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer text-lg font-bold">
                 <i class="fa-solid fa-xmark"></i>
@@ -350,7 +350,7 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Kelas</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('akademik.timetable.pilih_kelas_2', 'Pilih Kelas')) ?></label>
                     <select name="class_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                         <?php foreach ($classes as $cl): ?>
                             <option value="<?= $cl['id'] ?>" <?= $selected_class_id == $cl['id'] ? 'selected' : '' ?>>
@@ -361,7 +361,7 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Hari Pelaksanaan</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('akademik.timetable.hari_pelaksanaan', 'Hari Pelaksanaan')) ?></label>
                     <select name="day" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                         <?php foreach ($days as $dy): ?>
                             <option value="<?= $dy ?>"><?= $dy ?></option>
@@ -372,7 +372,7 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Mata Pelajaran</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('akademik.common.mata_pelajaran', 'Mata Pelajaran')) ?></label>
                     <select name="subject_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                         <?php foreach ($subjects as $sb): ?>
                             <option value="<?= $sb['id'] ?>"><?= htmlspecialchars($sb['name']) ?> (<?= htmlspecialchars($sb['code']) ?>)</option>
@@ -381,7 +381,7 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Guru Pengampu</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('akademik.common.guru_pengampu', 'Guru Pengampu')) ?></label>
                     <select name="teacher_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                         <?php foreach ($teachers as $tc): ?>
                             <option value="<?= $tc['id'] ?>" <?= ($user_role === 'guru' && $user_id == $tc['id']) ? 'selected' : '' ?>>
@@ -394,25 +394,25 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-3 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Jam Mulai</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('akademik.common.jam_mulai', 'Jam Mulai')) ?></label>
                     <input type="time" name="start_time" required value="07:30" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Jam Selesai</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('akademik.common.jam_selesai', 'Jam Selesai')) ?></label>
                     <input type="time" name="end_time" required value="09:00" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Ruangan</label>
-                    <input type="text" name="room" placeholder="Contoh: R. 101" value="R. 101" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('akademik.timetable.ruangan', 'Ruangan')) ?></label>
+                    <input type="text" name="room" placeholder="<?= htmlspecialchars(__t('akademik.timetable.contoh_r_101', 'Contoh: R. 101'), ENT_QUOTES, 'UTF-8') ?>" value="R. 101" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalAddSchedule').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 cursor-pointer">
-                    Simpan Jadwal
+                    <?= htmlspecialchars(__t('akademik.timetable.simpan_jadwal', 'Simpan Jadwal')) ?>
                 </button>
             </div>
         </form>

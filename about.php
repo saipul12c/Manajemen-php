@@ -34,13 +34,13 @@ $user_name = $_SESSION['user_name'] ?? '';
 $user_role = $_SESSION['user_role'] ?? '';
 ?>
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
+<html lang="<?= getCurrentLang() ?>" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Tentang Kami - <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?></title>
-    <meta name="description" content="Profil resmi <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?>. Pelajari visi, misi, tenaga pendidik, sistem manajemen sekolah 5 role, dan keunggulan ekosistem digital kami.">
+    <title><?= htmlspecialchars(__t('about.meta_title')) ?> - <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?></title>
+    <meta name="description" content="<?= htmlspecialchars(__tf('about.meta_desc', ['school' => $school_info['school_name'] ?? 'Manajemen-PHP'])) ?>">
 
     <!-- Tailwind CSS v4 Browser CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -82,25 +82,25 @@ $user_role = $_SESSION['user_role'] ?? '';
                     
                     <div class="inline-flex items-center gap-2 rounded-full border border-blue-500/30 bg-blue-500/10 px-4 py-1.5 text-xs sm:text-sm font-semibold text-blue-300 backdrop-blur-sm">
                         <span class="flex h-2 w-2 rounded-full bg-blue-500 animate-pulse"></span>
-                        Profil Resmi & Ekosistem Digital Pendidikan
+                        <?= htmlspecialchars(__t('about.hero_badge')) ?>
                     </div>
 
                     <h1 class="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-white leading-tight">
-                        Transformasi Digital untuk <span class="bg-gradient-to-r from-blue-400 via-indigo-400 to-teal-400 bg-clip-text text-transparent">Pendidikan Masa Depan</span>
+                        <?= htmlspecialchars(__t('about.hero_title_before')) ?> <span class="bg-gradient-to-r from-blue-400 via-indigo-400 to-teal-400 bg-clip-text text-transparent"><?= htmlspecialchars(__t('about.hero_title_highlight')) ?></span>
                     </h1>
 
                     <p class="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl mx-auto">
-                        <strong class="text-white"><?= htmlspecialchars($school_info['school_name'] ?? 'SMA Bina Bangsa Nusantara') ?></strong> mengintegrasikan sistem informasi modern berbasis 5 role pengguna guna menghadirkan tata kelola sekolah yang transparan, aman, dan berdaya saing global.
+                        <strong class="text-white"><?= htmlspecialchars($school_info['school_name'] ?? 'SMA Bina Bangsa Nusantara') ?></strong> <?= htmlspecialchars(__t('about.hero_desc')) ?>
                     </p>
 
                     <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
                         <a href="#profil-sekolah" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-6 py-3 text-sm font-bold text-white shadow-xl shadow-blue-600/30 hover:bg-blue-500 transition duration-300">
                             <i class="fa-solid fa-landmark"></i>
-                            <span>Profil Lembaga</span>
+                            <span><?= htmlspecialchars(__t('about.cta_profile')) ?></span>
                         </a>
                         <a href="ppdb/ppdb.php" class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-6 py-3 text-sm font-bold text-emerald-300 hover:bg-emerald-500/20 transition duration-300">
                             <i class="fa-solid fa-graduation-cap"></i>
-                            <span>PPDB Online TA 2026/2027</span>
+                            <span><?= htmlspecialchars(__t('about.cta_ppdb_hero')) ?></span>
                         </a>
                     </div>
 
@@ -111,46 +111,46 @@ $user_role = $_SESSION['user_role'] ?? '';
                     
                     <div class="group relative rounded-2xl border border-white/10 bg-slate-900/60 p-5 sm:p-6 backdrop-blur transition hover:border-blue-500/40 hover:bg-slate-900/90">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Siswa Aktif</span>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('about.stats_students')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 text-sm group-hover:scale-110 transition">
                                 <i class="fa-solid fa-user-graduate"></i>
                             </span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight"><?= number_format($display_students) ?>+</div>
-                        <p class="text-xs text-slate-400 mt-1">Terdaftar resmi di Dapodik</p>
+                        <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('about.stats_students_sub')) ?></p>
                     </div>
 
                     <div class="group relative rounded-2xl border border-white/10 bg-slate-900/60 p-5 sm:p-6 backdrop-blur transition hover:border-indigo-500/40 hover:bg-slate-900/90">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Guru & Tenaga Ahli</span>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('about.stats_teachers')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-400 text-sm group-hover:scale-110 transition">
                                 <i class="fa-solid fa-chalkboard-user"></i>
                             </span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight"><?= number_format($display_teachers) ?></div>
-                        <p class="text-xs text-slate-400 mt-1">Pendidik tersertifikasi nasional</p>
+                        <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('about.stats_teachers_sub')) ?></p>
                     </div>
 
                     <div class="group relative rounded-2xl border border-white/10 bg-slate-900/60 p-5 sm:p-6 backdrop-blur transition hover:border-emerald-500/40 hover:bg-slate-900/90">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Koleksi E-Book & Modul</span>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('about.stats_books')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-400 text-sm group-hover:scale-110 transition">
                                 <i class="fa-solid fa-book-bookmark"></i>
                             </span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight"><?= number_format($display_books) ?>+</div>
-                        <p class="text-xs text-slate-400 mt-1">Katalog perpustakaan digital</p>
+                        <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('about.stats_books_sub')) ?></p>
                     </div>
 
                     <div class="group relative rounded-2xl border border-white/10 bg-slate-900/60 p-5 sm:p-6 backdrop-blur transition hover:border-amber-500/40 hover:bg-slate-900/90">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Pendaftar PPDB</span>
+                            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('about.stats_ppdb')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-amber-400 text-sm group-hover:scale-110 transition">
                                 <i class="fa-solid fa-award"></i>
                             </span>
                         </div>
                         <div class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight"><?= number_format($display_ppdb) ?></div>
-                        <p class="text-xs text-slate-400 mt-1">Tahun ajaran <?= htmlspecialchars($school_info['academic_year'] ?? '2026/2027 Ganjil') ?></p>
+                        <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__tf('about.stats_ppdb_sub', ['year' => $school_info['academic_year'] ?? '2026/2027 Ganjil'])) ?></p>
                     </div>
 
                 </div>
@@ -193,7 +193,7 @@ $user_role = $_SESSION['user_role'] ?? '';
                                         <i class="fa-solid fa-location-dot"></i>
                                     </div>
                                     <div>
-                                        <span class="text-slate-400 block text-xs">Alamat Lembaga:</span>
+                                        <span class="text-slate-400 block text-xs"><?= htmlspecialchars(__t('about.address_label')) ?></span>
                                         <span class="font-medium text-slate-200"><?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan Nasional No. 45, Kebayoran Baru, Jakarta') ?></span>
                                     </div>
                                 </div>
@@ -203,7 +203,7 @@ $user_role = $_SESSION['user_role'] ?? '';
                                         <i class="fa-solid fa-envelope"></i>
                                     </div>
                                     <div>
-                                        <span class="text-slate-400 block text-xs">Email Resmi:</span>
+                                        <span class="text-slate-400 block text-xs"><?= htmlspecialchars(__t('about.email_label')) ?></span>
                                         <span class="font-medium text-slate-200"><?= htmlspecialchars($school_info['school_email'] ?? 'info@binabangsa.sch.id') ?></span>
                                     </div>
                                 </div>
@@ -213,7 +213,7 @@ $user_role = $_SESSION['user_role'] ?? '';
                                         <i class="fa-solid fa-phone"></i>
                                     </div>
                                     <div>
-                                        <span class="text-slate-400 block text-xs">Telepon / Fax:</span>
+                                        <span class="text-slate-400 block text-xs"><?= htmlspecialchars(__t('about.phone_label')) ?></span>
                                         <span class="font-medium text-slate-200"><?= htmlspecialchars($school_info['school_phone'] ?? '(021) 789-0123') ?></span>
                                     </div>
                                 </div>
@@ -223,7 +223,7 @@ $user_role = $_SESSION['user_role'] ?? '';
                                         <i class="fa-solid fa-globe"></i>
                                     </div>
                                     <div>
-                                        <span class="text-slate-400 block text-xs">Website Portal:</span>
+                                        <span class="text-slate-400 block text-xs"><?= htmlspecialchars(__t('about.website_label')) ?></span>
                                         <a href="<?= htmlspecialchars($school_info['school_website'] ?? '#') ?>" target="_blank" class="font-medium text-blue-400 hover:underline">
                                             <?= htmlspecialchars($school_info['school_website'] ?? 'https://binabangsa.sch.id') ?>
                                         </a>
@@ -236,7 +236,7 @@ $user_role = $_SESSION['user_role'] ?? '';
                                     <i class="fa-solid fa-user-tie"></i>
                                 </div>
                                 <div>
-                                    <p class="text-xs text-slate-400">Kepala Sekolah</p>
+                                    <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('about.headmaster')) ?></p>
                                     <p class="text-sm font-bold text-white"><?= htmlspecialchars($school_info['headmaster_name'] ?? 'Dr. H. Bambang Sudirman, M.Pd') ?></p>
                                     <p class="text-[11px] text-slate-400 font-mono">NIP: <?= htmlspecialchars($school_info['headmaster_nip'] ?? '19750812 199903 1 002') ?></p>
                                 </div>
@@ -249,12 +249,12 @@ $user_role = $_SESSION['user_role'] ?? '';
                     <div class="lg:col-span-7 space-y-6">
                         
                         <div>
-                            <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Mengenal Lebih Dekat</span>
+                            <span class="text-xs font-bold uppercase tracking-wider text-blue-400"><?= htmlspecialchars(__t('about.about_badge')) ?></span>
                             <h2 class="text-2xl sm:text-4xl font-extrabold text-white mt-1 tracking-tight">
-                                Dedikasi Membangun Generasi Emas Berintegritas
+                                <?= htmlspecialchars(__t('about.about_title')) ?>
                             </h2>
                             <p class="mt-4 text-sm sm:text-base text-slate-300 leading-relaxed">
-                                <?= nl2br(htmlspecialchars($school_info['school_history'] ?? 'Didirikan dengan komitmen tinggi terhadap kualitas pembelajaran, kami memadukan kurikulum nasional berbasis kompetensi dengan pembelajaran digital modern. Sistem ini dirancang untuk memfasilitasi setiap aspek akademik, administratif, dan komunikasi antar stakeholder sekolah secara instan dan tanpa sekat birokrasi konvensional.')) ?>
+                                <?= nl2br(htmlspecialchars($school_info['school_history'] ?? __t('about.history_fallback'))) ?>
                             </p>
                         </div>
 
@@ -266,10 +266,10 @@ $user_role = $_SESSION['user_role'] ?? '';
                                     <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-500/20 text-blue-400 font-bold text-xs">
                                         <i class="fa-solid fa-eye"></i>
                                     </span>
-                                    <h4 class="text-base font-bold text-white">Visi Sekolah</h4>
+                                    <h4 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.vision_title')) ?></h4>
                                 </div>
                                 <p class="text-sm text-slate-300 italic pl-11">
-                                    &ldquo;<?= htmlspecialchars($school_info['school_vision'] ?? 'Menjadi lembaga pendidikan terdepan yang menghasilkan insan berkarakter mulia, cerdas berteknologi, berwawasan lingkungan, serta unggul dalam persaingan global pada tahun 2030.') ?>&rdquo;
+                                    &ldquo;<?= htmlspecialchars($school_info['school_vision'] ?? __t('about.vision_fallback')) ?>&rdquo;
                                 </p>
                             </div>
 
@@ -278,16 +278,16 @@ $user_role = $_SESSION['user_role'] ?? '';
                                     <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400 font-bold text-xs">
                                         <i class="fa-solid fa-bullseye"></i>
                                     </span>
-                                    <h4 class="text-base font-bold text-white">Misi Utama Sekolah</h4>
+                                    <h4 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.mission_title')) ?></h4>
                                 </div>
                                 <?php
                                 $missions = function_exists('getSchoolMissions') ? getSchoolMissions($pdo) : [];
                                 if (empty($missions)) {
                                     $missions = [
-                                        'Menyelenggarakan proses pembelajaran aktif, kreatif, dan berbasis teknologi mutakhir.',
-                                        'Menanamkan nilai-nilai religiusitas, kejujuran, dan toleransi dalam kehidupan bersosial.',
-                                        'Menerapkan tata kelola digital terpadu yang transparan, akuntabel, dan bebas kertas (paperless).',
-                                        'Mempererat sinergi aktif antara guru, orang tua, dan masyarakat demi perkembangan siswa.'
+                                        __t('about.mission_fallback_1'),
+                                        __t('about.mission_fallback_2'),
+                                        __t('about.mission_fallback_3'),
+                                        __t('about.mission_fallback_4'),
                                     ];
                                 }
                                 ?>
@@ -315,12 +315,12 @@ $user_role = $_SESSION['user_role'] ?? '';
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 
                 <div class="text-center max-w-2xl mx-auto mb-14 space-y-3">
-                    <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Arsitektur Terintegrasi</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-blue-400"><?= htmlspecialchars(__t('about.roles_badge')) ?></span>
                     <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-                        5 Role Pengguna Terproteksi
+                        <?= htmlspecialchars(__t('about.roles_title')) ?>
                     </h2>
                     <p class="text-sm text-slate-400">
-                        Setiap pemangku kepentingan memiliki dashboard kerja khusus yang disesuaikan dengan otoritas tugas masing-masing.
+                        <?= htmlspecialchars(__t('about.roles_desc')) ?>
                     </p>
                 </div>
 
@@ -331,10 +331,10 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-red-500/10 text-red-400 text-xl mb-4 group-hover:scale-110 transition">
                             <i class="fa-solid fa-shield-halved"></i>
                         </div>
-                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-300">Level Utama</span>
-                        <h3 class="text-base font-bold text-white mt-2">Administrator</h3>
+                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-red-500/20 text-red-300"><?= htmlspecialchars(__t('about.role.admin_level')) ?></span>
+                        <h3 class="text-base font-bold text-white mt-2"><?= htmlspecialchars(__t('about.role.admin_title')) ?></h3>
                         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                            Manajemen pengguna, pengaturan data pokok sekolah, audit trails aktivitas, backup database, dan kontrol modul.
+                            <?= htmlspecialchars(__t('about.role.admin_desc')) ?>
                         </p>
                     </div>
 
@@ -343,10 +343,10 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 text-xl mb-4 group-hover:scale-110 transition">
                             <i class="fa-solid fa-id-card-clip"></i>
                         </div>
-                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">Tata Usaha</span>
-                        <h3 class="text-base font-bold text-white mt-2">Staf Sekolah</h3>
+                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-blue-500/20 text-blue-300"><?= htmlspecialchars(__t('about.role.staff_level')) ?></span>
+                        <h3 class="text-base font-bold text-white mt-2"><?= htmlspecialchars(__t('about.role.staff_title')) ?></h3>
                         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                            Verifikasi berkas PPDB, penagihan SPP & kwitansi, dispensasi surat, dan pengelolaan inventaris buku perpustakaan.
+                            <?= htmlspecialchars(__t('about.role.staff_desc')) ?>
                         </p>
                     </div>
 
@@ -355,10 +355,10 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 text-xl mb-4 group-hover:scale-110 transition">
                             <i class="fa-solid fa-chalkboard-user"></i>
                         </div>
-                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Akademik</span>
-                        <h3 class="text-base font-bold text-white mt-2">Guru Pendidik</h3>
+                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300"><?= htmlspecialchars(__t('about.role.teacher_level')) ?></span>
+                        <h3 class="text-base font-bold text-white mt-2"><?= htmlspecialchars(__t('about.role.teacher_title')) ?></h3>
                         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                            Pengelolaan jadwal mengajar, pengunggahan materi & modul, pembuatan tugas online, serta rekapitulasi nilai rapor.
+                            <?= htmlspecialchars(__t('about.role.teacher_desc')) ?>
                         </p>
                     </div>
 
@@ -367,10 +367,10 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 text-xl mb-4 group-hover:scale-110 transition">
                             <i class="fa-solid fa-user-graduate"></i>
                         </div>
-                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300">Pelajar</span>
-                        <h3 class="text-base font-bold text-white mt-2">Siswa</h3>
+                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-purple-500/20 text-purple-300"><?= htmlspecialchars(__t('about.role.student_level')) ?></span>
+                        <h3 class="text-base font-bold text-white mt-2"><?= htmlspecialchars(__t('about.role.student_title')) ?></h3>
                         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                            Portal e-learning mandiri, presensi QR harian, peminjaman e-book, unggah tugas, dan pemantauan nilai hasil belajar.
+                            <?= htmlspecialchars(__t('about.role.student_desc')) ?>
                         </p>
                     </div>
 
@@ -379,10 +379,10 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="flex h-12 w-12 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 text-xl mb-4 group-hover:scale-110 transition">
                             <i class="fa-solid fa-person-breastfeeding"></i>
                         </div>
-                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">Pendamping</span>
-                        <h3 class="text-base font-bold text-white mt-2">Orang Tua / Wali</h3>
+                        <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-300"><?= htmlspecialchars(__t('about.role.parent_level')) ?></span>
+                        <h3 class="text-base font-bold text-white mt-2"><?= htmlspecialchars(__t('about.role.parent_title')) ?></h3>
                         <p class="text-xs text-slate-400 mt-2 leading-relaxed">
-                            Pemantauan presensi dan kehadiran putra-putri, cek tagihan SPP berkala, konsultasi dengan guru via perpesanan.
+                            <?= htmlspecialchars(__t('about.role.parent_desc')) ?>
                         </p>
                     </div>
 
@@ -396,12 +396,12 @@ $user_role = $_SESSION['user_role'] ?? '';
             <div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
                 
                 <div class="text-center max-w-2xl mx-auto mb-14 space-y-3">
-                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Ekosistem Lengkap</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-emerald-400"><?= htmlspecialchars(__t('about.features_badge')) ?></span>
                     <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-                        Fitur Unggulan Sistem Informasi
+                        <?= htmlspecialchars(__t('about.features_title')) ?>
                     </h2>
                     <p class="text-sm text-slate-400">
-                        Solusi end-to-end tanpa memerlukan aplikasi pihak ketiga tambahan.
+                        <?= htmlspecialchars(__t('about.features_desc')) ?>
                     </p>
                 </div>
 
@@ -411,9 +411,9 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="h-10 w-10 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center text-lg mb-4">
                             <i class="fa-solid fa-laptop-file"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">PPDB Online Terintegrasi</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.feature.ppdb_title')) ?></h3>
                         <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
-                            Pendaftaran 4 jalur (Reguler, Zonasi, Prestasi, Afirmasi), kalkulasi skor rapor otomatis, kartu ujian ber-QR Code, dan verifikasi berkas cepat.
+                            <?= htmlspecialchars(__t('about.feature.ppdb_desc')) ?>
                         </p>
                     </div>
 
@@ -421,9 +421,9 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="h-10 w-10 rounded-xl bg-blue-500/10 text-blue-400 flex items-center justify-center text-lg mb-4">
                             <i class="fa-solid fa-qrcode"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">Presensi QR & Geolocation</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.feature.qr_title')) ?></h3>
                         <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
-                            Absensi cepat menggunakan kamera smartphone dengan validasi kode dinamis untuk meminimalisir kecurangan presensi siswa maupun staf.
+                            <?= htmlspecialchars(__t('about.feature.qr_desc')) ?>
                         </p>
                     </div>
 
@@ -431,9 +431,9 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="h-10 w-10 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center text-lg mb-4">
                             <i class="fa-solid fa-book-open-reader"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">Perpustakaan & E-Book</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.feature.library_title')) ?></h3>
                         <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
-                            Pencatatan sirkulasi peminjaman buku, katalog modul materi digital, scanner barcode ISBN, dan penghitungan denda otomatis.
+                            <?= htmlspecialchars(__t('about.feature.library_desc')) ?>
                         </p>
                     </div>
 
@@ -441,9 +441,9 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="h-10 w-10 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center text-lg mb-4">
                             <i class="fa-solid fa-file-invoice-dollar"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">Keuangan & Pembayaran SPP</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.feature.finance_title')) ?></h3>
                         <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
-                            Penerbitan tagihan bulanan otomatis, rekonsiliasi pembayaran kas, serta cetak bukti kwitansi resmi berstempel digital.
+                            <?= htmlspecialchars(__t('about.feature.finance_desc')) ?>
                         </p>
                     </div>
 
@@ -451,9 +451,9 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="h-10 w-10 rounded-xl bg-purple-500/10 text-purple-400 flex items-center justify-center text-lg mb-4">
                             <i class="fa-solid fa-envelope-open-text"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">Layanan Persuratan Digital</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.feature.letter_title')) ?></h3>
                         <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
-                            Pengajuan surat izin siswa, surat keterangan aktif belajar, dan disposisi izin operasional secara online tanpa antrean fisik.
+                            <?= htmlspecialchars(__t('about.feature.letter_desc')) ?>
                         </p>
                     </div>
 
@@ -461,9 +461,9 @@ $user_role = $_SESSION['user_role'] ?? '';
                         <div class="h-10 w-10 rounded-xl bg-rose-500/10 text-rose-400 flex items-center justify-center text-lg mb-4">
                             <i class="fa-solid fa-lock"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">Standar Keamanan Siber Berlapis</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('about.feature.security_title')) ?></h3>
                         <p class="text-xs sm:text-sm text-slate-400 mt-2 leading-relaxed">
-                            CSRF Token 64-karakter, SQL Injection prevention dengan PDO Prepared Statements, hashing password Bcrypt, dan rekaman Audit Log.
+                            <?= htmlspecialchars(__t('about.feature.security_desc')) ?>
                         </p>
                     </div>
 
@@ -477,9 +477,9 @@ $user_role = $_SESSION['user_role'] ?? '';
             <div class="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8">
                 
                 <div class="text-center mb-12 space-y-2">
-                    <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Pusat Bantuan</span>
+                    <span class="text-xs font-bold uppercase tracking-wider text-blue-400"><?= htmlspecialchars(__t('about.faq_badge')) ?></span>
                     <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                        Pertanyaan yang Sering Diajukan (FAQ)
+                        <?= htmlspecialchars(__t('about.faq_title')) ?>
                     </h2>
                 </div>
 
@@ -488,44 +488,51 @@ $user_role = $_SESSION['user_role'] ?? '';
                     <!-- FAQ 1 -->
                     <div class="rounded-2xl border border-white/10 bg-slate-900/70 overflow-hidden">
                         <button type="button" class="faq-toggle w-full flex items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-white hover:text-blue-400 transition" onclick="toggleFaq(this)">
-                            <span>Bagaimana cara mendaftar sebagai calon siswa baru (PPDB)?</span>
+                            <span><?= htmlspecialchars(__t('about.faq.q1')) ?></span>
                             <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-300"></i>
                         </button>
                         <div class="faq-content hidden px-5 pb-5 text-xs sm:text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
-                            Calon peserta didik cukup mengunjungi menu <a href="ppdb/ppdb.php" class="text-emerald-400 underline font-semibold">PPDB Online</a>, memilih jalur seleksi yang sesuai (Reguler, Zonasi, Prestasi, Afirmasi), mengisi data diri, mengunggah pindaian berkas persyaratan, dan mencetak kartu peserta yang dilengkapi nomor registrasi unik serta QR Code verifikasi.
+                            <?= str_replace(
+                                htmlspecialchars(__t('pub.ppdb')),
+                                '<a href="ppdb/ppdb.php" class="text-emerald-400 underline font-semibold">' . htmlspecialchars(__t('pub.ppdb')) . '</a>',
+                                htmlspecialchars(__t('about.faq.a1'))
+                            ) ?>
                         </div>
                     </div>
 
                     <!-- FAQ 2 -->
                     <div class="rounded-2xl border border-white/10 bg-slate-900/70 overflow-hidden">
                         <button type="button" class="faq-toggle w-full flex items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-white hover:text-blue-400 transition" onclick="toggleFaq(this)">
-                            <span>Bagaimana orang tua dapat memantau kehadiran anak?</span>
+                            <span><?= htmlspecialchars(__t('about.faq.q2')) ?></span>
                             <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-300"></i>
                         </button>
                         <div class="faq-content hidden px-5 pb-5 text-xs sm:text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
-                            Orang tua yang telah memiliki akun dapat masuk ke portal dashboard orang tua. Di dalamnya tersedia menu pemantauan presensi harian, rekapitulasi kehadiran (hadir, izin, sakit, alpa), jadwal belajar, serta status tagihan SPP siswa secara real-time.
+                            <?= htmlspecialchars(__t('about.faq.a2')) ?>
                         </div>
                     </div>
 
                     <!-- FAQ 3 -->
                     <div class="rounded-2xl border border-white/10 bg-slate-900/70 overflow-hidden">
                         <button type="button" class="faq-toggle w-full flex items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-white hover:text-blue-400 transition" onclick="toggleFaq(this)">
-                            <span>Apakah data dan berkas yang diunggah terjamin keamanannya?</span>
+                            <span><?= htmlspecialchars(__t('about.faq.q3')) ?></span>
                             <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-300"></i>
                         </button>
                         <div class="faq-content hidden px-5 pb-5 text-xs sm:text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
-                            Sistem Manajemen-PHP menerapkan sanitasi file upload, validasi MIME type, proteksi CSRF di seluruh form interaktif, parameterized queries untuk mencegah serangan SQL Injection, dan pembatasan izin direktori agar dokumen tidak dapat diakses tanpa hak otorisasi.
+                            <?= htmlspecialchars(__t('about.faq.a3')) ?>
                         </div>
                     </div>
 
                     <!-- FAQ 4 -->
                     <div class="rounded-2xl border border-white/10 bg-slate-900/70 overflow-hidden">
                         <button type="button" class="faq-toggle w-full flex items-center justify-between p-5 text-left text-sm sm:text-base font-bold text-white hover:text-blue-400 transition" onclick="toggleFaq(this)">
-                            <span>Siapa yang harus dihubungi jika mengalami kendala login atau lupa kata sandi?</span>
+                            <span><?= htmlspecialchars(__t('about.faq.q4')) ?></span>
                             <i class="fa-solid fa-chevron-down text-xs text-slate-400 transition-transform duration-300"></i>
                         </button>
                         <div class="faq-content hidden px-5 pb-5 text-xs sm:text-sm text-slate-300 leading-relaxed border-t border-white/5 pt-3">
-                            Anda dapat menghubungi tim Tata Usaha atau Administrator Sekolah melalui nomor kontak <strong class="text-white"><?= htmlspecialchars($school_info['school_phone'] ?? '(021) 789-0123') ?></strong> atau email resmi <strong class="text-white"><?= htmlspecialchars($school_info['school_email'] ?? 'info@binabangsa.sch.id') ?></strong> pada jam operasional sekolah (Senin - Jumat, 07.30 - 15.30 WIB).
+                            <?= __tf('about.faq.a4', [
+                                'phone' => '<strong class="text-white">' . htmlspecialchars($school_info['school_phone'] ?? '(021) 789-0123') . '</strong>',
+                                'email' => '<strong class="text-white">' . htmlspecialchars($school_info['school_email'] ?? 'info@binabangsa.sch.id') . '</strong>',
+                            ]) ?>
                         </div>
                     </div>
 
@@ -540,22 +547,22 @@ $user_role = $_SESSION['user_role'] ?? '';
                 <div class="rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 p-8 sm:p-12 text-center backdrop-blur shadow-2xl relative overflow-hidden">
                     <div class="relative z-10 max-w-2xl mx-auto space-y-4">
                         <span class="inline-block rounded-full bg-emerald-500/20 px-3.5 py-1 text-xs font-bold text-emerald-300">
-                            Penerimaan Siswa Baru TA <?= htmlspecialchars($school_info['academic_year'] ?? '2026/2027 Ganjil') ?>
+                            <?= htmlspecialchars(__tf('about.cta_badge', ['year' => $school_info['academic_year'] ?? '2026/2027 Ganjil'])) ?>
                         </span>
                         <h2 class="text-2xl sm:text-4xl font-extrabold text-white tracking-tight">
-                            Siap Menjadi Bagian dari <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah Kami') ?>?
+                            <?= htmlspecialchars(__tf('about.cta_title', ['school' => $school_info['school_name'] ?? __t('home.school_fallback')])) ?>
                         </h2>
                         <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-                            Pendaftaran online dibuka dengan kuota terbatas. Daftarkan diri Anda sekarang atau masuk ke portal sistem untuk mengelola aktivitas akademik.
+                            <?= htmlspecialchars(__t('about.cta_desc')) ?>
                         </p>
                         <div class="flex flex-wrap items-center justify-center gap-3 pt-3">
                             <a href="ppdb/ppdb.php" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-6 py-3 text-sm font-bold text-white shadow-lg shadow-emerald-600/30 transition">
                                 <i class="fa-solid fa-graduation-cap"></i>
-                                <span>Daftar PPDB Sekarang</span>
+                                <span><?= htmlspecialchars(__t('about.cta_ppdb')) ?></span>
                             </a>
                             <a href="auth/login.php" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-6 py-3 text-sm font-semibold text-slate-200 transition">
                                 <i class="fa-solid fa-arrow-right-to-bracket"></i>
-                                <span>Masuk ke Dashboard</span>
+                                <span><?= htmlspecialchars(__t('about.cta_login')) ?></span>
                             </a>
                         </div>
                     </div>

@@ -90,10 +90,11 @@ class EmotionalIntelligence
      * Analisis Emosional Mendalam Bebas Kelemahan Mendasar
      * (Menangani Sarkasme, Emosi Ganda/Campuran, Deteksi Krisis, dan Polarisasi Majemuk)
      */
-    public static function analyze(string $text): array
+    public static function analyze(string $text, ?string $lang = null): array
     {
         $raw = trim($text);
         $lower = mb_strtolower($raw, 'UTF-8');
+        $lang = $lang ?? detectTextLanguage($raw) ?? getCurrentLang();
 
         // 1. Cek Protokol Keselamatan Krisis / Keputusasaan Ekstrem (Safety Crisis Guard)
         $isCrisis = self::detectCrisis($lower);
@@ -210,7 +211,7 @@ class EmotionalIntelligence
         $negWords = array_merge($wordsFound[self::EMOTION_SADNESS] ?? [], $wordsFound[self::EMOTION_ANGER] ?? [], $wordsFound[self::EMOTION_FEAR] ?? []);
 
         // 9. Sintesis Preamble Empati Responsif (Affective Alignment)
-        $empathyPreamble = self::generateEmpathicPreamble($primaryEmotion, $secondaryEmotion, $normalizedIntensity, $isCrisis);
+        $empathyPreamble = self::generateEmpathicPreamble($primaryEmotion, $secondaryEmotion, $normalizedIntensity, $isCrisis, $lang);
 
         return [
             // Kompatibilitas mundur dengan unit test Sentinel yang ada:
@@ -286,39 +287,35 @@ class EmotionalIntelligence
     /**
      * Generator Preamble Empati Berdasarkan Kondisi Afektif Pengguna
      */
-    public static function generateEmpathicPreamble(string $primary, ?string $secondary, float $intensity, bool $isCrisis): ?string
+    public static function generateEmpathicPreamble(string $primary, ?string $secondary, float $intensity, bool $isCrisis, ?string $lang = null): ?string
     {
+        $lang = $lang ?? getCurrentLang();
         if ($isCrisis) {
-            return "❤️ **Pesan Perhatian & Dukungan:**\n" .
-                   "Saya mendengar betapa beratnya beban yang sedang Anda rasakan saat ini. Hidup Anda sangat berharga dan Anda tidak sendirian. " .
-                   "Jika Anda merasa tertekan, mohon hubungi orang terdekat atau layanan konseling profesional bebas pulsa:\n" .
-                   "- **LISA (Love Inside Suicide Awareness):** Hubungi `12-12`\n" .
-                   "- **Kemenkes Sehat Jiwa:** Hotline `1500-567`\n" .
-                   "Saya di sini siap mendengarkan dan menemani Anda berbicara kapan pun Anda siap.";
+            return __tLang('ai.engine.emotion.crisis', $lang);
         }
 
         switch ($primary) {
             case self::EMOTION_JOY:
                 if ($secondary === self::EMOTION_FEAR) {
-                    return "🎉 Selamat atas kabar baik tersebut! Sekaligus sangat wajar jika ada rasa cemas di awal perjalanan baru. Mari kita urai tantangannya bersama-sama 😊.";
+                    return __tLang('ai.engine.emotion.joy_fear', $lang);
                 }
                 return ($intensity >= 0.7)
-                    ? "Wah, luar biasa sekali! Ikut merasakan kegembiraan dan sukacita Anda! 🎉 Ada hal menarik apa lagi yang ingin kita rayakan atau bahas?"
-                    : "Senang sekali mendengarnya! Semangat positif yang menyenangkan 😊.";
+                    ? __tLang('ai.engine.emotion.joy_high', $lang)
+                    : __tLang('ai.engine.emotion.joy', $lang);
 
             case self::EMOTION_SADNESS:
                 return ($intensity >= 0.7)
-                    ? "Saya turut merasakan duka dan kesedihan mendalam yang Anda alami 🥺. Tarik napas perlahan; saya ada di sini menemani Anda."
-                    : "Saya mengerti perasaan berat atau kecewa yang sedang Anda alami. Jika berkenan, mari kita telaah perlahan...";
+                    ? __tLang('ai.engine.emotion.sadness_high', $lang)
+                    : __tLang('ai.engine.emotion.sadness', $lang);
 
             case self::EMOTION_ANGER:
-                return "Saya sangat memahami rasa kesal dan frustrasi Anda atas situasi ini, dan saya memohon maaf atas ketidaknyamanan tersebut. Mari kita fokus mencari solusi terbaik bersama-sama.";
+                return __tLang('ai.engine.emotion.anger', $lang);
 
             case self::EMOTION_FEAR:
-                return "Rasa cemas dan khawatir adalah respon yang sangat manusiawi saat menghadapi ketidakpastian. Mari kita bedah situasinya satu per satu agar langkah ke depan terasa lebih tenang dan jelas.";
+                return __tLang('ai.engine.emotion.fear', $lang);
 
             case self::EMOTION_GRATITUDE_LOVE:
-                return "Sama-sama! Senang sekali bisa membantu Anda dengan tulus 🙏. Terima kasih banyak atas apresiasi yang begitu hangat!";
+                return __tLang('ai.engine.emotion.gratitude', $lang);
 
             default:
                 return null;

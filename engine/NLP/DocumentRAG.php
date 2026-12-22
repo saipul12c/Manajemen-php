@@ -321,7 +321,7 @@ class DocumentRAG
             $semanticBonus = SemanticEmbeddings::calculateSemanticScore($userQuery, $chunk['text']);
             $finalScore = (0.7 * $score) + (0.3 * $semanticBonus);
 
-            if ($finalScore >= 0.12) {
+            if ($finalScore >= 0.15) {
                 $chunk['score'] = round($finalScore, 4);
                 $scoredChunks[] = $chunk;
             }
@@ -335,15 +335,47 @@ class DocumentRAG
         usort($scoredChunks, fn($a, $b) => $b['score'] <=> $a['score']);
         $topChunks = array_slice($scoredChunks, 0, $topK);
 
+        // Cakupan kata kunci: berapa banyak kata bermakna dari pertanyaan asli
+        // yang benar-benar muncul di potongan terbaik. Mencegah dokumen yang
+        // hanya berbagi kata umum menjawab pertanyaan yang tidak terkait.
+        $coverageTokens = array_values(array_unique(TextProcessor::tokenize($userQuery, true)));
+        $coverage = self::keywordCoverage($coverageTokens, $topChunks[0]['tokens'] ?? []);
+
         // Sintesis Jawaban Terstruktur RAG
-        return self::synthesizeAnswer($userQuery, $topChunks);
+        return self::synthesizeAnswer($userQuery, $topChunks, $coverage);
+    }
+
+    /**
+     * Rasio kata kunci pertanyaan yang tercakup potongan dokumen.
+     * Kecocokan persis diprioritaskan; untuk kata >= 4 huruf, varian
+     * berimbuhan (mis. "daftar" vs "pendaftaran") ikut dihitung.
+     */
+    protected static function keywordCoverage(array $queryTokens, array $chunkTokens): float {
+        $queryTokens = array_values(array_unique($queryTokens));
+        if (empty($queryTokens)) {
+            return 0.0;
+        }
+        $chunkTokens = array_values(array_unique($chunkTokens));
+        $matched = 0;
+        foreach ($queryTokens as $token) {
+            foreach ($chunkTokens as $chunkToken) {
+                if ($token === $chunkToken
+                    || (mb_strlen($token) >= 4 && mb_strlen($chunkToken) >= 4
+                        && (str_contains($chunkToken, $token) || str_contains($token, $chunkToken)))) {
+                    $matched++;
+                    break;
+                }
+            }
+        }
+        return $matched / count($queryTokens);
     }
 
     /**
      * Mensintesis respon RAG yang komprehensif lengkap dengan kutipan sitasi
      */
-    protected static function synthesizeAnswer(string $userQuery, array $topChunks): array
+    protected static function synthesizeAnswer(string $userQuery, array $topChunks, float $coverage = 0.0): array
     {
+        $lang = detectTextLanguage($userQuery) ?? getCurrentLang();
         $bestChunk = $topChunks[0];
         $docTitle = $bestChunk['doc_title'];
         $confidence = min(0.98, $bestChunk['score']);
@@ -354,14 +386,20 @@ class DocumentRAG
             if (mb_strlen($chunk['text']) > 220) {
                 $excerpt .= '...';
             }
-            $citations[] = "> **Kutipan #" . ($idx + 1) . " [{$chunk['doc_title']} - Bagian " . ($chunk['chunk_index'] + 1) . "]** *(Korelasi: " . round($chunk['score'] * 100, 1) . "%):*\n> \"{$excerpt}\"";
+            $citations[] = \__tfLang('ai.engine.rag.citation', [
+                'index'   => $idx + 1,
+                'doc'     => $chunk['doc_title'],
+                'part'    => $chunk['chunk_index'] + 1,
+                'score'   => round($chunk['score'] * 100, 1),
+                'excerpt' => $excerpt,
+            ], $lang);
         }
 
-        $reply = "📄 **Informasi dari Dokumen Terlampir: \"{$docTitle}\"**\n\n" .
-                 "Berdasarkan penelusuran pada dokumen yang Anda unggah/sediakan, berikut adalah temuan informasi yang relevan dengan pertanyaan Anda:\n\n" .
+        $reply = \__tfLang('ai.engine.rag.header', ['doc' => $docTitle], $lang) . "\n\n" .
+                 \__tLang('ai.engine.rag.intro', $lang) . "\n\n" .
                  "{$bestChunk['text']}\n\n" .
                  "___\n" .
-                 "🔍 **Sumber Kutipan & Verifikasi Konteks:**\n" .
+                 \__tLang('ai.engine.rag.citations_heading', $lang) . "\n" .
                  implode("\n\n", $citations);
 
         $thought = "Menemukan informasi relevan di dalam dokumen '{$docTitle}' pada potongan #{$bestChunk['chunk_index']} dengan relevansi " . round($confidence * 100, 1) . "%. Melakukan sintesis jawaban dan menyertakan sitasi kutipan sumber.";
@@ -370,6 +408,7 @@ class DocumentRAG
             'reply'      => $reply,
             'thought'    => $thought,
             'confidence' => $confidence,
+            'coverage'   => round($coverage, 4),
             'doc_title'  => $docTitle,
             'top_chunks' => $topChunks
         ];

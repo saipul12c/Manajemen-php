@@ -13,7 +13,7 @@ if (!$can_attend) {
     exit;
 }
 
-$page_title = "Presensi Mandiri Guru";
+$page_title = __t('presensi.teacher.page_title', 'Presensi Mandiri Guru');
 $message = "";
 $message_type = "";
 $today = date('Y-m-d');
@@ -30,7 +30,7 @@ $school_radius = (int)($school_settings['school_radius_meters'] ?? 150);
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'clock_in') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('presensi.teacher.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $notes = trim($_POST['notes'] ?? '');
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         // Peringatan Geofencing jika di luar radius (tetap izinkan dengan catatan log untuk fleksibilitas)
         $is_out_of_radius = ($distance_meters !== null && $distance_meters > $school_radius);
         if ($is_out_of_radius) {
-            $notes = ($notes ? "$notes | " : "") . "[Luar Radius: {$distance_meters}m dari gerbang]";
+            $notes = ($notes ? "$notes | " : "") . __tf('presensi.teacher.out_of_radius_note', ['distance' => $distance_meters], '[Luar Radius: :distance m dari gerbang]');
         }
 
         try {
@@ -64,10 +64,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt->execute([$user_id, $today, $now_time, $status, $notes ?: null, $client_lat, $client_lng, $distance_meters]);
 
             logActivity($pdo, 'TEACHER_CLOCK_IN', "Presensi masuk guru ID $user_id status: $status jam $now_time (Jarak: " . ($distance_meters ?? 'N/A') . "m)");
-            $message = "Presensi masuk berhasil dicatat ($now_time)! Status: " . ucfirst($status) . ($distance_meters !== null ? " (Jarak GPS: {$distance_meters} meter)" : "");
+            $message = __tf('presensi.teacher.msg_clock_in', ['time' => $now_time, 'status' => ucfirst($status)], 'Presensi masuk berhasil dicatat (:time)! Status: :status') . ($distance_meters !== null ? __tf('presensi.teacher.msg_distance', ['distance' => $distance_meters], ' (Jarak GPS: :distance meter)') : "");
             $message_type = "success";
         } catch (PDOException $e) {
-            $message = "Gagal mencatat presensi masuk: " . $e->getMessage();
+            $message = __t('presensi.teacher.err_clock_in', 'Gagal mencatat presensi masuk: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'clock_out') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('presensi.teacher.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         try {
@@ -90,10 +90,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt->execute([$now_time, $user_id, $today]);
 
             logActivity($pdo, 'TEACHER_CLOCK_OUT', "Presensi pulang guru ID $user_id jam $now_time");
-            $message = "Presensi kepulangan berhasil dicatat ($now_time)! Selamat beristirahat.";
+            $message = __tf('presensi.teacher.msg_clock_out', ['time' => $now_time], 'Presensi kepulangan berhasil dicatat (:time)! Selamat beristirahat.');
             $message_type = "success";
         } catch (PDOException $e) {
-            $message = "Gagal mencatat kepulangan: " . $e->getMessage();
+            $message = __t('presensi.teacher.err_clock_out', 'Gagal mencatat kepulangan: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -104,7 +104,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'request_leave') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('presensi.teacher.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $leave_date = $_POST['leave_date'] ?? $today;
@@ -132,7 +132,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
 
         if (empty($leave_notes)) {
-            $message = "Alasan izin/sakit/cuti wajib diisi.";
+            $message = __t('presensi.teacher.err_reason_required', 'Alasan izin/sakit/cuti wajib diisi.');
             $message_type = "error";
         } else {
             $stmt = $pdo->prepare("
@@ -146,7 +146,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt->execute([$user_id, $leave_date, $leave_status, $leave_notes, $proof_doc]);
 
             logActivity($pdo, 'TEACHER_LEAVE_REQUEST', "Pengajuan $leave_status guru ID $user_id tgl $leave_date");
-            $message = "Pengajuan " . strtoupper($leave_status) . " berhasil disimpan dan dilaporkan.";
+            $message = __tf('presensi.teacher.msg_leave', ['status' => strtoupper($leave_status)], 'Pengajuan :status berhasil disimpan dan dilaporkan.');
             $message_type = "success";
         }
     }
@@ -217,17 +217,17 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-gradient-to-br from-emerald-600/20 to-teal-600/20 rounded-full blur-2xl pointer-events-none"></div>
         <div class="relative z-10">
             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold uppercase tracking-wider mb-2">
-                <i class="fa-solid fa-business-time"></i> Presensi Kehadiran Guru
+                <i class="fa-solid fa-business-time"></i> <?= htmlspecialchars(__t('presensi.teacher.badge', 'Presensi Kehadiran Guru')) ?>
             </div>
-            <h1 class="text-2xl font-black text-white tracking-tight">Presensi Mandiri Guru</h1>
-            <p class="text-slate-400 text-sm mt-1">Pencatatan jam kedatangan, jam kepulangan, serta pengajuan izin atau sakit kedinasan guru.</p>
+            <h1 class="text-2xl font-black text-white tracking-tight"><?= htmlspecialchars(__t('presensi.teacher.page_title', 'Presensi Mandiri Guru')) ?></h1>
+            <p class="text-slate-400 text-sm mt-1"><?= htmlspecialchars(__t('presensi.teacher.subtitle', 'Pencatatan jam kedatangan, jam kepulangan, serta pengajuan izin atau sakit kedinasan guru.')) ?></p>
         </div>
         <div class="flex items-center gap-2.5 relative z-10">
             <button onclick="window.print()" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-white/10 text-xs font-semibold flex items-center gap-2 transition shadow-sm">
-                <i class="fa-solid fa-print"></i> Cetak Rekap
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('presensi.teacher.print_recap', 'Cetak Rekap')) ?>
             </button>
             <button onclick="openModal('modalLeaveRequest')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-500/20 text-xs font-semibold flex items-center gap-2 transition shadow-sm">
-                <i class="fa-solid fa-envelope-open-text"></i> Ajukan Izin / Sakit
+                <i class="fa-solid fa-envelope-open-text"></i> <?= htmlspecialchars(__t('presensi.teacher.request_leave', 'Ajukan Izin / Sakit')) ?>
             </button>
         </div>
     </div>
@@ -245,7 +245,7 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Live Clock & Status Card -->
         <div class="lg:col-span-1 p-6 rounded-3xl bg-gradient-to-br from-slate-900 to-slate-950 border border-white/10 shadow-xl flex flex-col justify-between">
             <div>
-                <p class="text-xs uppercase tracking-wider font-bold text-slate-400 mb-1">Waktu Server Saat Ini</p>
+                <p class="text-xs uppercase tracking-wider font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('presensi.teacher.server_time', 'Waktu Server Saat Ini')) ?></p>
                 <div id="liveClock" class="text-3xl font-black text-white font-mono tracking-tight">
                     <?= date('H:i:s') ?> <span class="text-xs text-emerald-400 font-sans font-medium">WIB</span>
                 </div>
@@ -256,17 +256,17 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <div class="mt-5 pt-4 border-t border-white/5 space-y-2">
                     <div class="flex items-center justify-between text-xs">
-                        <span class="text-slate-400">Batas Masuk Tepat Waktu:</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('presensi.teacher.on_time_limit', 'Batas Masuk Tepat Waktu:')) ?></span>
                         <span class="font-bold text-emerald-400">07:15 WIB</span>
                     </div>
                     <div class="flex items-center justify-between text-xs">
-                        <span class="text-slate-400">Status Kehadiran Hari Ini:</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('presensi.teacher.today_status', 'Status Kehadiran Hari Ini:')) ?></span>
                         <?php if ($my_today): ?>
                             <span class="font-bold uppercase <?= $my_today['status'] === 'hadir' ? 'text-emerald-400' : ($my_today['status'] === 'terlambat' ? 'text-amber-400' : 'text-purple-400') ?>">
                                 <?= htmlspecialchars($my_today['status']) ?>
                             </span>
                         <?php else: ?>
-                            <span class="text-rose-400 font-semibold italic">Belum Presensi</span>
+                            <span class="text-rose-400 font-semibold italic"><?= htmlspecialchars(__t('presensi.teacher.not_checked_in', 'Belum Presensi')) ?></span>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -279,14 +279,14 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="p-3.5 rounded-2xl border border-white/10 bg-slate-950/80 text-xs space-y-2 mb-3">
                         <div class="flex items-center justify-between">
                             <span class="text-slate-400 font-semibold flex items-center gap-1.5 text-[11px]">
-                                <i class="fa-solid fa-satellite-dish text-cyan-400"></i> Geofencing GPS
+                                <i class="fa-solid fa-satellite-dish text-cyan-400"></i> <?= htmlspecialchars(__t('presensi.teacher.geofence', 'Geofencing GPS')) ?>
                             </span>
                             <span id="gpsPill" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-800 text-slate-400 border border-white/10">
-                                <i class="fa-solid fa-spinner fa-spin"></i> Mendeteksi GPS...
+                                <i class="fa-solid fa-spinner fa-spin"></i> <?= htmlspecialchars(__t('presensi.teacher.gps_detecting', 'Mendeteksi GPS...')) ?>
                             </span>
                         </div>
                         <div id="gpsDetailText" class="text-[11px] text-slate-400 font-mono">
-                            Mencari posisi perangkat Anda...
+                            <?= htmlspecialchars(__t('presensi.teacher.gps_searching', 'Mencari posisi perangkat Anda...')) ?>
                         </div>
                     </div>
 
@@ -299,15 +299,15 @@ require_once __DIR__ . "/../includes/header.php";
                         <input type="hidden" name="distance_meters" id="inputDist">
                         <button type="submit" id="btnClockIn" class="w-full py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/25 transition cursor-pointer">
                             <i class="fa-solid fa-fingerprint text-lg"></i>
-                            Presensi Masuk (Clock-In)
+                            <?= htmlspecialchars(__t('presensi.teacher.clock_in', 'Presensi Masuk (Clock-In)')) ?>
                         </button>
                     </form>
                 <?php else: ?>
                     <div class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-center gap-3">
                         <i class="fa-solid fa-circle-check text-base"></i>
                         <div>
-                            <p class="font-bold">Masuk: <?= substr($my_today['check_in_time'] ?? '00:00', 0, 5) ?> WIB</p>
-                            <p class="text-[10px] text-slate-400"><?= htmlspecialchars($my_today['notes'] ?: 'Kehadiran KBM harian') ?></p>
+                            <p class="font-bold"><?= htmlspecialchars(__t('presensi.teacher.clock_in_label', 'Masuk:')) ?> <?= substr($my_today['check_in_time'] ?? '00:00', 0, 5) ?> WIB</p>
+                            <p class="text-[10px] text-slate-400"><?= htmlspecialchars($my_today['notes'] ?: __t('presensi.teacher.default_note', 'Kehadiran KBM harian')) ?></p>
                         </div>
                     </div>
 
@@ -318,15 +318,15 @@ require_once __DIR__ . "/../includes/header.php";
                             <input type="hidden" name="action" value="clock_out">
                             <button type="submit" class="w-full py-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-500/25 transition">
                                 <i class="fa-solid fa-right-from-bracket text-base"></i>
-                                Presensi Pulang (Clock-Out)
+                                <?= htmlspecialchars(__t('presensi.teacher.clock_out', 'Presensi Pulang (Clock-Out)')) ?>
                             </button>
                         </form>
                     <?php else: ?>
                         <div class="p-3 rounded-2xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-300 text-xs flex items-center gap-3">
                             <i class="fa-solid fa-house-chimney text-base"></i>
                             <div>
-                                <p class="font-bold">Pulang: <?= substr($my_today['check_out_time'], 0, 5) ?> WIB</p>
-                                <p class="text-[10px] text-slate-400">Presensi hari ini tuntas!</p>
+                                <p class="font-bold"><?= htmlspecialchars(__t('presensi.teacher.clock_out_label', 'Pulang:')) ?> <?= substr($my_today['check_out_time'], 0, 5) ?> WIB</p>
+                                <p class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('presensi.teacher.day_complete', 'Presensi hari ini tuntas!')) ?></p>
                             </div>
                         </div>
                     <?php endif; ?>
@@ -341,8 +341,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-user-check"></i>
                 </div>
                 <div>
-                    <p class="text-xs text-slate-400 font-medium">Hadir Tepat Waktu</p>
-                    <p class="text-xl font-bold text-emerald-400"><?= $stat_hadir ?> hari</p>
+                    <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('presensi.teacher.stat_present', 'Hadir Tepat Waktu')) ?></p>
+                    <p class="text-xl font-bold text-emerald-400"><?= $stat_hadir ?> <?= htmlspecialchars(__t('presensi.teacher.days_suffix', 'hari')) ?></p>
                 </div>
             </div>
 
@@ -351,8 +351,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-clock"></i>
                 </div>
                 <div>
-                    <p class="text-xs text-slate-400 font-medium">Terlambat</p>
-                    <p class="text-xl font-bold text-amber-400"><?= $stat_terlambat ?> hari</p>
+                    <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('presensi.teacher.stat_late', 'Terlambat')) ?></p>
+                    <p class="text-xl font-bold text-amber-400"><?= $stat_terlambat ?> <?= htmlspecialchars(__t('presensi.teacher.days_suffix', 'hari')) ?></p>
                 </div>
             </div>
 
@@ -361,8 +361,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-file-lines"></i>
                 </div>
                 <div>
-                    <p class="text-xs text-slate-400 font-medium">Izin Kedinasan</p>
-                    <p class="text-xl font-bold text-blue-400"><?= $stat_izin ?> hari</p>
+                    <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('presensi.teacher.stat_izin', 'Izin Kedinasan')) ?></p>
+                    <p class="text-xl font-bold text-blue-400"><?= $stat_izin ?> <?= htmlspecialchars(__t('presensi.teacher.days_suffix', 'hari')) ?></p>
                 </div>
             </div>
 
@@ -371,8 +371,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-notes-medical"></i>
                 </div>
                 <div>
-                    <p class="text-xs text-slate-400 font-medium">Sakit</p>
-                    <p class="text-xl font-bold text-purple-400"><?= $stat_sakit ?> hari</p>
+                    <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('presensi.teacher.stat_sick', 'Sakit')) ?></p>
+                    <p class="text-xl font-bold text-purple-400"><?= $stat_sakit ?> <?= htmlspecialchars(__t('presensi.teacher.days_suffix', 'hari')) ?></p>
                 </div>
             </div>
 
@@ -381,8 +381,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-umbrella-beach"></i>
                 </div>
                 <div>
-                    <p class="text-xs text-slate-400 font-medium">Cuti Tahunan</p>
-                    <p class="text-xl font-bold text-cyan-400"><?= $stat_cuti ?> hari</p>
+                    <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('presensi.teacher.stat_leave', 'Cuti Tahunan')) ?></p>
+                    <p class="text-xl font-bold text-cyan-400"><?= $stat_cuti ?> <?= htmlspecialchars(__t('presensi.teacher.days_suffix', 'hari')) ?></p>
                 </div>
             </div>
 
@@ -391,8 +391,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-chart-pie"></i>
                 </div>
                 <div>
-                    <p class="text-xs text-slate-400 font-medium">Total Terdata</p>
-                    <p class="text-xl font-bold text-white"><?= count($attendance_history) ?> rekaman</p>
+                    <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('presensi.teacher.stat_total', 'Total Terdata')) ?></p>
+                    <p class="text-xl font-bold text-white"><?= count($attendance_history) ?> <?= htmlspecialchars(__t('presensi.teacher.records_suffix', 'rekaman')) ?></p>
                 </div>
             </div>
 
@@ -405,7 +405,7 @@ require_once __DIR__ . "/../includes/header.php";
                     <?php if ($can_view_all): ?>
                     <div class="flex-1 min-w-[200px]">
                         <select name="teacher_id" class="w-full bg-slate-950/60 border border-white/10 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
-                            <option value="0">-- Semua Dewan Guru --</option>
+                            <option value="0"><?= htmlspecialchars(__t('presensi.teacher.all_teachers', '-- Semua Dewan Guru --')) ?></option>
                             <?php foreach ($teachers as $tc): ?>
                                 <option value="<?= $tc['id'] ?>" <?= $filter_teacher === (int)$tc['id'] ? 'selected' : '' ?>>
                                     <?= htmlspecialchars($tc['name']) ?>
@@ -415,7 +415,7 @@ require_once __DIR__ . "/../includes/header.php";
                     </div>
                     <?php endif; ?>
                     <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold transition">
-                        <i class="fa-solid fa-filter mr-1"></i> Filter Rekap
+                        <i class="fa-solid fa-filter mr-1"></i> <?= htmlspecialchars(__t('presensi.teacher.filter_recap', 'Filter Rekap')) ?>
                     </button>
                 </form>
             </div>
@@ -427,7 +427,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="p-5 border-b border-white/10 flex items-center justify-between">
             <h2 class="text-sm font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-list-check text-emerald-400"></i>
-                Logbook Presensi Dewan Guru
+                <?= htmlspecialchars(__t('presensi.teacher.logbook_title', 'Logbook Presensi Dewan Guru')) ?>
             </h2>
         </div>
 
@@ -436,22 +436,22 @@ require_once __DIR__ . "/../includes/header.php";
                 <div class="h-16 w-16 mx-auto mb-3 rounded-2xl bg-white/5 flex items-center justify-center text-2xl text-slate-500">
                     <i class="fa-solid fa-calendar-xmark"></i>
                 </div>
-                <p class="text-sm font-medium text-slate-300">Belum ada catatan presensi pada periode bulan ini.</p>
+                <p class="text-sm font-medium text-slate-300"><?= htmlspecialchars(__t('presensi.teacher.empty', 'Belum ada catatan presensi pada periode bulan ini.')) ?></p>
             </div>
         <?php else: ?>
             <div class="overflow-x-auto">
                 <table class="w-full text-left text-xs text-slate-300">
                     <thead class="bg-slate-950/70 uppercase text-[10px] text-slate-400 tracking-wider font-semibold border-b border-white/10">
                         <tr>
-                            <th class="py-3.5 px-4">Tanggal</th>
+                            <th class="py-3.5 px-4"><?= htmlspecialchars(__t('presensi.teacher.th_date', 'Tanggal')) ?></th>
                             <?php if ($can_view_all): ?>
-                                <th class="py-3.5 px-4">Nama Guru</th>
+                                <th class="py-3.5 px-4"><?= htmlspecialchars(__t('presensi.teacher.th_teacher', 'Nama Guru')) ?></th>
                             <?php endif; ?>
-                            <th class="py-3.5 px-4">Jam Masuk</th>
-                            <th class="py-3.5 px-4">Jam Pulang</th>
-                            <th class="py-3.5 px-4">Status</th>
-                            <th class="py-3.5 px-4">Radius GPS</th>
-                            <th class="py-3.5 px-4">Keterangan / Berkas</th>
+                            <th class="py-3.5 px-4"><?= htmlspecialchars(__t('presensi.teacher.th_check_in', 'Jam Masuk')) ?></th>
+                            <th class="py-3.5 px-4"><?= htmlspecialchars(__t('presensi.teacher.th_check_out', 'Jam Pulang')) ?></th>
+                            <th class="py-3.5 px-4"><?= htmlspecialchars(__t('presensi.teacher.th_status', 'Status')) ?></th>
+                            <th class="py-3.5 px-4"><?= htmlspecialchars(__t('presensi.teacher.th_gps_radius', 'Radius GPS')) ?></th>
+                            <th class="py-3.5 px-4"><?= htmlspecialchars(__t('presensi.teacher.th_notes', 'Keterangan / Berkas')) ?></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5">
@@ -490,7 +490,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <i class="fa-solid fa-location-dot"></i> <?= $row['distance_meters'] ?> m
                                             </span>
                                             <?php if (!empty($row['latitude']) && !empty($row['longitude'])): ?>
-                                                <a href="https://www.google.com/maps?q=<?= $row['latitude'] ?>,<?= $row['longitude'] ?>" target="_blank" class="text-cyan-400 hover:text-cyan-300 text-xs" title="Buka Koordinat Google Maps">
+                                                <a href="https://www.google.com/maps?q=<?= $row['latitude'] ?>,<?= $row['longitude'] ?>" target="_blank" class="text-cyan-400 hover:text-cyan-300 text-xs" title="<?= htmlspecialchars(__t('presensi.teacher.map_title', 'Buka Koordinat Google Maps'), ENT_QUOTES, 'UTF-8') ?>">
                                                     <i class="fa-solid fa-arrow-up-right-from-square"></i>
                                                 </a>
                                             <?php endif; ?>
@@ -504,7 +504,7 @@ require_once __DIR__ . "/../includes/header.php";
                                     <?php if (!empty($row['proof_doc'])): ?>
                                         <a href="<?= htmlspecialchars(resolveAssetUrl($row['proof_doc'], '../../')) ?>" target="_blank"
                                            class="inline-flex items-center gap-1 text-[10px] text-indigo-400 hover:text-indigo-300 mt-0.5">
-                                            <i class="fa-solid fa-paperclip"></i> Lihat Berkas Surat
+                                            <i class="fa-solid fa-paperclip"></i> <?= htmlspecialchars(__t('presensi.teacher.view_proof', 'Lihat Berkas Surat')) ?>
                                         </a>
                                     <?php endif; ?>
                                 </td>
@@ -525,7 +525,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-4">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-envelope-open-text text-amber-400"></i>
-                Pengajuan Izin / Sakit / Cuti Guru
+                <?= htmlspecialchars(__t('presensi.teacher.modal_title', 'Pengajuan Izin / Sakit / Cuti Guru')) ?>
             </h3>
             <button onclick="closeModal('modalLeaveRequest')" class="text-slate-400 hover:text-white p-1">
                 <i class="fa-solid fa-xmark text-lg"></i>
@@ -538,38 +538,38 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                    <label class="block font-semibold text-slate-300 mb-1">Tanggal Tidak Hadir <span class="text-rose-400">*</span></label>
+                    <label class="block font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.teacher.form_date', 'Tanggal Tidak Hadir')) ?> <span class="text-rose-400">*</span></label>
                     <input type="date" name="leave_date" value="<?= date('Y-m-d') ?>" required
                            class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500">
                 </div>
                 <div>
-                    <label class="block font-semibold text-slate-300 mb-1">Jenis Ketidakhadiran <span class="text-rose-400">*</span></label>
+                    <label class="block font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.teacher.form_type', 'Jenis Ketidakhadiran')) ?> <span class="text-rose-400">*</span></label>
                     <select name="status" required class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500">
-                        <option value="izin">Izin Dinas / Keperluan Mendesak</option>
-                        <option value="sakit">Sakit</option>
-                        <option value="cuti">Cuti Tahunan</option>
+                        <option value="izin"><?= htmlspecialchars(__t('presensi.teacher.type_izin', 'Izin Dinas / Keperluan Mendesak')) ?></option>
+                        <option value="sakit"><?= htmlspecialchars(__t('presensi.teacher.stat_sick', 'Sakit')) ?></option>
+                        <option value="cuti"><?= htmlspecialchars(__t('presensi.teacher.stat_leave', 'Cuti Tahunan')) ?></option>
                     </select>
                 </div>
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-300 mb-1">Alasan / Keterangan Lengkap <span class="text-rose-400">*</span></label>
-                <textarea name="notes" rows="3" required placeholder="Jelaskan alasan izin atau keperluan tidak dapat hadir KBM..."
+                <label class="block font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.teacher.form_reason', 'Alasan / Keterangan Lengkap')) ?> <span class="text-rose-400">*</span></label>
+                <textarea name="notes" rows="3" required placeholder="<?= htmlspecialchars(__t('presensi.teacher.form_reason_placeholder', 'Jelaskan alasan izin atau keperluan tidak dapat hadir KBM...'), ENT_QUOTES, 'UTF-8') ?>"
                           class="w-full bg-slate-950 border border-white/10 rounded-xl p-3 text-white focus:outline-none focus:border-amber-500"></textarea>
             </div>
 
             <div>
-                <label class="block font-semibold text-slate-300 mb-1">Unggah Surat Keterangan / Bukti (PDF, JPG, PNG)</label>
+                <label class="block font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('presensi.teacher.form_proof', 'Unggah Surat Keterangan / Bukti (PDF, JPG, PNG)')) ?></label>
                 <input type="file" name="proof_file" accept=".pdf,.jpg,.jpeg,.png"
                        class="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-white file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-amber-600 file:text-white hover:file:bg-amber-500 cursor-pointer">
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-3 border-t border-white/10">
                 <button type="button" onclick="closeModal('modalLeaveRequest')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 transition">
-                    Batal
+                    <?= htmlspecialchars(__t('presensi.teacher.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold transition shadow-lg shadow-amber-500/25">
-                    Kirim Permohonan Izin
+                    <?= htmlspecialchars(__t('presensi.teacher.send', 'Kirim Permohonan Izin')) ?>
                 </button>
             </div>
         </form>
@@ -600,6 +600,17 @@ setInterval(() => {
 const schoolLat = <?= json_encode($school_lat) ?>;
 const schoolLng = <?= json_encode($school_lng) ?>;
 const schoolRadius = <?= json_encode($school_radius) ?>;
+const i18nTeacher = {
+    inRadius: <?= json_encode(__t('presensi.teacher.js_in_radius', 'Dalam Radius')) ?>,
+    outRadius: <?= json_encode(__t('presensi.teacher.js_out_radius', 'Luar Radius')) ?>,
+    gpsInactive: <?= json_encode(__t('presensi.teacher.js_gps_inactive', 'GPS Nonaktif')) ?>,
+    gpsPermission: <?= json_encode(__t('presensi.teacher.js_gps_permission', 'Izin lokasi browser belum diaktifkan. Anda tetap dapat mencatat presensi.')) ?>,
+    meter: <?= json_encode(__t('presensi.teacher.meter', 'meter')) ?>,
+    safePre: <?= json_encode(__t('presensi.teacher.js_safe_pre', 'Posisi terdeteksi aman:')) ?>,
+    safePost: <?= json_encode(__t('presensi.teacher.js_safe_post', 'dari gerbang sekolah (Batas: :radius m).')) ?>,
+    outsidePre: <?= json_encode(__t('presensi.teacher.js_outside_pre', 'Anda berada')) ?>,
+    outsidePost: <?= json_encode(__t('presensi.teacher.js_outside_post', 'dari sekolah (Maksimal: :radius m). Dekati gerbang sekolah.')) ?>
+};
 
 function calcDistMeters(lat1, lon1, lat2, lon2) {
     const R = 6371000;
@@ -632,12 +643,12 @@ if (navigator.geolocation) {
             if (pill && detail) {
                 if (dist <= schoolRadius) {
                     pill.className = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30";
-                    pill.innerHTML = `<i class="fa-solid fa-circle-check"></i> Dalam Radius (${dist}m)`;
-                    detail.innerHTML = `Posisi terdeteksi aman: <strong class="text-white">${dist} meter</strong> dari gerbang sekolah (Batas: ${schoolRadius}m).`;
+                    pill.innerHTML = `<i class="fa-solid fa-circle-check"></i> ${i18nTeacher.inRadius} (${dist}m)`;
+                    detail.innerHTML = `${i18nTeacher.safePre} <strong class="text-white">${dist} ${i18nTeacher.meter}</strong> ${i18nTeacher.safePost.replace(':radius', schoolRadius)}`;
                 } else {
                     pill.className = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30";
-                    pill.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> Luar Radius (${dist}m)`;
-                    detail.innerHTML = `Anda berada <strong class="text-rose-400">${dist} meter</strong> dari sekolah (Maksimal: ${schoolRadius}m). Dekati gerbang sekolah.`;
+                    pill.innerHTML = `<i class="fa-solid fa-circle-xmark"></i> ${i18nTeacher.outRadius} (${dist}m)`;
+                    detail.innerHTML = `${i18nTeacher.outsidePre} <strong class="text-rose-400">${dist} ${i18nTeacher.meter}</strong> ${i18nTeacher.outsidePost.replace(':radius', schoolRadius)}`;
                 }
             }
         },
@@ -646,10 +657,10 @@ if (navigator.geolocation) {
             const detail = document.getElementById('gpsDetailText');
             if (pill) {
                 pill.className = "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30";
-                pill.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> GPS Nonaktif`;
+                pill.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> ${i18nTeacher.gpsInactive}`;
             }
             if (detail) {
-                detail.innerText = "Izin lokasi browser belum diaktifkan. Anda tetap dapat mencatat presensi.";
+                detail.innerText = i18nTeacher.gpsPermission;
             }
         },
         { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }

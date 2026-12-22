@@ -593,7 +593,10 @@ try {
             }
             require_once __DIR__ . '/../config/ai_chat_helper.php';
             $nlp = getSentinelNLPInstance($pdo);
-            $resetOk = $nlp ? $nlp->getMemory($token)->resetSession() : false;
+            $resetSenderId = ($session && !empty($session['user_id'])) ? (int)$session['user_id'] : null;
+            $resetSessionId = $session ? (int)$session['id'] : null;
+            $memoryKey = sentinelLiveChatMemoryId($resetSenderId, $resetSessionId, (string)($session['guest_name'] ?? $token), (string)$school_name);
+            $resetOk = $nlp ? $nlp->getMemory($memoryKey)->resetSession() : false;
             sendResponse($resetOk, $resetOk ? 'Memori sesi AI berhasil direset.' : 'Gagal mereset memori sesi AI.');
             break;
 
@@ -1002,13 +1005,11 @@ try {
             verifyAdminCsrf($input);
 
             $ai_enabled  = isset($input['livechat_ai_enabled']) ? (string)(int)$input['livechat_ai_enabled'] : '1';
-            $ai_provider = 'local';
             $ai_prompt   = trim($input['livechat_ai_system_prompt'] ?? '');
             $bot_name    = trim($input['livechat_ai_bot_name'] ?? 'AI Asisten Sekolah');
 
             $settings_to_update = [
                 'livechat_ai_enabled'       => $ai_enabled,
-                'livechat_ai_provider'      => $ai_provider,
                 'livechat_ai_system_prompt' => $ai_prompt,
                 'livechat_ai_bot_name'      => $bot_name,
             ];
@@ -1036,7 +1037,6 @@ try {
             $settings = function_exists('getSchoolSettings') ? getSchoolSettings($pdo, true) : [];
             sendResponse(true, 'Pengaturan AI dimuat.', [
                 'livechat_ai_enabled'       => $settings['livechat_ai_enabled'] ?? '1',
-                'livechat_ai_provider'      => 'local',
                 'livechat_ai_system_prompt' => $settings['livechat_ai_system_prompt'] ?? '',
                 'livechat_ai_bot_name'      => $settings['livechat_ai_bot_name'] ?? 'AI Asisten Sekolah',
                 'csrf_token'                => $_SESSION['csrf_token']
@@ -1057,7 +1057,7 @@ try {
             $nlpDebug     = null;
             $test_reply   = generateLocalAIResponse($test_message, $context, $user_name, ucfirst($user_role), [], $nlpDebug);
 
-            sendResponse(true, 'Simulasi AI berhasil.', [
+            sendResponse(true, 'Uji AI berhasil.', [
                 'query'    => $test_message,
                 'reply'    => $test_reply,
                 'nlp_meta' => $nlpDebug
@@ -1118,6 +1118,60 @@ try {
             require_once __DIR__ . '/../config/ai_chat_helper.php';
             $list = getSentinelNLPLearnedList($pdo);
             sendResponse(true, 'Daftar pembelajaran Sentinel NLP berhasil diambil.', ['learned' => $list]);
+            break;
+
+        // =========================================================
+        // 18B. ADMIN: ANTREAN PERTANYAAN BELUM TERJAWAB (AUTO-LEARN)
+        // =========================================================
+        case 'admin_get_learning_queue':
+            if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
+                sendResponse(false, 'Akses tidak diizinkan.');
+            }
+
+            require_once __DIR__ . '/../config/ai_chat_helper.php';
+            $queue = getSentinelLearningQueue($pdo, 'pending', 50);
+            sendResponse(true, 'Antrean pembelajaran Sentinel NLP berhasil diambil.', ['queue' => $queue]);
+            break;
+
+        // =========================================================
+        // 18C. ADMIN: SETUJUI / ABAIKAN PERTANYAAN ANTREAN
+        // =========================================================
+        case 'admin_resolve_learning_queue':
+            if (!$is_logged_in || !in_array($user_role, ['administrator', 'staf'], true)) {
+                sendResponse(false, 'Akses tidak diizinkan.');
+            }
+            if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+                sendResponse(false, 'Metode HTTP tidak diizinkan.');
+            }
+            verifyAdminCsrf($input);
+
+            require_once __DIR__ . '/../config/ai_chat_helper.php';
+            $queueId = (int)($input['queue_id'] ?? 0);
+            $decision = trim((string)($input['decision'] ?? ''));
+            $answer = trim((string)($input['answer'] ?? ''));
+            if ($queueId <= 0 || !in_array($decision, ['approve', 'dismiss'], true)) {
+                sendResponse(false, 'Data antrean tidak valid.');
+            }
+
+            $queueItem = getSentinelLearningQueueItem($pdo, $queueId);
+            if (!$queueItem) {
+                sendResponse(false, 'Pertanyaan antrean tidak ditemukan.');
+            }
+
+            if ($decision === 'dismiss') {
+                resolveSentinelLearningQueue($pdo, $queueId, 'dismissed');
+                sendResponse(true, 'Pertanyaan diabaikan dan tidak akan dipelajari AI.');
+            }
+
+            if ($answer === '') {
+                sendResponse(false, 'Jawaban resmi wajib diisi sebelum menyetujui pembelajaran.');
+            }
+            $teachResult = teachSentinelNLP((string)$queueItem['question'], $answer, $pdo);
+            if (empty($teachResult['success'])) {
+                sendResponse(false, $teachResult['message'] ?? 'Gagal mengajarkan jawaban ke AI.');
+            }
+            resolveSentinelLearningQueue($pdo, $queueId, 'approved');
+            sendResponse(true, 'Jawaban resmi diajarkan ke Sentinel NLP dan antrean ditandai selesai.');
             break;
 
         // =========================================================

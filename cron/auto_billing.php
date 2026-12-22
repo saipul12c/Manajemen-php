@@ -50,22 +50,44 @@ foreach ($students as $st) {
     $createdCount++;
 }
 
-// 2. Pengingat WA otomatis H-3 jatuh tempo
+// 2. Pengingat WA otomatis H-3 jatuh tempo (prioritas nomor orang tua/wali)
 $targetDue = date('Y-m-d', strtotime('+3 days'));
 $dueBills = $pdo->prepare("
-    SELECT b.title, b.amount, b.due_date, u.name, u.phone
+    SELECT b.id AS bill_pk, b.title, b.amount, b.due_date, u.name,
+           u.phone AS student_phone, p.phone AS parent_phone, p.name AS parent_name
     FROM student_bills b
     JOIN users u ON b.student_id = u.id
-    WHERE b.status != 'lunas' AND b.due_date = ? AND u.phone IS NOT NULL AND u.phone != ''
+    LEFT JOIN parent_students ps ON ps.student_id = u.id
+    LEFT JOIN users p ON ps.parent_id = p.id
+    WHERE b.status != 'lunas' AND b.due_date = ?
+      AND COALESCE(NULLIF(p.phone, ''), NULLIF(u.phone, '')) IS NOT NULL
+    ORDER BY b.id ASC, (NULLIF(p.phone, '') IS NOT NULL) DESC, p.id ASC
 ");
 $dueBills->execute([$targetDue]);
-$stmtWaLog = $pdo->prepare("INSERT INTO wa_notification_logs (recipient_phone, recipient_name, message, status) VALUES (?, ?, ?, 'terkirim')");
 
+// Satu pengingat per tagihan: baris pertama (wali dengan nomor HP) diprioritaskan;
+// sapaan memakai nama pemilik nomor yang benar-benar dituju.
+$processedBills = [];
 foreach ($dueBills->fetchAll(PDO::FETCH_ASSOC) as $b) {
-    $msg = "Yth. Wali dari {$b['name']}, pengingat tagihan {$b['title']} sebesar " . formatRupiah((float)$b['amount']) . " jatuh tempo pada {$b['due_date']}. Terima kasih.";
+    $billPk = (int)$b['bill_pk'];
+    if (isset($processedBills[$billPk])) {
+        continue;
+    }
+    $processedBills[$billPk] = true;
+
+    $useParent = trim((string)($b['parent_phone'] ?? '')) !== '';
+    $b['target_phone'] = $useParent ? $b['parent_phone'] : $b['student_phone'];
+    $b['target_name'] = $useParent && trim((string)($b['parent_name'] ?? '')) !== ''
+        ? $b['parent_name']
+        : $b['name'];
+    $msg = "Yth. {$b['target_name']}" . ($useParent ? " (Wali dari {$b['name']})" : '') . ", pengingat tagihan {$b['title']} sebesar " . formatRupiah((float)$b['amount']) . " jatuh tempo pada {$b['due_date']}. Terima kasih.";
     try {
-        $stmtWaLog->execute([$b['phone'], $b['name'], $msg]);
-        $waSentCount++;
+        if (function_exists('sendWhatsAppNotification')) {
+            $res = sendWhatsAppNotification($pdo, (string)$b['target_phone'], (string)$b['target_name'], $msg, 'keuangan');
+            if (!empty($res['success'])) {
+                $waSentCount++;
+            }
+        }
     } catch (Throwable $e) {}
 }
 

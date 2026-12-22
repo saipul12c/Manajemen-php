@@ -22,7 +22,7 @@ if (!is_dir($upload_legalisir_dir)) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_legalisir') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan coba kembali.";
+        $message = __t('alumni.legalisir.msg.invalid_csrf_retry', 'Token keamanan tidak valid. Silakan coba kembali.');
         $message_type = "error";
     } else {
         $alumni_name = trim($_POST['alumni_name'] ?? '');
@@ -36,7 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $file_original = null;
 
         if (empty($alumni_name) || empty($document_number) || empty($purpose)) {
-            $message = "Nama pemohon, nomor dokumen, dan keperluan wajib diisi.";
+            $message = __t('alumni.legalisir.msg.required_fields', 'Nama pemohon, nomor dokumen, dan keperluan wajib diisi.');
             $message_type = "error";
         } else {
             // Upload Dokumen Scan Asli dengan validasi keamanan terpusat & EXIF strip
@@ -60,7 +60,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             if ($message_type !== 'error') {
                 if (empty($file_original)) {
-                    $message = "Scan dokumen asli (Ijazah/SKL/Transkrip) wajib diunggah untuk verifikasi keabsahan.";
+                    $message = __t('alumni.legalisir.msg.scan_required', 'Scan dokumen asli (Ijazah/SKL/Transkrip) wajib diunggah untuk verifikasi keabsahan.');
                     $message_type = "error";
                 } else {
                     // Generate Unique Legalized Tracking Code: LEG-YYYYMM-RAND
@@ -78,7 +78,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     ]);
 
                     logActivity($pdo, 'SUBMIT_LEGALISIR', "Mengajukan legalisir digital $document_type no. $document_number (Kode: $legalized_code)");
-                    $message = "Permohonan legalisir digital berhasil diajukan dengan Kode Registrasi: <strong>$legalized_code</strong>. Tim Tata Usaha akan segera memverifikasi kesesuaian berkas dengan buku induk.";
+                    $message = __tf('alumni.legalisir.msg.submitted', ['code' => $legalized_code], 'Permohonan legalisir digital berhasil diajukan dengan Kode Registrasi: <strong>:code</strong>. Tim Tata Usaha akan segera memverifikasi kesesuaian berkas dengan buku induk.');
                     $message_type = "success";
                 }
             }
@@ -91,7 +91,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array($_POST['action'], ['approve_legalisir', 'reject_legalisir'], true) && $is_staff) {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('alumni.legalisir.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $req_id = (int)($_POST['request_id'] ?? 0);
@@ -100,7 +100,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array
         $req_data = $stmt_chk->fetch();
 
         if (!$req_data) {
-            $message = "Data permohonan legalisir tidak ditemukan.";
+            $message = __t('alumni.legalisir.msg.not_found', 'Data permohonan legalisir tidak ditemukan.');
             $message_type = "error";
         } else {
             if ($_POST['action'] === 'approve_legalisir') {
@@ -124,11 +124,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array
                     sendWhatsAppNotification($pdo, $req_data['contact_whatsapp'], $req_data['alumni_name'], $wa_msg, 'persuratan');
                 }
 
-                $message = "Permohonan legalisir berhasil disahkan dengan TTE Kepala Sekolah!";
+                $message = __t('alumni.legalisir.msg.approved', 'Permohonan legalisir berhasil disahkan dengan TTE Kepala Sekolah!');
                 $message_type = "success";
 
             } elseif ($_POST['action'] === 'reject_legalisir') {
-                $reason = trim($_POST['rejection_reason'] ?? 'Berkas scan tidak terbaca atau tidak sesuai dengan data arsip.');
+                $reason = trim($_POST['rejection_reason'] ?? __t('alumni.legalisir.reason.default', 'Berkas scan tidak terbaca atau tidak sesuai dengan data arsip.'));
                 $stmt_rej = $pdo->prepare("
                     UPDATE legalisir_requests 
                     SET status = 'ditolak', processed_by = ?, verified_at = NOW(), rejection_reason = ? 
@@ -143,7 +143,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && in_array
                     sendWhatsAppNotification($pdo, $req_data['contact_whatsapp'], $req_data['alumni_name'], $wa_msg, 'persuratan');
                 }
 
-                $message = "Permohonan legalisir telah ditolak dengan catatan.";
+                $message = __t('alumni.legalisir.msg.rejected', 'Permohonan legalisir telah ditolak dengan catatan.');
                 $message_type = "info";
             }
         }
@@ -208,7 +208,7 @@ if (!$is_staff) {
     $current_user_email = $uinfo['email'] ?? '';
 }
 
-$page_title = "Portal Legalisir Digital Dokumen Alumni";
+$page_title = __t('alumni.legalisir.page_title', 'Portal Legalisir Digital Dokumen Alumni');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -223,13 +223,13 @@ require_once __DIR__ . "/../includes/header.php";
                 </span>
                 <div>
                     <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2">
-                        Portal Legalisir Digital Alumni
+                        <?= htmlspecialchars(__t('alumni.legalisir.hero.title', 'Portal Legalisir Digital Alumni')) ?>
                         <span class="rounded-full bg-emerald-500/20 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-bold uppercase text-emerald-300">
-                            TTE Resmi Kepsek
+                            <?= htmlspecialchars(__t('alumni.legalisir.hero.badge', 'TTE Resmi Kepsek')) ?>
                         </span>
                     </h1>
                     <p class="text-xs sm:text-sm text-slate-400">
-                        Layanan mandiri pengesahan digital Ijazah, SKL, dan Transkrip Nilai dengan watermark sah & QR Code validasi keaslian.
+                        <?= htmlspecialchars(__t('alumni.legalisir.hero.subtitle', 'Layanan mandiri pengesahan digital Ijazah, SKL, dan Transkrip Nilai dengan watermark sah & QR Code validasi keaslian.')) ?>
                     </p>
                 </div>
             </div>
@@ -237,10 +237,10 @@ require_once __DIR__ . "/../includes/header.php";
 
         <div class="flex flex-wrap items-center gap-2">
             <button onclick="document.getElementById('modalNewLegalisir').classList.remove('hidden')" class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 hover:from-emerald-500 hover:to-teal-500 transition cursor-pointer">
-                <i class="fa-solid fa-file-circle-plus"></i> Ajukan Legalisir Baru
+                <i class="fa-solid fa-file-circle-plus"></i> <?= htmlspecialchars(__t('alumni.legalisir.btn.new', 'Ajukan Legalisir Baru')) ?>
             </button>
             <a href="../../verify_document.php" target="_blank" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">
-                <i class="fa-solid fa-shield-halved text-cyan-400"></i> Portal Verifikasi Publik
+                <i class="fa-solid fa-shield-halved text-cyan-400"></i> <?= htmlspecialchars(__t('alumni.legalisir.btn.public_verify', 'Portal Verifikasi Publik')) ?>
             </a>
         </div>
     </div>
@@ -262,46 +262,46 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur">
             <div class="flex items-center justify-between text-slate-400 mb-2">
-                <span class="text-xs font-medium uppercase tracking-wider">Total Permohonan</span>
+                <span class="text-xs font-medium uppercase tracking-wider"><?= htmlspecialchars(__t('alumni.legalisir.stat.total', 'Total Permohonan')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 text-sm">
                     <i class="fa-solid fa-folder-open"></i>
                 </span>
             </div>
             <p class="text-2xl font-black text-white"><?= number_format($stats_total) ?></p>
-            <p class="text-[11px] text-slate-500 mt-1">Berkas diajukan ke sistem</p>
+            <p class="text-[11px] text-slate-500 mt-1"><?= htmlspecialchars(__t('alumni.legalisir.stat.total_hint', 'Berkas diajukan ke sistem')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 backdrop-blur">
             <div class="flex items-center justify-between text-amber-300 mb-2">
-                <span class="text-xs font-medium uppercase tracking-wider">Menunggu Verifikasi</span>
+                <span class="text-xs font-medium uppercase tracking-wider"><?= htmlspecialchars(__t('alumni.legalisir.stat.pending', 'Menunggu Verifikasi')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400 text-sm">
                     <i class="fa-solid fa-clock"></i>
                 </span>
             </div>
             <p class="text-2xl font-black text-amber-300"><?= number_format($stats_pending) ?></p>
-            <p class="text-[11px] text-amber-400/70 mt-1">Butuh review petugas TU</p>
+            <p class="text-[11px] text-amber-400/70 mt-1"><?= htmlspecialchars(__t('alumni.legalisir.stat.pending_hint', 'Butuh review petugas TU')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 backdrop-blur">
             <div class="flex items-center justify-between text-emerald-300 mb-2">
-                <span class="text-xs font-medium uppercase tracking-wider">Sah Dilegalisir</span>
+                <span class="text-xs font-medium uppercase tracking-wider"><?= htmlspecialchars(__t('alumni.legalisir.stat.approved', 'Sah Dilegalisir')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400 text-sm">
                     <i class="fa-solid fa-stamp"></i>
                 </span>
             </div>
             <p class="text-2xl font-black text-emerald-300"><?= number_format($stats_approved) ?></p>
-            <p class="text-[11px] text-emerald-400/70 mt-1">TTE Kepala Sekolah aktif</p>
+            <p class="text-[11px] text-emerald-400/70 mt-1"><?= htmlspecialchars(__t('alumni.legalisir.stat.approved_hint', 'TTE Kepala Sekolah aktif')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 backdrop-blur">
             <div class="flex items-center justify-between text-rose-300 mb-2">
-                <span class="text-xs font-medium uppercase tracking-wider">Ditolak / Koreksi</span>
+                <span class="text-xs font-medium uppercase tracking-wider"><?= htmlspecialchars(__t('alumni.legalisir.stat.rejected', 'Ditolak / Koreksi')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-500/20 text-rose-400 text-sm">
                     <i class="fa-solid fa-ban"></i>
                 </span>
             </div>
             <p class="text-2xl font-black text-rose-300"><?= number_format($stats_rejected) ?></p>
-            <p class="text-[11px] text-rose-400/70 mt-1">Perlu perbaikan berkas</p>
+            <p class="text-[11px] text-rose-400/70 mt-1"><?= htmlspecialchars(__t('alumni.legalisir.stat.rejected_hint', 'Perlu perbaikan berkas')) ?></p>
         </div>
     </div>
 
@@ -312,10 +312,10 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex items-center gap-1 overflow-x-auto pb-1 md:pb-0">
             <?php
             $tab_options = [
-                'all' => ['label' => 'Semua Berkas', 'icon' => 'fa-list'],
-                'menunggu' => ['label' => 'Menunggu', 'icon' => 'fa-clock'],
-                'disetujui' => ['label' => 'Disetujui Sah', 'icon' => 'fa-circle-check'],
-                'ditolak' => ['label' => 'Ditolak', 'icon' => 'fa-circle-xmark'],
+                'all' => ['label' => __t('alumni.legalisir.tab.all', 'Semua Berkas'), 'icon' => 'fa-list'],
+                'menunggu' => ['label' => __t('alumni.legalisir.tab.pending', 'Menunggu'), 'icon' => 'fa-clock'],
+                'disetujui' => ['label' => __t('alumni.legalisir.tab.approved', 'Disetujui Sah'), 'icon' => 'fa-circle-check'],
+                'ditolak' => ['label' => __t('alumni.legalisir.tab.rejected', 'Ditolak'), 'icon' => 'fa-circle-xmark'],
             ];
             foreach ($tab_options as $t_key => $t_val):
                 $is_active = ($filter_status === $t_key);
@@ -331,7 +331,7 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Search Input -->
         <form method="GET" class="relative max-w-sm w-full">
             <input type="hidden" name="status" value="<?= htmlspecialchars($filter_status) ?>">
-            <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>" placeholder="Cari nama, NISN, atau kode legalisir..." 
+            <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>" placeholder="<?= htmlspecialchars(__t('alumni.legalisir.search.placeholder', 'Cari nama, NISN, atau kode legalisir...'), ENT_QUOTES, 'UTF-8') ?>" 
                    class="w-full rounded-xl border border-white/10 bg-slate-950/80 pl-9 pr-8 py-2 text-xs text-white placeholder:text-slate-500 focus:border-blue-500 focus:outline-none">
             <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-500"></i>
             <?php if (!empty($search_query)): ?>
@@ -348,12 +348,12 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-left text-xs text-slate-300">
                 <thead class="border-b border-white/10 bg-slate-950/60 text-[11px] font-bold uppercase tracking-wider text-slate-400">
                     <tr>
-                        <th class="py-3.5 px-4">No. Registrasi / Tanggal</th>
-                        <th class="py-3.5 px-4">Nama Pemohon (Alumni)</th>
-                        <th class="py-3.5 px-4">Jenis Dokumen</th>
-                        <th class="py-3.5 px-4">Keperluan & Kontak</th>
-                        <th class="py-3.5 px-4">Status & Pengesahan</th>
-                        <th class="py-3.5 px-4 text-right">Aksi & Berkas</th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.legalisir.table.registration', 'No. Registrasi / Tanggal')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.legalisir.table.applicant', 'Nama Pemohon (Alumni)')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.legalisir.table.doc_type', 'Jenis Dokumen')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.legalisir.table.purpose', 'Keperluan & Kontak')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.legalisir.table.status', 'Status & Pengesahan')) ?></th>
+                        <th class="py-3.5 px-4 text-right"><?= htmlspecialchars(__t('alumni.legalisir.table.actions', 'Aksi & Berkas')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 font-sans">
@@ -364,8 +364,8 @@ require_once __DIR__ . "/../includes/header.php";
                                     <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-white/5 text-2xl text-slate-600">
                                         <i class="fa-regular fa-folder-open"></i>
                                     </span>
-                                    <p class="text-sm font-semibold text-slate-400">Belum ada permohonan legalisir digital.</p>
-                                    <p class="text-xs text-slate-600 max-w-sm">Silakan klik tombol "Ajukan Legalisir Baru" untuk memulai permohonan pengesahan digital dokumen alumni Anda.</p>
+                                    <p class="text-sm font-semibold text-slate-400"><?= htmlspecialchars(__t('alumni.legalisir.empty.title', 'Belum ada permohonan legalisir digital.')) ?></p>
+                                    <p class="text-xs text-slate-600 max-w-sm"><?= htmlspecialchars(__t('alumni.legalisir.empty.hint', 'Silakan klik tombol "Ajukan Legalisir Baru" untuk memulai permohonan pengesahan digital dokumen alumni Anda.')) ?></p>
                                 </div>
                             </td>
                         </tr>
@@ -402,7 +402,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         <?= htmlspecialchars($row['alumni_name']) ?>
                                     </span>
                                     <span class="text-[10px] text-slate-400 block font-mono">
-                                        NISN: <?= htmlspecialchars($row['nisn'] ?: '-') ?> <?= $row['graduation_year'] ? ' | Lulus ' . htmlspecialchars($row['graduation_year']) : '' ?>
+                                        NISN: <?= htmlspecialchars($row['nisn'] ?: '-') ?> <?= $row['graduation_year'] ? ' | ' . htmlspecialchars(__t('alumni.legalisir.label.graduated', 'Lulus')) . ' ' . htmlspecialchars($row['graduation_year']) : '' ?>
                                     </span>
                                 </td>
 
@@ -411,7 +411,7 @@ require_once __DIR__ . "/../includes/header.php";
                                     <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider border <?= $doc_badge_class ?>">
                                         <?= strtoupper(htmlspecialchars($row['document_type'])) ?>
                                     </span>
-                                    <span class="text-[10px] text-slate-400 block font-mono mt-1 truncate max-w-[160px]" title="Nomor Dokumen Asli">
+                                    <span class="text-[10px] text-slate-400 block font-mono mt-1 truncate max-w-[160px]" title="<?= htmlspecialchars(__t('alumni.legalisir.attr.doc_number', 'Nomor Dokumen Asli'), ENT_QUOTES, 'UTF-8') ?>">
                                         No: <?= htmlspecialchars($row['document_number']) ?>
                                     </span>
                                 </td>
@@ -432,22 +432,22 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     <span class="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider border <?= $status_badge ?>">
                                         <?php if ($row['status'] === 'disetujui'): ?>
-                                            <i class="fa-solid fa-circle-check text-[9px]"></i> Sah Terlegalisir
+                                            <i class="fa-solid fa-circle-check text-[9px]"></i> <?= htmlspecialchars(__t('alumni.legalisir.badge.valid', 'Sah Terlegalisir')) ?>
                                         <?php elseif ($row['status'] === 'menunggu'): ?>
-                                            <i class="fa-solid fa-clock text-[9px]"></i> Menunggu
+                                            <i class="fa-solid fa-clock text-[9px]"></i> <?= htmlspecialchars(__t('alumni.legalisir.badge.pending', 'Menunggu')) ?>
                                         <?php elseif ($row['status'] === 'ditolak'): ?>
-                                            <i class="fa-solid fa-circle-xmark text-[9px]"></i> Ditolak
+                                            <i class="fa-solid fa-circle-xmark text-[9px]"></i> <?= htmlspecialchars(__t('alumni.legalisir.badge.rejected', 'Ditolak')) ?>
                                         <?php else: ?>
                                             <?= ucfirst($row['status']) ?>
                                         <?php endif; ?>
                                     </span>
                                     <?php if ($row['status'] === 'disetujui' && $row['verified_at']): ?>
                                         <span class="text-[9px] text-slate-400 block mt-0.5 font-mono">
-                                            Disahkan: <?= date('d/m/Y', strtotime($row['verified_at'])) ?>
+                                            <?= htmlspecialchars(__t('alumni.legalisir.label.verified_at', 'Disahkan')) ?>: <?= date('d/m/Y', strtotime($row['verified_at'])) ?>
                                         </span>
                                     <?php elseif ($row['status'] === 'ditolak' && $row['rejection_reason']): ?>
                                         <span class="text-[9px] text-rose-400 block mt-0.5 truncate max-w-[180px]" title="<?= htmlspecialchars($row['rejection_reason']) ?>">
-                                            Alasan: <?= htmlspecialchars($row['rejection_reason']) ?>
+                                            <?= htmlspecialchars(__t('alumni.legalisir.label.reason', 'Alasan')) ?>: <?= htmlspecialchars($row['rejection_reason']) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
@@ -456,24 +456,24 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3.5 px-4 text-right whitespace-nowrap space-x-1">
                                     <!-- Lihat Berkas Asli Scan -->
                                     <?php if (!empty($row['file_original'])): ?>
-                                        <a href="<?= htmlspecialchars(resolveAssetUrl($row['file_original'], '../../')) ?>" target="_blank" class="inline-flex items-center justify-center h-8 w-8 rounded-xl bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition" title="Lihat Berkas Scan Asli">
+                                        <a href="<?= htmlspecialchars(resolveAssetUrl($row['file_original'], '../../')) ?>" target="_blank" class="inline-flex items-center justify-center h-8 w-8 rounded-xl bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700 transition" title="<?= htmlspecialchars(__t('alumni.legalisir.attr.view_scan', 'Lihat Berkas Scan Asli'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-file-lines text-xs"></i>
                                         </a>
                                     <?php endif; ?>
 
                                     <!-- Tombol Cetak Dokumen Legalisir Sah -->
                                     <?php if ($row['status'] === 'disetujui'): ?>
-                                        <a href="legalisir_print.php?id=<?= $row['id'] ?>" target="_blank" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30 transition shadow-sm" title="Buka & Cetak Dokumen Legalisir Resmi">
-                                            <i class="fa-solid fa-stamp text-xs"></i> Cetak Legalisir
+                                        <a href="legalisir_print.php?id=<?= $row['id'] ?>" target="_blank" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600/20 border border-emerald-500/40 px-2.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-600/30 transition shadow-sm" title="<?= htmlspecialchars(__t('alumni.legalisir.attr.print_doc', 'Buka & Cetak Dokumen Legalisir Resmi'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-stamp text-xs"></i> <?= htmlspecialchars(__t('alumni.legalisir.btn.print', 'Cetak Legalisir')) ?>
                                         </a>
                                     <?php endif; ?>
 
                                     <!-- Aksi Staf: Review & Approval / Rejection -->
                                     <?php if ($is_staff && $row['status'] === 'menunggu'): ?>
-                                        <button onclick="openApproveModal(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['alumni_name'])) ?>', '<?= htmlspecialchars(addslashes($row['legalized_code'])) ?>', '<?= strtoupper($row['document_type']) ?>')" class="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 transition cursor-pointer shadow-sm shadow-emerald-600/30" title="Sahkan Dokumen dengan TTE Kepala Sekolah">
-                                            <i class="fa-solid fa-check"></i> Sahkan TTE
+                                        <button onclick="openApproveModal(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['alumni_name'])) ?>', '<?= htmlspecialchars(addslashes($row['legalized_code'])) ?>', '<?= strtoupper($row['document_type']) ?>')" class="inline-flex items-center gap-1 rounded-xl bg-emerald-600 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-500 transition cursor-pointer shadow-sm shadow-emerald-600/30" title="<?= htmlspecialchars(__t('alumni.legalisir.attr.ratify_doc', 'Sahkan Dokumen dengan TTE Kepala Sekolah'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('alumni.legalisir.btn.ratify', 'Sahkan TTE')) ?>
                                         </button>
-                                        <button onclick="openRejectModal(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['alumni_name'])) ?>', '<?= htmlspecialchars(addslashes($row['legalized_code'])) ?>')" class="inline-flex items-center justify-center h-8 w-8 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 hover:bg-rose-600/30 transition cursor-pointer" title="Tolak Berkas">
+                                        <button onclick="openRejectModal(<?= $row['id'] ?>, '<?= htmlspecialchars(addslashes($row['alumni_name'])) ?>', '<?= htmlspecialchars(addslashes($row['legalized_code'])) ?>')" class="inline-flex items-center justify-center h-8 w-8 rounded-xl bg-rose-600/20 text-rose-300 border border-rose-500/30 hover:bg-rose-600/30 transition cursor-pointer" title="<?= htmlspecialchars(__t('alumni.legalisir.attr.reject_file', 'Tolak Berkas'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-xmark text-xs"></i>
                                         </button>
                                     <?php endif; ?>
@@ -500,8 +500,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-stamp"></i>
                 </span>
                 <div>
-                    <h3 class="text-lg font-bold text-white">Form Permohonan Legalisir Digital</h3>
-                    <p class="text-xs text-slate-400">Pengesahan Ijazah, SKL, atau Transkrip Resmi</p>
+                    <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('alumni.legalisir.form.title', 'Form Permohonan Legalisir Digital')) ?></h3>
+                    <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('alumni.legalisir.form.subtitle', 'Pengesahan Ijazah, SKL, atau Transkrip Resmi')) ?></p>
                 </div>
             </div>
             <button onclick="document.getElementById('modalNewLegalisir').classList.add('hidden')" class="text-slate-400 hover:text-white p-1 rounded-lg transition">
@@ -515,74 +515,74 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nama Lengkap Alumni / Pemohon <span class="text-rose-400">*</span></label>
-                    <input type="text" name="alumni_name" value="<?= htmlspecialchars($current_user_name) ?>" required placeholder="Nama sesuai ijazah asli" 
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.name', 'Nama Lengkap Alumni / Pemohon')) ?> <span class="text-rose-400">*</span></label>
+                    <input type="text" name="alumni_name" value="<?= htmlspecialchars($current_user_name) ?>" required placeholder="<?= htmlspecialchars(__t('alumni.legalisir.form.name_placeholder', 'Nama sesuai ijazah asli'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">NISN / No. Induk</label>
-                    <input type="text" name="nisn" value="<?= htmlspecialchars($current_user_nisn) ?>" placeholder="Contoh: 0051234567" 
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.nisn', 'NISN / No. Induk')) ?></label>
+                    <input type="text" name="nisn" value="<?= htmlspecialchars($current_user_nisn) ?>" placeholder="<?= htmlspecialchars(__t('alumni.legalisir.form.nisn_placeholder', 'Contoh: 0051234567'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Jenis Dokumen <span class="text-rose-400">*</span></label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.doc_type', 'Jenis Dokumen')) ?> <span class="text-rose-400">*</span></label>
                     <select name="document_type" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
-                        <option value="ijazah">Ijazah Asli</option>
-                        <option value="skl">Surat Keterangan Lulus (SKL)</option>
-                        <option value="transkrip">Transkrip Nilai Akademik</option>
-                        <option value="rapor">Buku Rapor Lengkap</option>
+                        <option value="ijazah"><?= htmlspecialchars(__t('alumni.legalisir.form.doc_ijazah', 'Ijazah Asli')) ?></option>
+                        <option value="skl"><?= htmlspecialchars(__t('alumni.legalisir.form.doc_skl', 'Surat Keterangan Lulus (SKL)')) ?></option>
+                        <option value="transkrip"><?= htmlspecialchars(__t('alumni.legalisir.form.doc_transkrip', 'Transkrip Nilai Akademik')) ?></option>
+                        <option value="rapor"><?= htmlspecialchars(__t('alumni.legalisir.form.doc_rapor', 'Buku Rapor Lengkap')) ?></option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tahun Kelulusan</label>
-                    <input type="number" name="graduation_year" min="1980" max="<?= date('Y') ?>" value="<?= date('Y') ?>" placeholder="Contoh: <?= date('Y') ?>" 
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.graduation_year', 'Tahun Kelulusan')) ?></label>
+                    <input type="number" name="graduation_year" min="1980" max="<?= date('Y') ?>" value="<?= date('Y') ?>" placeholder="<?= htmlspecialchars(__t('alumni.legalisir.form.example_year', 'Contoh'), ENT_QUOTES, 'UTF-8') ?>: <?= date('Y') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nomor Seri Dokumen Asli <span class="text-rose-400">*</span></label>
-                <input type="text" name="document_number" required placeholder="Contoh: DN-01/M-SMK/13/0012345 atau 421.3/SKL/045" 
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.doc_number', 'Nomor Seri Dokumen Asli')) ?> <span class="text-rose-400">*</span></label>
+                <input type="text" name="document_number" required placeholder="<?= htmlspecialchars(__t('alumni.legalisir.form.doc_number_placeholder', 'Contoh: DN-01/M-SMK/13/0012345 atau 421.3/SKL/045'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none font-mono">
-                <p class="text-[10px] text-slate-500 mt-1">Periksa nomor seri yang tercetak di sudut bawah atau kop dokumen asli Anda.</p>
+                <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('alumni.legalisir.form.doc_number_hint', 'Periksa nomor seri yang tercetak di sudut bawah atau kop dokumen asli Anda.')) ?></p>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Keperluan Legalisir <span class="text-rose-400">*</span></label>
-                <input type="text" name="purpose" required placeholder="Contoh: Seleksi Mandiri PTN, Melamar Pekerjaan BUMN, Seleksi TNI-POLRI" 
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.purpose', 'Keperluan Legalisir')) ?> <span class="text-rose-400">*</span></label>
+                <input type="text" name="purpose" required placeholder="<?= htmlspecialchars(__t('alumni.legalisir.form.purpose_placeholder', 'Contoh: Seleksi Mandiri PTN, Melamar Pekerjaan BUMN, Seleksi TNI-POLRI'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">No. WhatsApp Pemohon <span class="text-emerald-400">*</span></label>
-                    <input type="text" name="contact_whatsapp" value="<?= htmlspecialchars($current_user_phone ?? '') ?>" required placeholder="Contoh: 081234567890" 
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.wa', 'No. WhatsApp Pemohon')) ?> <span class="text-emerald-400">*</span></label>
+                    <input type="text" name="contact_whatsapp" value="<?= htmlspecialchars($current_user_phone ?? '') ?>" required placeholder="<?= htmlspecialchars(__t('alumni.legalisir.form.wa_placeholder', 'Contoh: 081234567890'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
-                    <p class="text-[10px] text-slate-500 mt-0.5">Notifikasi & tautan berkas legalisir akan dikirimkan via WhatsApp.</p>
+                    <p class="text-[10px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('alumni.legalisir.form.wa_hint', 'Notifikasi & tautan berkas legalisir akan dikirimkan via WhatsApp.')) ?></p>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Email Pemohon</label>
-                    <input type="email" name="contact_email" value="<?= htmlspecialchars($current_user_email ?? '') ?>" placeholder="email@contoh.com" 
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.email', 'Email Pemohon')) ?></label>
+                    <input type="email" name="contact_email" value="<?= htmlspecialchars($current_user_email ?? '') ?>" placeholder="<?= htmlspecialchars(__t('alumni.legalisir.form.email_placeholder', 'email@contoh.com'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Unggah Berkas Scan Dokumen Asli <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.form.upload', 'Unggah Berkas Scan Dokumen Asli')) ?> <span class="text-rose-400">*</span></label>
                 <input type="file" name="document_file" required accept=".pdf, .jpg, .jpeg, .png" 
                        class="w-full text-xs text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600/20 file:text-blue-300 hover:file:bg-blue-600/30 cursor-pointer">
-                <p class="text-[10px] text-slate-500 mt-1">Pastikan scan dokumen jelas, tidak terpotong, dan teks nomor seri terbaca. Format JPG/PNG/PDF (Maks 12MB).</p>
+                <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('alumni.legalisir.form.upload_hint', 'Pastikan scan dokumen jelas, tidak terpotong, dan teks nomor seri terbaca. Format JPG/PNG/PDF (Maks 12MB).')) ?></p>
             </div>
 
             <div class="pt-4 flex items-center justify-end gap-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalNewLegalisir').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-white/5 transition">
-                    Batal
+                    <?= htmlspecialchars(__t('alumni.legalisir.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-600/30 hover:from-emerald-500 hover:to-teal-500 transition cursor-pointer">
-                    <i class="fa-solid fa-paper-plane"></i> Kirim Permohonan
+                    <i class="fa-solid fa-paper-plane"></i> <?= htmlspecialchars(__t('alumni.legalisir.btn.send', 'Kirim Permohonan')) ?>
                 </button>
             </div>
         </form>
@@ -600,13 +600,13 @@ require_once __DIR__ . "/../includes/header.php";
                 <i class="fa-solid fa-shield-check"></i>
             </span>
             <div>
-                <h3 class="text-base font-bold text-white">Sahkan Legalisir Digital</h3>
+                <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('alumni.legalisir.approve.title', 'Sahkan Legalisir Digital')) ?></h3>
                 <p class="text-xs text-slate-400" id="appTargetSub"></p>
             </div>
         </div>
 
         <p class="text-xs text-slate-300 leading-relaxed mb-4">
-            Dengan menyetujui, sistem akan membubuhkan **Watermark Pengesahan**, **TTE Kepala Sekolah**, dan **Stempel Sah Lembaga** pada berkas dokumen ini secara elektronik. Tautan verifikasi publik juga akan otomatis dikirimkan ke WhatsApp pemohon.
+            <?= htmlspecialchars(__t('alumni.legalisir.approve.desc', 'Dengan menyetujui, sistem akan membubuhkan **Watermark Pengesahan**, **TTE Kepala Sekolah**, dan **Stempel Sah Lembaga** pada berkas dokumen ini secara elektronik. Tautan verifikasi publik juga akan otomatis dikirimkan ke WhatsApp pemohon.')) ?>
         </p>
 
         <form method="POST" class="space-y-4">
@@ -616,21 +616,21 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="p-3 rounded-2xl bg-slate-950/80 border border-white/5 text-xs space-y-1">
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Kode Registrasi:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.legalisir.approve.code', 'Kode Registrasi:')) ?></span>
                     <strong class="text-cyan-300 font-mono" id="appCodeVal"></strong>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Pejabat Pengesah:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.legalisir.approve.officer', 'Pejabat Pengesah:')) ?></span>
                     <strong class="text-white"><?= htmlspecialchars($school['headmaster_name']) ?></strong>
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-2">
                 <button type="button" onclick="document.getElementById('modalApprove').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition">
-                    Batal
+                    <?= htmlspecialchars(__t('alumni.legalisir.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-500 transition cursor-pointer shadow-lg shadow-emerald-600/30">
-                    <i class="fa-solid fa-signature"></i> Bubuhkan Pengesahan Sah
+                    <i class="fa-solid fa-signature"></i> <?= htmlspecialchars(__t('alumni.legalisir.approve.submit', 'Bubuhkan Pengesahan Sah')) ?>
                 </button>
             </div>
         </form>
@@ -647,7 +647,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <i class="fa-solid fa-triangle-exclamation"></i>
             </span>
             <div>
-                <h3 class="text-base font-bold text-white">Tolak Permohonan Legalisir</h3>
+                <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('alumni.legalisir.reject.title', 'Tolak Permohonan Legalisir')) ?></h3>
                 <p class="text-xs text-slate-400" id="rejTargetSub"></p>
             </div>
         </div>
@@ -658,18 +658,18 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="request_id" id="rejectReqId" value="">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Alasan Penolakan / Catatan Perbaikan <span class="text-rose-400">*</span></label>
-                <textarea name="rejection_reason" rows="3" required placeholder="Contoh: Berkas scan buram dan nomor ijazah tidak terbaca. Mohon unggah scan asli beresolusi tinggi." 
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.legalisir.reject.reason', 'Alasan Penolakan / Catatan Perbaikan')) ?> <span class="text-rose-400">*</span></label>
+                <textarea name="rejection_reason" rows="3" required placeholder="<?= htmlspecialchars(__t('alumni.legalisir.reject.reason_placeholder', 'Contoh: Berkas scan buram dan nomor ijazah tidak terbaca. Mohon unggah scan asli beresolusi tinggi.'), ENT_QUOTES, 'UTF-8') ?>" 
                           class="w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-xs text-white focus:border-rose-500 focus:outline-none"></textarea>
-                <p class="text-[10px] text-slate-500 mt-1">Alasan ini akan dikirimkan langsung ke nomor WhatsApp pemohon.</p>
+                <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('alumni.legalisir.reject.reason_hint', 'Alasan ini akan dikirimkan langsung ke nomor WhatsApp pemohon.')) ?></p>
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-2">
                 <button type="button" onclick="document.getElementById('modalReject').classList.add('hidden')" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white transition">
-                    Batal
+                    <?= htmlspecialchars(__t('alumni.legalisir.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500 transition cursor-pointer shadow-lg shadow-rose-600/30">
-                    <i class="fa-solid fa-ban"></i> Tolak Permohonan
+                    <i class="fa-solid fa-ban"></i> <?= htmlspecialchars(__t('alumni.legalisir.reject.submit', 'Tolak Permohonan')) ?>
                 </button>
             </div>
         </form>

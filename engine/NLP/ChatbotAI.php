@@ -11,6 +11,11 @@ class ChatbotAI
     protected array $knowledgeData = [];
     protected TfIdfMatcher $matcher;
     protected float $confidenceThreshold = 0.35;
+    // Ambang minimum RAG: skor TF-IDF rendah pada dokumen yang hanya
+    // berbagi kata umum dapat menjawab pertanyaan yang tidak terkait.
+    protected float $ragConfidenceThreshold = 0.15;
+    // Minimal 40% kata bermakna pertanyaan harus ada di potongan terbaik.
+    protected float $ragCoverageThreshold = 0.4;
     protected ?ConversationMemory $memory = null;
     protected ?\PDO $pdo = null;
 
@@ -124,7 +129,8 @@ class ChatbotAI
                     $this->matcher->addDocument($docId, $pattern, [
                         'type'      => 'intent',
                         'tag'       => $tag,
-                        'responses' => $responses
+                        'responses' => $responses,
+                        'responses_en' => $intent['responses_en'] ?? []
                     ]);
                 }
             }
@@ -158,9 +164,9 @@ class ChatbotAI
     /**
      * Analisis emosional dan sentimen tingkat lanjut (Emotional Intelligence Engine)
      */
-    public function analyzeSentiment(string $text): array
+    public function analyzeSentiment(string $text, ?string $lang = null): array
     {
-        return EmotionalIntelligence::analyze($text);
+        return EmotionalIntelligence::analyze($text, $lang);
     }
 
     /**
@@ -170,7 +176,15 @@ class ChatbotAI
     {
         $startTime = microtime(true);
         $cleanInput = TextProcessor::clean($userInput);
-        $sentimentAnalysis = $this->analyzeSentiment($userInput);
+
+        // Bahasa balasan mengikuti bahasa pesan pengguna bila terdeteksi,
+        // jika tidak mengikuti bahasa aplikasi yang aktif (i18n).
+        // Pemanggil dapat menetapkan 'reply_lang' dari pesan asli sebelum normalisasi.
+        // Dihitung lebih dulu agar seluruh sub-engine memakai bahasa yang sama.
+        $replyLang = $context['reply_lang'] ?? detectTextLanguage($userInput) ?? getCurrentLang();
+        $context['reply_lang'] = $replyLang;
+
+        $sentimentAnalysis = $this->analyzeSentiment($userInput, $replyLang);
 
         $sessionId = $context['session_id'] ?? 'default_session';
         $history = $context['history'] ?? [];
@@ -181,7 +195,7 @@ class ChatbotAI
         // 0. Validasi input kosong
         if (empty($cleanInput)) {
             return [
-                'reply'           => 'Sepertinya Anda belum mengetikkan pesan apapun. Ada yang bisa saya bantu?',
+                'reply'           => __tLang('ai.chatbot.empty_input', $replyLang, 'Sepertinya Anda belum mengetikkan pesan apapun. Ada yang bisa saya bantu?'),
                 'thought'         => 'Input terdeteksi kosong. Menampilkan sapaan bantuan ramah.',
                 'confidence'      => 1.0,
                 'intent'          => 'empty_input',
@@ -214,7 +228,7 @@ class ChatbotAI
         }
 
         // 0.2 Protokol Keseimbangan Kognitif (Cognitive Equilibrium: Empati vs Fakta Objektif)
-        $equilibrium = CognitiveEquilibrium::evaluate($userInput, $sentimentAnalysis);
+        $equilibrium = CognitiveEquilibrium::evaluate($userInput, $sentimentAnalysis, $replyLang);
         if ($equilibrium !== null) {
             $thought = Reasoner::buildThinkingProcess($userInput, 'cognitive_equilibrium', $equilibrium['thought']);
             $reply = $equilibrium['reply'];
@@ -251,7 +265,7 @@ class ChatbotAI
         if (isset($extractedFacts['fact_saved'])) {
             $savedFact = $extractedFacts['fact_saved'];
             $thought = Reasoner::buildThinkingProcess($userInput, 'session_fact_recording', "Mendeteksi instruksi pencatatan fakta khusus pada sesi ini: '{$savedFact}'. Fakta berhasil disimpan ke memori sesi.");
-            $reply = "Baik, saya telah mencatat dan mengingat fakta tersebut khusus untuk sesi obrolan kita: **\"{$savedFact}\"** 📝.";
+            $reply = __tfLang('ai.chatbot.fact_saved', ['fact' => $savedFact], $replyLang, "Baik, saya telah mencatat dan mengingat fakta tersebut khusus untuk sesi obrolan kita: **\":fact\"** 📝.");
             $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
 
             return [
@@ -271,7 +285,7 @@ class ChatbotAI
         if (isset($extractedFacts['name']) && preg_match('/\b(?:nama\s+(?:saya|aku)|namaku|panggil\s+(?:saya|aku))\b/ui', $userInput)) {
             $name = $extractedFacts['name'];
             $thought = Reasoner::buildThinkingProcess($userInput, 'session_identity_extraction', "Mendeteksi perkenalan identitas pengguna pada sesi '{$sessionId}'. Menyimpan nama '{$name}' ke profil sesi.");
-            $reply = "Senang berkenalan dengan Anda, **{$name}**! 😊 Saya telah menyimpan identitas Anda khusus untuk sesi obrolan ini. Ada yang bisa saya bantu hari ini?";
+            $reply = __tfLang('ai.chatbot.intro', ['name' => $name], $replyLang, "Senang berkenalan dengan Anda, **:name**! 😊 Saya telah menyimpan identitas Anda khusus untuk sesi obrolan ini. Ada yang bisa saya bantu hari ini?");
             $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
 
             return [
@@ -308,7 +322,7 @@ class ChatbotAI
         }
 
         // 4. Cek pertanyaan memori sesi ("siapa nama saya?", "apa pekerjaan saya?", "tadi kita membahas apa?")
-        $memoryResult = $memory->checkMemoryQuery($userInput, $history);
+        $memoryResult = $memory->checkMemoryQuery($userInput, $history, $replyLang);
         if ($memoryResult !== null) {
             $thought = Reasoner::buildThinkingProcess($userInput, 'session_memory_query', $memoryResult['thought']);
             $reply = $memoryResult['reply'];
@@ -329,7 +343,7 @@ class ChatbotAI
 
         // 4.5 Sintesis Memori Episodik & Pembedahan Riwayat (Episodic Slicer & Salience Resynthesis)
         if (EpisodicSlicer::isEpisodicSynthesisQuery($userInput)) {
-            $episodicResult = $memory->synthesizeEpisodicMemory($userInput, $history);
+            $episodicResult = $memory->synthesizeEpisodicMemory($userInput, $history, $replyLang);
             if ($episodicResult !== null) {
                 $thought = Reasoner::buildThinkingProcess($userInput, 'episodic_memory_synthesis', $episodicResult['thought']);
                 $reply = $episodicResult['reply'];
@@ -351,7 +365,7 @@ class ChatbotAI
         }
 
         // 4.6 Pengecekan Instruksi Ambigu / Kurang Spesifik (Targeted Technical Disambiguation)
-        $ambiguity = PersonaEngine::isUnderSpecifiedQuery($userInput);
+        $ambiguity = PersonaEngine::isUnderSpecifiedQuery($userInput, $replyLang);
         if ($ambiguity !== null) {
             $thought = Reasoner::buildThinkingProcess($userInput, 'disambiguation_clarification', "Mendeteksi instruksi domain '{$ambiguity['domain']}' dengan parameter kunci yang belum spesifik ('{$ambiguity['missing_parameter']}'). Mengajukan klarifikasi teknis presisi alih-alih berasumsi buta.");
             $reply = $ambiguity['clarification_prompt'];
@@ -375,7 +389,9 @@ class ChatbotAI
         $rag = $this->getRAG($sessionId);
         if ($rag->hasDocuments()) {
             $ragResult = $rag->query($userInput);
-            if ($ragResult !== null && $ragResult['confidence'] >= 0.16) {
+            if ($ragResult !== null
+                && $ragResult['confidence'] >= $this->ragConfidenceThreshold
+                && ($ragResult['coverage'] ?? 0) >= $this->ragCoverageThreshold) {
                 $thought = Reasoner::buildThinkingProcess($userInput, 'document_rag', $ragResult['thought']);
                 $reply = $ragResult['reply'];
                 $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
@@ -439,7 +455,7 @@ class ChatbotAI
         }
 
         // 5. Deteksi Tool: Inferensi Decision Tree Langsung dari Chat
-        $dtResult = $this->tryDecisionTreeTool($userInput);
+        $dtResult = $this->tryDecisionTreeTool($userInput, $replyLang);
         if ($dtResult !== null) {
             $thought = Reasoner::buildThinkingProcess($userInput, 'decision_tree_agent', $dtResult['thought']);
             $reply = $dtResult['reply'];
@@ -459,7 +475,7 @@ class ChatbotAI
         }
 
         // 6. Deteksi Tool: Inferensi Neural Network Langsung dari Chat
-        $nnResult = $this->tryNeuralNetworkTool($userInput);
+        $nnResult = $this->tryNeuralNetworkTool($userInput, $replyLang);
         if ($nnResult !== null) {
             $thought = Reasoner::buildThinkingProcess($userInput, 'neural_network_agent', $nnResult['thought']);
             $reply = $nnResult['reply'];
@@ -480,7 +496,7 @@ class ChatbotAI
 
         // 7. Evaluasi Matematika, Waktu, & Satuan
         if (MathSolver::isMathQuery($userInput)) {
-            $mathResult = MathSolver::solve($userInput);
+            $mathResult = MathSolver::solve($userInput, $replyLang);
             if ($mathResult !== null) {
                 $thought = Reasoner::buildThinkingProcess($userInput, 'mathematics_and_time', $mathResult['thought']);
                 $reply = $mathResult['reply'];
@@ -594,7 +610,7 @@ class ChatbotAI
         // 10b. Apresiasi / Pujian Positif
         if ($sentimentAnalysis['sentiment'] === 'positif' && $sentimentAnalysis['score'] >= 0.35 && !str_contains($cleanInput, 'siapa')) {
             $thought = Reasoner::buildThinkingProcess($userInput, 'sentiment_praise', "Mendeteksi umpan balik sangat positif dari pengguna (Skor: {$sentimentAnalysis['score']}). Menanggapi dengan terima kasih ramah.");
-            $reply = "Terima kasih banyak atas apresiasi yang luar biasa! 😊 Senang sekali bisa membantu Anda dengan baik. Ada topik atau pertanyaan lain yang ingin kita eksplorasi bersama?";
+            $reply = __tLang('ai.chatbot.thanks', $replyLang, "Terima kasih banyak atas apresiasi yang luar biasa! 😊 Senang sekali bisa membantu Anda dengan baik. Ada topik atau pertanyaan lain yang ingin kita eksplorasi bersama?");
             $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
 
             return [
@@ -610,7 +626,7 @@ class ChatbotAI
             ];
         } elseif ($sentimentAnalysis['sentiment'] === 'negatif' && $sentimentAnalysis['score'] <= -0.35 && preg_match('/\b(?:kinerja|performa|kamu\s+buruk|jawabanmu|bot|tidak\s+becus|salah\s+terus|pelayanan|layanan|aplikasi|sistem\s+rusak)\b/ui', $cleanInput)) {
             $thought = Reasoner::buildThinkingProcess($userInput, 'sentiment_criticism', "Mendeteksi kritik performa dari pengguna (Skor: {$sentimentAnalysis['score']}). Menanggapi secara empatik dan terbuka.");
-            $reply = "Saya memohon maaf yang sebesar-besarnya jika respon atau kinerja saya belum memenuhi ekspektasi Anda 🙏. Saya adalah AI yang terus berkembang dan siap belajar. Silakan beritahu saya bagaimana saya bisa memperbaikinya!";
+            $reply = __tLang('ai.chatbot.apology', $replyLang, "Saya memohon maaf yang sebesar-besarnya jika respon atau kinerja saya belum memenuhi ekspektasi Anda 🙏. Saya adalah AI yang terus berkembang dan siap belajar. Silakan beritahu saya bagaimana saya bisa memperbaikinya!");
             $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
 
             return [
@@ -653,14 +669,17 @@ class ChatbotAI
 
         if ($matchResult && $matchResult['score'] >= $this->confidenceThreshold) {
             $responses = $matchResult['metadata']['responses'] ?? [];
-            $rawReply = !empty($responses) ? $responses[array_rand($responses)] : 'Saya paham maksud Anda.';
+            if ($replyLang === 'en' && !empty($matchResult['metadata']['responses_en'])) {
+                $responses = $matchResult['metadata']['responses_en'];
+            }
+            $rawReply = !empty($responses) ? $responses[array_rand($responses)] : __tLang('ai.chatbot.match_ack', $replyLang, 'Saya paham maksud Anda.');
             $tag = $matchResult['metadata']['tag'] ?? 'general';
 
             // Sintesis Generatif Adaptif & Modulasi Persona (Menghilangkan kekakuan template statis)
             $includeGreeting = PersonaEngine::shouldIncludeGreeting(count($history) + 1, $userInput);
             $personaLabel = PersonaEngine::getPersonaLabel($persona);
-            $reply = TextGenerator::synthesizeDynamicResponse($tag, $rawReply, $userInput, $memory->getProfile());
-            $reply = PersonaEngine::modulateTone($reply, $persona, ['include_greeting' => $includeGreeting]);
+            $reply = TextGenerator::synthesizeDynamicResponse($tag, $rawReply, $userInput, $memory->getProfile(), $replyLang);
+            $reply = PersonaEngine::modulateTone($reply, $persona, ['include_greeting' => $includeGreeting, 'lang' => $replyLang]);
             $thought = Reasoner::buildThinkingProcess($userInput, 'tfidf_intent_match', "Pencocokan TF-IDF & Skip-gram menemukan korelasi tertinggi pada intent '{$tag}' dengan skor " . round($matchResult['score'] * 100, 1) . "%. Persona aktif: {$personaLabel}.");
 
             $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
@@ -717,7 +736,7 @@ class ChatbotAI
         }
 
         $thought = Reasoner::buildThinkingProcess($userInput, 'unknown_learning', "Kalimat masukan tidak memiliki koefisien kemiripan yang cukup terhadap kamus intent, ensiklopedia, maupun memori sesi. Mengaktifkan protokol pembelajaran mandiri.");
-        $reply = "Maaf, saya belum memahami kalimat tersebut. Apakah Anda ingin mengajari saya apa jawaban yang tepat?";
+        $reply = __tLang('ai.chatbot.unknown', $replyLang, "Maaf, saya belum memahami kalimat tersebut. Apakah Anda ingin mengajari saya apa jawaban yang tepat?");
         $memory->recordTurn($userInput, $reply, $sentimentAnalysis);
 
         return [
@@ -737,10 +756,11 @@ class ChatbotAI
     /**
      * Tool Agent: Jalankan inferensi Decision Tree jika pengguna bertanya tentang cuaca / keputusan main
      */
-    protected function tryDecisionTreeTool(string $text): ?array
+    protected function tryDecisionTreeTool(string $text, ?string $lang = null): ?array
     {
         $lower = mb_strtolower($text, 'UTF-8');
-        if (!preg_match('/\b(cuaca|rekomendasi\s+main|boleh\s+main|keputusan\s+cuaca)\b/iu', $lower)) {
+        $dtLang = $lang ?? detectTextLanguage($text) ?? getCurrentLang();
+        if (!preg_match('/\b(cuaca|rekomendasi\s+main|boleh\s+main|keputusan\s+cuaca|weather|can\s+i\s+play|play\s+outside)\b/iu', $lower)) {
             return null;
         }
 
@@ -748,22 +768,22 @@ class ChatbotAI
         $sample = [];
 
         // Cuaca: cerah, mendung, hujan
-        if (str_contains($lower, 'cerah')) $sample['cuaca'] = 'cerah';
-        elseif (str_contains($lower, 'mendung')) $sample['cuaca'] = 'mendung';
-        elseif (str_contains($lower, 'hujan')) $sample['cuaca'] = 'hujan';
+        if (str_contains($lower, 'cerah') || str_contains($lower, 'sunny')) $sample['cuaca'] = 'cerah';
+        elseif (str_contains($lower, 'mendung') || str_contains($lower, 'cloudy')) $sample['cuaca'] = 'mendung';
+        elseif (str_contains($lower, 'hujan') || str_contains($lower, 'rain')) $sample['cuaca'] = 'hujan';
 
         // Suhu: panas, sejuk, dingin
-        if (str_contains($lower, 'panas')) $sample['suhu'] = 'panas';
-        elseif (str_contains($lower, 'sejuk')) $sample['suhu'] = 'sejuk';
-        elseif (str_contains($lower, 'dingin')) $sample['suhu'] = 'dingin';
+        if (str_contains($lower, 'panas') || str_contains($lower, 'hot')) $sample['suhu'] = 'panas';
+        elseif (str_contains($lower, 'sejuk') || str_contains($lower, 'cool')) $sample['suhu'] = 'sejuk';
+        elseif (str_contains($lower, 'dingin') || str_contains($lower, 'cold')) $sample['suhu'] = 'dingin';
 
         // Kelembaban: tinggi, normal
-        if (str_contains($lower, 'kelembaban tinggi') || str_contains($lower, 'lembap')) $sample['kelembaban'] = 'tinggi';
-        elseif (str_contains($lower, 'kelembaban normal') || str_contains($lower, 'kering')) $sample['kelembaban'] = 'normal';
+        if (str_contains($lower, 'kelembaban tinggi') || str_contains($lower, 'lembap') || str_contains($lower, 'humid')) $sample['kelembaban'] = 'tinggi';
+        elseif (str_contains($lower, 'kelembaban normal') || str_contains($lower, 'kering') || str_contains($lower, 'dry')) $sample['kelembaban'] = 'normal';
 
         // Angin: kencang, lemah
-        if (str_contains($lower, 'angin kencang') || str_contains($lower, 'berangin')) $sample['angin'] = 'kencang';
-        elseif (str_contains($lower, 'angin lemah') || str_contains($lower, 'tenang')) $sample['angin'] = 'lemah';
+        if (str_contains($lower, 'angin kencang') || str_contains($lower, 'berangin') || str_contains($lower, 'windy')) $sample['angin'] = 'kencang';
+        elseif (str_contains($lower, 'angin lemah') || str_contains($lower, 'tenang') || str_contains($lower, 'calm')) $sample['angin'] = 'lemah';
 
         if (count($sample) >= 2) {
             $sample['cuaca'] = $sample['cuaca'] ?? 'cerah';
@@ -780,13 +800,15 @@ class ChatbotAI
 
                 return [
                     'thought' => "Mengeksekusi model Decision Tree (Algoritma ID3) dengan parameter kondisi: " . json_encode($sample) . ". Hasil penelusuran pohon keputusan menghasilkan kesimpulan: '{$prediction}'.",
-                    'reply'   => "🌳 **Hasil Klasifikasi Decision Tree (Pohon Keputusan ID3):**\n\n" .
-                                 "Berdasarkan analisis kondisi cuaca yang Anda berikan:\n" .
-                                 "- **Kondisi Cuaca:** " . ucfirst($sample['cuaca']) . "\n" .
-                                 "- **Suhu Udara:** " . ucfirst($sample['suhu']) . "\n" .
-                                 "- **Tingkat Kelembaban:** " . ucfirst($sample['kelembaban']) . "\n" .
-                                 "- **Kondisi Angin:** " . ucfirst($sample['angin']) . "\n\n" .
-                                 "👉 **Rekomendasi Keputusan AI:** **" . ($prediction === 'Boleh Main' ? '✅ Boleh Main' : '❌ Jangan Main') . "**"
+                    'reply'   => __tfLang('ai.engine.chatbot.dt_reply', [
+                        'weather'     => ucfirst($sample['cuaca']),
+                        'temperature' => ucfirst($sample['suhu']),
+                        'humidity'    => ucfirst($sample['kelembaban']),
+                        'wind'        => ucfirst($sample['angin']),
+                        'prediction'  => $prediction === 'Boleh Main'
+                            ? '✅ ' . __tLang('ai.engine.chatbot.dt_allowed', $dtLang)
+                            : '❌ ' . __tLang('ai.engine.chatbot.dt_not_allowed', $dtLang),
+                    ], $dtLang)
                 ];
             }
         }
@@ -797,7 +819,7 @@ class ChatbotAI
     /**
      * Tool Agent: Jalankan inferensi Neural Network untuk gerbang logika XOR
      */
-    protected function tryNeuralNetworkTool(string $text): ?array
+    protected function tryNeuralNetworkTool(string $text, ?string $lang = null): ?array
     {
         $lower = mb_strtolower($text, 'UTF-8');
         if (preg_match('/\b(xor|neural network|jaringan syaraf)\b/iu', $lower) && preg_match('/([01])\s*(?:dan|dan juga|,|\s+)\s*([01])/', $lower, $m)) {
@@ -827,11 +849,12 @@ class ChatbotAI
 
             return [
                 'thought' => "Menjalankan Multi-Layer Perceptron (MLP) untuk input [{$in1}, {$in2}]. Nilai sigmoid output: {$val}.",
-                'reply'   => "🧠 **Hasil Inferensi Jaringan Syaraf Tiruan (MLP XOR Solver):**\n\n" .
-                             "- **Input Biner:** `[{$in1}, {$in2}]`\n" .
-                             "- **Nilai Aktivasi Sigmoid:** `" . round($val, 4) . "`\n" .
-                             "- **Prediksi Output Biner:** **`{$rounded}`**\n\n" .
-                             "*(Pada gerbang logika XOR, output bernilai 1 hanya jika kedua input bernilai berbeda, dan bernilai 0 jika kedua input bernilai sama)*."
+                'reply'   => __tfLang('ai.engine.chatbot.nn_reply', [
+                    'in1'     => $in1,
+                    'in2'     => $in2,
+                    'value'   => round($val, 4),
+                    'rounded' => $rounded,
+                ], $lang ?? detectTextLanguage($text) ?? getCurrentLang())
             ];
         }
 
@@ -925,11 +948,15 @@ class ChatbotAI
         }
 
         if (isset($this->knowledgeData['learned']) && is_array($this->knowledgeData['learned'])) {
+            $before = count($this->knowledgeData['learned']);
             $this->knowledgeData['learned'] = array_values(array_filter($this->knowledgeData['learned'], function ($item) use ($question) {
                 return mb_strtolower(trim($item['question'] ?? '')) !== mb_strtolower($question);
             }));
-            $this->rebuildEngine();
-            return true;
+            $removed = $before - count($this->knowledgeData['learned']);
+            if ($removed > 0) {
+                $this->rebuildEngine();
+                return true;
+            }
         }
 
         return false;

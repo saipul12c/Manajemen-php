@@ -11,7 +11,7 @@ $user_role = $_SESSION['user_role'] ?? 'guru';
 
 $is_staff = in_array($user_role, ['administrator', 'staf'], true);
 $school_info = getSchoolSettings($pdo);
-$page_title  = "Tiket & Pelaporan Kerusakan Fasilitas";
+$page_title  = __t('sarpras.maintenance_tickets.title', 'Tiket & Pelaporan Kerusakan Fasilitas');
 
 // 1. Auto-create tabel facility_maintenance_tickets
 $pdo->exec("
@@ -42,7 +42,7 @@ $message_type = "";
 // 2. POST Actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('sarpras.maintenance_tickets.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $action = $_POST['action'] ?? '';
@@ -55,7 +55,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $description = trim($_POST['damage_description'] ?? '');
 
             if (empty($location) || empty($facility) || empty($description)) {
-                $message = "Lokasi, nama fasilitas, dan rincian kerusakan wajib diisi.";
+                $message = __t('sarpras.maintenance_tickets.err_required', 'Lokasi, nama fasilitas, dan rincian kerusakan wajib diisi.');
                 $message_type = "error";
             } else {
                 // Upload Foto Kerusakan jika ada
@@ -75,7 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $stmt_ins->execute([$ticket_code, $user_id, $location, $facility, $urgency, $description, $photo_url]);
 
                 logActivity($pdo, 'CREATE_MAINTENANCE_TICKET', "Membuat tiket kerusakan $ticket_code di $location");
-                $message = "Laporan kerusakan berhasil dikirim dengan kode #$ticket_code dan akan segera ditindaklanjuti tim Sarpras TU!";
+                $message = __tf('sarpras.maintenance_tickets.msg_submitted', ['code' => $ticket_code], 'Laporan kerusakan berhasil dikirim dengan kode #:code dan akan segera ditindaklanjuti tim Sarpras TU!');
                 $message_type = "success";
             }
         }
@@ -105,16 +105,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $t_data = $chk_tck->fetch();
 
                 $bku_code = "BKU-SAR-" . date('Ymd') . "-" . rand(10, 99);
-                $bku_desc = "Biaya Servis / Pemeliharaan " . ($t_data['facility_name'] ?? 'Sarana') . " (" . ($t_data['ticket_code'] ?? '') . ")";
+                $bku_desc = __t('sarpras.maintenance_tickets.bku_desc_prefix', 'Biaya Servis / Pemeliharaan ') . ($t_data['facility_name'] ?? __t('sarpras.maintenance_tickets.facility_default', 'Sarana')) . " (" . ($t_data['ticket_code'] ?? '') . ")";
                 
                 $pdo->prepare("
                     INSERT INTO financial_expenses (expense_no, category, title, expense_date, amount, recipient, notes, recorded_by)
                     VALUES (?, 'Pemeliharaan Gedung & Sarpras', ?, CURDATE(), ?, ?, ?, ?)
-                ")->execute([$bku_code, $bku_desc, $cost, $technician ?: 'Teknisi', 'Otomatis dari tiket sarpras', $user_id]);
+                ")->execute([$bku_code, $bku_desc, $cost, $technician ?: __t('sarpras.maintenance_tickets.technician_default', 'Teknisi'), __t('sarpras.maintenance_tickets.bku_note', 'Otomatis dari tiket sarpras'), $user_id]);
             }
 
             logActivity($pdo, 'UPDATE_TICKET_STATUS', "Memperbarui tiket #$ticket_id menjadi $new_status");
-            $message = "Status tiket penanganan fasilitas berhasil diperbarui!";
+            $message = __t('sarpras.maintenance_tickets.msg_updated', 'Status tiket penanganan fasilitas berhasil diperbarui!');
             $message_type = "success";
         }
     }
@@ -187,27 +187,27 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-400 mb-1">
-                <span>Sarana Prasarana & Tata Usaha</span>
+                <span><?= htmlspecialchars(__t('sarpras.maintenance_tickets.breadcrumb_unit', 'Sarana Prasarana & Tata Usaha')) ?></span>
                 <span>•</span>
-                <span>Helpdesk Pemeliharaan Fasilitas</span>
+                <span><?= htmlspecialchars(__t('sarpras.maintenance_tickets.breadcrumb_helpdesk', 'Helpdesk Pemeliharaan Fasilitas')) ?></span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30">
                     <i class="fa-solid fa-screwdriver-wrench text-lg"></i>
                 </span>
-                Tiket Kerusakan Fasilitas Sekolah
+                <?= htmlspecialchars(__t('sarpras.maintenance_tickets.heading', 'Tiket Kerusakan Fasilitas Sekolah')) ?>
             </h1>
             <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                Laporan kerusakan sarana (AC, proyektor, kelistrikan, sanitasi), penugasan teknisi, estimasi biaya, dan riwayat perbaikan.
+                <?= htmlspecialchars(__t('sarpras.maintenance_tickets.subtitle', 'Laporan kerusakan sarana (AC, proyektor, kelistrikan, sanitasi), penugasan teknisi, estimasi biaya, dan riwayat perbaikan.')) ?>
             </p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
             <button onclick="document.getElementById('modalSubmitTicket').classList.remove('hidden')" class="rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-rose-500/20 transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-bullhorn"></i> Laporkan Kerusakan
+                <i class="fa-solid fa-bullhorn"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.report', 'Laporkan Kerusakan')) ?>
             </button>
             <a href="inventory.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-boxes-stacked text-amber-400"></i> Inventaris Sarpras
+                <i class="fa-solid fa-boxes-stacked text-amber-400"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.inventory', 'Inventaris Sarpras')) ?>
             </a>
         </div>
     </div>
@@ -216,29 +216,29 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-amber-300 font-semibold mb-2">
-                <span>Laporan Baru (Menunggu)</span>
+                <span><?= htmlspecialchars(__t('sarpras.maintenance_tickets.kpi_new', 'Laporan Baru (Menunggu)')) ?></span>
                 <i class="fa-solid fa-hourglass-half text-amber-400"></i>
             </div>
-            <div class="text-3xl font-black text-white"><?= $stat_open_cnt ?> Tiket</div>
-            <div class="text-[10px] text-slate-400 mt-1">Perlu dicek oleh tim sarpras</div>
+            <div class="text-3xl font-black text-white"><?= $stat_open_cnt ?> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.unit_tickets', 'Tiket')) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.kpi_new_hint', 'Perlu dicek oleh tim sarpras')) ?></div>
         </div>
 
         <div class="rounded-2xl border border-blue-500/30 bg-blue-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-blue-300 font-semibold mb-2">
-                <span>Sedang Dikerjakan</span>
+                <span><?= htmlspecialchars(__t('sarpras.maintenance_tickets.kpi_progress', 'Sedang Dikerjakan')) ?></span>
                 <i class="fa-solid fa-screwdriver-wrench text-blue-400"></i>
             </div>
-            <div class="text-3xl font-black text-white"><?= $stat_progress_cnt ?> Fasilitas</div>
-            <div class="text-[10px] text-slate-400 mt-1">Dalam proses perbaikan teknisi</div>
+            <div class="text-3xl font-black text-white"><?= $stat_progress_cnt ?> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.unit_facilities', 'Fasilitas')) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.kpi_progress_hint', 'Dalam proses perbaikan teknisi')) ?></div>
         </div>
 
         <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-emerald-300 font-semibold mb-2">
-                <span>Fasilitas Selesai Diperbaiki</span>
+                <span><?= htmlspecialchars(__t('sarpras.maintenance_tickets.kpi_done', 'Fasilitas Selesai Diperbaiki')) ?></span>
                 <i class="fa-solid fa-check-double text-emerald-400"></i>
             </div>
-            <div class="text-3xl font-black text-white"><?= $stat_done_cnt ?> Selesai</div>
-            <div class="text-[10px] text-slate-400 mt-1">Kondisi kembali normal</div>
+            <div class="text-3xl font-black text-white"><?= $stat_done_cnt ?> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.unit_done', 'Selesai')) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.kpi_done_hint', 'Kondisi kembali normal')) ?></div>
         </div>
     </div>
 
@@ -247,41 +247,41 @@ require_once __DIR__ . "/../includes/header.php";
         <form method="GET" class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 flex-wrap">
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Status Tiket</label>
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.filter_status', 'Status Tiket')) ?></label>
                     <select name="status" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500">
-                        <option value="">Semua Status</option>
-                        <option value="menunggu" <?= $filter_status === 'menunggu' ? 'selected' : '' ?>>Menunggu Verifikasi</option>
-                        <option value="dalam_pengerjaan" <?= $filter_status === 'dalam_pengerjaan' ? 'selected' : '' ?>>Dalam Pengerjaan</option>
-                        <option value="selesai" <?= $filter_status === 'selesai' ? 'selected' : '' ?>>Selesai Diperbaiki</option>
-                        <option value="ditolak" <?= $filter_status === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
+                        <option value=""><?= htmlspecialchars(__t('sarpras.maintenance_tickets.filter_status_all', 'Semua Status')) ?></option>
+                        <option value="menunggu" <?= $filter_status === 'menunggu' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_waiting_verify', 'Menunggu Verifikasi')) ?></option>
+                        <option value="dalam_pengerjaan" <?= $filter_status === 'dalam_pengerjaan' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_in_progress', 'Dalam Pengerjaan')) ?></option>
+                        <option value="selesai" <?= $filter_status === 'selesai' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_done', 'Selesai Diperbaiki')) ?></option>
+                        <option value="ditolak" <?= $filter_status === 'ditolak' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_rejected', 'Ditolak')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Tingkat Urgensi</label>
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_label', 'Tingkat Urgensi')) ?></label>
                     <select name="urgency" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500">
-                        <option value="">Semua Urgensi</option>
-                        <option value="darurat" <?= $filter_urgency === 'darurat' ? 'selected' : '' ?>>Darurat (Segera)</option>
-                        <option value="tinggi" <?= $filter_urgency === 'tinggi' ? 'selected' : '' ?>>Tinggi</option>
-                        <option value="sedang" <?= $filter_urgency === 'sedang' ? 'selected' : '' ?>>Sedang</option>
-                        <option value="rendah" <?= $filter_urgency === 'rendah' ? 'selected' : '' ?>>Rendah</option>
+                        <option value=""><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_all', 'Semua Urgensi')) ?></option>
+                        <option value="darurat" <?= $filter_urgency === 'darurat' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_emergency_filter', 'Darurat (Segera)')) ?></option>
+                        <option value="tinggi" <?= $filter_urgency === 'tinggi' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_high', 'Tinggi')) ?></option>
+                        <option value="sedang" <?= $filter_urgency === 'sedang' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_medium', 'Sedang')) ?></option>
+                        <option value="rendah" <?= $filter_urgency === 'rendah' ? 'selected' : '' ?>><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_low', 'Rendah')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Cari Kode / Lokasi</label>
-                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Kode atau nama ruang..." class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500 w-52">
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.search_label', 'Cari Kode / Lokasi')) ?></label>
+                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="<?= htmlspecialchars(__t('sarpras.maintenance_tickets.search_placeholder', 'Kode atau nama ruang...'), ENT_QUOTES, 'UTF-8') ?>" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500 w-52">
                 </div>
 
                 <div class="self-end">
                     <?php if ($filter_status !== '' || $filter_urgency !== '' || $search !== ''): ?>
-                        <a href="maintenance_tickets.php" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-400 hover:text-white">Reset</a>
+                        <a href="maintenance_tickets.php" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-400 hover:text-white"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.reset', 'Reset')) ?></a>
                     <?php endif; ?>
                 </div>
             </div>
 
             <div class="text-xs text-slate-400 self-end">
-                Menampilkan <strong class="text-white"><?= count($tickets) ?></strong> tiket laporan
+                <?= htmlspecialchars(__t('sarpras.maintenance_tickets.showing', 'Menampilkan')) ?> <strong class="text-white"><?= count($tickets) ?></strong> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.ticket_records', 'tiket laporan')) ?>
             </div>
         </form>
     </div>
@@ -292,13 +292,13 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-xs text-left">
                 <thead class="bg-slate-950 text-slate-400 uppercase tracking-wider font-semibold border-b border-white/10">
                     <tr>
-                        <th class="py-3 px-4">Kode & Tanggal</th>
-                        <th class="py-3 px-4">Fasilitas & Lokasi</th>
-                        <th class="py-3 px-4">Pelapor</th>
-                        <th class="py-3 px-4 text-center">Urgensi</th>
-                        <th class="py-3 px-4">Rincian Kerusakan</th>
-                        <th class="py-3 px-4 text-center">Status</th>
-                        <?php if ($is_staff): ?><th class="py-3 px-4 text-right">Tindak Lanjut TU</th><?php endif; ?>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.th_code_date', 'Kode & Tanggal')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.th_facility', 'Fasilitas & Lokasi')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.th_reporter', 'Pelapor')) ?></th>
+                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.th_urgency', 'Urgensi')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.th_damage', 'Rincian Kerusakan')) ?></th>
+                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.th_status', 'Status')) ?></th>
+                        <?php if ($is_staff): ?><th class="py-3 px-4 text-right"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.th_action', 'Tindak Lanjut TU')) ?></th><?php endif; ?>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-300">
@@ -306,7 +306,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <tr>
                             <td colspan="7" class="py-10 text-center text-slate-500">
                                 <i class="fa-solid fa-clipboard-check text-3xl mb-2 block"></i>
-                                Tidak ada tiket laporan kerusakan yang aktif.
+                                <?= htmlspecialchars(__t('sarpras.maintenance_tickets.empty', 'Tidak ada tiket laporan kerusakan yang aktif.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -330,11 +330,11 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3.5 px-4 text-center">
                                     <?php if ($t['urgency'] === 'darurat'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold animate-pulse">
-                                            <i class="fa-solid fa-fire text-[9px]"></i> Darurat
+                                            <i class="fa-solid fa-fire text-[9px]"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.badge_emergency', 'Darurat')) ?>
                                         </span>
                                     <?php elseif ($t['urgency'] === 'tinggi'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold">
-                                            Tinggi
+                                            <?= htmlspecialchars(__t('sarpras.maintenance_tickets.badge_high', 'Tinggi')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-slate-800 text-slate-400 px-2 py-0.5 text-[10px] font-medium">
@@ -348,36 +348,36 @@ require_once __DIR__ . "/../includes/header.php";
                                     </div>
                                     <?php if ($t['photo_url']): ?>
                                         <a href="../../<?= htmlspecialchars($t['photo_url']) ?>" target="_blank" class="inline-flex items-center gap-1 text-[10px] text-rose-400 hover:underline mt-0.5">
-                                            <i class="fa-solid fa-image"></i> Foto Bukti
+                                            <i class="fa-solid fa-image"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.photo_evidence', 'Foto Bukti')) ?>
                                         </a>
                                     <?php endif; ?>
                                     <?php if ($t['technician_name']): ?>
-                                        <div class="text-[10px] text-slate-400 mt-0.5">Teknisi: <strong class="text-slate-300"><?= htmlspecialchars($t['technician_name']) ?></strong></div>
+                                        <div class="text-[10px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.technician', 'Teknisi')) ?>: <strong class="text-slate-300"><?= htmlspecialchars($t['technician_name']) ?></strong></div>
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3.5 px-4 text-center">
                                     <?php if ($t['status'] === 'selesai'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
-                                            <i class="fa-solid fa-check"></i> Selesai
+                                            <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.badge_done', 'Selesai')) ?>
                                         </span>
                                     <?php elseif ($t['status'] === 'dalam_pengerjaan'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-blue-500/15 border border-blue-500/30 px-2.5 py-0.5 text-[10px] font-bold text-blue-300">
-                                            <i class="fa-solid fa-wrench"></i> Dikerjakan
+                                            <i class="fa-solid fa-wrench"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.badge_working', 'Dikerjakan')) ?>
                                         </span>
                                     <?php elseif ($t['status'] === 'ditolak'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-500/30 px-2.5 py-0.5 text-[10px] font-bold text-rose-300">
-                                            Ditolak
+                                            <?= htmlspecialchars(__t('sarpras.maintenance_tickets.badge_rejected', 'Ditolak')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/15 border border-amber-500/30 px-2.5 py-0.5 text-[10px] font-bold text-amber-300 animate-pulse">
-                                            <i class="fa-solid fa-hourglass"></i> Menunggu
+                                            <i class="fa-solid fa-hourglass"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.badge_waiting', 'Menunggu')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
                                 <?php if ($is_staff): ?>
                                     <td class="py-3.5 px-4 text-right">
                                         <button onclick='openActionModal(<?= htmlspecialchars(json_encode($t), ENT_QUOTES, "UTF-8") ?>)' class="rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 px-2.5 py-1 text-[11px] font-bold text-rose-300 transition cursor-pointer">
-                                            <i class="fa-solid fa-sliders"></i> Tindak Lanjut
+                                            <i class="fa-solid fa-sliders"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.follow_up', 'Tindak Lanjut')) ?>
                                         </button>
                                     </td>
                                 <?php endif; ?>
@@ -395,7 +395,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-white/10">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-bullhorn text-rose-400"></i> Formulir Pelaporan Kerusakan Fasilitas
+                <i class="fa-solid fa-bullhorn text-rose-400"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.modal_report_title', 'Formulir Pelaporan Kerusakan Fasilitas')) ?>
             </h3>
             <button onclick="document.getElementById('modalSubmitTicket').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -406,42 +406,42 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Lokasi Ruangan / Fasilitas *</label>
-                    <input type="text" name="location" required placeholder="Contoh: Lab Komputer 1 / Ruang 10" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_location', 'Lokasi Ruangan / Fasilitas *')) ?></label>
+                    <input type="text" name="location" required placeholder="<?= htmlspecialchars(__t('sarpras.maintenance_tickets.ph_location', 'Contoh: Lab Komputer 1 / Ruang 10'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Fasilitas / Alat *</label>
-                    <input type="text" name="facility_name" required placeholder="Contoh: AC Split 2 PK / Lampu Ruang" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_facility', 'Nama Fasilitas / Alat *')) ?></label>
+                    <input type="text" name="facility_name" required placeholder="<?= htmlspecialchars(__t('sarpras.maintenance_tickets.ph_facility', 'Contoh: AC Split 2 PK / Lampu Ruang'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tingkat Urgensi</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_label', 'Tingkat Urgensi')) ?></label>
                     <select name="urgency" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
-                        <option value="sedang">Sedang (Kendala wajar)</option>
-                        <option value="rendah">Rendah (Dapat ditunda)</option>
-                        <option value="tinggi">Tinggi (Mengganggu KBM)</option>
-                        <option value="darurat">Darurat (Konsleting / Kebocoran Air)</option>
+                        <option value="sedang"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_medium_option', 'Sedang (Kendala wajar)')) ?></option>
+                        <option value="rendah"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_low_option', 'Rendah (Dapat ditunda)')) ?></option>
+                        <option value="tinggi"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_high_option', 'Tinggi (Mengganggu KBM)')) ?></option>
+                        <option value="darurat"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.urgency_emergency_option', 'Darurat (Konsleting / Kebocoran Air)')) ?></option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Foto Bukti Kerusakan (Opsional)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_photo', 'Foto Bukti Kerusakan (Opsional)')) ?></label>
                     <input type="file" name="photo_file" accept=".jpg,.jpeg,.png" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 file:mr-2 file:py-0.5 file:px-2 file:rounded file:border-0 file:bg-slate-800 file:text-xs">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Rincian Gejala Kerusakan *</label>
-                <textarea name="damage_description" rows="3" required placeholder="Jelaskan kondisi kerusakan secara detail..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_description', 'Rincian Gejala Kerusakan *')) ?></label>
+                <textarea name="damage_description" rows="3" required placeholder="<?= htmlspecialchars(__t('sarpras.maintenance_tickets.ph_description', 'Jelaskan kondisi kerusakan secara detail...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"></textarea>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalSubmitTicket').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('sarpras.maintenance_tickets.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/20 hover:bg-rose-500 cursor-pointer">
-                    Kirim Laporan
+                    <?= htmlspecialchars(__t('sarpras.maintenance_tickets.submit_report', 'Kirim Laporan')) ?>
                 </button>
             </div>
         </form>
@@ -452,10 +452,10 @@ require_once __DIR__ . "/../includes/header.php";
 <div id="modalActionTicket" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur p-4 hidden">
     <div class="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-sliders text-rose-400"></i> Tindak Lanjut Pemeliharaan Sarana
+            <i class="fa-solid fa-sliders text-rose-400"></i> <?= htmlspecialchars(__t('sarpras.maintenance_tickets.modal_action_title', 'Tindak Lanjut Pemeliharaan Sarana')) ?>
         </h3>
         <p class="text-xs text-slate-300">
-            Tiket: <strong id="act_ticket_code" class="text-white"></strong> • <span id="act_facility"></span>
+            <?= htmlspecialchars(__t('sarpras.maintenance_tickets.ticket_label', 'Tiket')) ?>: <strong id="act_ticket_code" class="text-white"></strong> • <span id="act_facility"></span>
         </p>
 
         <form method="POST" class="space-y-3.5">
@@ -465,45 +465,45 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Status Penanganan</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_status', 'Status Penanganan')) ?></label>
                     <select name="status" id="act_status" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
-                        <option value="menunggu">Menunggu</option>
-                        <option value="diverifikasi">Diverifikasi Tim Sarpras</option>
-                        <option value="dalam_pengerjaan">Dalam Pengerjaan / Servis</option>
-                        <option value="selesai">Selesai Diperbaiki</option>
-                        <option value="ditolak">Ditolak</option>
+                        <option value="menunggu"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_waiting', 'Menunggu')) ?></option>
+                        <option value="diverifikasi"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_verified', 'Diverifikasi Tim Sarpras')) ?></option>
+                        <option value="dalam_pengerjaan"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_working', 'Dalam Pengerjaan / Servis')) ?></option>
+                        <option value="selesai"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_done', 'Selesai Diperbaiki')) ?></option>
+                        <option value="ditolak"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.status_rejected', 'Ditolak')) ?></option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Teknisi / Vendor</label>
-                    <input type="text" name="technician_name" id="act_technician" placeholder="Nama teknisi / staf" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_technician', 'Nama Teknisi / Vendor')) ?></label>
+                    <input type="text" name="technician_name" id="act_technician" placeholder="<?= htmlspecialchars(__t('sarpras.maintenance_tickets.ph_technician', 'Nama teknisi / staf'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Tindakan Perbaikan yang Dilakukan</label>
-                <textarea name="action_taken" id="act_action_taken" rows="2" placeholder="Contoh: Penggantian kapasitor fan AC dan penambahan freon R32..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_action_taken', 'Tindakan Perbaikan yang Dilakukan')) ?></label>
+                <textarea name="action_taken" id="act_action_taken" rows="2" placeholder="<?= htmlspecialchars(__t('sarpras.maintenance_tickets.ph_action_taken', 'Contoh: Penggantian kapasitor fan AC dan penambahan freon R32...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500"></textarea>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Biaya Perbaikan (Rp)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_cost', 'Biaya Perbaikan (Rp)')) ?></label>
                     <input type="number" name="repair_cost" id="act_cost" value="0" step="5000" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500 font-mono">
                 </div>
                 <div class="flex items-center pt-5">
                     <label class="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
                         <input type="checkbox" name="record_to_bku" value="1" class="rounded border-white/10 bg-slate-950 text-rose-600 focus:ring-0">
-                        <span>Catat Otomatis ke Kas Umum (BKU)</span>
+                        <span><?= htmlspecialchars(__t('sarpras.maintenance_tickets.form_record_bku', 'Catat Otomatis ke Kas Umum (BKU)')) ?></span>
                     </label>
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalActionTicket').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('sarpras.maintenance_tickets.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/20 hover:bg-rose-500 cursor-pointer">
-                    Simpan Perubahan
+                    <?= htmlspecialchars(__t('sarpras.maintenance_tickets.save_changes', 'Simpan Perubahan')) ?>
                 </button>
             </div>
         </form>

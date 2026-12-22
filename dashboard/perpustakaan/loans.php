@@ -10,7 +10,7 @@ requireLogin();
 
 $user_id   = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'];
-$page_title = "Sirkulasi Peminjaman Buku";
+$page_title = __t('perpus.loans.page_title', 'Sirkulasi Peminjaman Buku');
 
 $is_librarian = in_array($user_role, ['administrator', 'staf'], true);
 
@@ -20,10 +20,10 @@ $message_type = "";
 // 1. PROSES PINJAM BUKU BARU (Librarian only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_loan') {
     if (!$is_librarian) {
-        $message = "Hanya petugas perpustakaan yang dapat mencatat peminjaman.";
+        $message = __t('perpus.loans.err_not_librarian_create', 'Hanya petugas perpustakaan yang dapat mencatat peminjaman.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.loans.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $book_id     = (int)($_POST['book_id'] ?? 0);
@@ -43,13 +43,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $borrower = $stmt_u->fetch();
 
         if (!$book) {
-            $message = "Buku yang dipilih tidak ditemukan.";
+            $message = __t('perpus.loans.err_book_notfound', 'Buku yang dipilih tidak ditemukan.');
             $message_type = "error";
         } elseif ((int)$book['stock_available'] <= 0) {
-            $message = "Maaf, stok buku '{$book['title']}' sedang habis dipinjam.";
+            $message = __tf('perpus.loans.err_stock_empty', ['title' => $book['title']], "Maaf, stok buku ':title' sedang habis dipinjam.");
             $message_type = "error";
         } elseif (!$borrower) {
-            $message = "Data peminjam tidak ditemukan.";
+            $message = __t('perpus.loans.err_borrower_notfound', 'Data peminjam tidak ditemukan.');
             $message_type = "error";
         } else {
             // Kuota peminjaman: Siswa max 3, Guru max 10
@@ -69,14 +69,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $has_unpaid_fines = (int)$stmt_unpaid_fines->fetchColumn();
 
             if ($active_loans_count >= $max_quota) {
-                $role_name = ($borrower['role'] === 'guru') ? 'Guru' : 'Siswa';
-                $message = "Peminjaman ditolak! Peminjam telah mencapai batas maksimal kuota peminjaman ($active_loans_count / $max_quota buku untuk $role_name).";
+                $role_name = ($borrower['role'] === 'guru') ? __t('perpus.loans.role_teacher', 'Guru') : __t('perpus.loans.role_student', 'Siswa');
+                $message = __tf('perpus.loans.err_quota', ['count' => $active_loans_count, 'max' => $max_quota, 'role' => $role_name], 'Peminjaman ditolak! Peminjam telah mencapai batas maksimal kuota peminjaman (:count / :max buku untuk :role).');
                 $message_type = "error";
             } elseif ($has_overdue > 0) {
-                $message = "Peminjaman diblokir! {$borrower['name']} masih memiliki $has_overdue buku pinjaman yang terlambat / melewati jatuh tempo. Harap kembalikan terlebih dahulu.";
+                $message = __tf('perpus.loans.err_overdue', ['name' => $borrower['name'], 'count' => $has_overdue], 'Peminjaman diblokir! :name masih memiliki :count buku pinjaman yang terlambat / melewati jatuh tempo. Harap kembalikan terlebih dahulu.');
                 $message_type = "error";
             } elseif ($has_unpaid_fines > 0) {
-                $message = "Peminjaman diblokir! {$borrower['name']} memiliki $has_unpaid_fines denda keterlambatan buku yang belum dilunasi. Harap lunasi denda terlebih dahulu.";
+                $message = __tf('perpus.loans.err_unpaid_fines', ['name' => $borrower['name'], 'count' => $has_unpaid_fines], 'Peminjaman diblokir! :name memiliki :count denda keterlambatan buku yang belum dilunasi. Harap lunasi denda terlebih dahulu.');
                 $message_type = "error";
             } else {
                 try {
@@ -98,11 +98,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $pdo->commit();
 
                     logActivity($pdo, 'CREATE_LOAN', "Meminjamkan buku ID $book_id ke User ID $borrower_id");
-                    $message = "Peminjaman buku '{$book['title']}' berhasil dicatat! Jatuh tempo: " . date('d/m/Y', strtotime($due_date));
+                    $message = __tf('perpus.loans.msg_created', ['title' => $book['title'], 'date' => date('d/m/Y', strtotime($due_date))], "Peminjaman buku ':title' berhasil dicatat! Jatuh tempo: :date");
                     $message_type = "success";
                 } catch (Exception $e) {
                     if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                    $message = "Gagal memproses peminjaman: " . $e->getMessage();
+                    $message = __t('perpus.loans.err_process_loan', 'Gagal memproses peminjaman: ') . $e->getMessage();
                     $message_type = "error";
                 }
             }
@@ -113,10 +113,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 2. PROSES PENGEMBALIAN BUKU (Librarian only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'return_loan') {
     if (!$is_librarian) {
-        $message = "Hanya petugas perpustakaan yang dapat memproses pengembalian buku.";
+        $message = __t('perpus.loans.err_not_librarian_return', 'Hanya petugas perpustakaan yang dapat memproses pengembalian buku.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.loans.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $loan_id = (int)($_POST['loan_id'] ?? 0);
@@ -127,7 +127,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $loan = $stmt_l->fetch();
 
             if (!$loan) {
-                $message = "Data peminjaman aktif tidak ditemukan.";
+                $message = __t('perpus.loans.err_active_loan_notfound', 'Data peminjaman aktif tidak ditemukan.');
                 $message_type = "error";
             } else {
                 $pdo->beginTransaction();
@@ -159,14 +159,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 if ($fine_amount > 0) {
                     $stmt_bk_info = $pdo->prepare("SELECT title FROM library_books WHERE id = ?");
                     $stmt_bk_info->execute([$loan['book_id']]);
-                    $book_title = $stmt_bk_info->fetchColumn() ?: 'Buku Perpustakaan';
+                    $book_title = $stmt_bk_info->fetchColumn() ?: __t('perpus.loans.default_book_title', 'Buku Perpustakaan');
 
                     $stmt_bill = $pdo->prepare("
                         INSERT INTO student_bills (student_id, title, amount, due_date, month_period, status, notes)
                         VALUES (?, ?, ?, DATE_ADD(CURRENT_DATE(), INTERVAL 7 DAY), ?, 'belum_lunas', ?)
                     ");
                     $period = date('F Y');
-                    $bill_title = "Denda Perpustakaan: " . mb_substr($book_title, 0, 80);
+                    $bill_title = __t('perpus.loans.bill_fine_title', 'Denda Perpustakaan: ') . mb_substr($book_title, 0, 80);
                     $bill_notes = "Denda keterlambatan pengembalian buku (ID Pinjam #$loan_id, terlambat $days_late hari)";
                     $stmt_bill->execute([$loan['user_id'], $bill_title, $fine_amount, $period, $bill_notes]);
                 }
@@ -174,13 +174,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $pdo->commit();
 
                 logActivity($pdo, 'RETURN_LOAN', "Pengembalian buku ID {$loan['book_id']} oleh pinjaman ID $loan_id");
-                $fine_str = $fine_amount > 0 ? " (Denda keterlambatan: " . formatRupiah($fine_amount) . " - otomatis ditagihkan ke portal keuangan siswa)" : " (Tepat waktu tanpa denda)";
-                $message = "Buku berhasil dikembalikan ke rak perpustakaan! $fine_str";
+                $fine_str = $fine_amount > 0 ? __tf('perpus.loans.fine_late', ['fine' => formatRupiah($fine_amount)], ' (Denda keterlambatan: :fine - otomatis ditagihkan ke portal keuangan siswa)') : __t('perpus.loans.fine_ontime', ' (Tepat waktu tanpa denda)');
+                $message = __t('perpus.loans.msg_returned', 'Buku berhasil dikembalikan ke rak perpustakaan!') . $fine_str;
                 $message_type = "success";
             }
         } catch (Exception $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            $message = "Gagal memproses pengembalian: " . $e->getMessage();
+            $message = __t('perpus.loans.err_process_return', 'Gagal memproses pengembalian: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -189,10 +189,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 3. TANDAI HILANG (Librarian only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'mark_lost') {
     if (!$is_librarian) {
-        $message = "Akses ditolak.";
+        $message = __t('perpus.loans.err_access_denied', 'Akses ditolak.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.loans.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $loan_id = (int)($_POST['loan_id'] ?? 0);
@@ -200,7 +200,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt = $pdo->prepare("UPDATE library_loans SET status = 'hilang' WHERE id = ? AND status = 'dipinjam'");
             $stmt->execute([$loan_id]);
             if ($stmt->rowCount() === 0) {
-                $message = "Peminjaman tidak ditemukan atau statusnya bukan 'dipinjam'.";
+                $message = __t('perpus.loans.err_loan_not_active', "Peminjaman tidak ditemukan atau statusnya bukan 'dipinjam'.");
                 $message_type = "error";
             } else {
 
@@ -232,17 +232,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     INSERT INTO student_bills (student_id, title, amount, due_date, month_period, status, notes)
                     VALUES (?, ?, ?, DATE_ADD(CURRENT_DATE(), INTERVAL 14 DAY), ?, 'belum_lunas', ?)
                 ");
-                $bill_title = "Ganti Rugi Buku Hilang: " . mb_substr($lost_info['book_title'] ?? 'Koleksi Perpustakaan', 0, 80);
+                $bill_title = __t('perpus.loans.bill_lost_title', 'Ganti Rugi Buku Hilang: ') . mb_substr($lost_info['book_title'] ?? __t('perpus.loans.default_collection_title', 'Koleksi Perpustakaan'), 0, 80);
                 $bill_notes = "Biaya penggantian buku perpustakaan yang hilang (Pinjaman #$loan_id)";
                 $stmt_bill->execute([$lost_info['user_id'], $bill_title, $replacement_fee, date('F Y'), $bill_notes]);
             }
 
             logActivity($pdo, 'MARK_LOST', "Menandai buku hilang pada peminjaman ID $loan_id dan menerbitkan tagihan ganti rugi");
-            $message = "Status buku berhasil ditandai sebagai hilang, dan tagihan ganti rugi resmi telah diterbitkan ke portal keuangan siswa.";
+            $message = __t('perpus.loans.msg_marked_lost', 'Status buku berhasil ditandai sebagai hilang, dan tagihan ganti rugi resmi telah diterbitkan ke portal keuangan siswa.');
             $message_type = "info";
             }
         } catch (Exception $e) {
-            $message = "Gagal memperbarui status: " . $e->getMessage();
+            $message = __t('perpus.loans.err_update_status', 'Gagal memperbarui status: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -251,7 +251,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 4. PROSES PERPANJANGAN MANDIRI / OLEH PETUGAS (Action: renew_loan)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'renew_loan') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.loans.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $loan_id = (int)($_POST['loan_id'] ?? 0);
@@ -266,16 +266,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $loan = $stmt_l->fetch();
 
             if (!$loan) {
-                $message = "Data peminjaman aktif tidak ditemukan.";
+                $message = __t('perpus.loans.err_active_loan_notfound', 'Data peminjaman aktif tidak ditemukan.');
                 $message_type = "error";
             } elseif (!$is_librarian && (int)$loan['user_id'] !== $user_id) {
-                $message = "Anda hanya dapat memperpanjang peminjaman buku milik Anda sendiri.";
+                $message = __t('perpus.loans.err_renew_own', 'Anda hanya dapat memperpanjang peminjaman buku milik Anda sendiri.');
                 $message_type = "error";
             } elseif (date('Y-m-d') > $loan['due_date']) {
-                $message = "Peminjaman yang sudah melewati jatuh tempo tidak dapat diperpanjang secara mandiri. Harap kembalikan buku ke perpustakaan.";
+                $message = __t('perpus.loans.err_renew_overdue', 'Peminjaman yang sudah melewati jatuh tempo tidak dapat diperpanjang secara mandiri. Harap kembalikan buku ke perpustakaan.');
                 $message_type = "error";
             } elseif ((int)($loan['renewal_count'] ?? 0) >= 2) {
-                $message = "Buku ini sudah mencapai batas maksimal perpanjangan (Maksimal 2 kali perpanjangan). Harap kembalikan buku ke perpustakaan.";
+                $message = __t('perpus.loans.err_renew_max', 'Buku ini sudah mencapai batas maksimal perpanjangan (Maksimal 2 kali perpanjangan). Harap kembalikan buku ke perpustakaan.');
                 $message_type = "error";
             } else {
                 // Cek apakah buku sedang dibooking / direservasi oleh peminjam lain
@@ -285,7 +285,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 ");
                 $stmt_chk_res->execute([$loan['book_id'], $loan['user_id']]);
                 if ((int)$stmt_chk_res->fetchColumn() > 0) {
-                    $message = "Perpanjangan gagal! Buku '{$loan['book_title']}' sudah direservasi oleh anggota lain. Harap kembalikan buku tepat waktu.";
+                    $message = __tf('perpus.loans.err_renew_reserved', ['title' => $loan['book_title']], "Perpanjangan gagal! Buku ':title' sudah direservasi oleh anggota lain. Harap kembalikan buku tepat waktu.");
                     $message_type = "error";
                 } else {
                     $new_due_date = date('Y-m-d', strtotime($loan['due_date'] . ' +7 days'));
@@ -293,12 +293,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $stmt_up->execute([$new_due_date, $loan_id]);
 
                     logActivity($pdo, 'RENEW_LOAN', "Perpanjangan peminjaman buku #$loan_id ({$loan['book_title']}) hingga $new_due_date (ke-" . ((int)$loan['renewal_count'] + 1) . ")");
-                    $message = "Peminjaman buku '{$loan['book_title']}' berhasil diperpanjang 7 hari hingga " . date('d/m/Y', strtotime($new_due_date)) . "!";
+                    $message = __tf('perpus.loans.msg_renewed', ['title' => $loan['book_title'], 'date' => date('d/m/Y', strtotime($new_due_date))], "Peminjaman buku ':title' berhasil diperpanjang 7 hari hingga :date!");
                     $message_type = "success";
                 }
             }
         } catch (Exception $e) {
-            $message = "Gagal memperpanjang peminjaman: " . $e->getMessage();
+            $message = __t('perpus.loans.err_process_renew', 'Gagal memperpanjang peminjaman: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -307,10 +307,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 5. PELUNASAN DENDA (Librarian only, Action: settle_fine)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'settle_fine') {
     if (!$is_librarian) {
-        $message = "Akses ditolak. Hanya petugas yang dapat melunasi denda.";
+        $message = __t('perpus.loans.err_access_denied_settle', 'Akses ditolak. Hanya petugas yang dapat melunasi denda.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.loans.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $loan_id = (int)($_POST['loan_id'] ?? 0);
@@ -320,7 +320,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $loan_f = $stmt_f->fetch();
 
             if (!$loan_f) {
-                $message = "Data peminjaman tidak ditemukan.";
+                $message = __t('perpus.loans.err_loan_notfound', 'Data peminjaman tidak ditemukan.');
                 $message_type = "error";
             } else {
                 $pdo->beginTransaction();
@@ -340,12 +340,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $pdo->commit();
 
                 logActivity($pdo, 'SETTLE_FINE', "Pelunasan denda peminjaman ID #$loan_id sebesar " . formatRupiah((float)$loan_f['fine_amount']));
-                $message = "Denda keterlambatan buku '{$loan_f['book_title']}' milik {$loan_f['borrower_name']} berhasil ditandai LUNAS!";
+                $message = __tf('perpus.loans.msg_fine_settled', ['title' => $loan_f['book_title'], 'name' => $loan_f['borrower_name']], "Denda keterlambatan buku ':title' milik :name berhasil ditandai LUNAS!");
                 $message_type = "success";
             }
         } catch (Exception $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            $message = "Gagal memproses pelunasan denda: " . $e->getMessage();
+            $message = __t('perpus.loans.err_process_settle', 'Gagal memproses pelunasan denda: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -354,10 +354,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 6. KIRIM PENGINGAT WHATSAPP SIRKULASI (Librarian only, Action: send_wa_reminder)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'send_wa_reminder') {
     if (!$is_librarian) {
-        $message = "Akses ditolak.";
+        $message = __t('perpus.loans.err_access_denied', 'Akses ditolak.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.loans.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $loan_id = (int)($_POST['loan_id'] ?? 0);
@@ -375,10 +375,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $loan_rem = $stmt_rem->fetch();
 
             if (!$loan_rem) {
-                $message = "Data peminjaman tidak ditemukan.";
+                $message = __t('perpus.loans.err_loan_notfound', 'Data peminjaman tidak ditemukan.');
                 $message_type = "error";
             } elseif (empty($loan_rem['borrower_phone'])) {
-                $message = "Nomor WhatsApp peminjam ({$loan_rem['borrower_name']}) belum terdaftar pada profil akun.";
+                $message = __tf('perpus.loans.err_wa_no_phone', ['name' => $loan_rem['borrower_name']], 'Nomor WhatsApp peminjam (:name) belum terdaftar pada profil akun.');
                 $message_type = "error";
             } else {
                 $phone = $loan_rem['borrower_phone'];
@@ -386,19 +386,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                 if ($is_over) {
                     $fine_est = (int)$loan_rem['days_overdue'] * 1000;
-                    $msg_text = "Halo {$loan_rem['borrower_name']},\n\n*Pemberitahuan Keterlambatan Pengembalian Buku Perpustakaan*\nBuku: *{$loan_rem['book_title']}* [{$loan_rem['book_code']}]\nJatuh tempo: " . date('d/m/Y', strtotime($loan_rem['due_date'])) . "\nTerlambat: {$loan_rem['days_overdue']} hari\nEstimasi denda: " . formatRupiah((float)$fine_est) . "\n\nMohon segera mengembalikan buku fisik ke meja sirkulasi perpustakaan sekolah. Terima kasih.";
+                    $msg_text = __tf('perpus.loans.wa_overdue', ['name' => $loan_rem['borrower_name'], 'title' => $loan_rem['book_title'], 'code' => $loan_rem['book_code'], 'due_date' => date('d/m/Y', strtotime($loan_rem['due_date'])), 'days' => $loan_rem['days_overdue'], 'fine' => formatRupiah((float)$fine_est)], "Halo :name,\n\n*Pemberitahuan Keterlambatan Pengembalian Buku Perpustakaan*\nBuku: *:title* [:code]\nJatuh tempo: :due_date\nTerlambat: :days hari\nEstimasi denda: :fine\n\nMohon segera mengembalikan buku fisik ke meja sirkulasi perpustakaan sekolah. Terima kasih.");
                 } else {
-                    $msg_text = "Halo {$loan_rem['borrower_name']},\n\n*Pengingat Pengembalian Buku Perpustakaan*\nBuku: *{$loan_rem['book_title']}* [{$loan_rem['book_code']}]\nJatuh tempo: " . date('d/m/Y', strtotime($loan_rem['due_date'])) . "\n\nHarap pastikan buku dikembalikan tepat waktu atau lakukan perpanjangan mandiri pada portal jika masih dibutuhkan. Terima kasih.";
+                    $msg_text = __tf('perpus.loans.wa_reminder', ['name' => $loan_rem['borrower_name'], 'title' => $loan_rem['book_title'], 'code' => $loan_rem['book_code'], 'due_date' => date('d/m/Y', strtotime($loan_rem['due_date']))], "Halo :name,\n\n*Pengingat Pengembalian Buku Perpustakaan*\nBuku: *:title* [:code]\nJatuh tempo: :due_date\n\nHarap pastikan buku dikembalikan tepat waktu atau lakukan perpanjangan mandiri pada portal jika masih dibutuhkan. Terima kasih.");
                 }
 
                 sendWhatsAppNotification($pdo, $phone, $loan_rem['borrower_name'], $msg_text, 'perpustakaan');
                 logActivity($pdo, 'SEND_WA_REMINDER', "Kirim notifikasi WA sirkulasi pinjaman #$loan_id ke $phone");
 
-                $message = "Notifikasi pengingat WhatsApp berhasil dikirimkan ke {$loan_rem['borrower_name']} ($phone)!";
+                $message = __tf('perpus.loans.msg_wa_sent', ['name' => $loan_rem['borrower_name'], 'phone' => $phone], 'Notifikasi pengingat WhatsApp berhasil dikirimkan ke :name (:phone)!');
                 $message_type = "success";
             }
         } catch (Exception $e) {
-            $message = "Gagal mengirim WhatsApp pengingat: " . $e->getMessage();
+            $message = __t('perpus.loans.err_wa_send', 'Gagal mengirim WhatsApp pengingat: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -526,11 +526,11 @@ include __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <div class="inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-400 mb-2">
-                <i class="fa-solid fa-arrows-rotate"></i> Sirkulasi Koleksi Buku
+                <i class="fa-solid fa-arrows-rotate"></i> <?= htmlspecialchars(__t('perpus.loans.badge', 'Sirkulasi Koleksi Buku')) ?>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Peminjaman & Pengembalian Buku</h1>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white"><?= htmlspecialchars(__t('perpus.loans.heading', 'Peminjaman & Pengembalian Buku')) ?></h1>
             <p class="text-sm text-slate-400 mt-1">
-                <?= $is_librarian ? "Kelola transaksi peminjaman, rekam pengembalian tepat waktu, dan hitung denda keterlambatan." : "Pantau buku pinjaman aktif Anda, tanggal jatuh tempo pengembalian, dan riwayat peminjaman." ?>
+                <?= $is_librarian ? htmlspecialchars(__t('perpus.loans.subtitle_staff', 'Kelola transaksi peminjaman, rekam pengembalian tepat waktu, dan hitung denda keterlambatan.')) : htmlspecialchars(__t('perpus.loans.subtitle_member', 'Pantau buku pinjaman aktif Anda, tanggal jatuh tempo pengembalian, dan riwayat peminjaman.')) ?>
             </p>
         </div>
 
@@ -538,17 +538,17 @@ include __DIR__ . "/../includes/header.php";
             <?php if ($is_librarian): ?>
                 <a href="scan.php" 
                    class="rounded-xl border border-teal-500/40 bg-teal-500/10 hover:bg-teal-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-teal-300 transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-barcode"></i> Scan Cepat
+                    <i class="fa-solid fa-barcode"></i> <?= htmlspecialchars(__t('perpus.loans.scan_quick', 'Scan Cepat')) ?>
                 </a>
             <?php endif; ?>
             <a href="books.php" 
                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-book-bookmark"></i> Katalog Buku
+                <i class="fa-solid fa-book-bookmark"></i> <?= htmlspecialchars(__t('perpus.loans.catalog', 'Katalog Buku')) ?>
             </a>
             <?php if ($is_librarian): ?>
                 <button onclick="openLoanModal()" 
                         class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-solid fa-plus"></i> Catat Pinjam
+                    <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('perpus.loans.new_loan', 'Catat Pinjam')) ?>
                 </button>
             <?php endif; ?>
         </div>
@@ -571,19 +571,19 @@ include __DIR__ . "/../includes/header.php";
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4 flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold text-blue-400">Sedang Dipinjam</span>
+                <span class="text-xs font-semibold text-blue-400"><?= htmlspecialchars(__t('perpus.loans.stat_active', 'Sedang Dipinjam')) ?></span>
                 <p class="text-2xl font-black text-white mt-1"><?= $stat_active ?></p>
-                <span class="text-[11px] text-slate-400">Buku Belum Kembali</span>
+                <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.loans.stat_active_sub', 'Buku Belum Kembali')) ?></span>
             </div>
             <i class="fa-solid fa-book-open-reader text-blue-400 text-3xl"></i>
         </div>
 
         <div class="rounded-2xl border <?= $stat_late > 0 ? 'border-rose-500/30 bg-rose-500/10' : 'border-white/10 bg-slate-900/50' ?> p-4 flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold <?= $stat_late > 0 ? 'text-rose-400' : 'text-slate-400' ?>">Terlambat (Overdue)</span>
+                <span class="text-xs font-semibold <?= $stat_late > 0 ? 'text-rose-400' : 'text-slate-400' ?>"><?= htmlspecialchars(__t('perpus.loans.stat_late', 'Terlambat (Overdue)')) ?></span>
                 <p class="text-2xl font-black <?= $stat_late > 0 ? 'text-rose-300' : 'text-white' ?> mt-1"><?= $stat_late ?></p>
                 <span class="text-[11px] <?= $stat_late > 0 ? 'text-rose-400/80 font-bold' : 'text-slate-500' ?>">
-                    <?= $stat_late > 0 ? 'Dikenakan denda Rp 1.000/hari' : 'Tidak ada keterlambatan' ?>
+                    <?= $stat_late > 0 ? htmlspecialchars(__t('perpus.loans.stat_late_fine', 'Dikenakan denda Rp 1.000/hari')) : htmlspecialchars(__t('perpus.loans.stat_late_none', 'Tidak ada keterlambatan')) ?>
                 </span>
             </div>
             <i class="fa-solid <?= $stat_late > 0 ? 'fa-triangle-exclamation text-rose-400' : 'fa-clock text-slate-400' ?> text-3xl"></i>
@@ -591,9 +591,9 @@ include __DIR__ . "/../includes/header.php";
 
         <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold text-emerald-400">Total Pengembalian</span>
+                <span class="text-xs font-semibold text-emerald-400"><?= htmlspecialchars(__t('perpus.loans.stat_returned', 'Total Pengembalian')) ?></span>
                 <p class="text-2xl font-black text-emerald-300 mt-1"><?= $stat_done ?></p>
-                <span class="text-[11px] text-emerald-400/70">Selesai Dibaca</span>
+                <span class="text-[11px] text-emerald-400/70"><?= htmlspecialchars(__t('perpus.loans.stat_returned_sub', 'Selesai Dibaca')) ?></span>
             </div>
             <i class="fa-solid fa-circle-check text-emerald-400 text-3xl"></i>
         </div>
@@ -603,35 +603,35 @@ include __DIR__ . "/../includes/header.php";
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div class="sm:col-span-5">
-                <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="Cari judul buku, kode, nama peminjam, atau NISN..."
+                <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="<?= htmlspecialchars(__t('perpus.loans.search_placeholder', 'Cari judul buku, kode, nama peminjam, atau NISN...'), ENT_QUOTES, 'UTF-8') ?>"
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
             </div>
 
             <div class="sm:col-span-3">
                 <select name="status" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
-                    <option value="">-- Semua Status Sirkulasi --</option>
-                    <option value="dipinjam" <?= $filter_status === 'dipinjam' ? 'selected' : '' ?>>Sedang Dipinjam (Aktif)</option>
-                    <option value="kembali" <?= $filter_status === 'kembali' ? 'selected' : '' ?>>Sudah Dikembalikan</option>
-                    <option value="hilang" <?= $filter_status === 'hilang' ? 'selected' : '' ?>>Hilang</option>
+                    <option value=""><?= htmlspecialchars(__t('perpus.loans.filter_all_status', '-- Semua Status Sirkulasi --')) ?></option>
+                    <option value="dipinjam" <?= $filter_status === 'dipinjam' ? 'selected' : '' ?>><?= htmlspecialchars(__t('perpus.loans.filter_active', 'Sedang Dipinjam (Aktif)')) ?></option>
+                    <option value="kembali" <?= $filter_status === 'kembali' ? 'selected' : '' ?>><?= htmlspecialchars(__t('perpus.loans.filter_returned', 'Sudah Dikembalikan')) ?></option>
+                    <option value="hilang" <?= $filter_status === 'hilang' ? 'selected' : '' ?>><?= htmlspecialchars(__t('perpus.loans.status_lost', 'Hilang')) ?></option>
                 </select>
             </div>
 
             <div class="sm:col-span-2">
                 <select name="limit" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
-                    <option value="10" <?= $limit === 10 ? 'selected' : '' ?>>10 / hal</option>
-                    <option value="15" <?= $limit === 15 ? 'selected' : '' ?>>15 / hal</option>
-                    <option value="25" <?= $limit === 25 ? 'selected' : '' ?>>25 / hal</option>
-                    <option value="50" <?= $limit === 50 ? 'selected' : '' ?>>50 / hal</option>
-                    <option value="100" <?= $limit === 100 ? 'selected' : '' ?>>100 / hal</option>
+                    <option value="10" <?= $limit === 10 ? 'selected' : '' ?>><?= htmlspecialchars(__tf('perpus.loans.per_page', ['count' => 10], ':count / hal')) ?></option>
+                    <option value="15" <?= $limit === 15 ? 'selected' : '' ?>><?= htmlspecialchars(__tf('perpus.loans.per_page', ['count' => 15], ':count / hal')) ?></option>
+                    <option value="25" <?= $limit === 25 ? 'selected' : '' ?>><?= htmlspecialchars(__tf('perpus.loans.per_page', ['count' => 25], ':count / hal')) ?></option>
+                    <option value="50" <?= $limit === 50 ? 'selected' : '' ?>><?= htmlspecialchars(__tf('perpus.loans.per_page', ['count' => 50], ':count / hal')) ?></option>
+                    <option value="100" <?= $limit === 100 ? 'selected' : '' ?>><?= htmlspecialchars(__tf('perpus.loans.per_page', ['count' => 100], ':count / hal')) ?></option>
                 </select>
             </div>
 
             <div class="sm:col-span-2 flex items-center gap-2">
                 <button type="submit" class="w-full rounded-xl bg-blue-600 hover:bg-blue-500 py-2 text-xs sm:text-sm font-semibold text-white transition inline-flex items-center justify-center gap-1.5 cursor-pointer">
-                    <i class="fa-solid fa-filter"></i> Filter
+                    <i class="fa-solid fa-filter"></i> <?= htmlspecialchars(__t('perpus.loans.filter', 'Filter')) ?>
                 </button>
                 <?php if (!empty($filter_status) || !empty($search_q) || $limit !== 15): ?>
-                    <a href="loans.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs text-slate-300 transition" title="Reset">
+                    <a href="loans.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs text-slate-300 transition" title="<?= htmlspecialchars(__t('perpus.loans.reset_title', 'Reset'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-xmark"></i>
                     </a>
                 <?php endif; ?>
@@ -645,12 +645,12 @@ include __DIR__ . "/../includes/header.php";
             <table class="w-full text-left text-xs sm:text-sm">
                 <thead class="border-b border-white/10 bg-white/5 text-slate-300 font-bold uppercase text-[11px] tracking-wider">
                     <tr>
-                        <th class="px-4 py-3.5">Buku Dipinjam</th>
-                        <th class="px-4 py-3.5">Peminjam</th>
-                        <th class="px-4 py-3.5">Tgl Pinjam</th>
-                        <th class="px-4 py-3.5">Jatuh Tempo</th>
-                        <th class="px-4 py-3.5">Status & Denda</th>
-                        <th class="px-4 py-3.5 text-right">Aksi</th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('perpus.loans.th_book', 'Buku Dipinjam')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('perpus.loans.th_borrower', 'Peminjam')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('perpus.loans.th_borrow_date', 'Tgl Pinjam')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('perpus.loans.th_due_date', 'Jatuh Tempo')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('perpus.loans.th_status_fine', 'Status & Denda')) ?></th>
+                        <th class="px-4 py-3.5 text-right"><?= htmlspecialchars(__t('perpus.loans.th_action', 'Aksi')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-200">
@@ -658,7 +658,7 @@ include __DIR__ . "/../includes/header.php";
                         <tr>
                             <td colspan="6" class="px-6 py-12 text-center text-slate-400">
                                 <i class="fa-solid fa-book-open-reader text-slate-500 text-3xl block mb-2"></i>
-                                Tidak ada data sirkulasi peminjaman yang ditemukan.
+                                <?= htmlspecialchars(__t('perpus.loans.empty', 'Tidak ada data sirkulasi peminjaman yang ditemukan.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -671,7 +671,7 @@ include __DIR__ . "/../includes/header.php";
                                     <div class="font-bold text-white"><?= htmlspecialchars($l['book_title']) ?></div>
                                     <div class="text-[11px] text-slate-400 font-mono mt-0.5 flex items-center gap-2">
                                         <span class="flex items-center gap-1"><i class="fa-solid fa-tag text-teal-400"></i> <?= htmlspecialchars($l['book_code']) ?></span>
-                                        <span class="flex items-center gap-1"><i class="fa-solid fa-location-dot text-blue-400"></i> <?= htmlspecialchars($l['shelf_location'] ?: 'Rak A-1') ?></span>
+                                        <span class="flex items-center gap-1"><i class="fa-solid fa-location-dot text-blue-400"></i> <?= htmlspecialchars($l['shelf_location'] ?: __t('perpus.loans.default_shelf', 'Rak A-1')) ?></span>
                                     </div>
                                     <?php if (!empty($l['notes'])): ?>
                                         <div class="text-[11px] text-slate-500 italic mt-0.5">
@@ -689,7 +689,7 @@ include __DIR__ . "/../includes/header.php";
                                         <?php if (!empty($l['class_name'])): ?>
                                             <span><?= htmlspecialchars($l['class_name']) ?></span>
                                         <?php elseif (!empty($l['borrower_nisn'])): ?>
-                                            <span>NISN: <?= htmlspecialchars($l['borrower_nisn']) ?></span>
+                                            <span><?= htmlspecialchars(__t('perpus.loans.nisn_label', 'NISN:')) ?> <?= htmlspecialchars($l['borrower_nisn']) ?></span>
                                         <?php endif; ?>
                                     </div>
                                 </td>
@@ -705,16 +705,16 @@ include __DIR__ . "/../includes/header.php";
                                     <?php if ($is_active): ?>
                                         <?php if ($is_late): ?>
                                             <span class="block text-[10px] font-bold text-rose-400">
-                                                <i class="fa-solid fa-circle-exclamation mr-1"></i> Terlambat <?= $l['days_overdue'] ?> hari
+                                                <i class="fa-solid fa-circle-exclamation mr-1"></i> <?= htmlspecialchars(__tf('perpus.loans.late_days', ['days' => $l['days_overdue']], 'Terlambat :days hari')) ?>
                                             </span>
                                         <?php else: ?>
                                             <span class="block text-[10px] text-emerald-400">
-                                                <i class="fa-regular fa-clock mr-1"></i> Sisa <?= max(0, (int)$l['days_remaining']) ?> hari
+                                                <i class="fa-regular fa-clock mr-1"></i> <?= htmlspecialchars(__tf('perpus.loans.remaining_days', ['days' => max(0, (int)$l['days_remaining'])], 'Sisa :days hari')) ?>
                                             </span>
                                         <?php endif; ?>
                                     <?php else: ?>
                                         <span class="block text-[10px] text-slate-500">
-                                            Kembali: <?= date('d/m/Y', strtotime($l['return_date'])) ?>
+                                            <?= htmlspecialchars(__tf('perpus.loans.returned_on', ['date' => date('d/m/Y', strtotime($l['return_date']))], 'Kembali: :date')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
@@ -727,20 +727,20 @@ include __DIR__ . "/../includes/header.php";
 
                                         <?php if ((float)$l['calculated_fine'] > 0): ?>
                                             <span class="text-xs font-bold text-rose-400">
-                                                Denda: <?= formatRupiah((float)$l['calculated_fine']) ?>
+                                                <?= htmlspecialchars(__tf('perpus.loans.fine_label', ['fine' => formatRupiah((float)$l['calculated_fine'])], 'Denda: :fine')) ?>
                                             </span>
                                             <?php if ($l['status'] === 'kembali'): ?>
                                                 <?php if (($l['fine_status'] ?? 'belum_dibayar') === 'lunas'): ?>
                                                     <span class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 px-1.5 py-0.5 text-[10px] font-bold text-emerald-400">
-                                                        <i class="fa-solid fa-check"></i> Denda Lunas
+                                                        <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('perpus.loans.fine_paid', 'Denda Lunas')) ?>
                                                     </span>
                                                 <?php elseif (($l['fine_status'] ?? 'belum_dibayar') === 'dibebaskan'): ?>
                                                     <span class="inline-flex items-center gap-1 rounded-md bg-slate-800 border border-white/10 px-1.5 py-0.5 text-[10px] font-bold text-slate-400">
-                                                        Dibebaskan
+                                                        <?= htmlspecialchars(__t('perpus.loans.fine_waived', 'Dibebaskan')) ?>
                                                     </span>
                                                 <?php else: ?>
                                                     <span class="inline-flex items-center gap-1 rounded-md bg-rose-500/10 border border-rose-500/20 px-1.5 py-0.5 text-[10px] font-bold text-rose-400">
-                                                        <i class="fa-solid fa-clock"></i> Belum Lunas
+                                                        <i class="fa-solid fa-clock"></i> <?= htmlspecialchars(__t('perpus.loans.fine_unpaid', 'Belum Lunas')) ?>
                                                     </span>
                                                 <?php endif; ?>
                                             <?php endif; ?>
@@ -753,13 +753,13 @@ include __DIR__ . "/../includes/header.php";
                                         <div class="inline-flex items-center gap-1.5">
                                             <!-- Tombol WhatsApp Reminder (Petugas) -->
                                             <?php if ($is_librarian && !empty($l['borrower_phone'])): ?>
-                                                <form method="POST" class="inline" onsubmit="return confirm('Kirimkan notifikasi WhatsApp pengingat peminjaman ke <?= htmlspecialchars(addslashes($l['borrower_name'])) ?> (<?= htmlspecialchars($l['borrower_phone']) ?>)?');">
+                                                <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__tf('perpus.loans.confirm_wa', ['name' => $l['borrower_name'], 'phone' => $l['borrower_phone']], 'Kirimkan notifikasi WhatsApp pengingat peminjaman ke :name (:phone)?')), ENT_QUOTES, 'UTF-8') ?>);">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="send_wa_reminder">
                                                     <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
                                                     <button type="submit" 
                                                             class="rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2 py-1 text-xs font-semibold text-emerald-300 transition cursor-pointer inline-flex items-center gap-1"
-                                                            title="Kirim Notifikasi WhatsApp">
+                                                            title="<?= htmlspecialchars(__t('perpus.loans.wa_title', 'Kirim Notifikasi WhatsApp'), ENT_QUOTES, 'UTF-8') ?>">
                                                         <i class="fa-brands fa-whatsapp text-emerald-400"></i> WA
                                                     </button>
                                                 </form>
@@ -767,44 +767,44 @@ include __DIR__ . "/../includes/header.php";
 
                                             <!-- Tombol Perpanjangan Mandiri / Staf (Maksimal 2x perpanjang dan belum telat) -->
                                             <?php if (!$is_late && (int)($l['renewal_count'] ?? 0) < 2): ?>
-                                                <form method="POST" class="inline" onsubmit="return confirm('Perpanjang masa peminjaman buku ini 7 hari? (Sisa perpanjangan: <?= 2 - (int)($l['renewal_count'] ?? 0) ?> kali)');">
+                                                <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__tf('perpus.loans.confirm_renew', ['remaining' => 2 - (int)($l['renewal_count'] ?? 0)], 'Perpanjang masa peminjaman buku ini 7 hari? (Sisa perpanjangan: :remaining kali)')), ENT_QUOTES, 'UTF-8') ?>);">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="renew_loan">
                                                     <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
                                                     <button type="submit" 
                                                             class="rounded-lg border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-2.5 py-1 text-xs font-semibold text-teal-300 transition cursor-pointer inline-flex items-center gap-1"
-                                                            title="Perpanjang 7 Hari (Ke-<?= (int)($l['renewal_count'] ?? 0) + 1 ?>)">
-                                                        <i class="fa-solid fa-clock-rotate-left"></i> Perpanjang
+                                                            title="<?= htmlspecialchars(__tf('perpus.loans.renew_title', ['num' => (int)($l['renewal_count'] ?? 0) + 1], 'Perpanjang 7 Hari (Ke-:num)'), ENT_QUOTES, 'UTF-8') ?>">
+                                                        <i class="fa-solid fa-clock-rotate-left"></i> <?= htmlspecialchars(__t('perpus.loans.btn_renew', 'Perpanjang')) ?>
                                                     </button>
                                                 </form>
                                             <?php elseif ((int)($l['renewal_count'] ?? 0) >= 2): ?>
-                                                <span class="rounded px-2 py-0.5 text-[10px] font-semibold bg-slate-800 text-slate-400 border border-white/5" title="Maksimal 2 kali perpanjangan telah tercapai">
-                                                    2x Diperpanjang
+                                                <span class="rounded px-2 py-0.5 text-[10px] font-semibold bg-slate-800 text-slate-400 border border-white/5" title="<?= htmlspecialchars(__t('perpus.loans.renew_max_title', 'Maksimal 2 kali perpanjangan telah tercapai'), ENT_QUOTES, 'UTF-8') ?>">
+                                                    <?= htmlspecialchars(__t('perpus.loans.renew_max_badge', '2x Diperpanjang')) ?>
                                                 </span>
                                             <?php endif; ?>
 
                                             <?php if ($is_librarian): ?>
                                                 <!-- Tombol Proses Pengembalian -->
-                                                <form method="POST" class="inline" onsubmit="return confirm('Konfirmasi pengembalian buku ini? Stok akan otomatis bertambah.');">
+                                                <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('perpus.loans.confirm_return', 'Konfirmasi pengembalian buku ini? Stok akan otomatis bertambah.')), ENT_QUOTES, 'UTF-8') ?>);">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="return_loan">
                                                     <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
                                                     <button type="submit" 
                                                             class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-3 py-1 text-xs font-bold text-white shadow-sm transition cursor-pointer inline-flex items-center gap-1"
-                                                            title="Kembalikan Buku">
-                                                        <i class="fa-solid fa-arrow-down-to-bracket"></i> Kembalikan
+                                                            title="<?= htmlspecialchars(__t('perpus.loans.return_title', 'Kembalikan Buku'), ENT_QUOTES, 'UTF-8') ?>">
+                                                        <i class="fa-solid fa-arrow-down-to-bracket"></i> <?= htmlspecialchars(__t('perpus.loans.btn_return', 'Kembalikan')) ?>
                                                     </button>
                                                 </form>
 
                                                 <!-- Tombol Tandai Hilang -->
-                                                <form method="POST" class="inline" onsubmit="return confirm('Tandai buku ini sebagai hilang? Tagihan penggantian buku akan otomatis dibuat.');">
+                                                <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('perpus.loans.confirm_lost', 'Tandai buku ini sebagai hilang? Tagihan penggantian buku akan otomatis dibuat.')), ENT_QUOTES, 'UTF-8') ?>);">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="mark_lost">
                                                     <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
                                                     <button type="submit" 
                                                             class="rounded-lg border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 px-2 py-1 text-xs text-rose-400 transition"
-                                                            title="Tandai Hilang">
-                                                        Hilang
+                                                            title="<?= htmlspecialchars(__t('perpus.loans.lost_title', 'Tandai Hilang'), ENT_QUOTES, 'UTF-8') ?>">
+                                                        <?= htmlspecialchars(__t('perpus.loans.status_lost', 'Hilang')) ?>
                                                     </button>
                                                 </form>
                                             <?php endif; ?>
@@ -812,18 +812,18 @@ include __DIR__ . "/../includes/header.php";
                                     <?php else: ?>
                                         <div class="inline-flex items-center gap-1.5">
                                             <?php if ($is_librarian && (float)$l['fine_amount'] > 0 && ($l['fine_status'] ?? '') === 'belum_dibayar'): ?>
-                                                <form method="POST" class="inline" onsubmit="return confirm('Konfirmasi pelunasan denda <?= formatRupiah((float)$l['fine_amount']) ?> untuk buku ini?');">
+                                                <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__tf('perpus.loans.confirm_settle', ['fine' => formatRupiah((float)$l['fine_amount'])], 'Konfirmasi pelunasan denda :fine untuk buku ini?')), ENT_QUOTES, 'UTF-8') ?>);">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="settle_fine">
                                                     <input type="hidden" name="loan_id" value="<?= $l['id'] ?>">
                                                     <button type="submit" 
                                                             class="rounded-lg bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 text-xs font-bold text-white shadow-sm transition cursor-pointer inline-flex items-center gap-1"
-                                                            title="Tandai Denda Lunas">
-                                                        <i class="fa-solid fa-money-bill-wave"></i> Lunasi
+                                                            title="<?= htmlspecialchars(__t('perpus.loans.settle_title', 'Tandai Denda Lunas'), ENT_QUOTES, 'UTF-8') ?>">
+                                                        <i class="fa-solid fa-money-bill-wave"></i> <?= htmlspecialchars(__t('perpus.loans.btn_settle', 'Lunasi')) ?>
                                                     </button>
                                                 </form>
                                             <?php endif; ?>
-                                            <span class="text-xs text-slate-500 inline-flex items-center gap-1">Selesai <i class="fa-solid fa-check text-emerald-400"></i></span>
+                                            <span class="text-xs text-slate-500 inline-flex items-center gap-1"><?= htmlspecialchars(__t('perpus.loans.done', 'Selesai')) ?> <i class="fa-solid fa-check text-emerald-400"></i></span>
                                         </div>
                                     <?php endif; ?>
                                 </td>
@@ -846,9 +846,9 @@ include __DIR__ . "/../includes/header.php";
         <!-- Paginasi Server-Side Modern Glassmorphic -->
         <div class="flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-white/10 bg-slate-900/60 p-4 backdrop-blur">
             <div class="text-xs text-slate-400">
-                Menampilkan <strong class="text-white"><?= $total_records > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_records, $offset + $limit)) ?></strong> dari <strong class="text-white"><?= number_format($total_records) ?></strong> total transaksi pinjaman
+                <?= htmlspecialchars(__t('perpus.loans.showing', 'Menampilkan')) ?> <strong class="text-white"><?= $total_records > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_records, $offset + $limit)) ?></strong> <?= htmlspecialchars(__t('perpus.loans.showing_mid', 'dari')) ?> <strong class="text-white"><?= number_format($total_records) ?></strong> <?= htmlspecialchars(__t('perpus.loans.showing_suffix', 'total transaksi pinjaman')) ?>
                 <?php if ($total_pages > 1): ?>
-                    <span class="text-slate-500 ml-1">(Halaman <strong class="text-blue-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
+                    <span class="text-slate-500 ml-1">(<?= htmlspecialchars(__t('perpus.loans.page', 'Halaman')) ?> <strong class="text-blue-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
                 <?php endif; ?>
             </div>
 
@@ -858,11 +858,11 @@ include __DIR__ . "/../includes/header.php";
                     <?php if ($page > 1): ?>
                         <a href="<?= getLoanPaginationUrl($page - 1, $search_q, $filter_status, $limit) ?>" 
                            class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
-                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> <?= htmlspecialchars(__t('perpus.loans.prev', 'Prev')) ?>
                         </a>
                     <?php else: ?>
                         <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
-                            <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                            <i class="fa-solid fa-chevron-left text-[10px]"></i> <?= htmlspecialchars(__t('perpus.loans.prev', 'Prev')) ?>
                         </span>
                     <?php endif; ?>
 
@@ -897,11 +897,11 @@ include __DIR__ . "/../includes/header.php";
                     <?php if ($page < $total_pages): ?>
                         <a href="<?= getLoanPaginationUrl($page + 1, $search_q, $filter_status, $limit) ?>" 
                            class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
-                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            <?= htmlspecialchars(__t('perpus.loans.next', 'Next')) ?> <i class="fa-solid fa-chevron-right text-[10px]"></i>
                         </a>
                     <?php else: ?>
                         <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
-                            Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                            <?= htmlspecialchars(__t('perpus.loans.next', 'Next')) ?> <i class="fa-solid fa-chevron-right text-[10px]"></i>
                         </span>
                     <?php endif; ?>
                 </div>
@@ -912,11 +912,11 @@ include __DIR__ . "/../includes/header.php";
     <!-- Informasi Tata Tertib Perpustakaan -->
     <div class="rounded-2xl border border-white/5 bg-slate-900/40 p-4 text-xs text-slate-400 space-y-1">
         <p class="font-bold text-white flex items-center gap-1.5">
-            <i class="fa-solid fa-circle-info text-blue-400"></i> Aturan Sirkulasi & Denda Perpustakaan:
+            <i class="fa-solid fa-circle-info text-blue-400"></i> <?= htmlspecialchars(__t('perpus.loans.rules_title', 'Aturan Sirkulasi & Denda Perpustakaan:')) ?>
         </p>
-        <p>1. Maksimal peminjaman mandiri per siswa adalah 2 buku selama 7 hari kalender.</p>
-        <p>2. Keterlambatan pengembalian buku dikenakan denda sebesar <strong>Rp 1.000 / hari keterlambatan</strong> per buku.</p>
-        <p>3. Jagalah keutuhan fisik buku dan dilarang mencoret atau merusak halaman koleksi perpustakaan.</p>
+        <p><?= htmlspecialchars(__t('perpus.loans.rule1', '1. Maksimal peminjaman mandiri per siswa adalah 2 buku selama 7 hari kalender.')) ?></p>
+        <p><?= htmlspecialchars(__t('perpus.loans.rule2_pre', '2. Keterlambatan pengembalian buku dikenakan denda sebesar')) ?> <strong><?= htmlspecialchars(__t('perpus.loans.rule2_amount', 'Rp 1.000 / hari keterlambatan')) ?></strong> <?= htmlspecialchars(__t('perpus.loans.rule2_post', 'per buku.')) ?></p>
+        <p><?= htmlspecialchars(__t('perpus.loans.rule3', '3. Jagalah keutuhan fisik buku dan dilarang mencoret atau merusak halaman koleksi perpustakaan.')) ?></p>
     </div>
 
 </div>
@@ -927,8 +927,8 @@ include __DIR__ . "/../includes/header.php";
     <div class="relative w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 my-8">
         <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
             <div>
-                <h3 class="text-xl font-bold text-white">Catat Peminjaman Buku</h3>
-                <p class="text-xs text-slate-400">Petugas Sirkulasi Perpustakaan</p>
+                <h3 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('perpus.loans.modal_title', 'Catat Peminjaman Buku')) ?></h3>
+                <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('perpus.loans.modal_subtitle', 'Petugas Sirkulasi Perpustakaan')) ?></p>
             </div>
             <button onclick="closeLoanModal()" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-white/10 transition">
                 <i class="fa-solid fa-xmark"></i>
@@ -940,26 +940,26 @@ include __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="create_loan">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pilih Buku Tersedia *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('perpus.loans.form_book', 'Pilih Buku Tersedia *')) ?></label>
                 <select name="book_id" required
                         class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
-                    <option value="">-- Pilih Judul Buku --</option>
+                    <option value=""><?= htmlspecialchars(__t('perpus.loans.select_book', '-- Pilih Judul Buku --')) ?></option>
                     <?php foreach ($available_books as $ab): ?>
                         <option value="<?= $ab['id'] ?>" <?= ($preselected_book_id === (int)$ab['id']) ? 'selected' : '' ?>>
-                            [<?= htmlspecialchars($ab['code']) ?>] <?= htmlspecialchars($ab['title']) ?> (Sisa: <?= $ab['stock_available'] ?>)
+                            [<?= htmlspecialchars($ab['code']) ?>] <?= htmlspecialchars($ab['title']) ?> (<?= htmlspecialchars(__t('perpus.loans.stock_left_label', 'Sisa:')) ?> <?= $ab['stock_available'] ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Peminjam (Siswa / Guru) *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('perpus.loans.form_borrower', 'Peminjam (Siswa / Guru) *')) ?></label>
                 <select name="user_id" required
                         class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
-                    <option value="">-- Pilih Nama Peminjam --</option>
+                    <option value=""><?= htmlspecialchars(__t('perpus.loans.select_borrower', '-- Pilih Nama Peminjam --')) ?></option>
                     <?php foreach ($borrowers_list as $bl): ?>
                         <option value="<?= $bl['id'] ?>">
-                            <?= htmlspecialchars($bl['name']) ?> (<?= ucfirst($bl['role']) ?><?= $bl['nisn'] ? ' - NISN: '.$bl['nisn'] : '' ?>)
+                            <?= htmlspecialchars($bl['name']) ?> (<?= ucfirst($bl['role']) ?><?= $bl['nisn'] ? ' - ' . __t('perpus.loans.nisn_label', 'NISN:') . ' ' . $bl['nisn'] : '' ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -967,30 +967,30 @@ include __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tanggal Pinjam *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('perpus.loans.form_borrow_date', 'Tanggal Pinjam *')) ?></label>
                     <input type="date" name="borrow_date" value="<?= date('Y-m-d') ?>" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Jatuh Tempo (7 Hari) *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('perpus.loans.form_due_date', 'Jatuh Tempo (7 Hari) *')) ?></label>
                     <input type="date" name="due_date" value="<?= date('Y-m-d', strtotime('+7 days')) ?>" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Catatan / Keperluan (Opsional)</label>
-                <input type="text" name="notes" placeholder="Contoh: Tugas mandiri fisika kelompok 3"
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('perpus.loans.form_notes', 'Catatan / Keperluan (Opsional)')) ?></label>
+                <input type="text" name="notes" placeholder="<?= htmlspecialchars(__t('perpus.loans.notes_placeholder', 'Contoh: Tugas mandiri fisika kelompok 3'), ENT_QUOTES, 'UTF-8') ?>"
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-blue-500 focus:outline-none transition">
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeLoanModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('perpus.loans.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-blue-600/20 transition cursor-pointer inline-flex items-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Peminjaman
+                    <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('perpus.loans.save_loan', 'Simpan Peminjaman')) ?>
                 </button>
             </div>
         </form>

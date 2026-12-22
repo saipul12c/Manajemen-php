@@ -1,14 +1,15 @@
 /**
  * Service Worker Terpadu - Manajemen-PHP PWA
- * Mendukung Aplikasi CBT Ujian, Presensi QR, dan E-Perpustakaan
+ * Cache hanya aset statis; halaman dan respons dinamis tetap memerlukan server.
  */
 
 const SW_BASE = self.location.pathname.includes('/dashboard/') ? './' : './dashboard/';
-const CACHE_NAME = 'manajemen-pwa-v1.3.1';
+const CACHE_NAME = 'manajemen-pwa-v2';
+const CACHE_PREFIX = 'manajemen-pwa-';
 const OFFLINE_URL = SW_BASE + 'offline.html';
-
-// Asset statis inti yang dicache saat instalasi
 const PRECACHE_ASSETS = [
+  OFFLINE_URL,
+  SW_BASE + 'offline-storage.js',
   SW_BASE + 'Modul-ujian/icons/icon-192.png',
   SW_BASE + 'Modul-ujian/icons/icon.svg',
   SW_BASE + 'presensi/icons/icon-192.png',
@@ -17,103 +18,143 @@ const PRECACHE_ASSETS = [
   SW_BASE + 'perpustakaan/icons/icon.svg',
   'https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap',
   'https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4',
-  'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css'
+  'https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css',
+  'https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js'
 ];
+const STATIC_EXTENSIONS = /\.(?:css|js|mjs|svg|png|jpe?g|gif|webp|ico|woff2?|ttf|otf|eot)$/i;
+const STATIC_HOSTS = new Set([
+  'cdn.jsdelivr.net',
+  'cdnjs.cloudflare.com',
+  'fonts.googleapis.com',
+  'fonts.gstatic.com',
+  'unpkg.com'
+]);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      // Usahakan cache aset penting, abaikan jika koneksi internet sedang diblokir
-      return Promise.allSettled(
-        PRECACHE_ASSETS.map((url) => cache.add(url).catch(() => null))
-      );
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.allSettled(PRECACHE_ASSETS.map((url) => cache.add(url)))
+    )
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((cacheNames) => {
-      return Promise.all(
-        cacheNames.map((cacheName) => {
-          if (cacheName !== CACHE_NAME) {
-            return caches.delete(cacheName);
-          }
-        })
-      );
-    }).then(() => self.clients.claim())
+    caches.keys()
+      .then((cacheNames) => Promise.all(
+        cacheNames
+          .filter((cacheName) => cacheName.startsWith(CACHE_PREFIX) && cacheName !== CACHE_NAME)
+          .map((cacheName) => caches.delete(cacheName))
+      ))
+      .then(() => self.clients.claim())
   );
 });
 
+function isCacheableStaticAsset(url) {
+  if (url.origin === self.location.origin) {
+    if (/\/uploads(?:\/|$)/i.test(url.pathname)) return false;
+    return STATIC_EXTENSIONS.test(url.pathname) ||
+      /\/(?:Modul-ujian|presensi|perpustakaan)\/manifest\.json$/i.test(url.pathname);
+  }
+  return STATIC_HOSTS.has(url.hostname) && STATIC_EXTENSIONS.test(url.pathname);
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
+  if (req.method !== 'GET') return;
+
   const url = new URL(req.url);
-
-  // Jangan cache POST/PUT/DELETE atau request API/DB dinamis
-  if (req.method !== 'GET') {
-    return;
-  }
-
-  // Khusus dokumen halaman navigasi (PHP/HTML): Network First
   if (req.mode === 'navigate' || req.destination === 'document') {
     event.respondWith(
       fetch(req).catch(async () => {
-        const cached = await caches.match(req);
-        if (cached) return cached;
-        // Fallback offline message jika koneksi benar-benar terputus
-        return new Response(
-          `<!DOCTYPE html>
-          <html lang="id">
-          <head>
-            <meta charset="UTF-8">
-            <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <title>Koneksi Terputus - Aplikasi Terpasang</title>
-            <style>
-              body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; text-align: center; }
-              .card { background: #1e293b; border: 1px solid rgba(255,255,255,0.1); border-radius: 24px; padding: 32px; max-width: 440px; box-shadow: 0 20px 40px rgba(0,0,0,0.5); }
-              .btn { display: inline-block; background: #2563eb; color: #fff; text-decoration: none; padding: 12px 24px; border-radius: 12px; font-weight: bold; margin-top: 18px; cursor: pointer; border: none; }
-            </style>
-          </head>
-          <body>
-            <div class="card">
-              <div style="font-size: 48px; margin-bottom: 12px;">📡</div>
-              <h2 style="margin: 0 0 8px 0;">Koneksi Jaringan Terputus</h2>
-              <p style="color: #94a3b8; font-size: 14px; line-height: 1.6;">
-                Aplikasi ini membutuhkan jaringan internet atau koneksi intranet sekolah (Wi-Fi Lokal) untuk menyinkronkan data presensi, ujian, atau perpustakaan.
-              </p>
-              <button onclick="window.location.reload()" class="btn">Coba Hubungkan Ulang</button>
-            </div>
-          </body>
-          </html>`,
-          { headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-        );
+        const cachedOfflinePage = await caches.match(OFFLINE_URL);
+        if (cachedOfflinePage) return cachedOfflinePage;
+        return new Response('Koneksi terputus. Sambungkan kembali untuk memuat halaman.', {
+          status: 503,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+        });
       })
     );
     return;
   }
 
-  // Statis assets (font, icon, css, cdn js): Stale While Revalidate
-  if (
-    url.origin === location.origin ||
-    url.hostname.includes('jsdelivr.net') ||
-    url.hostname.includes('googleapis.com') ||
-    url.hostname.includes('gstatic.com')
-  ) {
-    event.respondWith(
-      caches.match(req).then((cachedResp) => {
-        const fetchPromise = fetch(req)
-          .then((networkResp) => {
-            if (networkResp && networkResp.status === 200) {
-              const respClone = networkResp.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(req, respClone));
-            }
-            return networkResp;
-          })
-          .catch(() => null);
+  if (!isCacheableStaticAsset(url)) return;
 
-        return cachedResp || fetchPromise;
-      })
-    );
+  event.respondWith(
+    caches.match(req).then((cachedResponse) => {
+      const networkResponse = fetch(req).then((response) => {
+        const cacheControl = response.headers.get('Cache-Control') || '';
+        const isStaticResponse = response.status === 200 &&
+          !/\b(?:private|no-store)\b/i.test(cacheControl) &&
+          !response.headers.has('Set-Cookie') &&
+          (response.type === 'basic' || response.type === 'cors' || response.type === 'opaque');
+        if (isStaticResponse) {
+          const responseToCache = response.clone();
+          return caches.open(CACHE_NAME)
+            .then((cache) => cache.put(req, responseToCache))
+            .catch((error) => {
+              console.warn('Static asset could not be cached:', error);
+            })
+            .then(() => response);
+        }
+        return response;
+      }).catch(() => null);
+
+      return cachedResponse || networkResponse.then((response) => response || new Response('', {
+        status: 503,
+        statusText: 'Offline'
+      }));
+    })
+  );
+});
+
+self.addEventListener('push', (event) => {
+  let data = {
+    title: 'Manajemen-PHP',
+    body: 'Anda memiliki pemberitahuan baru.',
+    url: SW_BASE + 'index.php'
+  };
+  if (event.data) {
+    try {
+      data = Object.assign(data, event.data.json());
+    } catch (error) {
+      data.body = event.data.text() || data.body;
+    }
   }
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: SW_BASE + 'presensi/icons/icon-192.png',
+      badge: SW_BASE + 'presensi/icons/icon-192.png',
+      data: { url: data.url || (SW_BASE + 'index.php') }
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const scopeUrl = new URL(self.registration.scope);
+  let resolvedUrl;
+  try {
+    resolvedUrl = new URL(
+      (event.notification.data && event.notification.data.url) || 'index.php',
+      scopeUrl
+    );
+  } catch (e) {
+    resolvedUrl = new URL('index.php', scopeUrl);
+  }
+  // Tolak URL eksternal pada payload push: hanya origin service worker yang boleh dibuka.
+  if (resolvedUrl.origin !== scopeUrl.origin) {
+    resolvedUrl = new URL('index.php', scopeUrl);
+  }
+  const targetUrl = resolvedUrl.href;
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url === targetUrl && 'focus' in client) return client.focus();
+      }
+      if (clients.openWindow) return clients.openWindow(targetUrl);
+    })
+  );
 });

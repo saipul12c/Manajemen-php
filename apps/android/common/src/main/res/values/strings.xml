@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webapp_external_blocked">Tautan eksternal diblokir dalam mode ujian.</string>
+    <string name="webapp_no_app_handler">Tidak ada aplikasi yang dapat membuka tautan ini.</string>
+    <string name="webapp_download_failed">Unduhan tidak dapat dimulai.</string>
+    <string name="webapp_camera_denied">Izin kamera dibutuhkan untuk memindai QR / barcode.</string>
+    <string name="webapp_location_denied">Izin lokasi dibutuhkan untuk verifikasi geofencing presensi.</string>
+    <string name="webapp_press_back_again">Tekan tombol KEMBALI sekali lagi untuk keluar dari aplikasi ujian.</string>
+</resources>

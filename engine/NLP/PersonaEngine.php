@@ -52,6 +52,8 @@ class PersonaEngine
      */
     public static function modulateTone(string $reply, string $persona, array $context = []): string
     {
+        $lang = isset($context['lang']) && is_string($context['lang']) ? $context['lang'] : getCurrentLang();
+
         // Jangan modifikasi jika respons sudah berupa output komputasi terstruktur LaTeX atau laporan sintesis
         if (str_contains($reply, '🔬 **Sintesis Analitis') || str_contains($reply, '### ⚡ Hasil Instruksi') || str_contains($reply, '```')) {
             return $reply;
@@ -62,7 +64,7 @@ class PersonaEngine
                 // Berikan kehangatan dan rasa aman tanpa berlebihan
                 if (!str_contains($reply, '🥺') && !str_contains($reply, '❤️') && !str_contains($reply, 'LISA')) {
                     if (!str_starts_with($reply, 'Saya mengerti') && !str_starts_with($reply, 'Saya turut')) {
-                        $reply = "Tentu, mari kita telaah perlahan. " . $reply;
+                        $reply = \__tLang('ai.engine.persona.empathic_prefix', $lang) . $reply;
                     }
                 }
                 break;
@@ -70,14 +72,14 @@ class PersonaEngine
             case self::PERSONA_DE_ESCALATOR_RESOLVER:
                 // Penekanan pada transparansi dan fokus ke solusi
                 if (!str_contains($reply, 'memohon maaf') && !str_contains($reply, 'solusi')) {
-                    $reply = "Saya mendengar apa yang Anda sampaikan. " . $reply;
+                    $reply = \__tLang('ai.engine.persona.deescalate_prefix', $lang) . $reply;
                 }
                 break;
 
             case self::PERSONA_COLLABORATIVE_MENTOR:
                 // Dorongan rasa ingin tahu intelektual
                 if (!str_contains($reply, '💡') && !str_contains($reply, '✨')) {
-                    $reply .= "\n\n💡 *Ada sudut pandang atau skenario lanjutan yang ingin kita eksplorasi bersama?*";
+                    $reply .= \__tLang('ai.engine.persona.mentor_followup', $lang);
                 }
                 break;
 
@@ -137,9 +139,10 @@ class PersonaEngine
      * Alih-alih melakukan 'Dead-Air' (keheningan buta) atau berasumsi tanpa dasar, Sentinel akan
      * mengajukan pertanyaan klarifikasi teknis satu kalimat yang tepat sasaran (Targeted Technical Disambiguation).
      */
-    public static function isUnderSpecifiedQuery(string $userInput): ?array
+    public static function isUnderSpecifiedQuery(string $userInput, ?string $lang = null): ?array
     {
         $clean = mb_strtolower(trim($userInput), 'UTF-8');
+        $lang = $lang ?? detectTextLanguage($userInput) ?? getCurrentLang();
 
         // 1. Migrasi Database tanpa target sistem / DBMS spesifik
         if (preg_match('/\b(?:migrasikan|migrasi)\s+(?:database|basis\s+data|tabel)(?:nya|\s+ini|\s+tersebut)?\b/ui', $clean) &&
@@ -147,7 +150,7 @@ class PersonaEngine
             return [
                 'domain'               => 'database_migration',
                 'missing_parameter'    => 'target_dbms',
-                'clarification_prompt' => 'Untuk mengeksekusi migrasi database secara presisi, target sistem basis data apa yang Anda tentukan (misalnya: MySQL, PostgreSQL, atau SQLite)?'
+                'clarification_prompt' => __tLang('ai.engine.persona.clarify_dbms', $lang)
             ];
         }
 
@@ -157,7 +160,7 @@ class PersonaEngine
             return [
                 'domain'               => 'application_deployment',
                 'missing_parameter'    => 'target_platform',
-                'clarification_prompt' => 'Target infrastruktur deployment mana yang ingin Anda tuju (misalnya Docker, Kubernetes, VPS, atau Cloud seperti Railway/AWS)?'
+                'clarification_prompt' => __tLang('ai.engine.persona.clarify_platform', $lang)
             ];
         }
 
@@ -167,7 +170,7 @@ class PersonaEngine
             return [
                 'domain'               => 'file_conversion',
                 'missing_parameter'    => 'target_format',
-                'clarification_prompt' => 'Format berkas keluaran apa yang Anda inginkan (misalnya JSON, CSV, PDF, atau XML)?'
+                'clarification_prompt' => __tLang('ai.engine.persona.clarify_format', $lang)
             ];
         }
 
@@ -177,7 +180,7 @@ class PersonaEngine
             return [
                 'domain'               => 'backup_operation',
                 'missing_parameter'    => 'storage_target',
-                'clarification_prompt' => 'Tujuan penyimpanan cadangan (backup) mana yang ingin Anda gunakan (misalnya local storage, Cloud S3, atau Google Drive)?'
+                'clarification_prompt' => __tLang('ai.engine.persona.clarify_backup', $lang)
             ];
         }
 

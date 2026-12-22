@@ -7,7 +7,7 @@ require_once __DIR__ . '/../../config/database.php';
 requireLogin();
 requireRole(['administrator', 'guru']);
 
-$page_title = 'Impor Bank Soal Massal';
+$page_title = __t('exam.import.impor_bank_soal_massal', 'Impor Bank Soal Massal');
 $message = '';
 $message_type = 'success';
 
@@ -66,7 +66,7 @@ if ($user_role === 'guru') {
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import_questions'])) {
     if (!validateCsrfToken()) {
-        $message = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
+        $message = __t('exam.common.token_keamanan_tidak_valid_silakan_muat', 'Token keamanan tidak valid. Silakan muat ulang halaman.');
         $message_type = 'error';
     } else {
     $exam_id = (int)($_POST['exam_id'] ?? 0);
@@ -80,10 +80,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import_questions'])) 
     }
 
     if ($exam_id <= 0) {
-        $message = 'Silakan pilih ujian tujuan.';
+        $message = __t('exam.import.silakan_pilih_ujian_tujuan', 'Silakan pilih ujian tujuan.');
         $message_type = 'error';
     } elseif (!$has_access) {
-        $message = 'Anda tidak memiliki akses ke ujian tersebut.';
+        $message = __t('exam.import.anda_tidak_memiliki_akses_ke_ujian', 'Anda tidak memiliki akses ke ujian tersebut.');
         $message_type = 'error';
     } else {
         $imported = 0;
@@ -113,9 +113,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['import_questions'])) 
 
         if ($imported > 0) {
             logActivity($pdo, 'EXAM_IMPORT', "Impor $imported soal ($format) ke exam_id=$exam_id.");
-            $message = "$imported soal pilihan ganda berhasil diimpor ke bank soal ujian.";
+            $message = __tf('exam.import.soal_diimpor', ['count' => $imported], ':count soal pilihan ganda berhasil diimpor ke bank soal ujian.');
         } else {
-            $message = 'Tidak ada soal valid yang ditemukan. Periksa format input Anda.';
+            $message = __t('exam.import.tidak_ada_soal_valid_yang_ditemukan', 'Tidak ada soal valid yang ditemukan. Periksa format input Anda.');
             $message_type = 'error';
         }
     }
@@ -136,11 +136,11 @@ require_once __DIR__ . '/../includes/header.php';
         <div>
             <h1 class="text-xl font-extrabold text-white flex items-center gap-2.5">
                 <i class="fa-solid fa-file-import text-rose-400"></i>
-                Impor Bank Soal Massal (Aiken & CSV)
+                <?= htmlspecialchars(__t('exam.import.impor_bank_soal_massal_aiken_csv', 'Impor Bank Soal Massal (Aiken & CSV)')) ?>
             </h1>
-            <p class="text-xs text-slate-400 mt-1">Masukkan puluhan soal pilihan ganda sekaligus menggunakan format teks Aiken atau unggahan CSV.</p>
+            <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('exam.import.masukkan_puluhan_soal_pilihan_ganda', 'Masukkan puluhan soal pilihan ganda sekaligus menggunakan format teks Aiken atau unggahan CSV.')) ?></p>
         </div>
-        <a href="exams.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-200">Kembali ke Ujian</a>
+        <a href="exams.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-200"><?= htmlspecialchars(__t('exam.import.kembali_ke_ujian', 'Kembali ke Ujian')) ?></a>
     </div>
 
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-6">
@@ -148,35 +148,40 @@ require_once __DIR__ . '/../includes/header.php';
             <?= csrfField() ?>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pilih Ujian Tujuan</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('exam.import.pilih_ujian_tujuan', 'Pilih Ujian Tujuan')) ?></label>
                     <select name="exam_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white">
-                        <option value="">-- Pilih Ujian --</option>
+                        <option value=""><?= htmlspecialchars(__t('exam.import.pilih_ujian', '-- Pilih Ujian --')) ?></option>
                         <?php foreach ($exams as $ex): ?>
                             <option value="<?= (int)$ex['id'] ?>"><?= htmlspecialchars($ex['title'] . ' (' . $ex['subject'] . ')') ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Format Impor</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('exam.import.format_impor', 'Format Impor')) ?></label>
                     <select name="format" id="importFormat" onchange="toggleImportFormat()" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white">
-                        <option value="aiken">Format Teks Aiken (Copy-Paste)</option>
-                        <option value="csv">File CSV (Soal, A, B, C, D, E, Kunci)</option>
+                        <option value="aiken"><?= htmlspecialchars(__t('exam.import.format_teks_aiken_copy_paste', 'Format Teks Aiken (Copy-Paste)')) ?></option>
+                        <option value="csv"><?= htmlspecialchars(__t('exam.import.file_csv_soal_a_b_c_d_e_kunci', 'File CSV (Soal, A, B, C, D, E, Kunci)')) ?></option>
                     </select>
                 </div>
             </div>
 
             <div id="aikenBox">
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Teks Soal Format Aiken</label>
-                <textarea name="aiken_text" rows="10" placeholder="Ibu kota negara Indonesia adalah?&#10;A. Bandung&#10;B. Jakarta&#10;C. Surabaya&#10;D. Medan&#10;ANSWER: B" class="w-full rounded-xl border border-white/10 bg-slate-950 p-3.5 text-xs font-mono text-white"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('exam.import.teks_soal_format_aiken', 'Teks Soal Format Aiken')) ?></label>
+                <textarea name="aiken_text" rows="10" placeholder="<?= htmlspecialchars(__t('exam.import.ibu_kota_negara_indonesia_adalah_a', 'Ibu kota negara Indonesia adalah?
+A. Bandung
+B. Jakarta
+C. Surabaya
+D. Medan
+ANSWER: B'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 p-3.5 text-xs font-mono text-white"></textarea>
             </div>
 
             <div id="csvBox" class="hidden">
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Unggah Berkas CSV</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('exam.import.unggah_berkas_csv', 'Unggah Berkas CSV')) ?></label>
                 <input type="file" name="csv_file" accept=".csv" class="text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:bg-slate-800 file:text-white">
             </div>
 
             <button type="submit" name="import_questions" value="1" class="rounded-xl bg-rose-600 hover:bg-rose-500 px-5 py-2.5 text-xs font-bold text-white transition cursor-pointer">
-                <i class="fa-solid fa-upload mr-1.5"></i> Impor Soal Sekarang
+                <i class="fa-solid fa-upload mr-1.5"></i> <?= htmlspecialchars(__t('exam.import.impor_soal_sekarang', 'Impor Soal Sekarang')) ?>
             </button>
         </form>
     </div>

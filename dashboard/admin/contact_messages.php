@@ -5,6 +5,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . "/../../config/database.php";
+require_once __DIR__ . "/../../config/local_ai_helper.php";
 
 requireRole(['administrator', 'staf']);
 
@@ -53,7 +54,7 @@ $message_type  = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_status') {
     if (!validateCsrfToken()) {
-        $message_alert = "Token keamanan tidak valid. Silakan muat ulang.";
+        $message_alert = __t('admin.contact.msg_invalid_csrf_reload', 'Token keamanan tidak valid. Silakan muat ulang.');
         $message_type  = "error";
     } else {
         $msg_id      = (int)($_POST['message_id'] ?? 0);
@@ -67,10 +68,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt_up->execute([$new_status, $admin_notes !== '' ? $admin_notes : null, $msg_id]);
                 logActivity($pdo, 'UPDATE_CONTACT_MSG', "Mengubah status pesan tiket ID $msg_id menjadi $new_status");
 
-                $message_alert = "Status tiket & catatan tanggapan berhasil disimpan.";
+                $message_alert = __t('admin.contact.msg_status_saved', 'Status tiket & catatan tanggapan berhasil disimpan.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal memperbarui status: " . $e->getMessage();
+                $message_alert = __tf('admin.contact.msg_status_failed', ['error' => $e->getMessage()], "Gagal memperbarui status: " . $e->getMessage());
                 $message_type  = "error";
             }
         }
@@ -82,10 +83,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_message') {
     if ($user_role !== 'administrator') {
-        $message_alert = "Hanya Administrator yang memiliki akses untuk menghapus pesan.";
+        $message_alert = __t('admin.contact.msg_delete_forbidden', 'Hanya Administrator yang memiliki akses untuk menghapus pesan.');
         $message_type  = "error";
     } elseif (!validateCsrfToken()) {
-        $message_alert = "Token keamanan tidak valid.";
+        $message_alert = __t('admin.contact.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type  = "error";
     } else {
         $msg_id = (int)($_POST['message_id'] ?? 0);
@@ -95,10 +96,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $stmt_del->execute([$msg_id]);
                 logActivity($pdo, 'DELETE_CONTACT_MSG', "Menghapus pesan kontak ID $msg_id");
 
-                $message_alert = "Pesan berhasil dihapus permanen.";
+                $message_alert = __t('admin.contact.msg_deleted', 'Pesan berhasil dihapus permanen.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal menghapus pesan: " . $e->getMessage();
+                $message_alert = __tf('admin.contact.msg_delete_failed', ['error' => $e->getMessage()], "Gagal menghapus pesan: " . $e->getMessage());
                 $message_type  = "error";
             }
         }
@@ -147,11 +148,11 @@ $stat_selesai  = (int)$pdo->query("SELECT COUNT(*) FROM contact_messages WHERE s
 // Helper Kategori Label & Badge
 function getContactCatLabel(string $cat): string {
     return match(strtolower($cat)) {
-        'ppdb'      => 'PPDB / Pendaftaran',
-        'akademik'  => 'Akademik & KBM',
-        'keuangan'  => 'Keuangan / SPP',
-        'teknis'    => 'Bantuan Teknis',
-        'saran'     => 'Kritik & Saran',
+        'ppdb'      => __t('admin.contact.cat_ppdb', 'PPDB / Pendaftaran'),
+        'akademik'  => __t('admin.contact.cat_academic', 'Akademik & KBM'),
+        'keuangan'  => __t('admin.contact.cat_finance', 'Keuangan / SPP'),
+        'teknis'    => __t('admin.contact.cat_technical', 'Bantuan Teknis'),
+        'saran'     => __t('admin.contact.cat_feedback', 'Kritik & Saran'),
         default     => ucfirst($cat)
     };
 }
@@ -167,7 +168,7 @@ function getContactCatBadge(string $cat): string {
     };
 }
 
-$page_title = "Kotak Masuk Pesan Tamu";
+$page_title = __t('admin.contact.page_title', 'Kotak Masuk Pesan Tamu');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -181,8 +182,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-envelope-open-text"></i>
                 </span>
                 <div>
-                    <h1 class="text-2xl font-bold text-white tracking-tight">Kotak Masuk Pesan Tamu</h1>
-                    <p class="text-xs sm:text-sm text-slate-400">Kelola dan tindak lanjuti pesan, pertanyaan, dan konsultasi dari halaman kontak publik</p>
+                    <h1 class="text-2xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('admin.contact.title', 'Kotak Masuk Pesan Tamu')) ?></h1>
+                    <p class="text-xs sm:text-sm text-slate-400"><?= htmlspecialchars(__t('admin.contact.subtitle', 'Kelola dan tindak lanjuti pesan, pertanyaan, dan konsultasi dari halaman kontak publik')) ?></p>
                 </div>
             </div>
         </div>
@@ -190,7 +191,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex items-center gap-2">
             <a href="../../kontak.php" target="_blank" class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition">
                 <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
-                <span>Buka Halaman Kontak</span>
+                <span><?= htmlspecialchars(__t('admin.contact.open_contact_page', 'Buka Halaman Kontak')) ?></span>
             </a>
         </div>
     </div>
@@ -213,19 +214,19 @@ require_once __DIR__ . "/../includes/header.php";
         <a href="contact_messages.php?status=all" 
            class="rounded-3xl border border-white/10 bg-slate-900/60 p-5 backdrop-blur hover:border-white/20 transition group">
             <div class="flex items-center justify-between mb-3">
-                <span class="text-xs text-slate-400 font-medium">Total Pesan</span>
+                <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('admin.contact.stat_total', 'Total Pesan')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400">
                     <i class="fa-solid fa-inbox text-sm"></i>
                 </span>
             </div>
             <div class="text-2xl sm:text-3xl font-black text-white"><?= $stat_total ?></div>
-            <span class="text-[11px] text-slate-500 mt-1 block">Semua pesan masuk</span>
+            <span class="text-[11px] text-slate-500 mt-1 block"><?= htmlspecialchars(__t('admin.contact.stat_total_hint', 'Semua pesan masuk')) ?></span>
         </a>
 
         <a href="contact_messages.php?status=baru" 
            class="rounded-3xl border border-amber-500/20 bg-amber-500/5 p-5 backdrop-blur hover:border-amber-500/40 transition group">
             <div class="flex items-center justify-between mb-3">
-                <span class="text-xs text-amber-400 font-bold">Pesan Baru</span>
+                <span class="text-xs text-amber-400 font-bold"><?= htmlspecialchars(__t('admin.contact.stat_new', 'Pesan Baru')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/20 text-amber-400">
                     <i class="fa-solid fa-bell text-sm"></i>
                 </span>
@@ -233,32 +234,32 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="text-2xl sm:text-3xl font-black text-amber-300"><?= $stat_baru ?></div>
             <span class="text-[11px] text-amber-400/70 mt-1 flex items-center gap-1.5">
                 <span class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span>
-                Menunggu respon panitia
+                <?= htmlspecialchars(__t('admin.contact.stat_new_hint', 'Menunggu respon panitia')) ?>
             </span>
         </a>
 
         <a href="contact_messages.php?status=diproses" 
            class="rounded-3xl border border-sky-500/20 bg-sky-500/5 p-5 backdrop-blur hover:border-sky-500/40 transition group">
             <div class="flex items-center justify-between mb-3">
-                <span class="text-xs text-sky-400 font-bold">Sedang Diproses</span>
+                <span class="text-xs text-sky-400 font-bold"><?= htmlspecialchars(__t('admin.contact.stat_processing', 'Sedang Diproses')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-sky-500/20 text-sky-400">
                     <i class="fa-solid fa-spinner text-sm"></i>
                 </span>
             </div>
             <div class="text-2xl sm:text-3xl font-black text-sky-300"><?= $stat_diproses ?></div>
-            <span class="text-[11px] text-sky-400/70 mt-1 block">Dalam penanganan staf</span>
+            <span class="text-[11px] text-sky-400/70 mt-1 block"><?= htmlspecialchars(__t('admin.contact.stat_processing_hint', 'Dalam penanganan staf')) ?></span>
         </a>
 
         <a href="contact_messages.php?status=selesai" 
            class="rounded-3xl border border-emerald-500/20 bg-emerald-500/5 p-5 backdrop-blur hover:border-emerald-500/40 transition group">
             <div class="flex items-center justify-between mb-3">
-                <span class="text-xs text-emerald-400 font-bold">Selesai / Terjawab</span>
+                <span class="text-xs text-emerald-400 font-bold"><?= htmlspecialchars(__t('admin.contact.stat_done', 'Selesai / Terjawab')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/20 text-emerald-400">
                     <i class="fa-solid fa-circle-check text-sm"></i>
                 </span>
             </div>
             <div class="text-2xl sm:text-3xl font-black text-emerald-300"><?= $stat_selesai ?></div>
-            <span class="text-[11px] text-emerald-400/70 mt-1 block">Telah ditindaklanjuti</span>
+            <span class="text-[11px] text-emerald-400/70 mt-1 block"><?= htmlspecialchars(__t('admin.contact.stat_done_hint', 'Telah ditindaklanjuti')) ?></span>
         </a>
     </div>
 
@@ -269,39 +270,39 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Input Cari -->
             <div class="sm:col-span-5 relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-500 text-xs"></i>
-                <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>" placeholder="Cari nama, email, tiket, subjek..."
+                <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>" placeholder="<?= htmlspecialchars(__t('admin.contact.search_placeholder', 'Cari nama, email, tiket, subjek...'), ENT_QUOTES, 'UTF-8') ?>"
                        class="w-full rounded-xl border border-white/10 bg-slate-950 pl-9 pr-4 py-2 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none">
             </div>
 
             <!-- Filter Status -->
             <div class="sm:col-span-3">
                 <select name="status" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-slate-300 focus:border-amber-500 focus:outline-none">
-                    <option value="all" <?= $filter_status === 'all' ? 'selected' : '' ?>>Semua Status (<?= $stat_total ?>)</option>
-                    <option value="baru" <?= $filter_status === 'baru' ? 'selected' : '' ?>>Status: Baru (<?= $stat_baru ?>)</option>
-                    <option value="diproses" <?= $filter_status === 'diproses' ? 'selected' : '' ?>>Status: Diproses (<?= $stat_diproses ?>)</option>
-                    <option value="selesai" <?= $filter_status === 'selesai' ? 'selected' : '' ?>>Status: Selesai (<?= $stat_selesai ?>)</option>
+                    <option value="all" <?= $filter_status === 'all' ? 'selected' : '' ?>><?= htmlspecialchars(__tf('admin.contact.filter_all_status', ['count' => $stat_total], 'Semua Status (' . $stat_total . ')')) ?></option>
+                    <option value="baru" <?= $filter_status === 'baru' ? 'selected' : '' ?>><?= htmlspecialchars(__tf('admin.contact.filter_status_new', ['count' => $stat_baru], 'Status: Baru (' . $stat_baru . ')')) ?></option>
+                    <option value="diproses" <?= $filter_status === 'diproses' ? 'selected' : '' ?>><?= htmlspecialchars(__tf('admin.contact.filter_status_processing', ['count' => $stat_diproses], 'Status: Diproses (' . $stat_diproses . ')')) ?></option>
+                    <option value="selesai" <?= $filter_status === 'selesai' ? 'selected' : '' ?>><?= htmlspecialchars(__tf('admin.contact.filter_status_done', ['count' => $stat_selesai], 'Status: Selesai (' . $stat_selesai . ')')) ?></option>
                 </select>
             </div>
 
             <!-- Filter Kategori -->
             <div class="sm:col-span-2">
                 <select name="category" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-slate-300 focus:border-amber-500 focus:outline-none">
-                    <option value="all" <?= $filter_category === 'all' ? 'selected' : '' ?>>Semua Kategori</option>
-                    <option value="ppdb" <?= $filter_category === 'ppdb' ? 'selected' : '' ?>>PPDB</option>
-                    <option value="akademik" <?= $filter_category === 'akademik' ? 'selected' : '' ?>>Akademik</option>
-                    <option value="keuangan" <?= $filter_category === 'keuangan' ? 'selected' : '' ?>>Keuangan</option>
-                    <option value="teknis" <?= $filter_category === 'teknis' ? 'selected' : '' ?>>Teknis</option>
-                    <option value="saran" <?= $filter_category === 'saran' ? 'selected' : '' ?>>Kritik & Saran</option>
+                    <option value="all" <?= $filter_category === 'all' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.contact.filter_all_categories', 'Semua Kategori')) ?></option>
+                    <option value="ppdb" <?= $filter_category === 'ppdb' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.contact.filter_cat_ppdb', 'PPDB')) ?></option>
+                    <option value="akademik" <?= $filter_category === 'akademik' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.contact.filter_cat_academic', 'Akademik')) ?></option>
+                    <option value="keuangan" <?= $filter_category === 'keuangan' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.contact.filter_cat_finance', 'Keuangan')) ?></option>
+                    <option value="teknis" <?= $filter_category === 'teknis' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.contact.filter_cat_technical', 'Teknis')) ?></option>
+                    <option value="saran" <?= $filter_category === 'saran' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.contact.filter_cat_feedback', 'Kritik & Saran')) ?></option>
                 </select>
             </div>
 
             <!-- Tombol Submit & Reset -->
             <div class="sm:col-span-2 flex items-center gap-2">
                 <button type="submit" class="flex-1 rounded-xl bg-amber-600 hover:bg-amber-500 py-2 text-xs font-bold text-white shadow-md shadow-amber-600/20 transition cursor-pointer">
-                    Filter
+                    <?= htmlspecialchars(__t('admin.contact.filter_button', 'Filter')) ?>
                 </button>
                 <?php if ($filter_status !== 'all' || $filter_category !== 'all' || !empty($search_query)): ?>
-                    <a href="contact_messages.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 p-2 text-xs text-slate-300 transition" title="Reset Filter">
+                    <a href="contact_messages.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 p-2 text-xs text-slate-300 transition" title="<?= htmlspecialchars(__t('admin.contact.reset_filter', 'Reset Filter'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-rotate-left"></i>
                     </a>
                 <?php endif; ?>
@@ -316,12 +317,12 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-left text-xs text-slate-300">
                 <thead class="border-b border-white/10 bg-white/5 text-[10px] uppercase font-bold text-slate-400">
                     <tr>
-                        <th class="px-5 py-3.5">Tiket & Waktu</th>
-                        <th class="px-5 py-3.5">Pengirim</th>
-                        <th class="px-4 py-3.5">Kategori & Subjek</th>
-                        <th class="px-5 py-3.5">Ringkasan Pesan</th>
-                        <th class="px-4 py-3.5 text-center">Status</th>
-                        <th class="px-5 py-3.5 text-right">Tindakan</th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('admin.contact.col_ticket_time', 'Tiket & Waktu')) ?></th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('admin.contact.col_sender', 'Pengirim')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('admin.contact.col_category_subject', 'Kategori & Subjek')) ?></th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('admin.contact.col_summary', 'Ringkasan Pesan')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('admin.contact.col_status', 'Status')) ?></th>
+                        <th class="px-5 py-3.5 text-right"><?= htmlspecialchars(__t('admin.contact.col_actions', 'Tindakan')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 font-sans">
@@ -332,8 +333,8 @@ require_once __DIR__ . "/../includes/header.php";
                                     <div class="h-14 w-14 rounded-full bg-white/5 flex items-center justify-center text-2xl text-slate-500 mb-3">
                                         <i class="fa-regular fa-envelope-open"></i>
                                     </div>
-                                    <p class="text-sm font-semibold text-slate-300">Tidak ada pesan ditemukan</p>
-                                    <p class="text-xs text-slate-500 mt-1 max-w-sm">Belum ada pesan yang sesuai dengan kriteria filter atau pencarian Anda.</p>
+                                    <p class="text-sm font-semibold text-slate-300"><?= htmlspecialchars(__t('admin.contact.empty_title', 'Tidak ada pesan ditemukan')) ?></p>
+                                    <p class="text-xs text-slate-500 mt-1 max-w-sm"><?= htmlspecialchars(__t('admin.contact.empty_desc', 'Belum ada pesan yang sesuai dengan kriteria filter atau pencarian Anda.')) ?></p>
                                 </div>
                             </td>
                         </tr>
@@ -345,8 +346,10 @@ require_once __DIR__ . "/../includes/header.php";
                             if (str_starts_with($clean_phone, '0')) {
                                 $clean_phone = '62' . substr($clean_phone, 1);
                             }
-                            $wa_reply_text = urlencode("Halo {$msg['name']}, terima kasih telah menghubungi {$school_name}. Menindaklanjuti pesan Anda terkait [{$msg['ticket_code']}: {$msg['subject']}], ");
-                            $mailto_link = "mailto:" . rawurlencode($msg['email']) . "?subject=" . rawurlencode("Tindak Lanjut Pesan [{$msg['ticket_code']}]: {$msg['subject']}");
+                            $ai_triage = localAiTriageTicket((string)$msg['subject'], (string)$msg['message'], 'contact');
+                            $ai_draft_reply = localAiDraftReply((string)$msg['ticket_code'], (string)$msg['subject'], (string)$msg['message'], (string)$ai_triage['category'], $school_name);
+                            $wa_reply_text = urlencode($ai_draft_reply);
+                            $mailto_link = "mailto:" . rawurlencode($msg['email']) . "?subject=" . rawurlencode(__tf('admin.contact.mail_subject', ['ticket' => $msg['ticket_code'], 'subject' => $msg['subject']], "Tindak Lanjut Pesan [{$msg['ticket_code']}]: {$msg['subject']}"));
                         ?>
                             <tr class="hover:bg-white/[0.02] transition <?= $msg['status'] === 'baru' ? 'bg-amber-500/[0.02]' : '' ?>">
                                 
@@ -378,9 +381,14 @@ require_once __DIR__ . "/../includes/header.php";
                                         <span class="inline-block px-2 py-0.5 rounded-md text-[10px] font-bold border <?= getContactCatBadge($msg['category']) ?>">
                                             <?= htmlspecialchars(getContactCatLabel($msg['category'])) ?>
                                         </span>
+                                        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border border-cyan-500/30 bg-cyan-500/10 text-cyan-300"
+                                              title="<?= htmlspecialchars(__t('admin.contact.ai_hint', 'Saran AI lokal'), ENT_QUOTES, 'UTF-8') ?>: <?= htmlspecialchars($ai_triage['reason'], ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-wand-magic-sparkles text-[8px]"></i>
+                                            AI: <?= htmlspecialchars(getContactCatLabel($ai_triage['category'])) ?> &middot; <?= htmlspecialchars(ucfirst($ai_triage['priority'])) ?>
+                                        </span>
                                         <?php if (!empty($msg['admin_notes'])): ?>
-                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300" title="Telah diberi respon tindak lanjut">
-                                                <i class="fa-solid fa-comment-dots text-[9px]"></i> Respon Ada
+                                            <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[9px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300" title="<?= htmlspecialchars(__t('admin.contact.response_exists_hint', 'Telah diberi respon tindak lanjut'), ENT_QUOTES, 'UTF-8') ?>">
+                                                <i class="fa-solid fa-comment-dots text-[9px]"></i> <?= htmlspecialchars(__t('admin.contact.response_exists', 'Respon Ada')) ?>
                                             </span>
                                         <?php endif; ?>
                                     </div>
@@ -401,17 +409,17 @@ require_once __DIR__ . "/../includes/header.php";
                                     <?php if ($msg['status'] === 'baru'): ?>
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border border-amber-500/30 bg-amber-500/10 text-amber-300">
                                             <span class="h-1.5 w-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-                                            BARU
+                                            <?= htmlspecialchars(__t('admin.contact.status_new', 'BARU')) ?>
                                         </span>
                                     <?php elseif ($msg['status'] === 'diproses'): ?>
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border border-sky-500/30 bg-sky-500/10 text-sky-300">
                                             <span class="h-1.5 w-1.5 rounded-full bg-sky-400"></span>
-                                            DIPROSES
+                                            <?= htmlspecialchars(__t('admin.contact.status_processing', 'DIPROSES')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold border border-emerald-500/30 bg-emerald-500/10 text-emerald-300">
                                             <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                                            SELESAI
+                                            <?= htmlspecialchars(__t('admin.contact.status_done', 'SELESAI')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
@@ -423,7 +431,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         <!-- Buka Detail Modal -->
                                         <button type="button" onclick="openDetailModal(<?= $json_data ?>)" 
                                                 class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/15 px-2.5 py-1.5 text-xs text-slate-200 transition cursor-pointer"
-                                                title="Baca Rincian Pesan">
+                                                title="<?= htmlspecialchars(__t('admin.contact.read_details', 'Baca Rincian Pesan'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-regular fa-eye"></i>
                                         </button>
 
@@ -431,7 +439,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         <?php if (!empty($clean_phone)): ?>
                                             <a href="https://wa.me/<?= $clean_phone ?>?text=<?= $wa_reply_text ?>" target="_blank"
                                                class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1.5 text-xs text-emerald-400 transition"
-                                               title="Balas via WhatsApp">
+                                               title="<?= htmlspecialchars(__t('admin.contact.reply_wa', 'Balas via WhatsApp'), ENT_QUOTES, 'UTF-8') ?>">
                                                 <i class="fa-brands fa-whatsapp"></i>
                                             </a>
                                         <?php endif; ?>
@@ -439,17 +447,17 @@ require_once __DIR__ . "/../includes/header.php";
                                         <!-- Balas Email -->
                                         <a href="<?= $mailto_link ?>" 
                                            class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-2.5 py-1.5 text-xs text-indigo-400 transition"
-                                           title="Balas via Email">
+                                           title="<?= htmlspecialchars(__t('admin.contact.reply_email', 'Balas via Email'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-paper-plane"></i>
                                         </a>
 
                                         <!-- Hapus (Khusus Administrator) -->
                                         <?php if ($user_role === 'administrator'): ?>
-                                            <form method="POST" action="contact_messages.php" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus pesan tiket <?= htmlspecialchars($msg['ticket_code']) ?>?');">
+                                            <form method="POST" action="contact_messages.php" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__tf('admin.contact.confirm_delete', ['ticket' => $msg['ticket_code']], 'Apakah Anda yakin ingin menghapus pesan tiket ' . $msg['ticket_code'] . '?')), ENT_QUOTES, 'UTF-8') ?>);">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="delete_message">
                                                 <input type="hidden" name="message_id" value="<?= $msg['id'] ?>">
-                                                <button type="submit" class="rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1.5 text-xs text-rose-400 transition cursor-pointer" title="Hapus Pesan">
+                                                <button type="submit" class="rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-2.5 py-1.5 text-xs text-rose-400 transition cursor-pointer" title="<?= htmlspecialchars(__t('admin.contact.delete_message', 'Hapus Pesan'), ENT_QUOTES, 'UTF-8') ?>">
                                                     <i class="fa-solid fa-trash-can"></i>
                                                 </button>
                                             </form>
@@ -492,26 +500,26 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Profil Pengirim -->
         <div class="rounded-2xl border border-white/5 bg-slate-950 p-4 mb-5 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <div>
-                <span class="text-slate-400 block text-[11px]">Nama Pengirim:</span>
+                <span class="text-slate-400 block text-[11px]"><?= htmlspecialchars(__t('admin.contact.modal_sender', 'Nama Pengirim')) ?>:</span>
                 <strong id="modalName" class="text-white text-sm"></strong>
             </div>
             <div>
-                <span class="text-slate-400 block text-[11px]">Waktu Pengiriman:</span>
+                <span class="text-slate-400 block text-[11px]"><?= htmlspecialchars(__t('admin.contact.modal_sent_at', 'Waktu Pengiriman')) ?>:</span>
                 <span id="modalDate" class="text-slate-300"></span>
             </div>
             <div>
-                <span class="text-slate-400 block text-[11px]">Alamat Email:</span>
+                <span class="text-slate-400 block text-[11px]"><?= htmlspecialchars(__t('admin.contact.modal_email', 'Alamat Email')) ?>:</span>
                 <span id="modalEmail" class="text-slate-200 font-mono"></span>
             </div>
             <div>
-                <span class="text-slate-400 block text-[11px]">No. Telepon / WhatsApp:</span>
+                <span class="text-slate-400 block text-[11px]"><?= htmlspecialchars(__t('admin.contact.modal_phone', 'No. Telepon / WhatsApp')) ?>:</span>
                 <span id="modalPhone" class="text-emerald-400 font-mono"></span>
             </div>
         </div>
 
         <!-- Isi Pesan Lengkap -->
         <div class="mb-6">
-            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2">Isi Pesan Masuk:</label>
+            <label class="block text-xs font-bold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('admin.contact.modal_message', 'Isi Pesan Masuk')) ?>:</label>
             <div id="modalMessage" class="rounded-2xl border border-white/10 bg-slate-950/70 p-4 text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-wrap max-h-56 overflow-y-auto"></div>
         </div>
 
@@ -523,20 +531,20 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Status Penanganan Tiket:</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.contact.modal_status_label', 'Status Penanganan Tiket')) ?>:</label>
                     <select name="status" id="modalStatusSelect" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-amber-500 focus:outline-none">
-                        <option value="baru">Baru (Menunggu Respon)</option>
-                        <option value="diproses">Sedang Diproses Staf</option>
-                        <option value="selesai">Selesai / Terjawab</option>
+                        <option value="baru"><?= htmlspecialchars(__t('admin.contact.modal_status_new', 'Baru (Menunggu Respon)')) ?></option>
+                        <option value="diproses"><?= htmlspecialchars(__t('admin.contact.modal_status_processing', 'Sedang Diproses Staf')) ?></option>
+                        <option value="selesai"><?= htmlspecialchars(__t('admin.contact.modal_status_done', 'Selesai / Terjawab')) ?></option>
                     </select>
                 </div>
 
                 <div class="flex items-center gap-2 justify-end pt-2 sm:pt-4">
                     <a id="modalWaBtn" href="#" target="_blank" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3 py-2 text-xs font-bold text-white transition flex items-center gap-1.5 shadow">
-                        <i class="fa-brands fa-whatsapp"></i> Balas WA
+                        <i class="fa-brands fa-whatsapp"></i> <?= htmlspecialchars(__t('admin.contact.modal_reply_wa', 'Balas WA')) ?>
                     </a>
                     <a id="modalMailBtn" href="#" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-3 py-2 text-xs font-bold text-white transition flex items-center gap-1.5 shadow">
-                        <i class="fa-solid fa-envelope"></i> Balas Email
+                        <i class="fa-solid fa-envelope"></i> <?= htmlspecialchars(__t('admin.contact.reply_email', 'Balas via Email')) ?>
                     </a>
                 </div>
             </div>
@@ -544,27 +552,27 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Respon / Catatan Resmi Tindak Lanjut -->
             <div>
                 <label for="modalAdminNotes" class="block text-xs font-semibold text-slate-300 mb-1">
-                    Catatan Tindak Lanjut / Jawaban Resmi Sekolah (Dapat Dilihat Publik saat Melacak Tiket):
+                    <?= htmlspecialchars(__t('admin.contact.modal_notes_label', 'Catatan Tindak Lanjut / Jawaban Resmi Sekolah (Dapat Dilihat Publik saat Melacak Tiket):')) ?>
                 </label>
                 <textarea name="admin_notes" id="modalAdminNotes" rows="3"
-                          placeholder="Tuliskan jawaban resmi, verifikasi informasi, atau instruksi tindak lanjut untuk pengirim tiket ini..."
+                          placeholder="<?= htmlspecialchars(__t('admin.contact.modal_notes_placeholder', 'Tuliskan jawaban resmi, verifikasi informasi, atau instruksi tindak lanjut untuk pengirim tiket ini...'), ENT_QUOTES, 'UTF-8') ?>"
                           class="w-full rounded-xl border border-white/10 bg-slate-950 p-3 text-xs text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none leading-relaxed"></textarea>
                 <p class="text-[11px] text-slate-400 mt-1 flex items-center gap-1.5">
                     <i class="fa-solid fa-circle-info text-amber-400 text-xs"></i>
-                    <span>Tanggapan ini akan otomatis ditampilkan ketika pengguna melacak nomor tiket di halaman kontak tanpa login.</span>
+                    <span><?= htmlspecialchars(__t('admin.contact.modal_notes_hint', 'Tanggapan ini akan otomatis ditampilkan ketika pengguna melacak nomor tiket di halaman kontak tanpa login.')) ?></span>
                 </p>
             </div>
 
             <div class="flex justify-end pt-1">
                 <button type="submit" class="rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 px-5 py-2 text-xs font-bold text-slate-950 transition cursor-pointer shadow-lg shadow-amber-500/20">
-                    <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Status & Tanggapan
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> <?= htmlspecialchars(__t('admin.contact.modal_save', 'Simpan Status & Tanggapan')) ?>
                 </button>
             </div>
         </form>
 
         <div class="flex justify-end pt-2 border-t border-white/10">
             <button type="button" onclick="closeDetailModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                Tutup
+                <?= htmlspecialchars(__t('admin.contact.modal_close', 'Tutup')) ?>
             </button>
         </div>
 
@@ -572,12 +580,18 @@ require_once __DIR__ . "/../includes/header.php";
 </div>
 
 <script>
+const contactI18n = {
+    noSubject: <?= json_encode(__t('admin.contact.js_no_subject', 'Tanpa Subjek')) ?>,
+    generalCategory: <?= json_encode(__t('admin.contact.js_category_general', 'UMUM')) ?>,
+    waTemplate: <?= json_encode(__t('admin.contact.js_wa_template', 'Halo {name}, terima kasih telah menghubungi pihak sekolah. Menindaklanjuti pesan Anda terkait [{ticket}: {subject}], ')) ?>,
+    mailSubject: <?= json_encode(__t('admin.contact.js_mail_subject', 'Tindak Lanjut Pesan')) ?>
+};
 function openDetailModal(data) {
     if (!data) return;
 
     document.getElementById('modalMessageIdInput').value = data.id || '';
     document.getElementById('modalTicketCode').textContent = data.ticket_code || '-';
-    document.getElementById('modalSubject').textContent = data.subject || 'Tanpa Subjek';
+    document.getElementById('modalSubject').textContent = data.subject || contactI18n.noSubject;
     document.getElementById('modalName').textContent = data.name || '-';
     document.getElementById('modalEmail').textContent = data.email || '-';
     document.getElementById('modalPhone').textContent = data.phone || '-';
@@ -595,7 +609,7 @@ function openDetailModal(data) {
 
     // Category Badge
     const catBadge = document.getElementById('modalCategoryBadge');
-    catBadge.textContent = (data.category || 'UMUM').toUpperCase();
+    catBadge.textContent = (data.category || contactI18n.generalCategory).toUpperCase();
     catBadge.className = 'text-[10px] font-bold px-2 py-0.5 rounded-md border uppercase ';
     if (data.category === 'ppdb') catBadge.className += 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
     else if (data.category === 'akademik') catBadge.className += 'border-sky-500/30 bg-sky-500/10 text-sky-300';
@@ -615,7 +629,7 @@ function openDetailModal(data) {
     }
     if (cleanPhone) {
         waBtn.classList.remove('hidden');
-        const text = encodeURIComponent(`Halo ${data.name}, terima kasih telah menghubungi pihak sekolah. Menindaklanjuti pesan Anda terkait [${data.ticket_code}: ${data.subject}], `);
+        const text = encodeURIComponent(contactI18n.waTemplate.replace('{name}', data.name || '').replace('{ticket}', data.ticket_code || '').replace('{subject}', data.subject || ''));
         waBtn.href = `https://wa.me/${cleanPhone}?text=${text}`;
     } else {
         waBtn.classList.add('hidden');
@@ -625,7 +639,7 @@ function openDetailModal(data) {
     const mailBtn = document.getElementById('modalMailBtn');
     if (data.email) {
         mailBtn.classList.remove('hidden');
-        mailBtn.href = `mailto:${encodeURIComponent(data.email)}?subject=${encodeURIComponent('Tindak Lanjut Pesan [' + data.ticket_code + ']: ' + data.subject)}`;
+        mailBtn.href = `mailto:${encodeURIComponent(data.email)}?subject=${encodeURIComponent(contactI18n.mailSubject + ' [' + data.ticket_code + ']: ' + data.subject)}`;
     } else {
         mailBtn.classList.add('hidden');
     }

@@ -1,3 +1,9 @@
+<?php
+// Pastikan helper i18n tersedia meskipun halaman tidak memuat config/database.php.
+if (!function_exists('__t')) {
+    require_once __DIR__ . '/../../config/i18n.php';
+}
+?>
         </main>
 
         <!-- Global Dashboard Footer -->
@@ -7,12 +13,12 @@
                     <span class="flex h-5 w-5 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 text-xs">
                         <i class="fa-solid fa-graduation-cap"></i>
                     </span>
-                    <p>© <?= date('Y') ?> Manajemen-PHP • Sistem Informasi Manajemen Sekolah Terpadu</p>
+                    <p>© <?= date('Y') ?> Manajemen-PHP • <?= htmlspecialchars(__t('dash_footer.tagline')) ?></p>
                 </div>
                 <div class="flex items-center gap-4 text-slate-400">
-                    <span>Status Sesi: <span class="text-emerald-400 font-medium">● Terhubung</span></span>
+                    <span><?= htmlspecialchars(__t('dash_footer.session_status')) ?> <span class="text-emerald-400 font-medium">● <?= htmlspecialchars(__t('dash_footer.connected')) ?></span></span>
                     <span class="text-white/20">|</span>
-                    <a href="<?= $dash_url ?>profile.php" class="hover:text-blue-400 transition">Profil Saya</a>
+                    <a href="<?= $dash_url ?>profile.php" class="hover:text-blue-400 transition"><?= htmlspecialchars(__t('dash_footer.my_profile')) ?></a>
                 </div>
             </div>
         </footer>
@@ -22,6 +28,12 @@
 
 <!-- Sidebar & Global Layout Interactive Script -->
 <script>
+    // Label i18n untuk elemen yang diperbarui lewat JavaScript
+    const i18nShell = {
+        collapse: <?= json_encode(__t('shell.collapse_all'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>,
+        expand: <?= json_encode(__t('shell.expand_all'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>
+    };
+
     // Elements
     const sidebar = document.getElementById('sidebar');
     const sidebarBackdrop = document.getElementById('sidebarBackdrop');
@@ -192,10 +204,10 @@
         });
 
         if (allOpen) {
-            label.textContent = 'Ciutkan';
+            label.textContent = i18nShell.collapse;
             icon.className = 'fa-solid fa-angles-up text-[8px]';
         } else {
-            label.textContent = 'Buka Semua';
+            label.textContent = i18nShell.expand;
             icon.className = 'fa-solid fa-angles-down text-[8px]';
         }
     }
@@ -301,9 +313,9 @@
 <?php
 $is_pwa_target = in_array($parent_folder, ['Modul-ujian', 'presensi', 'perpustakaan'], true);
 $pwa_app_names = [
-    'Modul-ujian' => ['name' => 'CBT Ujian Sekolah', 'color' => 'from-blue-600 to-indigo-600', 'border' => 'border-blue-500/40', 'icon' => 'fa-file-pen text-blue-400'],
-    'presensi' => ['name' => 'Presensi Siswa & Guru', 'color' => 'from-emerald-600 to-teal-600', 'border' => 'border-emerald-500/40', 'icon' => 'fa-qrcode text-emerald-400'],
-    'perpustakaan' => ['name' => 'E-Perpustakaan Digital', 'color' => 'from-amber-600 to-yellow-600', 'border' => 'border-amber-500/40', 'icon' => 'fa-book-bookmark text-amber-400']
+    'Modul-ujian' => ['name' => __t('apps.cbt_title', 'CBT Ujian Sekolah'), 'color' => 'from-blue-600 to-indigo-600', 'border' => 'border-blue-500/40', 'icon' => 'fa-file-pen text-blue-400'],
+    'presensi' => ['name' => __t('apps.presensi_title', 'Presensi Siswa & Guru'), 'color' => 'from-emerald-600 to-teal-600', 'border' => 'border-emerald-500/40', 'icon' => 'fa-qrcode text-emerald-400'],
+    'perpustakaan' => ['name' => __t('apps.perpus_title', 'E-Perpustakaan Digital'), 'color' => 'from-amber-600 to-yellow-600', 'border' => 'border-amber-500/40', 'icon' => 'fa-book-bookmark text-amber-400']
 ];
 $pwa_info = $pwa_app_names[$parent_folder] ?? null;
 ?>
@@ -317,18 +329,18 @@ $pwa_info = $pwa_app_names[$parent_folder] ?? null;
         </div>
         <div class="min-w-0 flex-1">
             <h4 class="text-xs font-bold text-white flex items-center gap-1.5">
-                Pasang Aplikasi Mandiri
+                <?= htmlspecialchars(__t('dash_footer.pwa_title')) ?>
                 <span class="rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-1 py-0.2 text-[8px] font-extrabold uppercase">PWA</span>
             </h4>
             <p class="text-[11px] text-slate-300 mt-0.5 leading-relaxed">
-                Pasang <strong><?= htmlspecialchars($pwa_info['name']) ?></strong> langsung di layar beranda HP / Laptop Anda.
+                <?= htmlspecialchars(__t('dash_footer.pwa_install_prefix')) ?> <strong><?= htmlspecialchars($pwa_info['name']) ?></strong> <?= htmlspecialchars(__t('dash_footer.pwa_install_suffix')) ?>
             </p>
             <div class="flex items-center gap-2 mt-3">
                 <button type="button" id="btnPwaInstallAction" class="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r <?= $pwa_info['color'] ?> px-3.5 py-1.5 text-xs font-bold text-white shadow-md hover:brightness-110 transition cursor-pointer">
-                    <i class="fa-solid fa-download text-[11px]"></i> Pasang Sekarang
+                    <i class="fa-solid fa-download text-[11px]"></i> <?= htmlspecialchars(__t('dash_footer.pwa_install_now')) ?>
                 </button>
                 <button type="button" onclick="dismissPwaBanner()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer">
-                    Nanti
+                    <?= htmlspecialchars(__t('dash_footer.pwa_later')) ?>
                 </button>
             </div>
         </div>
@@ -380,7 +392,7 @@ $pwa_info = $pwa_app_names[$parent_folder] ?? null;
                 deferredPrompt = null;
                 if (pwaBanner) pwaBanner.classList.add('hidden');
             } else {
-                alert('Untuk memasang di perangkat ini, klik menu Titik Tiga (⋮) di browser Anda lalu pilih "Instal Aplikasi" atau "Tambahkan ke Layar Utama".');
+                alert(<?= json_encode(__t('dash_footer.pwa_hint'), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>);
             }
         });
     }
@@ -391,6 +403,21 @@ $pwa_info = $pwa_app_names[$parent_folder] ?? null;
             sessionStorage.setItem('pwa_banner_dismissed', 'true');
         }
     }
+</script>
+
+<div id="networkStatusBanner" class="hidden fixed top-3 left-1/2 z-[100] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 rounded-xl border border-amber-400/40 bg-slate-950/95 px-4 py-3 text-xs text-amber-100 shadow-2xl" role="status" aria-live="polite">
+    <?= htmlspecialchars(__t('dash_footer.network_offline')) ?>
+</div>
+<script>
+    (function () {
+        const banner = document.getElementById('networkStatusBanner');
+        function updateNetworkNotice() {
+            banner.classList.toggle('hidden', navigator.onLine);
+        }
+        window.addEventListener('online', updateNetworkNotice);
+        window.addEventListener('offline', updateNetworkNotice);
+        updateNetworkNotice();
+    })();
 </script>
 
 <?php

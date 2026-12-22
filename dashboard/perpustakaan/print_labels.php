@@ -9,7 +9,7 @@ require_once __DIR__ . "/../../config/database.php";
 requireLogin();
 requireRole(['staf', 'administrator']);
 
-$page_title = "Cetak Label & Barcode Buku";
+$page_title = __t('perpus.labels.page_title', 'Cetak Label & Barcode Buku');
 
 // Ambil data identitas sekolah
 $school_name = getSetting($pdo, 'school_name', 'PERPUSTAKAAN SEKOLAH');
@@ -81,16 +81,16 @@ include __DIR__ . "/../includes/header.php";
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
                 <div class="inline-flex items-center gap-2 rounded-full border border-teal-500/20 bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-400 mb-2">
-                    <i class="fa-solid fa-tags"></i> Otomatisasi Koleksi Fisik
+                    <i class="fa-solid fa-tags"></i> <?= htmlspecialchars(__t('perpus.labels.badge', 'Otomatisasi Koleksi Fisik')) ?>
                 </div>
-                <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Cetak Label Barcode & Spine Buku</h1>
-                <p class="text-sm text-slate-400 mt-1">Cetak stiker barcode inventaris dan nomor panggil punggung buku (DDC) format kertas stiker.</p>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-white"><?= htmlspecialchars(__t('perpus.labels.heading', 'Cetak Label Barcode & Spine Buku')) ?></h1>
+                <p class="text-sm text-slate-400 mt-1"><?= htmlspecialchars(__t('perpus.labels.subtitle', 'Cetak stiker barcode inventaris dan nomor panggil punggung buku (DDC) format kertas stiker.')) ?></p>
             </div>
 
             <div class="flex items-center gap-3">
                 <button type="button" onclick="window.print()" 
                         class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition flex items-center gap-2 cursor-pointer">
-                    <i class="fa-solid fa-print"></i> Cetak Label Sekarang (Print)
+                    <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('perpus.labels.print_now', 'Cetak Label Sekarang (Print)')) ?>
                 </button>
             </div>
         </div>
@@ -102,30 +102,30 @@ include __DIR__ . "/../includes/header.php";
                 <!-- Format Label & Opsi Tampilan -->
                 <div class="flex flex-wrap items-center gap-4 text-xs">
                     <div>
-                        <span class="text-slate-400 block mb-1 font-semibold">Format Tampilan Label:</span>
+                        <span class="text-slate-400 block mb-1 font-semibold"><?= htmlspecialchars(__t('perpus.labels.display_format', 'Format Tampilan Label:')) ?></span>
                         <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-white/10">
                             <button type="button" onclick="setLabelMode('combo')" id="modeComboBtn"
                                     class="px-3 py-1 rounded-lg font-bold text-white bg-teal-600 transition">
-                                Komplit (Barcode + Punggung)
+                                <?= htmlspecialchars(__t('perpus.labels.mode_combo', 'Komplit (Barcode + Punggung)')) ?>
                             </button>
                             <button type="button" onclick="setLabelMode('barcode')" id="modeBarcodeBtn"
                                     class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">
-                                Hanya Barcode
+                                <?= htmlspecialchars(__t('perpus.labels.mode_barcode', 'Hanya Barcode')) ?>
                             </button>
                             <button type="button" onclick="setLabelMode('spine')" id="modeSpineBtn"
                                     class="px-3 py-1 rounded-lg text-slate-400 hover:text-white transition">
-                                Hanya Punggung (Spine)
+                                <?= htmlspecialchars(__t('perpus.labels.mode_spine', 'Hanya Punggung (Spine)')) ?>
                             </button>
                         </div>
                     </div>
 
                     <div>
-                        <span class="text-slate-400 block mb-1 font-semibold">Duplikasi Per Buku:</span>
+                        <span class="text-slate-400 block mb-1 font-semibold"><?= htmlspecialchars(__t('perpus.labels.duplicate_per_book', 'Duplikasi Per Buku:')) ?></span>
                         <select id="duplicateCount" onchange="generateLabels()"
                                 class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-teal-500 focus:outline-none">
-                            <option value="1">1 Lembar Label</option>
-                            <option value="2">2 Lembar Label</option>
-                            <option value="3">3 Lembar Label</option>
+                            <option value="1"><?= htmlspecialchars(__tf('perpus.labels.sheet_count', ['count' => 1], ':count Lembar Label')) ?></option>
+                            <option value="2"><?= htmlspecialchars(__tf('perpus.labels.sheet_count', ['count' => 2], ':count Lembar Label')) ?></option>
+                            <option value="3"><?= htmlspecialchars(__tf('perpus.labels.sheet_count', ['count' => 3], ':count Lembar Label')) ?></option>
                         </select>
                     </div>
                 </div>
@@ -134,7 +134,7 @@ include __DIR__ . "/../includes/header.php";
                 <form method="GET" action="print_labels.php" class="flex flex-wrap items-center gap-2">
                     <select name="category" onchange="this.form.submit()"
                             class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-teal-500 focus:outline-none">
-                        <option value="">-- Semua Kategori --</option>
+                        <option value=""><?= htmlspecialchars(__t('perpus.labels.all_categories', '-- Semua Kategori --')) ?></option>
                         <?php foreach ($categories as $cat): ?>
                             <option value="<?= htmlspecialchars($cat) ?>" <?= ($category_filter === $cat) ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($cat) ?>
@@ -142,7 +142,7 @@ include __DIR__ . "/../includes/header.php";
                         <?php endforeach; ?>
                     </select>
 
-                    <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="Cari judul / kode..."
+                    <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="<?= htmlspecialchars(__t('perpus.labels.search_placeholder', 'Cari judul / kode...'), ENT_QUOTES, 'UTF-8') ?>"
                            class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-teal-500 focus:outline-none w-40">
                     <button type="submit" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-3 py-1.5 text-xs font-bold text-white transition">
                         <i class="fa-solid fa-magnifying-glass"></i>
@@ -156,13 +156,13 @@ include __DIR__ . "/../includes/header.php";
                 <div class="flex items-center gap-3 text-slate-300">
                     <label class="flex items-center gap-2 cursor-pointer font-bold">
                         <input type="checkbox" id="selectAllCheckbox" onchange="toggleSelectAll(this)" checked class="accent-teal-500 rounded">
-                        <span>Pilih Semua Buku (<?= count($book_list) ?>)</span>
+                        <span><?= htmlspecialchars(__t('perpus.labels.select_all', 'Pilih Semua Buku')) ?> (<?= count($book_list) ?>)</span>
                     </label>
                     <span>&bull;</span>
-                    <span id="selectedCountText" class="text-teal-400 font-bold"><?= count($book_list) ?> Buku Terpilih</span>
+                    <span id="selectedCountText" class="text-teal-400 font-bold"><?= htmlspecialchars(__tf('perpus.labels.selected_books', ['count' => count($book_list)], ':count Buku Terpilih')) ?></span>
                 </div>
                 <div class="text-[11px] text-slate-500">
-                    Kertas yang disarankan: Stiker Label A4 (Ukuran Tom & Jerry No. 103 / No. 121)
+                    <?= htmlspecialchars(__t('perpus.labels.paper_hint', 'Kertas yang disarankan: Stiker Label A4 (Ukuran Tom & Jerry No. 103 / No. 121)')) ?>
                 </div>
             </div>
         </div>
@@ -182,6 +182,13 @@ include __DIR__ . "/../includes/header.php";
 const allBooksData = <?= json_encode($book_list) ?>;
 const schoolName   = <?= json_encode($school_name, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>;
 const escHtml = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const i18nLabels = {
+    emptyTitle: <?= json_encode(__t('perpus.labels.empty_title', 'Tidak ada buku yang dipilih untuk dicetak.')) ?>,
+    emptyHint: <?= json_encode(__t('perpus.labels.empty_hint', 'Centang buku pada daftar di atas untuk memuat label.')) ?>,
+    selectedBooks: <?= json_encode(__t('perpus.labels.selected_books', ':count Buku Terpilih')) ?>,
+    spineBrand: <?= json_encode(__t('perpus.labels.spine_brand', 'PERPUS')) ?>,
+    defaultShelf: <?= json_encode(__t('perpus.labels.default_shelf', 'Rak A-1')) ?>
+};
 const preselectedId = <?= $preselected_id ?>;
 let selectedBookIds = new Set(allBooksData.map(b => parseInt(b.id)));
 let currentLabelMode = 'combo'; // 'combo', 'barcode', 'spine'
@@ -229,7 +236,7 @@ function toggleBookSelection(bookId) {
 }
 
 function updateSelectedCount() {
-    document.getElementById('selectedCountText').textContent = `${selectedBookIds.size} Buku Terpilih`;
+    document.getElementById('selectedCountText').textContent = i18nLabels.selectedBooks.replace(':count', selectedBookIds.size);
 }
 
 // Generate kode klasifikasi 3 huruf pengarang + 1 huruf judul
@@ -252,7 +259,7 @@ function getSpineCallNumber(book) {
     else if (cat.includes('bahasa') || cat.includes('kamus')) ddcCode = '400';
     else if (cat.includes('agama') || cat.includes('islam')) ddcCode = '297';
 
-    return { ddc: ddcCode, author: authorCode, title: titleCode, shelf: book.shelf_location || 'Rak A-1' };
+    return { ddc: ddcCode, author: authorCode, title: titleCode, shelf: book.shelf_location || i18nLabels.defaultShelf };
 }
 
 function generateLabels() {
@@ -266,8 +273,8 @@ function generateLabels() {
         grid.innerHTML = `
             <div class="col-span-full py-16 text-center text-slate-400">
                 <i class="fa-solid fa-tags text-4xl mb-2 text-slate-300"></i>
-                <p class="font-bold text-sm text-slate-600">Tidak ada buku yang dipilih untuk dicetak.</p>
-                <p class="text-xs text-slate-400 mt-1">Centang buku pada daftar di atas untuk memuat label.</p>
+                <p class="font-bold text-sm text-slate-600">${escHtml(i18nLabels.emptyTitle)}</p>
+                <p class="text-xs text-slate-400 mt-1">${escHtml(i18nLabels.emptyHint)}</p>
             </div>
         `;
         return;
@@ -285,7 +292,7 @@ function generateLabels() {
             if (currentLabelMode === 'combo' || currentLabelMode === 'spine') {
                 innerHtml += `
                     <div class="w-20 shrink-0 border border-slate-400 rounded-lg p-2 text-center flex flex-col justify-between bg-slate-50 font-mono">
-                        <div class="text-[9px] uppercase font-bold text-slate-500 border-b border-slate-300 pb-0.5">PERPUS</div>
+                        <div class="text-[9px] uppercase font-bold text-slate-500 border-b border-slate-300 pb-0.5">${escHtml(i18nLabels.spineBrand)}</div>
                         <div class="py-1 space-y-0.5 font-bold">
                             <div class="text-sm tracking-widest text-slate-900">${callNum.ddc}</div>
                             <div class="text-xs text-slate-800">${callNum.author}</div>
@@ -312,7 +319,7 @@ function generateLabels() {
                         </div>
                         <div class="flex items-center justify-between text-[9px] text-slate-500 border-t border-slate-200 pt-0.5 font-mono">
                             <span class="font-bold text-slate-800">${escHtml(book.code)}</span>
-                            <span>${escHtml(book.shelf_location || 'Rak A-1')}</span>
+                            <span>${escHtml(book.shelf_location || i18nLabels.defaultShelf)}</span>
                         </div>
                     </div>
                 `;

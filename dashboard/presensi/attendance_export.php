@@ -16,9 +16,9 @@ $selected_class = isset($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
 $selected_type  = ($_GET['type'] ?? 'siswa') === 'gtk' ? 'gtk' : 'siswa';
 
 $months = [
-    '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
-    '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
-    '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+    '01' => __t('date.month.january', 'Januari'), '02' => __t('date.month.february', 'Februari'), '03' => __t('date.month.march', 'Maret'), '04' => __t('date.month.april', 'April'),
+    '05' => __t('date.month.may', 'Mei'), '06' => __t('date.month.june', 'Juni'), '07' => __t('date.month.july', 'Juli'), '08' => __t('date.month.august', 'Agustus'),
+    '09' => __t('date.month.september', 'September'), '10' => __t('date.month.october', 'Oktober'), '11' => __t('date.month.november', 'November'), '12' => __t('date.month.december', 'Desember')
 ];
 $month_name = $months[$selected_month] ?? $selected_month;
 
@@ -96,28 +96,28 @@ fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
 // Metadata Laporan
 if ($selected_type === 'gtk') {
-    fputcsv($output, ['LAPORAN REKAPITULASI PRESENSI GURU & TENAGA KEPENDIDIKAN (GTK)']);
-    fputcsv($output, ['Nama Lembaga', $school_info['school_name'] ?? 'Sekolah Menengah Terpadu']);
-    fputcsv($output, ['Alamat', $school_info['school_address'] ?? '-']);
-    fputcsv($output, ['Periode', "Bulan {$month_name} {$selected_year}"]);
-    fputcsv($output, ['Kategori', 'Pendidik & Karyawan TU / Staff']);
-    fputcsv($output, ['Tanggal Unduh', date('d/m/Y H:i:s') . ' WIB']);
-    fputcsv($output, ['Petugas TU', $_SESSION['user_name'] ?? 'Staf']);
+    fputcsv($output, [__t('presensi.export.title_gtk', 'LAPORAN REKAPITULASI PRESENSI GURU & TENAGA KEPENDIDIKAN (GTK)')]);
+    fputcsv($output, [__t('presensi.export.institution', 'Nama Lembaga'), $school_info['school_name'] ?? 'Sekolah Menengah Terpadu']);
+    fputcsv($output, [__t('presensi.export.address', 'Alamat'), $school_info['school_address'] ?? '-']);
+    fputcsv($output, [__t('presensi.export.period', 'Periode'), __tf('presensi.export.period_value', ['month' => $month_name, 'year' => $selected_year], 'Bulan :month :year')]);
+    fputcsv($output, [__t('presensi.export.category', 'Kategori'), __t('presensi.export.category_gtk', 'Pendidik & Karyawan TU / Staff')]);
+    fputcsv($output, [__t('presensi.export.download_date', 'Tanggal Unduh'), date('d/m/Y H:i:s') . ' WIB']);
+    fputcsv($output, [__t('presensi.export.officer_tu', 'Petugas TU'), $_SESSION['user_name'] ?? __t('presensi.export.staff_fallback', 'Staf')]);
     fputcsv($output, []); // Baris kosong
 
     fputcsv($output, [
-        'No',
-        'Nama Guru / Pegawai',
-        'Email',
-        'Jabatan / Role',
-        'Total Hadir Tepat (H)',
-        'Total Terlambat (T)',
-        'Total Izin (I)',
-        'Total Sakit (S)',
-        'Total Cuti (C)',
-        'Total Catatan Hari',
-        'Persentase Kehadiran (%)',
-        'Status Kedisiplinan'
+        __t('presensi.export.th_no', 'No'),
+        __t('presensi.export.th_teacher_name', 'Nama Guru / Pegawai'),
+        __t('presensi.export.th_email', 'Email'),
+        __t('presensi.export.th_role', 'Jabatan / Role'),
+        __t('presensi.export.th_present', 'Total Hadir Tepat (H)'),
+        __t('presensi.export.th_late', 'Total Terlambat (T)'),
+        __t('presensi.export.th_permission', 'Total Izin (I)'),
+        __t('presensi.export.th_sick', 'Total Sakit (S)'),
+        __t('presensi.export.th_leave', 'Total Cuti (C)'),
+        __t('presensi.export.th_records', 'Total Catatan Hari'),
+        __t('presensi.export.th_percentage', 'Persentase Kehadiran (%)'),
+        __t('presensi.export.th_discipline', 'Status Kedisiplinan')
     ]);
 
     $no = 1;
@@ -139,7 +139,7 @@ if ($selected_type === 'gtk') {
 
         $eff = $hadir + $terlambat;
         $pct = $tot > 0 ? round(($eff / $tot) * 100, 1) : 100.0;
-        $status_ket = ($pct >= 90) ? 'Sangat Baik' : (($pct >= 80) ? 'Baik' : 'Perlu Evaluasi');
+        $status_ket = ($pct >= 90) ? __t('presensi.export.status_excellent', 'Sangat Baik') : (($pct >= 80) ? __t('presensi.export.status_good', 'Baik') : __t('presensi.export.status_needs_eval', 'Perlu Evaluasi'));
 
         fputcsv($output, array_map('sanitizeCsvCell', [
             $no++,
@@ -157,28 +157,28 @@ if ($selected_type === 'gtk') {
         ]));
     }
 } else {
-    fputcsv($output, ['LAPORAN REKAPITULASI PRESENSI SISWA']);
-    fputcsv($output, ['Nama Lembaga', $school_info['school_name'] ?? 'Sekolah Menengah Terpadu']);
-    fputcsv($output, ['Alamat', $school_info['school_address'] ?? '-']);
-    fputcsv($output, ['Periode', "Bulan {$month_name} {$selected_year}"]);
-    fputcsv($output, ['Filter Rombel', $selected_class > 0 ? "ID Kelas {$selected_class}" : "Semua Kelas"]);
-    fputcsv($output, ['Tanggal Unduh', date('d/m/Y H:i:s') . ' WIB']);
-    fputcsv($output, ['Petugas Ekspor', $_SESSION['user_name'] ?? 'Staf']);
+    fputcsv($output, [__t('presensi.export.title_student', 'LAPORAN REKAPITULASI PRESENSI SISWA')]);
+    fputcsv($output, [__t('presensi.export.institution', 'Nama Lembaga'), $school_info['school_name'] ?? 'Sekolah Menengah Terpadu']);
+    fputcsv($output, [__t('presensi.export.address', 'Alamat'), $school_info['school_address'] ?? '-']);
+    fputcsv($output, [__t('presensi.export.period', 'Periode'), __tf('presensi.export.period_value', ['month' => $month_name, 'year' => $selected_year], 'Bulan :month :year')]);
+    fputcsv($output, [__t('presensi.export.class_filter', 'Filter Rombel'), $selected_class > 0 ? __tf('presensi.export.class_id_value', ['id' => $selected_class], 'ID Kelas :id') : __t('presensi.export.all_classes', 'Semua Kelas')]);
+    fputcsv($output, [__t('presensi.export.download_date', 'Tanggal Unduh'), date('d/m/Y H:i:s') . ' WIB']);
+    fputcsv($output, [__t('presensi.export.officer_export', 'Petugas Ekspor'), $_SESSION['user_name'] ?? __t('presensi.export.staff_fallback', 'Staf')]);
     fputcsv($output, []); // Baris kosong
 
     fputcsv($output, [
-        'No',
-        'Nama Lengkap Siswa',
-        'NISN',
-        'L/P',
-        'Kelas / Rombel',
-        'Total Hadir (H)',
-        'Total Sakit (S)',
-        'Total Izin (I)',
-        'Total Alpa (A)',
-        'Total Catatan Hari',
-        'Persentase Kehadiran (%)',
-        'Status Keterangan'
+        __t('presensi.export.th_no', 'No'),
+        __t('presensi.export.th_student_name', 'Nama Lengkap Siswa'),
+        __t('presensi.export.th_nisn', 'NISN'),
+        __t('presensi.export.th_gender', 'L/P'),
+        __t('presensi.export.th_class', 'Kelas / Rombel'),
+        __t('presensi.export.th_present_student', 'Total Hadir (H)'),
+        __t('presensi.export.th_sick', 'Total Sakit (S)'),
+        __t('presensi.export.th_permission', 'Total Izin (I)'),
+        __t('presensi.export.th_absent', 'Total Alpa (A)'),
+        __t('presensi.export.th_records', 'Total Catatan Hari'),
+        __t('presensi.export.th_percentage', 'Persentase Kehadiran (%)'),
+        __t('presensi.export.th_status_note', 'Status Keterangan')
     ]);
 
     $no = 1;
@@ -197,14 +197,14 @@ if ($selected_type === 'gtk') {
         $sum_alpa  += $alpa;
 
         $pct = $tot > 0 ? round(($hadir / $tot) * 100, 1) : 100.0;
-        $status_ket = ($pct >= 85) ? 'Sangat Tertib' : (($pct >= 75) ? 'Cukup Tertib' : 'Perlu Pembinaan');
+        $status_ket = ($pct >= 85) ? __t('presensi.export.status_very_orderly', 'Sangat Tertib') : (($pct >= 75) ? __t('presensi.export.status_orderly', 'Cukup Tertib') : __t('presensi.export.status_needs_guidance', 'Perlu Pembinaan'));
 
         fputcsv($output, array_map('sanitizeCsvCell', [
             $no++,
             $r['student_name'],
             $r['nisn'] ?: '-',
             $r['gender'] ?: '-',
-            $r['class_name'] ?? 'Reguler',
+            $r['class_name'] ?? __t('presensi.export.class_regular', 'Reguler'),
             $hadir,
             $sakit,
             $izin,

@@ -2,6 +2,7 @@
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['administrator', 'staf']);
+requireStaffCapability('academic.mass');
 
 $user_id = (int)$_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'administrator';
@@ -18,7 +19,7 @@ $active_tab = $_GET['tab'] ?? 'naik_kelas';
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'process_promotion') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.promotion.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $from_class_id = (int)($_POST['from_class_id'] ?? 0);
@@ -29,13 +30,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $admin_notes   = trim($_POST['notes'] ?? '');
 
         if ($from_class_id <= 0 || $to_class_id <= 0) {
-            $message = "Pilih kelas asal dan kelas tujuan kenaikan terlebih dahulu.";
+            $message = __t('admin.promotion.msg_select_classes', 'Pilih kelas asal dan kelas tujuan kenaikan terlebih dahulu.');
             $message_type = "error";
         } elseif ($from_class_id === $to_class_id) {
-            $message = "Kelas tujuan harus berbeda dari kelas asal.";
+            $message = __t('admin.promotion.msg_same_class', 'Kelas tujuan harus berbeda dari kelas asal.');
             $message_type = "error";
         } elseif (empty($student_ids)) {
-            $message = "Tidak ada siswa yang dipilih untuk diproses.";
+            $message = __t('admin.promotion.msg_no_students', 'Tidak ada siswa yang dipilih untuk diproses.');
             $message_type = "error";
         } else {
             try {
@@ -83,12 +84,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $pdo->commit();
 
                 logActivity($pdo, 'STUDENT_PROMOTION', "Memproses kenaikan kelas: $promoted_count naik ke $to_class_name, $retained_count tinggal di $from_class_name");
-                $message = "Kenaikan kelas massal berhasil diproses! ($promoted_count siswa naik ke $to_class_name, $retained_count siswa tinggal).";
+                $message = __tf('admin.promotion.msg_promoted', ['promoted' => $promoted_count, 'target' => $to_class_name, 'retained' => $retained_count], "Kenaikan kelas massal berhasil diproses! ($promoted_count siswa naik ke $to_class_name, $retained_count siswa tinggal).");
                 $message_type = "success";
                 $active_tab = 'riwayat';
             } catch (Exception $e) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                $message = "Gagal memproses kenaikan kelas: " . $e->getMessage();
+                $message = __tf('admin.promotion.msg_promote_failed', ['error' => $e->getMessage()], "Gagal memproses kenaikan kelas: " . $e->getMessage());
                 $message_type = "error";
             }
         }
@@ -100,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'process_graduation') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.promotion.msg_invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $grad_class_id  = (int)($_POST['grad_class_id'] ?? 0);
@@ -111,10 +112,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $admin_notes    = trim($_POST['notes'] ?? '');
 
         if ($grad_class_id <= 0) {
-            $message = "Pilih rombel tingkat akhir yang akan diluluskan.";
+            $message = __t('admin.promotion.msg_select_grad_class', 'Pilih rombel tingkat akhir yang akan diluluskan.');
             $message_type = "error";
         } elseif (empty($student_ids)) {
-            $message = "Tidak ada siswa yang dipilih.";
+            $message = __t('admin.promotion.msg_no_students_selected', 'Tidak ada siswa yang dipilih.');
             $message_type = "error";
         } else {
             try {
@@ -193,12 +194,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $pdo->commit();
 
                 logActivity($pdo, 'STUDENT_GRADUATION', "Memproses kelulusan $grad_class_name: $lulus_count Lulus (diarsipkan ke alumni), $tidak_lulus_count tidak lulus");
-                $message = "Proses kelulusan selesai! $lulus_count siswa berhasil diarsipkan ke Buku Alumni & menerima nomor ijazah resmi.";
+                $message = __tf('admin.promotion.msg_graduated', ['count' => $lulus_count], "Proses kelulusan selesai! $lulus_count siswa berhasil diarsipkan ke Buku Alumni & menerima nomor ijazah resmi.");
                 $message_type = "success";
                 $active_tab = 'riwayat';
             } catch (Exception $e) {
                 if ($pdo->inTransaction()) { $pdo->rollBack(); }
-                $message = "Gagal memproses kelulusan: " . $e->getMessage();
+                $message = __tf('admin.promotion.msg_graduate_failed', ['error' => $e->getMessage()], "Gagal memproses kelulusan: " . $e->getMessage());
                 $message_type = "error";
             }
         }
@@ -253,7 +254,7 @@ $promotion_logs = $pdo->query("
     ORDER BY l.created_at DESC LIMIT 30
 ")->fetchAll();
 
-$page_title = "Kenaikan Kelas & Kelulusan Massal";
+$page_title = __t('admin.promotion.page_title', 'Kenaikan Kelas & Kelulusan Massal');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -266,22 +267,22 @@ require_once __DIR__ . "/../includes/header.php";
             </span>
             <div>
                 <div class="flex items-center gap-2">
-                    <h1 class="text-2xl font-bold text-white tracking-tight">Kenaikan Kelas & Kelulusan Massal</h1>
+                    <h1 class="text-2xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('admin.promotion.title', 'Kenaikan Kelas & Kelulusan Massal')) ?></h1>
                     <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 font-mono">
                         TA <?= htmlspecialchars($active_year) ?>
                     </span>
                 </div>
-                <p class="text-xs text-slate-400 mt-0.5">Wizard otomatisasi rollover semester, penetapan kenaikan rombel, dan pengarsipan alumni sekolah</p>
+                <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('admin.promotion.subtitle', 'Wizard otomatisasi rollover semester, penetapan kenaikan rombel, dan pengarsipan alumni sekolah')) ?></p>
             </div>
         </div>
     </div>
 
     <div class="flex items-center gap-2.5">
         <a href="classes.php" class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition">
-            <i class="fa-solid fa-school"></i> Data Rombel
+            <i class="fa-solid fa-school"></i> <?= htmlspecialchars(__t('admin.promotion.class_data', 'Data Rombel')) ?>
         </a>
         <a href="../alumni/tracer_study.php" class="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-4 py-2 text-xs font-semibold text-purple-300 transition">
-            <i class="fa-solid fa-graduation-cap"></i> Buku Tracer Alumni
+            <i class="fa-solid fa-graduation-cap"></i> <?= htmlspecialchars(__t('admin.promotion.tracer_book', 'Buku Tracer Alumni')) ?>
         </a>
     </div>
 </div>
@@ -297,15 +298,15 @@ require_once __DIR__ . "/../includes/header.php";
 <div class="flex items-center gap-2 border-b border-white/10 pb-4 mb-6 overflow-x-auto text-xs font-bold">
     <a href="promotion.php?tab=naik_kelas" 
        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl transition whitespace-nowrap <?= $active_tab === 'naik_kelas' ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5' ?>">
-        <i class="fa-solid fa-arrow-up-right-dots"></i> Kenaikan Kelas Massal
+        <i class="fa-solid fa-arrow-up-right-dots"></i> <?= htmlspecialchars(__t('admin.promotion.tab_promotion', 'Kenaikan Kelas Massal')) ?>
     </a>
     <a href="promotion.php?tab=kelulusan" 
        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl transition whitespace-nowrap <?= $active_tab === 'kelulusan' ? 'bg-purple-600 text-white shadow-lg shadow-purple-600/30' : 'text-slate-400 hover:text-white hover:bg-white/5' ?>">
-        <i class="fa-solid fa-user-graduate"></i> Kelulusan Tingkat Akhir (Alumni)
+        <i class="fa-solid fa-user-graduate"></i> <?= htmlspecialchars(__t('admin.promotion.tab_graduation', 'Kelulusan Tingkat Akhir (Alumni)')) ?>
     </a>
     <a href="promotion.php?tab=riwayat" 
        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl transition whitespace-nowrap <?= $active_tab === 'riwayat' ? 'bg-slate-800 text-white shadow-md' : 'text-slate-400 hover:text-white hover:bg-white/5' ?>">
-        <i class="fa-solid fa-clock-rotate-left"></i> Riwayat & Log Rollover (<?= count($promotion_logs) ?>)
+        <i class="fa-solid fa-clock-rotate-left"></i> <?= htmlspecialchars(__tf('admin.promotion.tab_history', ['count' => count($promotion_logs)], 'Riwayat & Log Rollover (' . count($promotion_logs) . ')')) ?>
     </a>
 </div>
 
@@ -319,20 +320,20 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5 sm:p-6 backdrop-blur shadow-xl">
             <h3 class="text-sm font-bold text-white mb-4 flex items-center gap-2">
                 <span class="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-400 text-xs">1</span>
-                Pilih Rombongan Belajar Asal & Target Kenaikan
+                <?= htmlspecialchars(__t('admin.promotion.step1_title', 'Pilih Rombongan Belajar Asal & Target Kenaikan')) ?>
             </h3>
 
             <form method="GET" class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-end">
                 <input type="hidden" name="tab" value="naik_kelas">
                 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Kelas Asal (Rombel Saat Ini):</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.promotion.from_class_label', 'Kelas Asal (Rombel Saat Ini)')) ?>:</label>
                     <select name="from_class_id" required onchange="this.form.submit()"
                             class="w-full bg-slate-950 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-indigo-500">
-                        <option value="">-- Pilih Kelas Asal --</option>
+                        <option value="">-- <?= htmlspecialchars(__t('admin.promotion.from_class_option', 'Pilih Kelas Asal')) ?> --</option>
                         <?php foreach ($classes as $c): ?>
                             <option value="<?= $c['id'] ?>" <?= $selected_from_class === (int)$c['id'] ? 'selected' : '' ?>>
-                                Kelas <?= htmlspecialchars($c['name']) ?> (Tingkat <?= htmlspecialchars($c['grade_level']) ?>)
+                                <?= htmlspecialchars(__tf('admin.promotion.class_option', ['name' => $c['name'], 'grade' => $c['grade_level']], 'Kelas ' . $c['name'] . ' (Tingkat ' . $c['grade_level'] . ')')) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -340,7 +341,7 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <div class="sm:col-span-2 flex items-center gap-2">
                     <span class="text-slate-400 text-xs italic">
-                        <?= $selected_from_class > 0 ? 'Ditemukan ' . count($students_for_promotion) . ' siswa aktif pada kelas ini.' : 'Pilih kelas asal untuk memuat daftar siswa dan kalkulasi rekomendasi kenaikan.' ?>
+                        <?= $selected_from_class > 0 ? htmlspecialchars(__tf('admin.promotion.found_students', ['count' => count($students_for_promotion)], 'Ditemukan ' . count($students_for_promotion) . ' siswa aktif pada kelas ini.')) : htmlspecialchars(__t('admin.promotion.select_from_class_hint', 'Pilih kelas asal untuk memuat daftar siswa dan kalkulasi rekomendasi kenaikan.')) ?>
                     </span>
                 </div>
             </form>
@@ -350,12 +351,12 @@ require_once __DIR__ . "/../includes/header.php";
             <?php if (empty($students_for_promotion)): ?>
                 <div class="rounded-3xl border border-white/10 bg-slate-900/40 p-12 text-center text-slate-400">
                     <i class="fa-solid fa-user-xmark text-4xl mb-3 text-slate-500"></i>
-                    <p class="text-sm font-semibold text-slate-200">Tidak ada siswa aktif di kelas ini.</p>
-                    <p class="text-xs text-slate-500 mt-1">Seluruh siswa mungkin telah dipindahkan atau berstatus non-aktif.</p>
+                    <p class="text-sm font-semibold text-slate-200"><?= htmlspecialchars(__t('admin.promotion.empty_students', 'Tidak ada siswa aktif di kelas ini.')) ?></p>
+                    <p class="text-xs text-slate-500 mt-1"><?= htmlspecialchars(__t('admin.promotion.empty_students_hint', 'Seluruh siswa mungkin telah dipindahkan atau berstatus non-aktif.')) ?></p>
                 </div>
             <?php else: ?>
                 <!-- Step 2: Konfirmasi Siswa & Kelas Tujuan -->
-                <form method="POST" action="promotion.php?tab=naik_kelas&from_class_id=<?= $selected_from_class ?>" onsubmit="return confirm('Apakah Anda yakin ingin memproses kenaikan kelas untuk siswa yang dipilih?');">
+                <form method="POST" action="promotion.php?tab=naik_kelas&from_class_id=<?= $selected_from_class ?>" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.promotion.confirm_promotion', 'Apakah Anda yakin ingin memproses kenaikan kelas untuk siswa yang dipilih?')), ENT_QUOTES, 'UTF-8') ?>);">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="process_promotion">
                     <input type="hidden" name="from_class_id" value="<?= $selected_from_class ?>">
@@ -366,21 +367,21 @@ require_once __DIR__ . "/../includes/header.php";
                             <div>
                                 <h3 class="text-sm font-bold text-white flex items-center gap-2">
                                     <span class="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-500/20 text-indigo-400 text-xs">2</span>
-                                    Daftar Rekomendasi Kenaikan Kelas Siswa
+                                    <?= htmlspecialchars(__t('admin.promotion.step2_title', 'Daftar Rekomendasi Kenaikan Kelas Siswa')) ?>
                                 </h3>
-                                <p class="text-xs text-slate-400 mt-0.5">Sistem secara cerdas menganalisis persentase absensi dan rata-rata nilai tugas/ujian</p>
+                                <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('admin.promotion.step2_hint', 'Sistem secara cerdas menganalisis persentase absensi dan rata-rata nilai tugas/ujian')) ?></p>
                             </div>
 
                             <div class="flex items-center gap-3">
                                 <div>
-                                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Pindahkan ke Kelas Tujuan: <span class="text-rose-400">*</span></label>
+                                    <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.promotion.move_to_class', 'Pindahkan ke Kelas Tujuan')) ?>: <span class="text-rose-400">*</span></label>
                                     <select name="to_class_id" required 
                                             class="bg-slate-950 border border-indigo-500/40 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
-                                        <option value="">-- Pilih Kelas Tujuan --</option>
+                                        <option value="">-- <?= htmlspecialchars(__t('admin.promotion.to_class_option', 'Pilih Kelas Tujuan')) ?> --</option>
                                         <?php foreach ($classes as $c): ?>
                                             <?php if ((int)$c['id'] !== $selected_from_class): ?>
                                                 <option value="<?= $c['id'] ?>">
-                                                    Kelas <?= htmlspecialchars($c['name']) ?> (Tingkat <?= htmlspecialchars($c['grade_level']) ?>)
+                                                    <?= htmlspecialchars(__tf('admin.promotion.class_option', ['name' => $c['name'], 'grade' => $c['grade_level']], 'Kelas ' . $c['name'] . ' (Tingkat ' . $c['grade_level'] . ')')) ?>
                                                 </option>
                                             <?php endif; ?>
                                         <?php endforeach; ?>
@@ -397,12 +398,12 @@ require_once __DIR__ . "/../includes/header.php";
                                         <th class="py-3 px-4 text-center w-12">
                                             <input type="checkbox" id="checkAllPromotion" checked onclick="toggleAllPromotion(this)" class="rounded border-white/20 bg-slate-900 text-indigo-600 focus:ring-0">
                                         </th>
-                                        <th class="py-3 px-4">Nama Siswa & NISN</th>
-                                        <th class="py-3 px-4 text-center">Kehadiran (%)</th>
-                                        <th class="py-3 px-4 text-center">Rata-rata Nilai</th>
-                                        <th class="py-3 px-4 text-center">Poin Pelanggaran</th>
-                                        <th class="py-3 px-4 text-center">Rekomendasi Sistem</th>
-                                        <th class="py-3 px-4 text-center">Keputusan</th>
+                                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.promotion.col_student_nisn', 'Nama Siswa & NISN')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_attendance', 'Kehadiran (%)')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_avg_score', 'Rata-rata Nilai')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_violation_points', 'Poin Pelanggaran')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_recommendation', 'Rekomendasi Sistem')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_decision', 'Keputusan')) ?></th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-white/5">
@@ -438,7 +439,7 @@ require_once __DIR__ . "/../includes/header.php";
                                             </td>
                                             <td class="py-3 px-4 text-center font-mono">
                                                 <span class="<?= $att_rate >= 75 ? 'text-emerald-400' : 'text-rose-400 font-bold' ?>"><?= $att_rate ?>%</span>
-                                                <span class="text-[10px] text-slate-500 block"><?= $att_hadir ?>/<?= $att_total ?> hari</span>
+                                                <span class="text-[10px] text-slate-500 block"><?= $att_hadir ?>/<?= $att_total ?> <?= htmlspecialchars(__t('admin.promotion.days_short', 'hari')) ?></span>
                                             </td>
                                             <td class="py-3 px-4 text-center font-mono">
                                                 <span class="font-bold <?= $avg_score >= 75 ? 'text-emerald-300' : ($avg_score >= 70 ? 'text-amber-300' : 'text-rose-400') ?>">
@@ -451,18 +452,18 @@ require_once __DIR__ . "/../includes/header.php";
                                             <td class="py-3 px-4 text-center">
                                                 <?php if ($is_recommended): ?>
                                                     <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/20">
-                                                        <i class="fa-solid fa-circle-check"></i> Layak Naik
+                                                        <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars(__t('admin.promotion.recommended', 'Layak Naik')) ?>
                                                     </span>
                                                 <?php else: ?>
                                                     <span class="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-[10px] font-bold text-amber-400 border border-amber-500/20">
-                                                        <i class="fa-solid fa-triangle-exclamation"></i> Perlu Evaluasi
+                                                        <i class="fa-solid fa-triangle-exclamation"></i> <?= htmlspecialchars(__t('admin.promotion.needs_review', 'Perlu Evaluasi')) ?>
                                                     </span>
                                                 <?php endif; ?>
                                             </td>
                                             <td class="py-3 px-4 text-center">
                                                 <select name="decision[<?= $s['id'] ?>]" class="bg-slate-950 border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none">
-                                                    <option value="naik" <?= $is_recommended ? 'selected' : '' ?>>Naik Kelas</option>
-                                                    <option value="tinggal" <?= !$is_recommended ? 'selected' : '' ?>>Tinggal di Kelas Ini</option>
+                                                    <option value="naik" <?= $is_recommended ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.promotion.decision_promote', 'Naik Kelas')) ?></option>
+                                                    <option value="tinggal" <?= !$is_recommended ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.promotion.decision_retain', 'Tinggal di Kelas Ini')) ?></option>
                                                 </select>
                                             </td>
                                         </tr>
@@ -472,16 +473,16 @@ require_once __DIR__ . "/../includes/header.php";
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Catatan Berita Acara Kenaikan (Opsional):</label>
-                            <input type="text" name="notes" placeholder="Contoh: Berita Acara Rapat Kenaikan Kelas Dewan Guru Semester Genap 2026"
+                            <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.promotion.notes_label', 'Catatan Berita Acara Kenaikan (Opsional)')) ?>:</label>
+                            <input type="text" name="notes" placeholder="<?= htmlspecialchars(__t('admin.promotion.notes_placeholder', 'Contoh: Berita Acara Rapat Kenaikan Kelas Dewan Guru Semester Genap 2026'), ENT_QUOTES, 'UTF-8') ?>"
                                    class="w-full bg-slate-950 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
                         </div>
 
                         <div class="flex items-center justify-between pt-3 border-t border-white/10">
-                            <span class="text-xs text-slate-400">Total Siswa Diproses: <strong><?= count($students_for_promotion) ?> Siswa</strong></span>
+                            <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('admin.promotion.total_processed', 'Total Siswa Diproses')) ?>: <strong><?= count($students_for_promotion) ?> <?= htmlspecialchars(__t('admin.promotion.students_suffix', 'Siswa')) ?></strong></span>
                             <button type="submit" class="px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-lg shadow-indigo-600/30 transition flex items-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-arrows-turn-right"></i>
-                                <span>Proses Kenaikan Kelas Massal Sekarang</span>
+                                <span><?= htmlspecialchars(__t('admin.promotion.process_now', 'Proses Kenaikan Kelas Massal Sekarang')) ?></span>
                             </button>
                         </div>
 
@@ -504,15 +505,15 @@ require_once __DIR__ . "/../includes/header.php";
                 <div>
                     <h3 class="text-sm font-bold text-white mb-1 flex items-center gap-2">
                         <i class="fa-solid fa-graduation-cap text-purple-400"></i>
-                        Kelulusan Siswa Tingkat Akhir & Arsip Alumni
+                        <?= htmlspecialchars(__t('admin.promotion.grad_title', 'Kelulusan Siswa Tingkat Akhir & Arsip Alumni')) ?>
                     </h3>
                     <p class="text-xs text-slate-300 max-w-3xl leading-relaxed">
-                        Siswa yang dinyatakan <strong>LULUS</strong> akan secara otomatis diubah statusnya menjadi <code>lulus</code>, diarsipkan ke <strong>Buku Alumni Sekolah</strong>, diterbitkan nomor ijazah sementara, serta tersinkronisasi ke modul <strong>Tracer Study</strong> dan <strong>Legalisir Online</strong>.
+                        <?= htmlspecialchars(__t('admin.promotion.grad_desc_1', 'Siswa yang dinyatakan')) ?> <strong><?= htmlspecialchars(__t('admin.promotion.grad_passed', 'LULUS')) ?></strong> <?= htmlspecialchars(__t('admin.promotion.grad_desc_2', 'akan secara otomatis diubah statusnya menjadi')) ?> <code>lulus</code><?= htmlspecialchars(__t('admin.promotion.grad_desc_3', ', diarsipkan ke')) ?> <strong><?= htmlspecialchars(__t('admin.promotion.grad_alumni_book', 'Buku Alumni Sekolah')) ?></strong><?= htmlspecialchars(__t('admin.promotion.grad_desc_4', ', diterbitkan nomor ijazah sementara, serta tersinkronisasi ke modul')) ?> <strong><?= htmlspecialchars(__t('admin.promotion.grad_tracer', 'Tracer Study')) ?></strong> <?= htmlspecialchars(__t('admin.promotion.grad_and', 'dan')) ?> <strong><?= htmlspecialchars(__t('admin.promotion.grad_legalisir', 'Legalisir Online')) ?></strong><?= htmlspecialchars(__t('admin.promotion.grad_desc_5', '.')) ?>
                     </p>
                 </div>
                 <a href="../alumni/tracer_study.php" 
                    class="inline-flex items-center gap-2 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3.5 py-2 text-xs font-semibold text-indigo-300 shrink-0 transition">
-                    <i class="fa-solid fa-user-graduate text-indigo-400"></i> Buka Tracer Study Alumni
+                    <i class="fa-solid fa-user-graduate text-indigo-400"></i> <?= htmlspecialchars(__t('admin.promotion.open_tracer', 'Buka Tracer Study Alumni')) ?>
                 </a>
             </div>
 
@@ -520,13 +521,13 @@ require_once __DIR__ . "/../includes/header.php";
                 <input type="hidden" name="tab" value="kelulusan">
                 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pilih Rombel Tingkat Akhir:</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.promotion.grad_class_label', 'Pilih Rombel Tingkat Akhir')) ?>:</label>
                     <select name="grad_class_id" required onchange="this.form.submit()"
                             class="w-full bg-slate-950 border border-white/10 rounded-xl px-3.5 py-2.5 text-xs text-white focus:outline-none focus:border-purple-500">
-                        <option value="">-- Pilih Kelas Tingkat Akhir --</option>
+                        <option value="">-- <?= htmlspecialchars(__t('admin.promotion.grad_class_option', 'Pilih Kelas Tingkat Akhir')) ?> --</option>
                         <?php foreach ($classes as $c): ?>
                             <option value="<?= $c['id'] ?>" <?= $selected_grad_class === (int)$c['id'] ? 'selected' : '' ?>>
-                                Kelas <?= htmlspecialchars($c['name']) ?> (Tingkat <?= htmlspecialchars($c['grade_level']) ?>)
+                                <?= htmlspecialchars(__tf('admin.promotion.class_option', ['name' => $c['name'], 'grade' => $c['grade_level']], 'Kelas ' . $c['name'] . ' (Tingkat ' . $c['grade_level'] . ')')) ?>
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -538,10 +539,10 @@ require_once __DIR__ . "/../includes/header.php";
             <?php if (empty($students_for_graduation)): ?>
                 <div class="rounded-3xl border border-white/10 bg-slate-900/40 p-12 text-center text-slate-400">
                     <i class="fa-solid fa-user-xmark text-4xl mb-3 text-slate-500"></i>
-                    <p class="text-sm font-semibold text-slate-200">Tidak ada siswa aktif di kelas ini.</p>
+                    <p class="text-sm font-semibold text-slate-200"><?= htmlspecialchars(__t('admin.promotion.empty_students', 'Tidak ada siswa aktif di kelas ini.')) ?></p>
                 </div>
             <?php else: ?>
-                <form method="POST" action="promotion.php?tab=kelulusan&grad_class_id=<?= $selected_grad_class ?>" onsubmit="return confirm('PENTING: Seluruh siswa yang dinyatakan LULUS akan dilepaskan dari rombel dan diarsipkan ke Buku Alumni. Lanjutkan?');">
+                <form method="POST" action="promotion.php?tab=kelulusan&grad_class_id=<?= $selected_grad_class ?>" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.promotion.confirm_graduation', 'PENTING: Seluruh siswa yang dinyatakan LULUS akan dilepaskan dari rombel dan diarsipkan ke Buku Alumni. Lanjutkan?')), ENT_QUOTES, 'UTF-8') ?>);">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="process_graduation">
                     <input type="hidden" name="grad_class_id" value="<?= $selected_grad_class ?>">
@@ -550,12 +551,12 @@ require_once __DIR__ . "/../includes/header.php";
                         
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-4 border-b border-white/10">
                             <div>
-                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tahun Kelulusan Resmi: <span class="text-rose-400">*</span></label>
-                                <input type="text" name="graduation_year" required value="<?= date('Y') ?>" placeholder="Contoh: 2026"
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.promotion.grad_year_label', 'Tahun Kelulusan Resmi')) ?>: <span class="text-rose-400">*</span></label>
+                                <input type="text" name="graduation_year" required value="<?= date('Y') ?>" placeholder="<?= htmlspecialchars(__t('admin.promotion.grad_year_placeholder', 'Contoh: 2026'), ENT_QUOTES, 'UTF-8') ?>"
                                        class="w-full bg-slate-950 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-purple-500 font-mono">
                             </div>
                             <div>
-                                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Awalan Format Nomor Ijazah / SKL:</label>
+                                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('admin.promotion.diploma_prefix_label', 'Awalan Format Nomor Ijazah / SKL')) ?>:</label>
                                 <input type="text" name="diploma_prefix" required value="DN-01/M-SMA/14/<?= date('y') ?>-"
                                        class="w-full bg-slate-950 border border-white/10 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-purple-500 font-mono">
                             </div>
@@ -569,11 +570,11 @@ require_once __DIR__ . "/../includes/header.php";
                                         <th class="py-3 px-4 text-center w-12">
                                             <input type="checkbox" id="checkAllGraduation" checked onclick="toggleAllGraduation(this)" class="rounded border-white/20 bg-slate-900 text-purple-600 focus:ring-0">
                                         </th>
-                                        <th class="py-3 px-4">Nama Siswa & NISN</th>
-                                        <th class="py-3 px-4 text-center">Status Tanggungan (Clearance)</th>
-                                        <th class="py-3 px-4 text-center">Rata-rata Nilai</th>
-                                        <th class="py-3 px-4 text-center">Nomor WhatsApp</th>
-                                        <th class="py-3 px-4 text-center">Status Kelulusan</th>
+                                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.promotion.col_student_nisn', 'Nama Siswa & NISN')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_clearance', 'Status Tanggungan (Clearance)')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_avg_score', 'Rata-rata Nilai')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_whatsapp', 'Nomor WhatsApp')) ?></th>
+                                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.col_grad_status', 'Status Kelulusan')) ?></th>
                                     </tr>
                                 </thead>
                                 <tbody class="divide-y divide-white/5">
@@ -591,11 +592,11 @@ require_once __DIR__ . "/../includes/header.php";
                                             <td class="py-3 px-4 text-center">
                                                 <?php if ($clr['is_cleared']): ?>
                                                     <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400 border border-emerald-500/20">
-                                                        <i class="fa-solid fa-check"></i> Bebas Tanggungan
+                                                        <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('admin.promotion.cleared', 'Bebas Tanggungan')) ?>
                                                     </span>
                                                 <?php else: ?>
-                                                    <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-400 border border-rose-500/20" title="Ada tagihan SPP atau pinjaman perpus belum lunas">
-                                                        <i class="fa-solid fa-triangle-exclamation"></i> Ada Tanggungan
+                                                    <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-400 border border-rose-500/20" title="<?= htmlspecialchars(__t('admin.promotion.has_dues_hint', 'Ada tagihan SPP atau pinjaman perpus belum lunas'), ENT_QUOTES, 'UTF-8') ?>">
+                                                        <i class="fa-solid fa-triangle-exclamation"></i> <?= htmlspecialchars(__t('admin.promotion.has_dues', 'Ada Tanggungan')) ?>
                                                     </span>
                                                 <?php endif; ?>
                                             </td>
@@ -621,8 +622,8 @@ require_once __DIR__ . "/../includes/header.php";
                                             </td>
                                             <td class="py-3 px-4 text-center">
                                                 <select name="grad_status[<?= $s['id'] ?>]" class="bg-slate-950 border border-white/10 rounded-lg px-2.5 py-1 text-xs text-white focus:outline-none">
-                                                    <option value="lulus" selected>Lulus (Arsipkan Alumni)</option>
-                                                    <option value="tidak_lulus">Tidak Lulus</option>
+                                                    <option value="lulus" selected><?= htmlspecialchars(__t('admin.promotion.grad_option_pass', 'Lulus (Arsipkan Alumni)')) ?></option>
+                                                    <option value="tidak_lulus"><?= htmlspecialchars(__t('admin.promotion.grad_option_fail', 'Tidak Lulus')) ?></option>
                                                 </select>
                                             </td>
                                         </tr>
@@ -632,10 +633,10 @@ require_once __DIR__ . "/../includes/header.php";
                         </div>
 
                         <div class="flex items-center justify-between pt-3 border-t border-white/10">
-                            <span class="text-xs text-slate-400">Total Calon Lulusan: <strong><?= count($students_for_graduation) ?> Siswa</strong></span>
+                            <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('admin.promotion.total_candidates', 'Total Calon Lulusan')) ?>: <strong><?= count($students_for_graduation) ?> <?= htmlspecialchars(__t('admin.promotion.students_suffix', 'Siswa')) ?></strong></span>
                             <button type="submit" class="px-6 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-bold text-xs shadow-lg shadow-purple-600/30 transition flex items-center gap-2 cursor-pointer">
                                 <i class="fa-solid fa-graduation-cap"></i>
-                                <span>Tetapkan Kelulusan & Arsipkan ke Alumni</span>
+                                <span><?= htmlspecialchars(__t('admin.promotion.set_graduation', 'Tetapkan Kelulusan & Arsipkan ke Alumni')) ?></span>
                             </button>
                         </div>
 
@@ -654,25 +655,25 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-5 sm:p-6 backdrop-blur shadow-xl">
         <h3 class="text-sm font-bold text-white mb-4 flex items-center gap-2">
             <i class="fa-solid fa-clock-rotate-left text-slate-400"></i>
-            Riwayat Pemrosesan Kenaikan Kelas & Kelulusan
+            <?= htmlspecialchars(__t('admin.promotion.history_title', 'Riwayat Pemrosesan Kenaikan Kelas & Kelulusan')) ?>
         </h3>
 
         <?php if (empty($promotion_logs)): ?>
             <div class="py-12 text-center text-slate-400">
                 <i class="fa-regular fa-folder-open text-3xl mb-2 text-slate-500 block"></i>
-                <p class="text-xs">Belum ada riwayat kenaikan kelas atau kelulusan yang tercatat.</p>
+                <p class="text-xs"><?= htmlspecialchars(__t('admin.promotion.history_empty', 'Belum ada riwayat kenaikan kelas atau kelulusan yang tercatat.')) ?></p>
             </div>
         <?php else: ?>
             <div class="overflow-x-auto rounded-2xl border border-white/10">
                 <table class="w-full text-left text-xs text-slate-300">
                     <thead class="bg-slate-950/80 uppercase text-[10px] text-slate-400 tracking-wider font-semibold border-b border-white/10">
                         <tr>
-                            <th class="py-3 px-4">Waktu Eksekusi</th>
-                            <th class="py-3 px-4">Jenis Aksi</th>
-                            <th class="py-3 px-4">Rombel Asal & Tujuan</th>
-                            <th class="py-3 px-4 text-center">Tahun Ajaran</th>
-                            <th class="py-3 px-4 text-center">Hasil Siswa</th>
-                            <th class="py-3 px-4">Eksekutor</th>
+                            <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.promotion.hist_col_time', 'Waktu Eksekusi')) ?></th>
+                            <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.promotion.hist_col_type', 'Jenis Aksi')) ?></th>
+                            <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.promotion.hist_col_classes', 'Rombel Asal & Tujuan')) ?></th>
+                            <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.hist_col_year', 'Tahun Ajaran')) ?></th>
+                            <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('admin.promotion.hist_col_result', 'Hasil Siswa')) ?></th>
+                            <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.promotion.hist_col_executor', 'Eksekutor')) ?></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5 font-mono text-[11px]">
@@ -684,11 +685,11 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3 px-4">
                                     <?php if ($log['action_type'] === 'promotion'): ?>
                                         <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">
-                                            Kenaikan Kelas
+                                            <?= htmlspecialchars(__t('admin.promotion.hist_type_promotion', 'Kenaikan Kelas')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                                            Kelulusan Alumni
+                                            <?= htmlspecialchars(__t('admin.promotion.hist_type_graduation', 'Kelulusan Alumni')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
@@ -699,9 +700,9 @@ require_once __DIR__ . "/../includes/header.php";
                                     <?= htmlspecialchars($log['academic_year']) ?>
                                 </td>
                                 <td class="py-3 px-4 text-center">
-                                    <span class="text-emerald-400 font-bold"><?= $log['promoted_count'] ?> Sukses</span>
+                                    <span class="text-emerald-400 font-bold"><?= $log['promoted_count'] ?> <?= htmlspecialchars(__t('admin.promotion.hist_success', 'Sukses')) ?></span>
                                     <?php if ($log['retained_count'] > 0): ?>
-                                        &bull; <span class="text-rose-400 font-bold"><?= $log['retained_count'] ?> Tertahan</span>
+                                        &bull; <span class="text-rose-400 font-bold"><?= $log['retained_count'] ?> <?= htmlspecialchars(__t('admin.promotion.hist_retained', 'Tertahan')) ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3 px-4 text-slate-300">

@@ -4,10 +4,11 @@
  * Manajemen-PHP
  */
 require_once __DIR__ . '/../../config/database.php';
+require_once __DIR__ . '/../../config/local_ai_helper.php';
 requireLogin();
 requireRole(['administrator', 'guru']);
 
-$page_title = 'Analisis Butir Soal CBT';
+$page_title = __t('exam.item_analysis.analisis_butir_soal_cbt', 'Analisis Butir Soal CBT');
 $user_id = (int)($_SESSION['user_id'] ?? 0);
 $user_role = $_SESSION['user_role'] ?? '';
 if ($user_role === 'guru') {
@@ -63,8 +64,8 @@ if ($selected_exam_id > 0) {
 
         $p = $totalN > 0 ? round($correctTotal / $totalN, 2) : 0;
         $d = ($totalN > 1 && $groupSize > 0) ? round(($upperCorrect - $lowerCorrect) / $groupSize, 2) : 0;
-        $pLabel = $p > 0.70 ? 'Mudah' : ($p >= 0.30 ? 'Sedang' : 'Sukar');
-        $dLabel = $d >= 0.40 ? 'Sangat Baik' : ($d >= 0.20 ? 'Cukup (Revisi Ringan)' : 'Jelek (Ganti/Buang)');
+        $pLabel = $p > 0.70 ? __t('exam.item_analysis.mudah', 'Mudah') : ($p >= 0.30 ? __t('exam.item_analysis.sedang', 'Sedang') : __t('exam.item_analysis.sukar', 'Sukar'));
+        $dLabel = $d >= 0.40 ? __t('exam.item_analysis.sangat_baik', 'Sangat Baik') : ($d >= 0.20 ? __t('exam.item_analysis.cukup_revisi', 'Cukup (Revisi Ringan)') : __t('exam.item_analysis.jelek', 'Jelek (Ganti/Buang)'));
 
         $analysis_rows[] = [
             'no' => $idx + 1,
@@ -75,6 +76,7 @@ if ($selected_exam_id > 0) {
             'd' => $d,
             'd_label' => $dLabel,
             'dist' => $dist,
+            'advice' => localAiItemAdvice($p, $d, $dist, $correct, $totalN),
         ];
     }
 }
@@ -87,9 +89,9 @@ require_once __DIR__ . '/../includes/header.php';
         <div>
             <h1 class="text-xl font-extrabold text-white flex items-center gap-2.5">
                 <i class="fa-solid fa-magnifying-glass-chart text-cyan-400"></i>
-                Analisis Butir Soal CBT (Indeks P & Daya Beda D)
+                <?= htmlspecialchars(__t('exam.item_analysis.analisis_butir_soal_cbt_indeks_p_daya', 'Analisis Butir Soal CBT (Indeks P & Daya Beda D)')) ?>
             </h1>
-            <p class="text-xs text-slate-400 mt-1">Evaluasi kualitas soal pilihan ganda berdasarkan Tingkat Kesukaran (P), Daya Pembeda (D), dan sebaran pengecoh (distractor).</p>
+            <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('exam.item_analysis.evaluasi_kualitas_soal_pilihan_ganda', 'Evaluasi kualitas soal pilihan ganda berdasarkan Tingkat Kesukaran (P), Daya Pembeda (D), dan sebaran pengecoh (distractor).')) ?></p>
         </div>
         <form method="GET" class="flex items-center gap-2">
             <select name="exam_id" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white">
@@ -107,12 +109,13 @@ require_once __DIR__ . '/../includes/header.php';
             <table class="w-full text-left text-xs">
                 <thead class="bg-slate-950/60 text-slate-400 uppercase text-[10px]">
                     <tr>
-                        <th class="px-4 py-3">No</th>
-                        <th class="px-4 py-3">Cuplikan Soal</th>
-                        <th class="px-4 py-3">Kunci</th>
-                        <th class="px-4 py-3">Kesukaran (P)</th>
-                        <th class="px-4 py-3">Daya Beda (D)</th>
-                        <th class="px-4 py-3">Sebaran Jawaban (A/B/C/D/E)</th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('exam.common.no', 'No')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('exam.item_analysis.cuplikan_soal', 'Cuplikan Soal')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('exam.common.kunci', 'Kunci')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('exam.item_analysis.kesukaran_p', 'Kesukaran (P)')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('exam.item_analysis.daya_beda_d', 'Daya Beda (D)')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('exam.item_analysis.sebaran_jawaban_a_b_c_d_e', 'Sebaran Jawaban (A/B/C/D/E)')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('exam.common.saran_lokal', 'Saran Lokal')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-200">
@@ -124,10 +127,23 @@ require_once __DIR__ . '/../includes/header.php';
                         <td class="px-4 py-3"><span class="font-mono font-bold"><?= $r['p'] ?></span> <span class="text-[10px] text-slate-400">(<?= $r['p_label'] ?>)</span></td>
                         <td class="px-4 py-3"><span class="font-mono font-bold"><?= $r['d'] ?></span> <span class="text-[10px] text-amber-300">(<?= $r['d_label'] ?>)</span></td>
                         <td class="px-4 py-3 font-mono text-[11px] text-slate-400"><?= implode(' / ', $r['dist']) ?></td>
+                        <?php
+                            $adviceLevel = $r['advice']['level'] ?? 'info';
+                            $adviceBadge = match ($adviceLevel) {
+                                'ok'       => 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+                                'warning'  => 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+                                'critical' => 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+                                default    => 'border-slate-500/30 bg-slate-500/10 text-slate-300',
+                            };
+                        ?>
+                        <td class="px-4 py-3 max-w-xs">
+                            <span class="inline-block rounded-md border px-1.5 py-0.5 text-[9px] font-bold <?= $adviceBadge ?>"><?= htmlspecialchars($r['advice']['label'] ?? '-') ?></span>
+                            <p class="mt-1 text-[10px] leading-relaxed text-slate-400"><?= htmlspecialchars($r['advice']['advice'] ?? '') ?></p>
+                        </td>
                     </tr>
                     <?php endforeach; ?>
                     <?php if (empty($analysis_rows)): ?>
-                    <tr><td colspan="6" class="px-4 py-8 text-center text-slate-400">Belum ada soal pilihan ganda atau peserta ujian untuk dianalisis.</td></tr>
+                    <tr><td colspan="7" class="px-4 py-8 text-center text-slate-400"><?= htmlspecialchars(__t('exam.item_analysis.belum_ada_soal_pilihan_ganda_atau_peserta', 'Belum ada soal pilihan ganda atau peserta ujian untuk dianalisis.')) ?></td></tr>
                     <?php endif; ?>
                 </tbody>
             </table>

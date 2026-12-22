@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         exit;
     }
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('faq.invalid_token', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
 
@@ -37,7 +37,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     } catch (Exception $e_col) {}
 
     if ($title === '' || empty($event_date)) {
-        $message = "Nama kegiatan dan tanggal mulai wajib diisi.";
+        $message = __t('akademik.calendar.nama_kegiatan_dan_tanggal_mulai_wajib', 'Nama kegiatan dan tanggal mulai wajib diisi.');
         $message_type = "error";
     } else {
         $final_end = $end_date ?: $event_date;
@@ -62,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $has_conflict = true;
                 $c_start = date('d M Y', strtotime($conflict['event_date']));
                 $c_end = !empty($conflict['end_date']) ? date('d M Y', strtotime($conflict['end_date'])) : $c_start;
-                $message = "⚠ï¸ Bentrok Fasilitas Terdeteksi! Ruangan/Sarpras '{$facility}' sudah dipesan untuk agenda '{$conflict['title']}' ({$c_start} - {$c_end}). Silakan tentukan fasilitas lain atau sesuaikan jadwal.";
+                $message = __tf('akademik.calendar.bentrok_fasilitas', ['facility' => $facility, 'title' => $conflict['title'], 'start' => $c_start, 'end' => $c_end], "⚠ï¸ Bentrok Fasilitas Terdeteksi! Ruangan/Sarpras ':facility' sudah dipesan untuk agenda ':title' (:start - :end). Silakan tentukan fasilitas lain atau sesuaikan jadwal.");
                 $message_type = "error";
             }
         }
@@ -90,7 +90,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 } catch (Exception $e_loan) {}
             }
 
-            $message = "Agenda kegiatan baru berhasil ditambahkan" . ($facility ? " dengan reservasi fasilitas '{$facility}' (Bebas Bentrok)." : " ke kalender.");
+            $message = __t('akademik.calendar.agenda_kegiatan_baru_berhasil_ditambahkan', 'Agenda kegiatan baru berhasil ditambahkan') . ($facility ? __tf('akademik.calendar.dengan_reservasi_fasilitas', ['facility' => $facility], " dengan reservasi fasilitas ':facility' (Bebas Bentrok).") : __t('akademik.calendar.ke_kalender', ' ke kalender.'));
             $message_type = "success";
         }
     }
@@ -112,7 +112,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt_del = $pdo->prepare($query_del);
         $stmt_del->execute($params_del);
 
-        $message = "Agenda kegiatan berhasil dihapus.";
+        $message = __t('akademik.calendar.agenda_kegiatan_berhasil_dihapus', 'Agenda kegiatan berhasil dihapus.');
         $message_type = "success";
     }
 }
@@ -213,8 +213,8 @@ while ($ex = $stmt_ex->fetch()) {
     $calendar_data[$ex_date][] = [
         'id'          => $ex['id'],
         'type'        => 'exam',
-        'title'       => "[Ujian] " . $ex['subject'] . " - " . $ex['title'],
-        'description' => "Batas pengerjaan asesmen: " . date('H:i', strtotime($ex['due_date'])) . " WIB",
+        'title'       => __t('akademik.calendar.label_ujian', '[Ujian] ') . $ex['subject'] . " - " . $ex['title'],
+        'description' => __t('akademik.calendar.batas_pengerjaan_asesmen', 'Batas pengerjaan asesmen: ') . date('H:i', strtotime($ex['due_date'])) . " WIB",
         'category'    => 'ujian',
         'color'       => 'purple',
         'url'         => '../Modul-ujian/exams.php',
@@ -255,7 +255,7 @@ $stmt_upcoming = $pdo->query("
 ");
 $upcoming_agenda = $stmt_upcoming->fetchAll();
 
-$page_title = "Kalender Akademik";
+$page_title = __t('calendar', 'Kalender Akademik');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -266,8 +266,8 @@ require_once __DIR__ . "/../includes/header.php";
                 <i class="fa-solid fa-calendar-days"></i>
             </span>
             <div>
-                <h1 class="text-2xl font-bold text-white tracking-tight">Kalender Akademik & Agenda</h1>
-                <p class="text-sm text-slate-400">Jadwal kegiatan sekolah, tenggat tugas, dan periode ujian terpadu</p>
+                <h1 class="text-2xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('akademik.calendar.kalender_akademik_agenda', 'Kalender Akademik & Agenda')) ?></h1>
+                <p class="text-sm text-slate-400"><?= htmlspecialchars(__t('akademik.calendar.jadwal_kegiatan_sekolah_tenggat_tugas_dan', 'Jadwal kegiatan sekolah, tenggat tugas, dan periode ujian terpadu')) ?></p>
             </div>
         </div>
     </div>
@@ -276,7 +276,7 @@ require_once __DIR__ . "/../includes/header.php";
         <button onclick="document.getElementById('modalAddEvent').classList.remove('hidden')" 
                 class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:from-blue-500 hover:to-indigo-500 cursor-pointer">
             <i class="fa-solid fa-plus"></i>
-            <span>Tambah Agenda Sekolah</span>
+            <span><?= htmlspecialchars(__t('akademik.common.tambah_agenda_sekolah', 'Tambah Agenda Sekolah')) ?></span>
         </button>
     <?php endif; ?>
 </div>
@@ -303,17 +303,17 @@ require_once __DIR__ . "/../includes/header.php";
             </h2>
             <div class="flex items-center gap-1 bg-white/5 border border-white/10 p-1 rounded-xl">
                 <a href="calendar.php?month=<?= $prev_month ?>&year=<?= $prev_year ?>" 
-                   title="Bulan Sebelumnya"
+                   title="<?= htmlspecialchars(__t('akademik.calendar.bulan_sebelumnya', 'Bulan Sebelumnya'), ENT_QUOTES, 'UTF-8') ?>"
                    class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
                     ◀
                 </a>
                 <a href="calendar.php" 
-                   title="Bulan Ini"
+                   title="<?= htmlspecialchars(__t('akademik.common.bulan_ini', 'Bulan Ini'), ENT_QUOTES, 'UTF-8') ?>"
                    class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:bg-white/10 transition">
-                    Bulan Ini
+                    <?= htmlspecialchars(__t('akademik.common.bulan_ini', 'Bulan Ini')) ?>
                 </a>
                 <a href="calendar.php?month=<?= $next_month ?>&year=<?= $next_year ?>" 
-                   title="Bulan Berikutnya"
+                   title="<?= htmlspecialchars(__t('akademik.calendar.bulan_berikutnya', 'Bulan Berikutnya'), ENT_QUOTES, 'UTF-8') ?>"
                    class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 transition">
                     ▶
                 </a>
@@ -323,16 +323,16 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Legend Label -->
         <div class="flex flex-wrap items-center gap-2 text-xs">
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-blue-500/30 bg-blue-500/10 text-blue-300 font-medium">
-                <span class="h-2 w-2 rounded-full bg-blue-400"></span> Akademik / Tugas
+                <span class="h-2 w-2 rounded-full bg-blue-400"></span> <?= htmlspecialchars(__t('akademik.calendar.akademik_tugas', 'Akademik / Tugas')) ?>
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-purple-500/30 bg-purple-500/10 text-purple-300 font-medium">
-                <span class="h-2 w-2 rounded-full bg-purple-400"></span> Ujian / Asesmen
+                <span class="h-2 w-2 rounded-full bg-purple-400"></span> <?= htmlspecialchars(__t('akademik.calendar.ujian_asesmen', 'Ujian / Asesmen')) ?>
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 font-medium">
-                <span class="h-2 w-2 rounded-full bg-emerald-400"></span> Kegiatan Sekolah
+                <span class="h-2 w-2 rounded-full bg-emerald-400"></span> <?= htmlspecialchars(__t('news.category.kegiatan', 'Kegiatan Sekolah')) ?>
             </span>
             <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-300 font-medium">
-                <span class="h-2 w-2 rounded-full bg-rose-400"></span> Hari Libur
+                <span class="h-2 w-2 rounded-full bg-rose-400"></span> <?= htmlspecialchars(__t('akademik.calendar.hari_libur', 'Hari Libur')) ?>
             </span>
         </div>
     </div>
@@ -346,13 +346,13 @@ require_once __DIR__ . "/../includes/header.php";
             
             <!-- Nama Hari (Senin - Minggu) -->
             <div class="grid grid-cols-7 border-b border-white/10 bg-white/5 text-center text-xs font-bold uppercase tracking-wider text-slate-400">
-                <div class="py-3">Sen</div>
-                <div class="py-3">Sel</div>
-                <div class="py-3">Rab</div>
-                <div class="py-3">Kam</div>
-                <div class="py-3">Jum</div>
-                <div class="py-3 text-amber-400">Sab</div>
-                <div class="py-3 text-rose-400">Min</div>
+                <div class="py-3"><?= htmlspecialchars(__t('akademik.calendar.sen', 'Sen')) ?></div>
+                <div class="py-3"><?= htmlspecialchars(__t('akademik.calendar.sel', 'Sel')) ?></div>
+                <div class="py-3"><?= htmlspecialchars(__t('akademik.calendar.rab', 'Rab')) ?></div>
+                <div class="py-3"><?= htmlspecialchars(__t('akademik.calendar.kam', 'Kam')) ?></div>
+                <div class="py-3"><?= htmlspecialchars(__t('akademik.calendar.jum', 'Jum')) ?></div>
+                <div class="py-3 text-amber-400"><?= htmlspecialchars(__t('akademik.calendar.sab', 'Sab')) ?></div>
+                <div class="py-3 text-rose-400"><?= htmlspecialchars(__t('akademik.calendar.min', 'Min')) ?></div>
             </div>
 
             <!-- Grid Sel Hari -->
@@ -382,7 +382,7 @@ require_once __DIR__ . "/../includes/header.php";
 
                             <?php if (!empty($day_events)): ?>
                                 <span class="text-[10px] font-bold text-slate-500 font-mono">
-                                    <?= count($day_events) ?> agd
+                                    <?= count($day_events) ?> <?= htmlspecialchars(__t('akademik.calendar.agd', 'agd')) ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -435,12 +435,12 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="rounded-3xl border border-white/10 bg-slate-900/60 p-6 shadow-xl backdrop-blur">
             <h3 class="text-base font-bold text-white tracking-tight mb-4 flex items-center gap-2">
                 <i class="fa-regular fa-clock text-amber-400"></i>
-                <span>Agenda Mendatang</span>
+                <span><?= htmlspecialchars(__t('home.agenda_title', 'Agenda Mendatang')) ?></span>
             </h3>
 
             <div class="space-y-3">
                 <?php if (empty($upcoming_agenda)): ?>
-                    <p class="text-xs text-slate-400 py-4 text-center">Tidak ada agenda terdekat dalam waktu dekat.</p>
+                    <p class="text-xs text-slate-400 py-4 text-center"><?= htmlspecialchars(__t('akademik.calendar.tidak_ada_agenda_terdekat_dalam_waktu', 'Tidak ada agenda terdekat dalam waktu dekat.')) ?></p>
                 <?php else: ?>
                     <?php foreach ($upcoming_agenda as $up): 
                         $days_diff = (int) round((strtotime($up['date']) - strtotime(date('Y-m-d'))) / 86400);
@@ -455,7 +455,7 @@ require_once __DIR__ . "/../includes/header.php";
                                     <?= htmlspecialchars($up['category']) ?>
                                 </span>
                                 <span class="text-xs text-slate-400 font-mono">
-                                    <?= $days_diff === 0 ? 'Hari ini' : ($days_diff === 1 ? 'Besok' : "$days_diff hari lagi") ?>
+                                    <?= $days_diff === 0 ? htmlspecialchars(__t('akademik.calendar.hari_ini', 'Hari ini')) : ($days_diff === 1 ? htmlspecialchars(__t('akademik.calendar.besok', 'Besok')) : htmlspecialchars(__tf('akademik.calendar.hari_lagi', ['days' => $days_diff], ':days hari lagi'))) ?>
                                 </span>
                             </div>
                             <p class="font-semibold text-sm text-white line-clamp-2"><?= htmlspecialchars($up['title']) ?></p>
@@ -472,10 +472,10 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="rounded-3xl border border-white/10 bg-gradient-to-br from-blue-900/20 to-slate-900/40 p-6 shadow-xl backdrop-blur">
             <h4 class="text-sm font-bold text-white mb-2 flex items-center gap-2">
                 <i class="fa-solid fa-lightbulb text-amber-400"></i>
-                <span>Integrasi Otomatis</span>
+                <span><?= htmlspecialchars(__t('akademik.calendar.integrasi_otomatis', 'Integrasi Otomatis')) ?></span>
             </h4>
             <p class="text-xs leading-relaxed text-slate-400">
-                Semua tanggal batas waktu tugas (<em class="text-slate-300">assignments</em>) dan ujian aktif (<em class="text-slate-300">exams</em>) otomatis muncul di kalender tanpa perlu diinput manual dua kali.
+                <?= htmlspecialchars(__t('akademik.calendar.semua_tanggal_batas_waktu_tugas', 'Semua tanggal batas waktu tugas (')) ?><em class="text-slate-300"><?= htmlspecialchars(__t('akademik.calendar.assignments', 'assignments')) ?></em><?= htmlspecialchars(__t('akademik.calendar.dan_ujian_aktif', ') dan ujian aktif (')) ?><em class="text-slate-300"><?= htmlspecialchars(__t('akademik.calendar.exams', 'exams')) ?></em><?= htmlspecialchars(__t('akademik.calendar.otomatis_muncul_di_kalender_tanpa_perlu', ') otomatis muncul di kalender tanpa perlu diinput manual dua kali.')) ?>
             </p>
         </div>
 
@@ -499,7 +499,7 @@ require_once __DIR__ . "/../includes/header.php";
         <p id="detailDate" class="text-xs text-slate-400 mb-4 flex items-center gap-1.5 font-mono"></p>
 
         <div class="rounded-2xl border border-white/5 bg-slate-950/70 p-4 mb-6">
-            <p class="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1">Keterangan:</p>
+            <p class="text-xs uppercase tracking-wider text-slate-500 font-semibold mb-1"><?= htmlspecialchars(__t('akademik.calendar.keterangan', 'Keterangan:')) ?></p>
             <p id="detailDesc" class="text-sm text-slate-300 leading-relaxed"></p>
         </div>
 
@@ -507,7 +507,7 @@ require_once __DIR__ . "/../includes/header.php";
             <button type="button" 
                     onclick="document.getElementById('modalEventDetail').classList.add('hidden')" 
                     class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10">
-                Tutup
+                <?= htmlspecialchars(__t('common.close', 'Tutup')) ?>
             </button>
             <div id="detailDeleteBtn"></div>
         </div>
@@ -523,7 +523,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
                 <i class="fa-solid fa-calendar-plus text-blue-400"></i>
-                <span>Tambah Agenda Sekolah</span>
+                <span><?= htmlspecialchars(__t('akademik.common.tambah_agenda_sekolah', 'Tambah Agenda Sekolah')) ?></span>
             </h3>
             <button onclick="document.getElementById('modalAddEvent').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg font-bold cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -533,19 +533,19 @@ require_once __DIR__ . "/../includes/header.php";
             <?= csrfField() ?>
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Nama Kegiatan / Agenda *</label>
-                <input type="text" name="title" required placeholder="Contoh: Rapat Wali Murid Semester Ganjil" 
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('akademik.calendar.nama_kegiatan_agenda', 'Nama Kegiatan / Agenda *')) ?></label>
+                <input type="text" name="title" required placeholder="<?= htmlspecialchars(__t('akademik.calendar.contoh_rapat_wali_murid_semester_ganjil', 'Contoh: Rapat Wali Murid Semester Ganjil'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none">
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Tanggal Mulai *</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('akademik.calendar.tanggal_mulai', 'Tanggal Mulai *')) ?></label>
                     <input type="date" name="event_date" required value="<?= date('Y-m-d') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Tanggal Selesai (Opsional)</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('akademik.calendar.tanggal_selesai_opsional', 'Tanggal Selesai (Opsional)')) ?></label>
                     <input type="date" name="end_date"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
                 </div>
@@ -553,21 +553,21 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Kategori Agenda</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('akademik.calendar.kategori_agenda', 'Kategori Agenda')) ?></label>
                     <select name="category" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
-                        <option value="kegiatan">Kegiatan Sekolah</option>
-                        <option value="akademik">Akademik</option>
-                        <option value="libur">Hari Libur / Cuti</option>
-                        <option value="ujian">Ujian / Evaluasi</option>
+                        <option value="kegiatan"><?= htmlspecialchars(__t('news.category.kegiatan', 'Kegiatan Sekolah')) ?></option>
+                        <option value="akademik"><?= htmlspecialchars(__t('announcement.category.akademik', 'Akademik')) ?></option>
+                        <option value="libur"><?= htmlspecialchars(__t('akademik.calendar.hari_libur_cuti', 'Hari Libur / Cuti')) ?></option>
+                        <option value="ujian"><?= htmlspecialchars(__t('akademik.calendar.ujian_evaluasi', 'Ujian / Evaluasi')) ?></option>
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Warna Tanda</label>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('akademik.calendar.warna_tanda', 'Warna Tanda')) ?></label>
                     <select name="color" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
-                        <option value="emerald">Hijau (Emerald)</option>
-                        <option value="blue">Biru (Blue)</option>
-                        <option value="purple">Ungu (Purple)</option>
-                        <option value="rose">Merah (Rose)</option>
+                        <option value="emerald"><?= htmlspecialchars(__t('akademik.calendar.hijau_emerald', 'Hijau (Emerald)')) ?></option>
+                        <option value="blue"><?= htmlspecialchars(__t('akademik.calendar.biru_blue', 'Biru (Blue)')) ?></option>
+                        <option value="purple"><?= htmlspecialchars(__t('akademik.calendar.ungu_purple', 'Ungu (Purple)')) ?></option>
+                        <option value="rose"><?= htmlspecialchars(__t('akademik.calendar.merah_rose', 'Merah (Rose)')) ?></option>
                     </select>
                 </div>
             </div>
@@ -575,25 +575,25 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Reservasi Fasilitas Sarpras & Smart Conflict Detection (Fase 3) -->
             <div>
                 <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">
-                    <i class="fa-solid fa-building text-cyan-400 mr-1"></i> Reservasi Fasilitas / Ruangan Sarpras (Opsional)
+                    <i class="fa-solid fa-building text-cyan-400 mr-1"></i> <?= htmlspecialchars(__t('akademik.calendar.reservasi_fasilitas_ruangan_sarpras', 'Reservasi Fasilitas / Ruangan Sarpras (Opsional)')) ?>
                 </label>
                 <select name="facility_location" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-cyan-500 focus:outline-none">
-                    <option value="">-- Tanpa Reservasi Ruangan / Fasilitas --</option>
-                    <option value="Aula Utama Sekolah">Aula Utama Sekolah</option>
-                    <option value="Laboratorium Komputer">Laboratorium Komputer</option>
-                    <option value="Laboratorium IPA & Sains">Laboratorium IPA & Sains</option>
-                    <option value="Lapangan Olahraga Utama">Lapangan Olahraga Utama</option>
-                    <option value="Ruang Rapat Guru">Ruang Rapat Guru</option>
-                    <option value="Ruang Multimedia / Podcast">Ruang Multimedia / Podcast</option>
-                    <option value="Perpustakaan Pusat">Perpustakaan Pusat</option>
-                    <option value="Ruang Tata Usaha">Ruang Tata Usaha</option>
+                    <option value=""><?= htmlspecialchars(__t('akademik.calendar.tanpa_reservasi_ruangan_fasilitas', '-- Tanpa Reservasi Ruangan / Fasilitas --')) ?></option>
+                    <option value="Aula Utama Sekolah"><?= htmlspecialchars(__t('akademik.calendar.aula_utama_sekolah', 'Aula Utama Sekolah')) ?></option>
+                    <option value="Laboratorium Komputer"><?= htmlspecialchars(__t('akademik.calendar.laboratorium_komputer', 'Laboratorium Komputer')) ?></option>
+                    <option value="Laboratorium IPA & Sains"><?= htmlspecialchars(__t('akademik.calendar.laboratorium_ipa_sains', 'Laboratorium IPA & Sains')) ?></option>
+                    <option value="Lapangan Olahraga Utama"><?= htmlspecialchars(__t('akademik.calendar.lapangan_olahraga_utama', 'Lapangan Olahraga Utama')) ?></option>
+                    <option value="Ruang Rapat Guru"><?= htmlspecialchars(__t('akademik.calendar.ruang_rapat_guru', 'Ruang Rapat Guru')) ?></option>
+                    <option value="Ruang Multimedia / Podcast"><?= htmlspecialchars(__t('akademik.calendar.ruang_multimedia_podcast', 'Ruang Multimedia / Podcast')) ?></option>
+                    <option value="Perpustakaan Pusat"><?= htmlspecialchars(__t('akademik.calendar.perpustakaan_pusat', 'Perpustakaan Pusat')) ?></option>
+                    <option value="Ruang Tata Usaha"><?= htmlspecialchars(__t('akademik.calendar.ruang_tata_usaha', 'Ruang Tata Usaha')) ?></option>
                 </select>
-                <p class="text-[11px] text-slate-500 mt-1"><i class="fa-solid fa-shield-check text-cyan-400 mr-1"></i> Sistem otomatis mendeteksi dan mencegah bentrok jadwal dengan agenda lain.</p>
+                <p class="text-[11px] text-slate-500 mt-1"><i class="fa-solid fa-shield-check text-cyan-400 mr-1"></i> <?= htmlspecialchars(__t('akademik.calendar.sistem_otomatis_mendeteksi_dan_mencegah', 'Sistem otomatis mendeteksi dan mencegah bentrok jadwal dengan agenda lain.')) ?></p>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Keterangan / Deskripsi</label>
-                <textarea name="description" rows="3" placeholder="Rincian tempat, susunan acara, atau instruksi..." 
+                <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2"><?= htmlspecialchars(__t('akademik.calendar.keterangan_deskripsi', 'Keterangan / Deskripsi')) ?></label>
+                <textarea name="description" rows="3" placeholder="<?= htmlspecialchars(__t('akademik.calendar.rincian_tempat_susunan_acara_atau', 'Rincian tempat, susunan acara, atau instruksi...'), ENT_QUOTES, 'UTF-8') ?>" 
                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"></textarea>
             </div>
 
@@ -601,11 +601,11 @@ require_once __DIR__ . "/../includes/header.php";
                 <button type="button" 
                         onclick="document.getElementById('modalAddEvent').classList.add('hidden')"
                         class="rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/10">
-                    Batal
+                    <?= htmlspecialchars(__t('cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" 
                         class="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 hover:from-blue-500 hover:to-indigo-500">
-                    Simpan Agenda
+                    <?= htmlspecialchars(__t('akademik.calendar.simpan_agenda', 'Simpan Agenda')) ?>
                 </button>
             </div>
         </form>
@@ -621,9 +621,9 @@ function showEventDetail(item, dateStr) {
     
     let descHtml = '';
     if (item.facility_location) {
-        descHtml += '<div class="mb-3 p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-building text-cyan-400"></i> Fasilitas Terintegrasi: ' + escapeCalHtml(item.facility_location) + '</div>';
+        descHtml += '<div class="mb-3 p-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/10 text-cyan-300 text-xs font-semibold flex items-center gap-2"><i class="fa-solid fa-building text-cyan-400"></i> ' + <?= json_encode(__t('akademik.calendar.fasilitas_terintegrasi', 'Fasilitas Terintegrasi:')) ?> + ' ' + escapeCalHtml(item.facility_location) + '</div>';
     }
-    descHtml += escapeCalHtml(item.description || 'Tidak ada catatan tambahan untuk agenda ini.');
+    descHtml += escapeCalHtml(item.description || <?= json_encode(__t('akademik.calendar.tidak_ada_catatan_tambahan', 'Tidak ada catatan tambahan untuk agenda ini.')) ?>);
     document.getElementById('detailDesc').innerHTML = descHtml;
 
     const catBadge = document.getElementById('detailCategoryBadge');
@@ -646,11 +646,11 @@ function showEventDetail(item, dateStr) {
     if (item.type === 'event') {
         const newsBtn = document.createElement('a');
         newsBtn.href = '../informasi/news.php?action=create&source=calendar&event_id=' + encodeURIComponent(item.id) +
-            '&title=' + encodeURIComponent('Liputan Acara: ' + item.title) +
+            '&title=' + encodeURIComponent(<?= json_encode(__t('akademik.calendar.liputan_acara', 'Liputan Acara: ')) ?> + item.title) +
             '&category=kegiatan' +
             '&excerpt=' + encodeURIComponent((item.description || item.title).substring(0, 150));
         newsBtn.className = 'inline-flex items-center gap-1.5 rounded-xl border border-sky-500/30 bg-sky-500/10 px-3.5 py-2 text-xs font-semibold text-sky-300 hover:bg-sky-500/20 cursor-pointer';
-        newsBtn.innerHTML = '<i class="fa-solid fa-feather-pointed"></i> Tulis Liputan';
+        newsBtn.innerHTML = '<i class="fa-solid fa-feather-pointed"></i> ' + <?= json_encode(__t('akademik.calendar.tulis_liputan', 'Tulis Liputan')) ?>;
         delContainer.appendChild(newsBtn);
 
         const delForm = document.createElement('form');
@@ -660,12 +660,12 @@ function showEventDetail(item, dateStr) {
             '<input type="hidden" name="delete_id" value="' + item.id + '">' +
             '<?= csrfField() ?>';
         delForm.onsubmit = function() {
-            return confirm('Apakah Anda yakin ingin menghapus agenda kegiatan ini?');
+            return confirm(<?= json_encode(__t('akademik.calendar.yakin_hapus_agenda', 'Apakah Anda yakin ingin menghapus agenda kegiatan ini?')) ?>);
         };
         const delBtn = document.createElement('button');
         delBtn.type = 'submit';
         delBtn.className = 'inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 cursor-pointer';
-        delBtn.innerHTML = '<i class="fa-solid fa-trash"></i> Hapus Agenda';
+        delBtn.innerHTML = '<i class="fa-solid fa-trash"></i> ' + <?= json_encode(__t('akademik.calendar.hapus_agenda', 'Hapus Agenda')) ?>;
         delForm.appendChild(delBtn);
         delContainer.appendChild(delForm);
     }
@@ -675,7 +675,7 @@ function showEventDetail(item, dateStr) {
         const linkBtn = document.createElement('a');
         linkBtn.href = item.url;
         linkBtn.className = 'inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white hover:bg-blue-500 cursor-pointer';
-        linkBtn.innerHTML = 'Buka Halaman <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>';
+        linkBtn.innerHTML = <?= json_encode(__t('akademik.calendar.buka_halaman', 'Buka Halaman')) ?> + ' <i class="fa-solid fa-arrow-up-right-from-square text-[10px]"></i>';
         delContainer.appendChild(linkBtn);
     }
 

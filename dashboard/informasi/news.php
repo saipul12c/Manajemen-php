@@ -29,7 +29,7 @@ if (!is_dir($upload_dir)) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_news') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan muat ulang halaman.";
+        $message = __t('info.news.msg.invalid_csrf_reload', 'Token keamanan tidak valid. Silakan muat ulang halaman.');
         $message_type = "error";
     } else {
         $title = trim($_POST['title'] ?? '');
@@ -48,23 +48,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $category = 'kegiatan';
         }
 
-        // Aturan Status berdasarkan Role:
-        // Guru: Hanya boleh 'draft' atau 'pending' (Pengajuan Persetujuan)
-        // Staf & Admin: Bebas memilih 'published' atau 'draft'
-        if ($is_guru) {
-            $status = ($desired_status === 'draft') ? 'draft' : 'pending';
-            $approved_by = null;
-            $approved_at = null;
-            $published_at = null;
-        } else {
-            $status = ($desired_status === 'draft') ? 'draft' : 'published';
-            $approved_by = ($status === 'published') ? $user_id : null;
-            $approved_at = ($status === 'published') ? date('Y-m-d H:i:s') : null;
-            $published_at = ($status === 'published') ? date('Y-m-d H:i:s') : null;
-        }
+        $status = ($desired_status === 'draft') ? 'draft' : 'pending';
+        $approved_by = null;
+        $approved_at = null;
+        $published_at = null;
 
         if ($title === '' || strip_tags($content) === '') {
-            $message = "Judul berita dan isi konten wajib diisi.";
+            $message = __t('info.news.msg.required', 'Judul berita dan isi konten wajib diisi.');
             $message_type = "error";
         } else {
             // Upload Foto Sampul / Cover dengan validasi keamanan terpusat & EXIF strip
@@ -99,44 +89,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     (title, slug, excerpt, content, category, thumbnail, book_id, event_id, counseling_id, author_id, status, approved_by, approved_at, is_featured, published_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
-                $stmt->execute([
-                    $title,
-                    $slug,
-                    $excerpt,
-                    $content,
-                    $category,
-                    $thumbnail_url,
-                    $book_id,
-                    $event_id,
-                    $counseling_id,
-                    $user_id,
-                    $status,
-                    $approved_by,
-                    $approved_at,
-                    $is_featured,
-                    $published_at
-                ]);
+                try {
+                    $pdo->beginTransaction();
+                    $stmt->execute([
+                        $title,
+                        $slug,
+                        $excerpt,
+                        $content,
+                        $category,
+                        $thumbnail_url,
+                        $book_id,
+                        $event_id,
+                        $counseling_id,
+                        $user_id,
+                        $status,
+                        $approved_by,
+                        $approved_at,
+                        $is_featured,
+                        $published_at
+                    ]);
 
-                $new_id = (int)$pdo->lastInsertId();
-                logActivity($pdo, 'create_news', "Membuat berita ID: $new_id - $title (Status: $status)");
+                    $new_id = (int)$pdo->lastInsertId();
+                    if ($status === 'pending') {
+                        queueWorkflowApproval(
+                            $pdo,
+                            'news',
+                            $new_id,
+                            'publish',
+                            $user_id,
+                            'administrator_or_staff',
+                            json_encode(['title' => $title], JSON_UNESCAPED_UNICODE)
+                        );
+                    }
+                    $pdo->commit();
+                    logActivity($pdo, 'create_news', "Membuat berita ID: $new_id - $title (Status: $status)");
+                } catch (Throwable $e) {
+                    if ($pdo->inTransaction()) {
+                        $pdo->rollBack();
+                    }
+                    error_log('Create news transaction failed: ' . $e->getMessage());
+                    $message = __t('info.news.msg.create_failed', 'Berita gagal disimpan. Coba kembali atau hubungi administrator.');
+                    $message_type = 'error';
+                }
 
-                if ($is_guru && $status === 'pending') {
-                    // Notifikasi internal pesan untuk semua administrator
+                if ($message === '' && $status === 'pending') {
                     try {
-                        $admins = $pdo->query("SELECT id FROM users WHERE role = 'administrator'")->fetchAll(PDO::FETCH_COLUMN);
-                        $notif_txt = "Guru " . ($_SESSION['user_name'] ?? 'Pendidik') . " baru saja mengajukan artikel berita baru: \"" . $title . "\". Silakan tinjau dan setujui di menu Berita Sekolah.";
+                        $stmtApprovers = $pdo->prepare("SELECT id FROM users WHERE role IN ('administrator', 'staf') AND id <> ?");
+                        $stmtApprovers->execute([$user_id]);
+                        $approvers = $stmtApprovers->fetchAll(PDO::FETCH_COLUMN);
+                        $notif_txt = ($_SESSION['user_name'] ?? 'Pengguna') . " mengajukan artikel berita baru: \"" . $title . "\". Silakan tinjau di menu Berita Sekolah.";
                         $stmt_msg = $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)");
-                        foreach ($admins as $aid) {
+                        foreach ($approvers as $aid) {
                             $stmt_msg->execute([$user_id, (int)$aid, $notif_txt]);
                         }
                     } catch (Exception $e_notif) {}
-                    $message = "Berita berhasil disimpan dan diajukan ke Staf/Administrator untuk persetujuan publikasi.";
-                } elseif ($is_guru && $status === 'draft') {
-                    $message = "Draf berita berhasil disimpan.";
-                } else {
-                    $message = "Berita berhasil disimpan dan langsung diterbitkan ke portal publik!";
+                    $message = __t('info.news.msg.submitted', 'Berita berhasil disimpan dan diajukan untuk persetujuan oleh pengguna lain.');
+                } elseif ($message === '') {
+                    $message = __t('info.news.msg.draft_saved', 'Draf berita berhasil disimpan.');
                 }
-                $message_type = "success";
+                if ($message_type !== 'error') {
+                    $message_type = "success";
+                }
             }
         }
     }
@@ -147,7 +160,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'edit_news') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan muat ulang halaman.";
+        $message = __t('info.news.msg.invalid_csrf_reload', 'Token keamanan tidak valid. Silakan muat ulang halaman.');
         $message_type = "error";
     } else {
         $news_id = (int)($_POST['news_id'] ?? 0);
@@ -158,10 +171,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $existing = $stmt_check->fetch();
 
         if (!$existing) {
-            $message = "Berita tidak ditemukan.";
+            $message = __t('info.news.msg.not_found', 'Berita tidak ditemukan.');
             $message_type = "error";
         } elseif ($is_guru && (int)$existing['author_id'] !== $user_id) {
-            $message = "Anda hanya memiliki wewenang untuk mengedit berita yang Anda tulis sendiri.";
+            $message = __t('info.news.msg.edit_own_only', 'Anda hanya memiliki wewenang untuk mengedit berita yang Anda tulis sendiri.');
             $message_type = "error";
         } else {
             $title = trim($_POST['title'] ?? '');
@@ -181,27 +194,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $counseling_id = !empty($_POST['counseling_id']) ? (int)$_POST['counseling_id'] : null;
 
             if ($title === '' || strip_tags($content) === '') {
-                $message = "Judul berita dan isi konten wajib diisi.";
+                $message = __t('info.news.msg.required', 'Judul berita dan isi konten wajib diisi.');
                 $message_type = "error";
             } else {
-                // Aturan status saat edit:
-                if ($is_guru) {
-                    // Jika sebelumnya rejected atau draft, pengajuan ulang mengubah status jadi 'pending'
-                    $status = ($desired_status === 'draft') ? 'draft' : 'pending';
-                    $rejection_note_sql = ($status === 'pending') ? ", rejection_note = NULL" : "";
-                    $approval_sql = "";
-                } else {
-                    // Admin & Staf bebas memilih
-                    $status = in_array($desired_status, ['draft', 'pending', 'published', 'rejected'], true) ? $desired_status : 'published';
-                    $rejection_note_sql = "";
-                    if ($status === 'published' && $existing['status'] !== 'published') {
-                        $approval_sql = ", approved_by = $user_id, approved_at = NOW(), published_at = IFNULL(published_at, NOW()), rejection_note = NULL";
-                    } elseif ($status === 'draft') {
-                        $approval_sql = "";
-                    } else {
-                        $approval_sql = "";
-                    }
-                }
+                $status = ($desired_status === 'draft') ? 'draft' : 'pending';
+                $rejection_note_sql = ($status === 'pending') ? ', rejection_note = NULL' : '';
+                $approval_sql = ($status === 'pending') ? ', approved_by = NULL, approved_at = NULL' : '';
 
                 // Handle Pergantian / Upload Thumbnail
                 $thumbnail_sql = "";
@@ -265,24 +263,51 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     $base_params = [$title, $slug, $excerpt, $content, $category, $status, $is_featured, $book_id, $event_id, $counseling_id];
                     $all_params = array_merge($base_params, $params_upd, [$news_id]);
 
-                    $pdo->prepare($sql)->execute($all_params);
-                    logActivity($pdo, 'edit_news', "Memperbarui berita ID: $news_id - $title (Status: $status)");
+                    try {
+                        $pdo->beginTransaction();
+                        $pdo->prepare($sql)->execute($all_params);
+                        if ($status === 'pending') {
+                            queueWorkflowApproval(
+                                $pdo,
+                                'news',
+                                $news_id,
+                                'publish',
+                                $user_id,
+                                'administrator_or_staff',
+                                json_encode(['title' => $title], JSON_UNESCAPED_UNICODE)
+                            );
+                        } else {
+                            cancelWorkflowApprovalRequests($pdo, 'news', $news_id, 'publish', $user_id, 'Submission withdrawn as a draft');
+                        }
+                        $pdo->commit();
+                        logActivity($pdo, 'edit_news', "Memperbarui berita ID: $news_id - $title (Status: $status)");
+                    } catch (Throwable $e) {
+                        if ($pdo->inTransaction()) {
+                            $pdo->rollBack();
+                        }
+                        error_log('Edit news transaction failed: ' . $e->getMessage());
+                        $message = __t('info.news.msg.edit_failed', 'Perubahan berita gagal disimpan. Coba kembali atau hubungi administrator.');
+                        $message_type = 'error';
+                    }
 
-                    if ($is_guru && $status === 'pending') {
-                        // Notifikasi internal pesan untuk semua administrator
+                    if ($message === '' && $status === 'pending') {
                         try {
-                            $admins = $pdo->query("SELECT id FROM users WHERE role = 'administrator'")->fetchAll(PDO::FETCH_COLUMN);
-                            $notif_txt = "Guru " . ($_SESSION['user_name'] ?? 'Pendidik') . " baru saja memperbarui & mengajukan artikel berita: \"" . $title . "\". Silakan tinjau dan setujui di menu Berita Sekolah.";
+                            $stmtApprovers = $pdo->prepare("SELECT id FROM users WHERE role IN ('administrator', 'staf') AND id <> ?");
+                            $stmtApprovers->execute([$user_id]);
+                            $approvers = $stmtApprovers->fetchAll(PDO::FETCH_COLUMN);
+                            $notif_txt = ($_SESSION['user_name'] ?? 'Pengguna') . " memperbarui dan mengajukan artikel berita: \"" . $title . "\". Silakan tinjau di menu Berita Sekolah.";
                             $stmt_msg = $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)");
-                            foreach ($admins as $aid) {
+                            foreach ($approvers as $aid) {
                                 $stmt_msg->execute([$user_id, (int)$aid, $notif_txt]);
                             }
                         } catch (Exception $e_notif) {}
-                        $message = "Perubahan berita berhasil disimpan dan diajukan kembali ke Staf/Administrator.";
-                    } else {
-                        $message = "Berita berhasil diperbarui.";
+                        $message = __t('info.news.msg.edit_submitted', 'Perubahan berita berhasil disimpan dan diajukan untuk persetujuan oleh pengguna lain.');
+                    } elseif ($message === '') {
+                        $message = __t('info.news.msg.updated', 'Berita berhasil diperbarui.');
                     }
-                    $message_type = "success";
+                    if ($message_type !== 'error') {
+                        $message_type = "success";
+                    }
                 }
             }
         }
@@ -294,35 +319,66 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'approve_news') {
     if (!$can_manage_all) {
-        $message = "Hanya Staf dan Administrator yang berhak menyetujui berita.";
+        $message = __t('info.news.msg.approve_forbidden', 'Hanya Staf dan Administrator yang berhak menyetujui berita.');
         $message_type = "error";
     } elseif (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('info.news.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $news_id = (int)($_POST['news_id'] ?? 0);
-        $stmt_check = $pdo->prepare("SELECT author_id, title FROM news WHERE id = ?");
+        $stmt_check = $pdo->prepare("SELECT author_id, title FROM news WHERE id = ? AND status = 'pending'");
         $stmt_check->execute([$news_id]);
         $target_n = $stmt_check->fetch();
 
-        $stmt_app = $pdo->prepare("
-            UPDATE news 
-            SET status = 'published', approved_by = ?, approved_at = NOW(), published_at = IFNULL(published_at, NOW()), rejection_note = NULL 
-            WHERE id = ?
-        ");
-        $stmt_app->execute([$user_id, $news_id]);
-
-        if ($target_n && (int)$target_n['author_id'] !== $user_id) {
+        if (!$target_n) {
+            $message = __t('info.news.msg.not_pending', 'Berita tidak ditemukan atau tidak lagi menunggu persetujuan.');
+            $message_type = 'error';
+        } else {
             try {
-                $congrats = "Kabar baik! Artikel berita Anda berjudul \"" . $target_n['title'] . "\" telah disetujui dan resmi diterbitkan di portal informasi publik sekolah.";
-                $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)")
-                    ->execute([$user_id, (int)$target_n['author_id'], $congrats]);
-            } catch (Exception $e_notif) {}
+                $pdo->beginTransaction();
+                $approval = getPendingWorkflowApproval($pdo, 'news', $news_id, 'publish');
+                if (!$approval) {
+                    queueWorkflowApproval($pdo, 'news', $news_id, 'publish', (int)$target_n['author_id'], 'administrator_or_staff');
+                    $approval = getPendingWorkflowApproval($pdo, 'news', $news_id, 'publish');
+                }
+                if (!$approval) {
+                    throw new RuntimeException('Pending approval record could not be loaded.');
+                }
+                if ((int)$approval['requested_by'] === $user_id) {
+                    throw new RuntimeException('Pembuat pengajuan tidak dapat menyetujui permintaannya sendiri.');
+                }
+                $stmt_app = $pdo->prepare("
+                    UPDATE news
+                    SET status = 'published', approved_by = ?, approved_at = NOW(), published_at = IFNULL(published_at, NOW()), rejection_note = NULL
+                    WHERE id = ? AND status = 'pending'
+                ");
+                $stmt_app->execute([$user_id, $news_id]);
+                if ($stmt_app->rowCount() !== 1) {
+                    throw new RuntimeException('Berita berubah saat proses persetujuan.');
+                }
+                decideWorkflowApproval($pdo, (int)$approval['id'], $user_id, 'approved');
+                $pdo->commit();
+                try {
+                    $congrats = "Kabar baik! Artikel berita Anda berjudul \"" . $target_n['title'] . "\" telah disetujui dan resmi diterbitkan di portal informasi publik sekolah.";
+                    $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)")
+                        ->execute([$user_id, (int)$approval['requested_by'], $congrats]);
+                } catch (Exception $e_notif) {}
+                logActivity($pdo, 'approve_news', "Menyetujui berita ID: $news_id untuk dipublikasikan.");
+                $message = __t('info.news.msg.approved', 'Berita berhasil disetujui dan telah tayang resmi di portal informasi publik!');
+                $message_type = "success";
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                if (str_contains($e->getMessage(), 'tidak dapat menyetujui')) {
+                    $message = $e->getMessage();
+                } else {
+                    error_log('News approval failed: ' . $e->getMessage());
+                    $message = __t('info.news.msg.approve_failed', 'Persetujuan gagal atau pengajuan sudah berubah. Muat ulang daftar dan coba kembali.');
+                }
+                $message_type = 'error';
+            }
         }
-
-        logActivity($pdo, 'approve_news', "Menyetujui berita ID: $news_id untuk dipublikasikan.");
-        $message = "Berita berhasil disetujui dan telah tayang resmi di portal informasi publik!";
-        $message_type = "success";
     }
 }
 
@@ -331,41 +387,72 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'reject_news') {
     if (!$can_manage_all) {
-        $message = "Hanya Staf dan Administrator yang berhak menolak atau meminta revisi berita.";
+        $message = __t('info.news.msg.reject_forbidden', 'Hanya Staf dan Administrator yang berhak menolak atau meminta revisi berita.');
         $message_type = "error";
     } elseif (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('info.news.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $news_id = (int)($_POST['news_id'] ?? 0);
         $rejection_note = trim($_POST['rejection_note'] ?? '');
 
         if ($rejection_note === '') {
-            $rejection_note = "Mohon lakukan perbaikan konten sesuai dengan kaidah publikasi sekolah.";
+            $rejection_note = __t('info.news.rejection.default_note', 'Mohon lakukan perbaikan konten sesuai dengan kaidah publikasi sekolah.');
         }
 
-        $stmt_check = $pdo->prepare("SELECT author_id, title FROM news WHERE id = ?");
+        $stmt_check = $pdo->prepare("SELECT author_id, title FROM news WHERE id = ? AND status = 'pending'");
         $stmt_check->execute([$news_id]);
         $target_n = $stmt_check->fetch();
 
-        $stmt_rej = $pdo->prepare("
-            UPDATE news 
-            SET status = 'rejected', rejection_note = ?, approved_by = ?, approved_at = NOW() 
-            WHERE id = ?
-        ");
-        $stmt_rej->execute([$rejection_note, $user_id, $news_id]);
-
-        if ($target_n && (int)$target_n['author_id'] !== $user_id) {
+        if (!$target_n) {
+            $message = __t('info.news.msg.not_pending', 'Berita tidak ditemukan atau tidak lagi menunggu persetujuan.');
+            $message_type = 'error';
+        } else {
             try {
-                $rev_msg = "Artikel berita Anda berjudul \"" . $target_n['title'] . "\" memerlukan revisi:\n\n\"" . $rejection_note . "\"\n\nSilakan periksa dan perbarui melalui menu Berita Sekolah.";
-                $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)")
-                    ->execute([$user_id, (int)$target_n['author_id'], $rev_msg]);
-            } catch (Exception $e_notif) {}
+                $pdo->beginTransaction();
+                $approval = getPendingWorkflowApproval($pdo, 'news', $news_id, 'publish');
+                if (!$approval) {
+                    queueWorkflowApproval($pdo, 'news', $news_id, 'publish', (int)$target_n['author_id'], 'administrator_or_staff');
+                    $approval = getPendingWorkflowApproval($pdo, 'news', $news_id, 'publish');
+                }
+                if (!$approval) {
+                    throw new RuntimeException('Pending approval record could not be loaded.');
+                }
+                if ((int)$approval['requested_by'] === $user_id) {
+                    throw new RuntimeException('Pembuat pengajuan tidak dapat menolak permintaannya sendiri.');
+                }
+                $stmt_rej = $pdo->prepare("
+                    UPDATE news
+                    SET status = 'rejected', rejection_note = ?, approved_by = ?, approved_at = NOW()
+                    WHERE id = ? AND status = 'pending'
+                ");
+                $stmt_rej->execute([$rejection_note, $user_id, $news_id]);
+                if ($stmt_rej->rowCount() !== 1) {
+                    throw new RuntimeException('Berita berubah saat proses peninjauan.');
+                }
+                decideWorkflowApproval($pdo, (int)$approval['id'], $user_id, 'rejected', $rejection_note);
+                $pdo->commit();
+                try {
+                    $rev_msg = "Artikel berita Anda berjudul \"" . $target_n['title'] . "\" memerlukan revisi:\n\n\"" . $rejection_note . "\"\n\nSilakan periksa dan perbarui melalui menu Berita Sekolah.";
+                    $pdo->prepare("INSERT INTO messages (sender_id, receiver_id, message, is_read) VALUES (?, ?, ?, 0)")
+                        ->execute([$user_id, (int)$approval['requested_by'], $rev_msg]);
+                } catch (Exception $e_notif) {}
+                logActivity($pdo, 'reject_news', "Menolak berita ID: $news_id dengan catatan revisi.");
+                $message = __t('info.news.msg.rejected', 'Berita ditolak dan statusnya diubah menjadi Ditolak / Perlu Revisi. Catatan revisi telah dikirim ke pemohon.');
+                $message_type = "warning";
+            } catch (Throwable $e) {
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                if (str_contains($e->getMessage(), 'tidak dapat menolak')) {
+                    $message = $e->getMessage();
+                } else {
+                    error_log('News rejection failed: ' . $e->getMessage());
+                    $message = __t('info.news.msg.reject_failed', 'Penolakan gagal atau pengajuan sudah berubah. Muat ulang daftar dan coba kembali.');
+                }
+                $message_type = 'error';
+            }
         }
-
-        logActivity($pdo, 'reject_news', "Menolak berita ID: $news_id dengan catatan revisi.");
-        $message = "Berita ditolak dan statusnya diubah menjadi Ditolak / Perlu Revisi. Catatan revisi telah dikirim ke pesan internal guru penulis.";
-        $message_type = "warning";
     }
 }
 
@@ -374,10 +461,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'broadcast_wa') {
     if (!$can_manage_all) {
-        $message = "Hanya Staf dan Administrator yang berhak menyiarkan berita via WhatsApp Gateway.";
+        $message = __t('info.news.msg.broadcast_forbidden', 'Hanya Staf dan Administrator yang berhak menyiarkan berita via WhatsApp Gateway.');
         $message_type = "error";
     } elseif (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('info.news.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $news_id = (int)($_POST['news_id'] ?? 0);
@@ -389,7 +476,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $news_b = $stmt_b->fetch();
 
         if (!$news_b) {
-            $message = "Berita tidak ditemukan atau belum berstatus Diterbitkan (Published).";
+            $message = __t('info.news.msg.broadcast_not_found', 'Berita tidak ditemukan atau belum berstatus Diterbitkan (Published).');
             $message_type = "error";
         } else {
             $proto = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
@@ -423,7 +510,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
 
             logActivity($pdo, 'broadcast_news_wa', "Menyiarkan berita ID: $news_id ke $sent_count penerima ($target_audience)");
-            $message = "Siaran WhatsApp berhasil dikirim ke $sent_count kontak penerima!";
+            $message = __tf('info.news.msg.broadcast_sent', ['count' => $sent_count], 'Siaran WhatsApp berhasil dikirim ke :count kontak penerima!');
             $message_type = "success";
         }
     }
@@ -449,7 +536,7 @@ if (isset($_GET['toggle_featured']) && $can_manage_all) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_news') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('info.news.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $news_id = (int)($_POST['news_id'] ?? 0);
@@ -459,7 +546,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         if ($target_news) {
             if ($is_guru && (int)$target_news['author_id'] !== $user_id) {
-                $message = "Anda tidak memiliki hak untuk menghapus berita ini.";
+                $message = __t('info.news.msg.delete_forbidden', 'Anda tidak memiliki hak untuk menghapus berita ini.');
                 $message_type = "error";
             } else {
                 if (!empty($target_news['thumbnail']) && file_exists($upload_dir . $target_news['thumbnail'])) {
@@ -467,7 +554,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
                 $pdo->prepare("DELETE FROM news WHERE id = ?")->execute([$news_id]);
                 logActivity($pdo, 'delete_news', "Menghapus berita ID: $news_id - " . $target_news['title']);
-                $message = "Berita berhasil dihapus.";
+                $message = __t('info.news.msg.deleted', 'Berita berhasil dihapus.');
                 $message_type = "success";
             }
         }
@@ -476,7 +563,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
 // Handle GET flash message
 if (isset($_GET['msg']) && $_GET['msg'] === 'featured_toggled') {
-    $message = "Status Berita Utama (Featured) berhasil diperbarui.";
+    $message = __t('info.news.msg.featured_toggled', 'Status Berita Utama (Featured) berhasil diperbarui.');
     $message_type = "success";
 }
 
@@ -562,15 +649,23 @@ try {
 $news_list = [];
 try {
     $stmt_list = $pdo->prepare("
-        SELECT n.*, 
+        SELECT n.*,
                u.name as author_name, u.role as author_role,
                app.name as approver_name,
+               pending_approval.requested_by as approval_requested_by,
                lb.title as book_title, lb.author as book_author,
                ce.title as event_title, ce.event_date as event_date,
                cr.title as counseling_title, stu.name as counseling_student_name
         FROM news n
         JOIN users u ON n.author_id = u.id
         LEFT JOIN users app ON n.approved_by = app.id
+        LEFT JOIN (
+            SELECT record_id, MAX(id) AS approval_id
+            FROM workflow_approvals
+            WHERE workflow_type = 'news' AND action = 'publish' AND status = 'pending'
+            GROUP BY record_id
+        ) pending_request ON pending_request.record_id = n.id AND n.status = 'pending'
+        LEFT JOIN workflow_approvals pending_approval ON pending_approval.id = pending_request.approval_id
         LEFT JOIN library_books lb ON n.book_id = lb.id
         LEFT JOIN calendar_events ce ON n.event_id = ce.id
         LEFT JOIN counseling_records cr ON n.counseling_id = cr.id
@@ -587,7 +682,7 @@ try {
     $news_list = [];
 }
 
-$page_title = "Manajemen Berita & Artikel Sekolah";
+$page_title = __t('info.news.page_title', 'Manajemen Berita & Artikel Sekolah');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -636,19 +731,19 @@ require_once __DIR__ . "/../includes/header.php";
         <div>
             <div class="flex items-center gap-2 mb-1">
                 <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                    <i class="fa-solid fa-newspaper text-xs"></i> Sistem Informasi & Komunikasi
+                    <i class="fa-solid fa-newspaper text-xs"></i> <?= htmlspecialchars(__t('info.news.header.badge', 'Sistem Informasi & Komunikasi')) ?>
                 </span>
                 <?php if ($can_manage_all && $stats['total_pending'] > 0): ?>
                     <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30 animate-pulse">
-                        <i class="fa-solid fa-bell"></i> <?= $stats['total_pending'] ?> Butuh Persetujuan
+                        <i class="fa-solid fa-bell"></i> <?= htmlspecialchars(__tf('info.news.header.pending', ['count' => $stats['total_pending']], ':count Butuh Persetujuan')) ?>
                     </span>
                 <?php endif; ?>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
-                <span>Berita & Publikasi Sekolah</span>
+                <span><?= htmlspecialchars(__t('info.news.header.title', 'Berita & Publikasi Sekolah')) ?></span>
             </h1>
             <p class="text-xs sm:text-sm text-slate-400 mt-0.5">
-                Portal liputan kegiatan, prestasi, karya literasi, dan artikel edukasi terintegrasi.
+                <?= htmlspecialchars(__t('info.news.header.subtitle', 'Portal liputan kegiatan, prestasi, karya literasi, dan artikel edukasi terintegrasi.')) ?>
             </p>
         </div>
 
@@ -657,11 +752,11 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="flex items-center bg-slate-900 border border-white/10 p-1 rounded-xl shadow-inner">
                 <a href="announcements.php" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5">
                     <i class="fa-solid fa-bullhorn text-slate-500"></i>
-                    <span>Pengumuman</span>
+                    <span><?= htmlspecialchars(__t('info.news.tab.announcements', 'Pengumuman')) ?></span>
                 </a>
                 <a href="news.php" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white shadow-sm flex items-center gap-1.5">
                     <i class="fa-solid fa-newspaper"></i>
-                    <span>Berita Sekolah</span>
+                    <span><?= htmlspecialchars(__t('info.news.tab.news', 'Berita Sekolah')) ?></span>
                     <?php if ($stats['total_pending'] > 0): ?>
                         <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-400 text-slate-950 font-bold">
                             <?= $stats['total_pending'] ?>
@@ -674,7 +769,7 @@ require_once __DIR__ . "/../includes/header.php";
             <button type="button" onclick="openCreateNewsModal()" 
                     class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-blue-600 via-indigo-600 to-sky-600 hover:opacity-95 shadow-lg shadow-blue-500/25 transition active:scale-95">
                 <i class="fa-solid fa-feather-pointed"></i>
-                <span><?= $is_guru ? 'Tulis & Ajukan Berita' : 'Tulis Berita Baru' ?></span>
+                <span><?= $is_guru ? __t('info.news.btn.write_teacher', 'Tulis & Ajukan Berita') : __t('info.news.btn.write_new', 'Tulis Berita Baru') ?></span>
             </button>
         </div>
     </div>
@@ -700,10 +795,10 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
             <div class="text-xs sm:text-sm space-y-1">
                 <p class="font-bold text-white flex items-center gap-1.5">
-                    Alur Moderasi Artikel Berita Pendidik
+                    <?= htmlspecialchars(__t('info.news.banner.title', 'Alur Moderasi Artikel Berita Pendidik')) ?>
                 </p>
                 <p class="text-slate-300 leading-relaxed">
-                    Sebagai <strong>Guru</strong>, tulisan berita yang Anda ajukan akan melalui tahap peninjauan dan persetujuan oleh tim <strong>Staf Tata Usaha</strong> atau <strong>Administrator</strong> sebelum resmi tayang di portal informasi publik. Anda dapat menyimpan draf sewaktu-waktu atau langsung mengajukannya untuk ditinjau.
+                    <?= __t('info.news.banner.desc', 'Sebagai <strong>Guru</strong>, tulisan berita yang Anda ajukan akan melalui tahap peninjauan dan persetujuan oleh tim <strong>Staf Tata Usaha</strong> atau <strong>Administrator</strong> sebelum resmi tayang di portal informasi publik. Anda dapat menyimpan draf sewaktu-waktu atau langsung mengajukannya untuk ditinjau.') ?>
                 </p>
             </div>
         </div>
@@ -716,9 +811,9 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- 1. Diterbitkan -->
         <div class="bg-slate-900/80 backdrop-blur-md rounded-2xl border border-white/10 p-4 sm:p-5 flex items-center justify-between">
             <div>
-                <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Diterbitkan Resmi</p>
+                <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('info.news.stats.published', 'Diterbitkan Resmi')) ?></p>
                 <p class="text-xl sm:text-2xl font-extrabold text-emerald-400 mt-1"><?= number_format($stats['total_published']) ?></p>
-                <p class="text-[10px] text-slate-400 mt-0.5">Tayang di portal publik</p>
+                <p class="text-[10px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('info.news.stats.published_hint', 'Tayang di portal publik')) ?></p>
             </div>
             <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-400 text-lg sm:text-xl">
                 <i class="fa-solid fa-circle-check"></i>
@@ -728,14 +823,14 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- 2. Menunggu Persetujuan (Pending) -->
         <div class="bg-slate-900/80 backdrop-blur-md rounded-2xl border <?= $stats['total_pending'] > 0 ? 'border-amber-500/40 shadow-lg shadow-amber-500/10' : 'border-white/10' ?> p-4 sm:p-5 flex items-center justify-between">
             <div>
-                <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Butuh Persetujuan</p>
+                <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('info.news.stats.pending', 'Butuh Persetujuan')) ?></p>
                 <p class="text-xl sm:text-2xl font-extrabold text-amber-400 mt-1 flex items-center gap-2">
                     <?= number_format($stats['total_pending']) ?>
                     <?php if ($stats['total_pending'] > 0): ?>
                         <span class="inline-block h-2 w-2 rounded-full bg-amber-400 animate-ping"></span>
                     <?php endif; ?>
                 </p>
-                <p class="text-[10px] text-slate-400 mt-0.5"><?= $can_manage_all ? 'Menunggu review Anda' : 'Dari pengajuan guru' ?></p>
+                <p class="text-[10px] text-slate-400 mt-0.5"><?= $can_manage_all ? __t('info.news.stats.pending_hint_manage', 'Menunggu review Anda') : __t('info.news.stats.pending_hint_teacher', 'Dari pengajuan guru') ?></p>
             </div>
             <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-400 text-lg sm:text-xl">
                 <i class="fa-solid fa-clock-rotate-left"></i>
@@ -746,13 +841,13 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="bg-slate-900/80 backdrop-blur-md rounded-2xl border border-white/10 p-4 sm:p-5 flex items-center justify-between">
             <div>
                 <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    <?= $is_guru ? 'Tulisan Saya' : 'Draf & Arsip' ?>
+                    <?= $is_guru ? __t('info.news.stats.mine', 'Tulisan Saya') : __t('info.news.stats.drafts', 'Draf & Arsip') ?>
                 </p>
                 <p class="text-xl sm:text-2xl font-extrabold text-sky-400 mt-1">
                     <?= number_format($is_guru ? $stats['my_news'] : $stats['total_draft']) ?>
                 </p>
                 <p class="text-[10px] text-slate-400 mt-0.5">
-                    <?= $is_guru ? 'Total artikel diajukan' : 'Belum dipublikasikan' ?>
+                    <?= $is_guru ? __t('info.news.stats.mine_hint', 'Total artikel diajukan') : __t('info.news.stats.drafts_hint', 'Belum dipublikasikan') ?>
                 </p>
             </div>
             <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-sky-500/10 border border-sky-500/20 flex items-center justify-center text-sky-400 text-lg sm:text-xl">
@@ -763,9 +858,9 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- 4. Total Pembaca / Views -->
         <div class="bg-slate-900/80 backdrop-blur-md rounded-2xl border border-white/10 p-4 sm:p-5 flex items-center justify-between">
             <div>
-                <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400">Total Pembaca</p>
+                <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('info.news.stats.readers', 'Total Pembaca')) ?></p>
                 <p class="text-xl sm:text-2xl font-extrabold text-purple-400 mt-1"><?= number_format($stats['total_views']) ?></p>
-                <p class="text-[10px] text-slate-400 mt-0.5">Akumulasi views portal</p>
+                <p class="text-[10px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('info.news.stats.views_hint', 'Akumulasi views portal')) ?></p>
             </div>
             <div class="h-10 w-10 sm:h-12 sm:w-12 rounded-2xl bg-purple-500/10 border border-purple-500/20 flex items-center justify-center text-purple-400 text-lg sm:text-xl">
                 <i class="fa-solid fa-eye"></i>
@@ -781,14 +876,14 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex items-center gap-1.5 overflow-x-auto pb-2 scrollbar-thin">
             <a href="news.php" 
                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition <?= empty($filter_status) && empty($filter_scope) ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white' ?>">
-                <i class="fa-solid fa-list-ul mr-1"></i> Semua Berita
+                <i class="fa-solid fa-list-ul mr-1"></i> <?= htmlspecialchars(__t('info.news.filter.all_news', 'Semua Berita')) ?>
             </a>
 
             <?php if ($can_manage_all): ?>
                 <a href="news.php?status=pending" 
                    class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 <?= $filter_status === 'pending' ? 'bg-amber-500 text-slate-950 font-bold shadow-md shadow-amber-500/30' : 'bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/20' ?>">
                     <i class="fa-solid fa-clock-rotate-left"></i>
-                    <span>Menunggu Persetujuan</span>
+                    <span><?= htmlspecialchars(__t('info.news.filter.pending', 'Menunggu Persetujuan')) ?></span>
                     <?php if ($stats['total_pending'] > 0): ?>
                         <span class="px-1.5 py-0.2 rounded-full text-[10px] <?= $filter_status === 'pending' ? 'bg-slate-950 text-amber-400' : 'bg-amber-500 text-slate-950' ?> font-extrabold">
                             <?= $stats['total_pending'] ?>
@@ -799,23 +894,23 @@ require_once __DIR__ . "/../includes/header.php";
 
             <a href="news.php?status=published" 
                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition <?= $filter_status === 'published' ? 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30' : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white' ?>">
-                <i class="fa-solid fa-circle-check mr-1"></i> Diterbitkan (<?= $stats['total_published'] ?>)
+                <i class="fa-solid fa-circle-check mr-1"></i> <?= htmlspecialchars(__tf('info.news.filter.published', ['count' => $stats['total_published']], 'Diterbitkan (:count)')) ?>
             </a>
 
             <a href="news.php?status=draft" 
                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition <?= $filter_status === 'draft' ? 'bg-slate-700 text-white' : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white' ?>">
-                <i class="fa-solid fa-file-pen mr-1"></i> Draf (<?= $stats['total_draft'] ?>)
+                <i class="fa-solid fa-file-pen mr-1"></i> <?= htmlspecialchars(__tf('info.news.filter.draft', ['count' => $stats['total_draft']], 'Draf (:count)')) ?>
             </a>
 
             <a href="news.php?status=rejected" 
                class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition <?= $filter_status === 'rejected' ? 'bg-rose-600 text-white shadow-md shadow-rose-600/30' : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white' ?>">
-                <i class="fa-solid fa-triangle-exclamation mr-1"></i> Ditolak / Revisi (<?= $stats['total_rejected'] ?>)
+                <i class="fa-solid fa-triangle-exclamation mr-1"></i> <?= htmlspecialchars(__tf('info.news.filter.rejected', ['count' => $stats['total_rejected']], 'Ditolak / Revisi (:count)')) ?>
             </a>
 
             <?php if ($is_guru): ?>
                 <a href="news.php?scope=my" 
                    class="px-3 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition <?= $filter_scope === 'my' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30' : 'bg-indigo-500/10 text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/20' ?>">
-                    <i class="fa-solid fa-user-pen mr-1"></i> Tulisan Saya (<?= $stats['my_news'] ?>)
+                    <i class="fa-solid fa-user-pen mr-1"></i> <?= htmlspecialchars(__tf('info.news.filter.mine', ['count' => $stats['my_news']], 'Tulisan Saya (:count)')) ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -833,7 +928,7 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="sm:col-span-6 relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                 <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" 
-                       placeholder="Cari judul berita, ringkasan, atau nama penulis..." 
+                       placeholder="<?= htmlspecialchars(__t('info.news.filter.search_placeholder', 'Cari judul berita, ringkasan, atau nama penulis...'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 transition">
             </div>
 
@@ -841,7 +936,7 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="sm:col-span-4">
                 <select name="category" onchange="this.form.submit()" 
                         class="w-full px-3 py-2 rounded-xl bg-slate-950/70 border border-white/10 text-xs sm:text-sm text-slate-200 focus:outline-none focus:border-blue-500 transition">
-                    <option value="">Semua Kategori</option>
+                    <option value=""><?= htmlspecialchars(__t('info.news.filter.all_categories', 'Semua Kategori')) ?></option>
                     <?php foreach (NEWS_CATEGORIES as $ckey => $cdata): ?>
                         <option value="<?= $ckey ?>" <?= $filter_category === $ckey ? 'selected' : '' ?>>
                             <?= htmlspecialchars($cdata['label']) ?>
@@ -853,10 +948,10 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Reset / Submit button -->
             <div class="sm:col-span-2 flex items-center gap-2">
                 <button type="submit" class="flex-1 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-sm transition">
-                    Filter
+                    <?= htmlspecialchars(__t('info.news.filter.submit', 'Filter')) ?>
                 </button>
                 <?php if ($search_q !== '' || $filter_category !== '' || $filter_status !== '' || $filter_scope !== ''): ?>
-                    <a href="news.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs font-semibold transition" title="Reset Filter">
+                    <a href="news.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs font-semibold transition" title="<?= htmlspecialchars(__t('info.news.filter.reset_title', 'Reset Filter'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-rotate-left"></i>
                     </a>
                 <?php endif; ?>
@@ -872,14 +967,14 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="h-16 w-16 rounded-full bg-slate-800 text-slate-400 mx-auto flex items-center justify-center text-2xl">
                 <i class="fa-solid fa-newspaper"></i>
             </div>
-            <h3 class="text-base font-bold text-white">Tidak Ada Berita yang Ditemukan</h3>
+            <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('info.news.empty.title', 'Tidak Ada Berita yang Ditemukan')) ?></h3>
             <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-                Belum ada berita atau artikel yang sesuai dengan filter atau kata kunci pencarian yang Anda pilih.
+                <?= htmlspecialchars(__t('info.news.empty.hint', 'Belum ada berita atau artikel yang sesuai dengan filter atau kata kunci pencarian yang Anda pilih.')) ?>
             </p>
             <div class="pt-2">
                 <button type="button" onclick="openCreateNewsModal()" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
                     <i class="fa-solid fa-feather-pointed"></i>
-                    <span>Mulai Tulis Berita Pertama</span>
+                    <span><?= htmlspecialchars(__t('info.news.empty.start', 'Mulai Tulis Berita Pertama')) ?></span>
                 </button>
             </div>
         </div>
@@ -919,8 +1014,8 @@ require_once __DIR__ . "/../includes/header.php";
 
                                 <div class="flex items-center gap-1.5">
                                     <?php if ($item['is_featured']): ?>
-                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 flex items-center gap-1 shadow-sm" title="Berita Utama">
-                                            <i class="fa-solid fa-star"></i> Featured
+                                        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950 flex items-center gap-1 shadow-sm" title="<?= htmlspecialchars(__t('info.news.card.attr_headline', 'Berita Utama'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-star"></i> <?= htmlspecialchars(__t('info.news.card.featured', 'Featured')) ?>
                                         </span>
                                     <?php endif; ?>
 
@@ -938,7 +1033,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 </span>
                                 <span class="flex items-center gap-1 bg-black/50 px-2 py-0.5 rounded-full backdrop-blur-sm">
                                     <i class="fa-regular fa-eye text-slate-400"></i>
-                                    <?= number_format($item['views']) ?> views
+                                    <?= number_format($item['views']) ?> <?= htmlspecialchars(__t('info.news.card.views', 'views')) ?>
                                 </span>
                             </div>
                         </div>
@@ -958,7 +1053,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 <div class="p-3 rounded-xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs space-y-1">
                                     <div class="font-bold flex items-center gap-1.5 text-rose-200">
                                         <i class="fa-solid fa-triangle-exclamation"></i>
-                                        <span>Catatan Review Penolakan:</span>
+                                        <span><?= htmlspecialchars(__t('info.news.card.rejection_note', 'Catatan Review Penolakan:')) ?></span>
                                     </div>
                                     <p class="text-[11px] leading-relaxed italic">
                                         "<?= htmlspecialchars($item['rejection_note']) ?>"
@@ -970,17 +1065,17 @@ require_once __DIR__ . "/../includes/header.php";
                             <?php if (!empty($item['book_title']) || !empty($item['event_title']) || !empty($item['counseling_title'])): ?>
                                 <div class="flex flex-wrap items-center gap-1.5 pt-1">
                                     <?php if (!empty($item['book_title'])): ?>
-                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-teal-300 bg-teal-500/10 border border-teal-500/20 px-2 py-0.5 rounded-lg" title="Buku: <?= htmlspecialchars($item['book_title']) ?>">
+                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-teal-300 bg-teal-500/10 border border-teal-500/20 px-2 py-0.5 rounded-lg" title="<?= htmlspecialchars(__t('info.news.card.attr_book', 'Buku'), ENT_QUOTES, 'UTF-8') ?>: <?= htmlspecialchars($item['book_title']) ?>">
                                             <i class="fa-solid fa-book-bookmark text-teal-400"></i> <?= htmlspecialchars(mb_substr($item['book_title'], 0, 22)) ?><?= mb_strlen($item['book_title']) > 22 ? '...' : '' ?>
                                         </span>
                                     <?php endif; ?>
                                     <?php if (!empty($item['event_title'])): ?>
-                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-lg" title="Agenda: <?= htmlspecialchars($item['event_title']) ?>">
+                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-cyan-300 bg-cyan-500/10 border border-cyan-500/20 px-2 py-0.5 rounded-lg" title="<?= htmlspecialchars(__t('info.news.card.attr_agenda', 'Agenda'), ENT_QUOTES, 'UTF-8') ?>: <?= htmlspecialchars($item['event_title']) ?>">
                                             <i class="fa-regular fa-calendar-check text-cyan-400"></i> <?= htmlspecialchars(mb_substr($item['event_title'], 0, 22)) ?><?= mb_strlen($item['event_title']) > 22 ? '...' : '' ?>
                                         </span>
                                     <?php endif; ?>
                                     <?php if (!empty($item['counseling_title'])): ?>
-                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-lg" title="Prestasi: <?= htmlspecialchars($item['counseling_student_name']) ?>">
+                                        <span class="inline-flex items-center gap-1 text-[10px] font-semibold text-amber-300 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-lg" title="<?= htmlspecialchars(__t('info.news.card.attr_achievement', 'Prestasi'), ENT_QUOTES, 'UTF-8') ?>: <?= htmlspecialchars($item['counseling_student_name']) ?>">
                                             <i class="fa-solid fa-trophy text-amber-400"></i> <?= htmlspecialchars($item['counseling_student_name']) ?>
                                         </span>
                                     <?php endif; ?>
@@ -1005,7 +1100,7 @@ require_once __DIR__ . "/../includes/header.php";
 
                                 <?php if (!empty($item['approver_name'])): ?>
                                     <div class="text-right">
-                                        <p class="text-[9px] text-slate-500 uppercase tracking-wider">Disetujui</p>
+                                        <p class="text-[9px] text-slate-500 uppercase tracking-wider"><?= htmlspecialchars(__t('info.news.card.approved_by', 'Disetujui')) ?></p>
                                         <p class="text-[10px] text-emerald-400 font-medium truncate max-w-[100px]">
                                             <?= htmlspecialchars($item['approver_name']) ?>
                                         </p>
@@ -1021,7 +1116,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <button type="button" onclick="previewNews(<?= htmlspecialchars(json_encode($item, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>)" 
                                 class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-xs font-semibold transition">
                             <i class="fa-regular fa-eye"></i>
-                            <span>Lihat Artikel</span>
+                            <span><?= htmlspecialchars(__t('info.news.card.btn_view', 'Lihat Artikel')) ?></span>
                         </button>
 
                         <div class="flex items-center gap-1.5">
@@ -1029,25 +1124,25 @@ require_once __DIR__ . "/../includes/header.php";
                             <?php if ($can_manage_all && $item['status'] === 'published'): ?>
                                 <button type="button" onclick="openWaBroadcastModal(<?= (int)$item['id'] ?>, <?= htmlspecialchars(json_encode($item['title']), ENT_QUOTES, 'UTF-8') ?>)"
                                         class="p-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-600 text-emerald-400 hover:text-white text-xs transition border border-emerald-500/25" 
-                                        title="Kirim Siaran WhatsApp">
+                                        title="<?= htmlspecialchars(__t('info.news.card.attr_wa', 'Kirim Siaran WhatsApp'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-brands fa-whatsapp text-sm"></i>
                                 </button>
                             <?php endif; ?>
 
                             <!-- Tombol Approval (Khusus Staf & Admin jika pending) -->
-                            <?php if ($can_manage_all && $item['status'] === 'pending'): ?>
+                            <?php if ($can_manage_all && $item['status'] === 'pending' && (int)($item['approval_requested_by'] ?? $item['author_id']) !== $user_id): ?>
                                 <button type="button" onclick="confirmApprove(<?= (int)$item['id'] ?>, <?= htmlspecialchars(json_encode($item['title']), ENT_QUOTES, 'UTF-8') ?>)"
                                         class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold shadow-sm transition flex items-center gap-1"
-                                        title="Setujui & Publikasikan">
+                                        title="<?= htmlspecialchars(__t('info.news.card.attr_approve', 'Setujui & Publikasikan'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-check"></i>
-                                    <span class="hidden sm:inline">Setujui</span>
+                                    <span class="hidden sm:inline"><?= htmlspecialchars(__t('info.news.card.btn_approve', 'Setujui')) ?></span>
                                 </button>
 
                                 <button type="button" onclick="openRejectModal(<?= (int)$item['id'] ?>, <?= htmlspecialchars(json_encode($item['title']), ENT_QUOTES, 'UTF-8') ?>)"
                                         class="px-2.5 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 text-xs font-semibold transition flex items-center gap-1"
-                                        title="Tolak / Minta Revisi">
+                                        title="<?= htmlspecialchars(__t('info.news.card.attr_reject', 'Tolak / Minta Revisi'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-xmark"></i>
-                                    <span class="hidden sm:inline">Tolak</span>
+                                    <span class="hidden sm:inline"><?= htmlspecialchars(__t('info.news.card.btn_reject', 'Tolak')) ?></span>
                                 </button>
                             <?php endif; ?>
 
@@ -1055,7 +1150,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <?php if ($can_manage_all): ?>
                                 <a href="news.php?toggle_featured=<?= $item['id'] ?>&csrf_token=<?= htmlspecialchars(generateCsrfToken(false), ENT_QUOTES, 'UTF-8') ?>" 
                                    class="p-2 rounded-xl text-xs transition <?= $item['is_featured'] ? 'bg-amber-500/20 text-amber-400 hover:bg-amber-500/30' : 'bg-white/5 text-slate-400 hover:text-amber-400 hover:bg-white/10' ?>" 
-                                   title="<?= $item['is_featured'] ? 'Hapus dari Berita Utama' : 'Jadikan Berita Utama' ?>">
+                                   title="<?= $item['is_featured'] ? htmlspecialchars(__t('info.news.card.attr_unfeature', 'Hapus dari Berita Utama'), ENT_QUOTES, 'UTF-8') : htmlspecialchars(__t('info.news.card.attr_feature', 'Jadikan Berita Utama'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-star"></i>
                                 </a>
                             <?php endif; ?>
@@ -1063,7 +1158,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <!-- Edit Button -->
                             <?php if ($can_edit): ?>
                                 <button type="button" onclick="openEditNewsModal(<?= htmlspecialchars(json_encode($item, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP)) ?>)" 
-                                        class="p-2 rounded-xl bg-white/5 hover:bg-blue-600 text-slate-300 hover:text-white text-xs transition" title="Edit Berita">
+                                        class="p-2 rounded-xl bg-white/5 hover:bg-blue-600 text-slate-300 hover:text-white text-xs transition" title="<?= htmlspecialchars(__t('info.news.card.attr_edit', 'Edit Berita'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
                             <?php endif; ?>
@@ -1071,7 +1166,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <!-- Delete Button -->
                             <?php if ($can_delete): ?>
                                 <button type="button" onclick="confirmDelete(<?= (int)$item['id'] ?>, <?= htmlspecialchars(json_encode($item['title']), ENT_QUOTES, 'UTF-8') ?>)" 
-                                        class="p-2 rounded-xl bg-white/5 hover:bg-rose-600 text-slate-300 hover:text-white text-xs transition" title="Hapus Berita">
+                                        class="p-2 rounded-xl bg-white/5 hover:bg-rose-600 text-slate-300 hover:text-white text-xs transition" title="<?= htmlspecialchars(__t('info.news.card.attr_delete', 'Hapus Berita'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-regular fa-trash-can"></i>
                                 </button>
                             <?php endif; ?>
@@ -1096,10 +1191,10 @@ require_once __DIR__ . "/../includes/header.php";
             <div>
                 <h3 id="formModalTitle" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
                     <i class="fa-solid fa-feather-pointed text-blue-400"></i>
-                    <span>Tulis Berita Baru</span>
+                    <span><?= htmlspecialchars(__t('info.news.form.title_create', 'Tulis Berita Baru')) ?></span>
                 </h3>
                 <p class="text-xs text-slate-400 mt-0.5">
-                    <?= $is_guru ? 'Artikel Anda akan diajukan ke tim Staf / Administrator untuk proses moderasi.' : 'Publikasikan berita atau simpan sebagai draf internal.' ?>
+                    <?= $is_guru ? __t('info.news.form.subtitle_teacher', 'Artikel Anda akan diajukan ke tim Staf / Administrator untuk proses moderasi.') : __t('info.news.form.subtitle_staff', 'Publikasikan berita atau simpan sebagai draf internal.') ?>
                 </p>
             </div>
             <button type="button" onclick="closeNewsFormModal()" class="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition">
@@ -1118,10 +1213,10 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Judul Berita -->
             <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Judul Berita <span class="text-rose-400">*</span>
+                    <?= htmlspecialchars(__t('info.news.form.title_label', 'Judul Berita')) ?> <span class="text-rose-400">*</span>
                 </label>
                 <input type="text" name="title" id="formTitle" required
-                       placeholder="Contoh: Siswa SMA Teladan Raih Medali Emas OSN 2026 Tingkat Nasional" 
+                       placeholder="<?= htmlspecialchars(__t('info.news.form.title_placeholder', 'Contoh: Siswa SMA Teladan Raih Medali Emas OSN 2026 Tingkat Nasional'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition">
             </div>
 
@@ -1129,7 +1224,7 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                        Kategori Berita <span class="text-rose-400">*</span>
+                        <?= htmlspecialchars(__t('info.news.form.category_label', 'Kategori Berita')) ?> <span class="text-rose-400">*</span>
                     </label>
                     <select name="category" id="formCategory" required
                             class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-sm text-slate-200 focus:outline-none focus:border-blue-500 transition">
@@ -1141,7 +1236,7 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                        Foto Sampul / Cover (Opsional, Maks 5MB)
+                        <?= htmlspecialchars(__t('info.news.form.thumbnail_label', 'Foto Sampul / Cover (Opsional, Maks 5MB)')) ?>
                     </label>
                     <input type="file" name="thumbnail" id="formThumbnailFile" accept="image/*"
                            class="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 file:cursor-pointer">
@@ -1150,10 +1245,10 @@ require_once __DIR__ . "/../includes/header.php";
                     <div id="currentThumbnailBox" class="hidden mt-2 flex items-center justify-between p-2 rounded-xl bg-slate-950 border border-white/10">
                         <div class="flex items-center gap-2">
                             <img id="currentThumbnailImg" src="" alt="Thumbnail" class="h-10 w-14 object-cover rounded-lg">
-                            <span class="text-xs text-slate-300 font-medium">Cover saat ini terpasang</span>
+                            <span class="text-xs text-slate-300 font-medium"><?= htmlspecialchars(__t('info.news.form.thumbnail_current', 'Cover saat ini terpasang')) ?></span>
                         </div>
                         <button type="button" onclick="markRemoveThumbnail()" class="text-rose-400 hover:text-rose-300 text-xs font-semibold p-1">
-                            <i class="fa-solid fa-trash-can mr-1"></i> Hapus
+                            <i class="fa-solid fa-trash-can mr-1"></i> <?= htmlspecialchars(__t('info.news.form.btn_remove', 'Hapus')) ?>
                         </button>
                     </div>
                 </div>
@@ -1162,10 +1257,10 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Ringkasan Singkat (Excerpt) -->
             <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Ringkasan Berita (Excerpt) <span class="text-slate-500 font-normal">(Opsional - maksimal 200 karakter)</span>
+                    <?= htmlspecialchars(__t('info.news.form.excerpt_label', 'Ringkasan Berita (Excerpt)')) ?> <span class="text-slate-500 font-normal">(<?= htmlspecialchars(__t('info.news.form.excerpt_limit', 'Opsional - maksimal 200 karakter')) ?>)</span>
                 </label>
                 <textarea name="excerpt" id="formExcerpt" rows="2" maxlength="250"
-                          placeholder="Ringkasan singkat yang akan ditampilkan pada kartu berita dan mading publik..." 
+                          placeholder="<?= htmlspecialchars(__t('info.news.form.excerpt_placeholder', 'Ringkasan singkat yang akan ditampilkan pada kartu berita dan mading publik...'), ENT_QUOTES, 'UTF-8') ?>" 
                           class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-blue-500 transition"></textarea>
             </div>
 
@@ -1173,20 +1268,20 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="p-4 rounded-2xl bg-slate-950 border border-white/10 space-y-3">
                 <div class="flex items-center gap-2">
                     <span class="text-blue-400 text-sm"><i class="fa-solid fa-network-wired"></i></span>
-                    <h4 class="text-xs font-bold text-white uppercase tracking-wider">Integrasi Modul Sekolah (Opsional)</h4>
+                    <h4 class="text-xs font-bold text-white uppercase tracking-wider"><?= htmlspecialchars(__t('info.news.form.integration_title', 'Integrasi Modul Sekolah (Opsional)')) ?></h4>
                 </div>
                 <p class="text-[11px] text-slate-400">
-                    Tautkan artikel ini dengan data buku perpustakaan, agenda kalender akademik, atau rekam jejak prestasi siswa BK untuk menampilkan widget interaktif otomatis.
+                    <?= htmlspecialchars(__t('info.news.form.integration_desc', 'Tautkan artikel ini dengan data buku perpustakaan, agenda kalender akademik, atau rekam jejak prestasi siswa BK untuk menampilkan widget interaktif otomatis.')) ?>
                 </p>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-3 pt-1">
                     <!-- Tautkan Buku Perpustakaan -->
                     <div>
                         <label class="block text-[11px] font-semibold text-teal-300 mb-1 flex items-center gap-1">
-                            <i class="fa-solid fa-book-bookmark text-xs"></i> Buku Perpustakaan
+                            <i class="fa-solid fa-book-bookmark text-xs"></i> <?= htmlspecialchars(__t('info.news.form.link_book', 'Buku Perpustakaan')) ?>
                         </label>
                         <select name="book_id" id="formBookId" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white focus:outline-none focus:border-teal-500 transition">
-                            <option value="">-- Tidak Ditautkan --</option>
+                            <option value=""><?= htmlspecialchars(__t('info.news.form.not_linked', '-- Tidak Ditautkan --')) ?></option>
                             <?php foreach ($available_books as $bk): ?>
                                 <option value="<?= $bk['id'] ?>">
                                     <?= htmlspecialchars($bk['title']) ?> (<?= htmlspecialchars($bk['author']) ?>)
@@ -1198,10 +1293,10 @@ require_once __DIR__ . "/../includes/header.php";
                     <!-- Tautkan Agenda Kalender -->
                     <div>
                         <label class="block text-[11px] font-semibold text-cyan-300 mb-1 flex items-center gap-1">
-                            <i class="fa-regular fa-calendar-check text-xs"></i> Agenda Kegiatan Kalender
+                            <i class="fa-regular fa-calendar-check text-xs"></i> <?= htmlspecialchars(__t('info.news.form.link_event', 'Agenda Kegiatan Kalender')) ?>
                         </label>
                         <select name="event_id" id="formEventId" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white focus:outline-none focus:border-cyan-500 transition">
-                            <option value="">-- Tidak Ditautkan --</option>
+                            <option value=""><?= htmlspecialchars(__t('info.news.form.not_linked', '-- Tidak Ditautkan --')) ?></option>
                             <?php foreach ($available_events as $ev): ?>
                                 <option value="<?= $ev['id'] ?>">
                                     [<?= date('d/m', strtotime($ev['event_date'])) ?>] <?= htmlspecialchars($ev['title']) ?>
@@ -1213,10 +1308,10 @@ require_once __DIR__ . "/../includes/header.php";
                     <!-- Tautkan Prestasi Siswa BK -->
                     <div>
                         <label class="block text-[11px] font-semibold text-amber-300 mb-1 flex items-center gap-1">
-                            <i class="fa-solid fa-trophy text-xs"></i> Catatan Prestasi Siswa (BK)
+                            <i class="fa-solid fa-trophy text-xs"></i> <?= htmlspecialchars(__t('info.news.form.link_counseling', 'Catatan Prestasi Siswa (BK)')) ?>
                         </label>
                         <select name="counseling_id" id="formCounselingId" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-white/10 text-xs text-white focus:outline-none focus:border-amber-500 transition">
-                            <option value="">-- Tidak Ditautkan --</option>
+                            <option value=""><?= htmlspecialchars(__t('info.news.form.not_linked', '-- Tidak Ditautkan --')) ?></option>
                             <?php foreach ($available_counseling as $cs): ?>
                                 <option value="<?= $cs['id'] ?>">
                                     <?= htmlspecialchars($cs['student_name']) ?> - <?= htmlspecialchars($cs['title']) ?>
@@ -1230,7 +1325,7 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Editor Konten Quill -->
             <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Isi Lengkap Berita <span class="text-rose-400">*</span>
+                    <?= htmlspecialchars(__t('info.news.form.content_label', 'Isi Lengkap Berita')) ?> <span class="text-rose-400">*</span>
                 </label>
                 <div id="newsQuillEditor"></div>
             </div>
@@ -1240,13 +1335,13 @@ require_once __DIR__ . "/../includes/header.php";
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <label class="block text-xs font-bold text-white mb-0.5">
-                            Status Pengiriman / Publikasi
+                            <?= htmlspecialchars(__t('info.news.form.status_title', 'Status Pengiriman / Publikasi')) ?>
                         </label>
                         <p class="text-[11px] text-slate-400">
                             <?php if ($is_guru): ?>
-                                Pilih <strong>Ajukan Persetujuan</strong> agar tulisan Anda dapat ditinjau oleh Staf/Admin, atau <strong>Draf</strong> jika masih ingin diedit nanti.
+                                <?= __t('info.news.form.status_hint_teacher', 'Pilih <strong>Ajukan Persetujuan</strong> agar tulisan Anda dapat ditinjau oleh Staf/Admin, atau <strong>Draf</strong> jika masih ingin diedit nanti.') ?>
                             <?php else: ?>
-                                Sebagai Staf/Admin, Anda dapat memilih <strong>Diterbitkan Langsung</strong> atau <strong>Draf</strong>.
+                                <?= __t('info.news.form.status_hint_staff', 'Sebagai Staf/Admin, Anda dapat memilih <strong>Diterbitkan Langsung</strong> atau <strong>Draf</strong>.') ?>
                             <?php endif; ?>
                         </p>
                     </div>
@@ -1255,12 +1350,12 @@ require_once __DIR__ . "/../includes/header.php";
                         <select name="status" id="formStatusSelect" 
                                 class="px-3 py-2 rounded-xl bg-slate-900 border border-white/20 text-xs sm:text-sm text-white font-semibold focus:outline-none focus:border-blue-500 transition">
                             <?php if ($is_guru): ?>
-                                <option value="pending">Ajukan Persetujuan (Menunggu Review)</option>
-                                <option value="draft">Simpan Sebagai Draf</option>
+                                <option value="pending"><?= htmlspecialchars(__t('info.news.form.status_pending', 'Ajukan Persetujuan (Menunggu Review)')) ?></option>
+                                <option value="draft"><?= htmlspecialchars(__t('info.news.form.status_draft', 'Simpan Sebagai Draf')) ?></option>
                             <?php else: ?>
-                                <option value="published">Diterbitkan Resmi (Publik)</option>
-                                <option value="draft">Simpan Sebagai Draf</option>
-                                <option value="pending">Menunggu Persetujuan</option>
+                                <option value="published"><?= htmlspecialchars(__t('info.news.form.status_published', 'Diterbitkan Resmi (Publik)')) ?></option>
+                                <option value="draft"><?= htmlspecialchars(__t('info.news.form.status_draft', 'Simpan Sebagai Draf')) ?></option>
+                                <option value="pending"><?= htmlspecialchars(__t('info.news.form.status_awaiting', 'Menunggu Persetujuan')) ?></option>
                             <?php endif; ?>
                         </select>
                     </div>
@@ -1271,7 +1366,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <input type="checkbox" name="is_featured" id="formIsFeatured" value="1" 
                                class="h-4 w-4 rounded bg-slate-900 border-white/20 text-blue-600 focus:ring-0">
                         <label for="formIsFeatured" class="text-xs text-slate-300 font-medium cursor-pointer">
-                            Jadikan sebagai <strong class="text-amber-400 font-bold">Berita Utama / Headline (Featured)</strong> di halaman portal
+                            <?= __t('info.news.form.featured_label', 'Jadikan sebagai <strong class="text-amber-400 font-bold">Berita Utama / Headline (Featured)</strong> di halaman portal') ?>
                         </label>
                     </div>
                 <?php endif; ?>
@@ -1281,12 +1376,12 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="flex items-center justify-end gap-3 pt-3">
                 <button type="button" onclick="closeNewsFormModal()" 
                         class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 text-xs sm:text-sm font-semibold transition">
-                    Batal
+                    <?= htmlspecialchars(__t('info.news.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" id="btnSubmitNews" 
                         class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs sm:text-sm font-semibold shadow-lg shadow-blue-600/30 transition flex items-center gap-2">
                     <i class="fa-solid fa-paper-plane"></i>
-                    <span id="btnSubmitText">Simpan Berita</span>
+                    <span id="btnSubmitText"><?= htmlspecialchars(__t('info.news.form.btn_save', 'Simpan Berita')) ?></span>
                 </button>
             </div>
         </form>
@@ -1302,7 +1397,7 @@ require_once __DIR__ . "/../includes/header.php";
         
         <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between shrink-0 bg-slate-950/60">
             <span id="previewCategoryBadge" class="px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border">
-                Kategori
+                <?= htmlspecialchars(__t('info.news.preview.category_placeholder', 'Kategori')) ?>
             </span>
             <button type="button" onclick="closeNewsPreviewModal()" class="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition">
                 <i class="fa-solid fa-xmark text-lg"></i>
@@ -1320,15 +1415,15 @@ require_once __DIR__ . "/../includes/header.php";
                 <h1 id="previewTitle" class="text-xl sm:text-2xl font-extrabold text-white leading-tight"></h1>
                 <div class="flex flex-wrap items-center gap-3 text-xs text-slate-400 pt-1">
                     <span id="previewAuthor" class="flex items-center gap-1 font-semibold text-slate-200">
-                        <i class="fa-solid fa-pen-nib text-blue-400"></i> Penulis
+                        <i class="fa-solid fa-pen-nib text-blue-400"></i> <?= htmlspecialchars(__t('info.news.preview.author_placeholder', 'Penulis')) ?>
                     </span>
                     <span class="text-slate-600">•</span>
                     <span id="previewDate" class="flex items-center gap-1">
-                        <i class="fa-regular fa-calendar-days text-slate-500"></i> Tanggal
+                        <i class="fa-regular fa-calendar-days text-slate-500"></i> <?= htmlspecialchars(__t('info.news.preview.date_placeholder', 'Tanggal')) ?>
                     </span>
                     <span class="text-slate-600">•</span>
                     <span id="previewStatus" class="px-2 py-0.5 rounded-full text-[10px] font-bold border">
-                        Status
+                        <?= htmlspecialchars(__t('info.news.preview.status_placeholder', 'Status')) ?>
                     </span>
                 </div>
             </div>
@@ -1337,7 +1432,7 @@ require_once __DIR__ . "/../includes/header.php";
             <div id="previewRejectionBox" class="hidden p-4 rounded-2xl bg-rose-500/10 border border-rose-500/25 text-rose-300 text-xs space-y-1">
                 <p class="font-bold flex items-center gap-1.5 text-rose-200">
                     <i class="fa-solid fa-triangle-exclamation"></i>
-                    <span>Catatan Review Penolakan:</span>
+                    <span><?= htmlspecialchars(__t('info.news.card.rejection_note', 'Catatan Review Penolakan:')) ?></span>
                 </p>
                 <p id="previewRejectionText" class="text-xs italic leading-relaxed"></p>
             </div>
@@ -1350,7 +1445,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="p-4 border-t border-white/10 flex items-center justify-between shrink-0 bg-slate-950/60">
             <span class="text-[11px] text-slate-400">Portal Manajemen-PHP</span>
             <button type="button" onclick="closeNewsPreviewModal()" class="px-4 py-1.5 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 text-xs font-semibold transition">
-                Tutup
+                <?= htmlspecialchars(__t('info.news.preview.close', 'Tutup')) ?>
             </button>
         </div>
 
@@ -1367,9 +1462,9 @@ require_once __DIR__ . "/../includes/header.php";
                 <i class="fa-solid fa-triangle-exclamation text-lg"></i>
             </div>
             <div>
-                <h3 class="text-base font-bold text-white">Tolak / Minta Revisi Berita</h3>
+                <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('info.news.reject.title', 'Tolak / Minta Revisi Berita')) ?></h3>
                 <p id="rejectModalSub" class="text-xs text-slate-400 mt-0.5">
-                    Berikan alasan atau catatan perbaikan yang harus dilakukan oleh guru sebelum berita diterbitkan.
+                    <?= htmlspecialchars(__t('info.news.reject.sub_default', 'Berikan alasan atau catatan perbaikan yang harus dilakukan oleh guru sebelum berita diterbitkan.')) ?>
                 </p>
             </div>
         </div>
@@ -1381,20 +1476,20 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div>
                 <label class="block text-xs font-semibold text-slate-300 mb-1.5">
-                    Catatan Revisi / Alasan Penolakan <span class="text-rose-400">*</span>
+                    <?= htmlspecialchars(__t('info.news.reject.note_label', 'Catatan Revisi / Alasan Penolakan')) ?> <span class="text-rose-400">*</span>
                 </label>
                 <textarea name="rejection_note" required rows="3"
-                          placeholder="Contoh: Mohon lengkapi dokumentasi foto kegiatan dan perbaiki penulisan nama narasumber..." 
+                          placeholder="<?= htmlspecialchars(__t('info.news.reject.note_placeholder', 'Contoh: Mohon lengkapi dokumentasi foto kegiatan dan perbaiki penulisan nama narasumber...'), ENT_QUOTES, 'UTF-8') ?>" 
                           class="w-full px-3.5 py-2 rounded-xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-rose-500 transition"></textarea>
             </div>
 
             <div class="flex items-center justify-end gap-2 pt-2">
                 <button type="button" onclick="closeRejectModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 text-xs font-semibold transition">
-                    Batal
+                    <?= htmlspecialchars(__t('info.news.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-semibold transition flex items-center gap-1.5 shadow-lg shadow-rose-600/30">
                     <i class="fa-solid fa-xmark"></i>
-                    <span>Tolak Berita</span>
+                    <span><?= htmlspecialchars(__t('info.news.reject.submit', 'Tolak Berita')) ?></span>
                 </button>
             </div>
         </form>
@@ -1409,7 +1504,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between shrink-0 bg-slate-950/60">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
                 <i class="fa-brands fa-whatsapp text-emerald-400 text-lg"></i>
-                <span>Siarkan Berita via WhatsApp</span>
+                <span><?= htmlspecialchars(__t('info.news.wa.title', 'Siarkan Berita via WhatsApp')) ?></span>
             </h3>
             <button type="button" onclick="closeWaBroadcastModal()" class="p-2 text-slate-400 hover:text-white rounded-xl hover:bg-white/10 transition">
                 <i class="fa-solid fa-xmark text-lg"></i>
@@ -1422,38 +1517,38 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="news_id" id="waBroadcastNewsId" value="">
 
             <div class="p-3.5 rounded-2xl bg-slate-950 border border-white/10">
-                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1">Berita yang akan disiarkan:</span>
+                <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider block mb-1"><?= htmlspecialchars(__t('info.news.wa.selected_label', 'Berita yang akan disiarkan:')) ?></span>
                 <p id="waBroadcastNewsTitle" class="text-xs sm:text-sm font-bold text-white"></p>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Target Siaran (Audience) *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('info.news.wa.audience_label', 'Target Siaran (Audience) *')) ?></label>
                 <select name="target_audience" id="waTargetAudience" onchange="toggleWaCustomPhone(this.value)" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500 transition">
-                    <option value="guru">Dewan Guru & Tenaga Kependidikan</option>
-                    <option value="wali_murid">Orang Tua / Wali Murid Terdaftar</option>
-                    <option value="semua">Semua Civitas (Guru, Staf & Orang Tua)</option>
-                    <option value="custom">Nomor WhatsApp Tertentu Saja</option>
+                    <option value="guru"><?= htmlspecialchars(__t('info.news.wa.target_teachers', 'Dewan Guru & Tenaga Kependidikan')) ?></option>
+                    <option value="wali_murid"><?= htmlspecialchars(__t('info.news.wa.target_parents', 'Orang Tua / Wali Murid Terdaftar')) ?></option>
+                    <option value="semua"><?= htmlspecialchars(__t('info.news.wa.target_all', 'Semua Civitas (Guru, Staf & Orang Tua)')) ?></option>
+                    <option value="custom"><?= htmlspecialchars(__t('info.news.wa.target_custom', 'Nomor WhatsApp Tertentu Saja')) ?></option>
                 </select>
             </div>
 
             <div id="waCustomPhoneWrap" class="hidden">
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nomor WhatsApp Tujuan</label>
-                <input type="text" name="custom_phone" id="waCustomPhone" placeholder="Contoh: 081234567890" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500 transition">
-                <span class="text-[11px] text-slate-500 mt-1 block">Format: 08xx atau 628xx</span>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('info.news.wa.phone_label', 'Nomor WhatsApp Tujuan')) ?></label>
+                <input type="text" name="custom_phone" id="waCustomPhone" placeholder="<?= htmlspecialchars(__t('info.news.wa.phone_placeholder', 'Contoh: 081234567890'), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-white/15 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500 transition">
+                <span class="text-[11px] text-slate-500 mt-1 block"><?= htmlspecialchars(__t('info.news.wa.phone_format', 'Format: 08xx atau 628xx')) ?></span>
             </div>
 
             <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs flex items-start gap-2">
                 <i class="fa-solid fa-circle-info mt-0.5"></i>
-                <span class="leading-relaxed">Pesan siaran WhatsApp menyertakan judul berita, ringkasan pengantar, dan tautan langsung untuk membaca liputan lengkap di website resmi.</span>
+                <span class="leading-relaxed"><?= htmlspecialchars(__t('info.news.wa.note', 'Pesan siaran WhatsApp menyertakan judul berita, ringkasan pengantar, dan tautan langsung untuk membaca liputan lengkap di website resmi.')) ?></span>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-2">
                 <button type="button" onclick="closeWaBroadcastModal()" class="px-4 py-2 rounded-xl bg-white/10 hover:bg-white/15 text-slate-300 text-xs font-semibold transition">
-                    Batal
+                    <?= htmlspecialchars(__t('info.news.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/30 transition flex items-center gap-1.5 cursor-pointer">
                     <i class="fa-brands fa-whatsapp"></i>
-                    <span>Kirim Siaran Sekarang</span>
+                    <span><?= htmlspecialchars(__t('info.news.wa.submit', 'Kirim Siaran Sekarang')) ?></span>
                 </button>
             </div>
         </form>
@@ -1485,7 +1580,7 @@ document.addEventListener('DOMContentLoaded', function() {
     // Inisialisasi Quill Editor
     quillNewsEditor = new Quill('#newsQuillEditor', {
         theme: 'snow',
-        placeholder: 'Tulis isi artikel berita lengkap di sini. Gunakan format judul, tebal, miring, list, dan kutipan sesuai kebutuhan...',
+        placeholder: <?= json_encode(__t('info.news.js.editor_placeholder', 'Tulis isi artikel berita lengkap di sini. Gunakan format judul, tebal, miring, list, dan kutipan sesuai kebutuhan...')) ?>,
         modules: {
             toolbar: [
                 [{ 'header': [1, 2, 3, false] }],
@@ -1506,8 +1601,8 @@ document.addEventListener('DOMContentLoaded', function() {
             e.preventDefault();
             Swal.fire({
                 icon: 'warning',
-                title: 'Konten Kosong',
-                text: 'Harap masukkan isi berita sebelum menyimpan.',
+                title: <?= json_encode(__t('info.news.js.empty_title', 'Konten Kosong')) ?>,
+                text: <?= json_encode(__t('info.news.js.empty_text', 'Harap masukkan isi berita sebelum menyimpan.')) ?>,
                 background: '#0f172a',
                 color: '#fff'
             });
@@ -1530,17 +1625,17 @@ document.addEventListener('DOMContentLoaded', function() {
         if (urlParams.get('content') && quillNewsEditor) {
             quillNewsEditor.setText(urlParams.get('content'));
         } else if (urlParams.get('source') === 'prestasi' && quillNewsEditor) {
-            const stTitle = escUrlHtml(urlParams.get('title') || 'Prestasi Siswa');
+            const stTitle = escUrlHtml(urlParams.get('title') || <?= json_encode(__t('info.news.js.template.prestasi_title', 'Prestasi Siswa')) ?>);
             const stExcerpt = escUrlHtml(urlParams.get('excerpt') || '');
-            quillNewsEditor.root.innerHTML = `<p>Keluarga besar sekolah dengan bangga menyampaikan apresiasi dan selamat setinggi-tingginya atas capaian membanggakan: <strong>${stTitle}</strong>.</p><p>${stExcerpt}</p><p>Prestasi ini merupakan buah dari dedikasi, kerja keras, bimbingan para guru pembina, serta dukungan penuh orang tua. Sekolah senantiasa berkomitmen untuk memfasilitasi dan mendorong seluruh peserta didik agar mampu mengukir prestasi terbaik di bidang akademik maupun non-akademik.</p><blockquote>&ldquo;Semoga capaian prestasi ini menjadi inspirasi dan pemacu semangat bagi seluruh siswa-siswi lainnya untuk terus berkarya, berprestasi, dan mengharumkan nama sekolah.&rdquo;</blockquote><p>Selamat dan sukses selalu!</p>`;
+            quillNewsEditor.root.innerHTML = `<p><?= __t('info.news.js.template.prestasi_intro', 'Keluarga besar sekolah dengan bangga menyampaikan apresiasi dan selamat setinggi-tingginya atas capaian membanggakan:') ?> <strong>${stTitle}</strong>.</p><p>${stExcerpt}</p><p><?= __t('info.news.js.template.prestasi_body', 'Prestasi ini merupakan buah dari dedikasi, kerja keras, bimbingan para guru pembina, serta dukungan penuh orang tua. Sekolah senantiasa berkomitmen untuk memfasilitasi dan mendorong seluruh peserta didik agar mampu mengukir prestasi terbaik di bidang akademik maupun non-akademik.') ?></p><blockquote>&ldquo;<?= __t('info.news.js.template.prestasi_quote', 'Semoga capaian prestasi ini menjadi inspirasi dan pemacu semangat bagi seluruh siswa-siswi lainnya untuk terus berkarya, berprestasi, dan mengharumkan nama sekolah.') ?>&rdquo;</blockquote><p><?= __t('info.news.js.template.prestasi_closing', 'Selamat dan sukses selalu!') ?></p>`;
         } else if (urlParams.get('source') === 'book' && quillNewsEditor) {
-            const bTitle = escUrlHtml(urlParams.get('title') || 'Resensi Buku');
+            const bTitle = escUrlHtml(urlParams.get('title') || <?= json_encode(__t('info.news.js.template.book_title', 'Resensi Buku')) ?>);
             const bExcerpt = escUrlHtml(urlParams.get('excerpt') || '');
-            quillNewsEditor.root.innerHTML = `<p>Dalam rangka memperkaya wawasan literasi civitas akademika sekolah, berikut adalah ulasan dan rekomendasi buku pilihan yang kini dapat diakses di Perpustakaan Sekolah: <strong>${bTitle}</strong>.</p><p>${bExcerpt}</p><p>Buku ini menyajikan gagasan yang kaya dan sangat direkomendasikan bagi peserta didik serta dewan guru untuk dibaca dan dijadikan bahan pengembangan diri. Silakan kunjungi Perpustakaan Sekolah atau akses modul digital yang tersedia untuk membaca selengkapnya.</p>`;
+            quillNewsEditor.root.innerHTML = `<p><?= __t('info.news.js.template.book_intro', 'Dalam rangka memperkaya wawasan literasi civitas akademika sekolah, berikut adalah ulasan dan rekomendasi buku pilihan yang kini dapat diakses di Perpustakaan Sekolah:') ?> <strong>${bTitle}</strong>.</p><p>${bExcerpt}</p><p><?= __t('info.news.js.template.book_body', 'Buku ini menyajikan gagasan yang kaya dan sangat direkomendasikan bagi peserta didik serta dewan guru untuk dibaca dan dijadikan bahan pengembangan diri. Silakan kunjungi Perpustakaan Sekolah atau akses modul digital yang tersedia untuk membaca selengkapnya.') ?></p>`;
         } else if (urlParams.get('source') === 'calendar' && quillNewsEditor) {
-            const evTitle = escUrlHtml(urlParams.get('title') || 'Liputan Acara');
+            const evTitle = escUrlHtml(urlParams.get('title') || <?= json_encode(__t('info.news.js.template.event_title', 'Liputan Acara')) ?>);
             const evExcerpt = escUrlHtml(urlParams.get('excerpt') || '');
-            quillNewsEditor.root.innerHTML = `<p>Telah terlaksana dengan sukses dan lancar agenda resmi kegiatan sekolah: <strong>${evTitle}</strong>.</p><p>${evExcerpt}</p><p>Seluruh civitas akademika terlibat aktif dan antusias dalam menyukseskan rangkaian kegiatan ini. Terima kasih kepada seluruh panitia pelaksana, dewan guru, staf, serta para siswa yang telah berpartisipasi dengan penuh semangat.</p>`;
+            quillNewsEditor.root.innerHTML = `<p><?= __t('info.news.js.template.event_intro', 'Telah terlaksana dengan sukses dan lancar agenda resmi kegiatan sekolah:') ?> <strong>${evTitle}</strong>.</p><p>${evExcerpt}</p><p><?= __t('info.news.js.template.event_body', 'Seluruh civitas akademika terlibat aktif dan antusias dalam menyukseskan rangkaian kegiatan ini. Terima kasih kepada seluruh panitia pelaksana, dewan guru, staf, serta para siswa yang telah berpartisipasi dengan penuh semangat.') ?></p>`;
         }
     }
 });
@@ -1549,8 +1644,8 @@ document.addEventListener('DOMContentLoaded', function() {
 function openCreateNewsModal() {
     document.getElementById('formActionInput').value = 'create_news';
     document.getElementById('formNewsId').value = '';
-    document.getElementById('formModalTitle').innerHTML = '<i class="fa-solid fa-feather-pointed text-blue-400"></i> <span>Tulis Berita Baru</span>';
-    document.getElementById('btnSubmitText').innerText = '<?= $is_guru ? "Ajukan Berita" : "Terbitkan Berita" ?>';
+    document.getElementById('formModalTitle').innerHTML = '<i class="fa-solid fa-feather-pointed text-blue-400"></i> <span>' + <?= json_encode(__t('info.news.form.title_create', 'Tulis Berita Baru')) ?> + '</span>';
+    document.getElementById('btnSubmitText').innerText = <?= json_encode($is_guru ? __t('info.news.form.btn_submit_teacher', 'Ajukan Berita') : __t('info.news.form.btn_submit_staff', 'Terbitkan Berita')) ?>;
     
     document.getElementById('formTitle').value = '';
     document.getElementById('formCategory').value = 'kegiatan';
@@ -1575,8 +1670,8 @@ function openCreateNewsModal() {
 function openEditNewsModal(item) {
     document.getElementById('formActionInput').value = 'edit_news';
     document.getElementById('formNewsId').value = item.id;
-    document.getElementById('formModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-400"></i> <span>Edit Berita</span>';
-    document.getElementById('btnSubmitText').innerText = 'Simpan Perubahan';
+    document.getElementById('formModalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-amber-400"></i> <span>' + <?= json_encode(__t('info.news.form.title_edit', 'Edit Berita')) ?> + '</span>';
+    document.getElementById('btnSubmitText').innerText = <?= json_encode(__t('info.news.form.btn_submit_edit', 'Simpan Perubahan')) ?>;
     
     document.getElementById('formTitle').value = item.title || '';
     document.getElementById('formCategory').value = item.category || 'kegiatan';
@@ -1622,7 +1717,7 @@ function closeNewsFormModal() {
 // Preview Modal
 function previewNews(item) {
     document.getElementById('previewTitle').innerText = item.title;
-    document.getElementById('previewAuthor').innerHTML = '<i class="fa-solid fa-pen-nib text-blue-400 mr-1"></i> ' + (item.author_name || 'Penulis');
+    document.getElementById('previewAuthor').innerHTML = '<i class="fa-solid fa-pen-nib text-blue-400 mr-1"></i> ' + (item.author_name || <?= json_encode(__t('info.news.preview.author_placeholder', 'Penulis')) ?>);
     document.getElementById('previewDate').innerHTML = '<i class="fa-regular fa-calendar-days text-slate-500 mr-1"></i> ' + (item.created_at ? item.created_at.substring(0, 10) : '');
     
     // Status & Kategori
@@ -1662,7 +1757,7 @@ function previewNews(item) {
     }
 
     // Content
-    document.getElementById('previewContent').innerHTML = item.content || '<p class="text-slate-500 italic">Konten berita kosong.</p>';
+    document.getElementById('previewContent').innerHTML = item.content || '<p class="text-slate-500 italic">' + <?= json_encode(__t('info.news.js.content_empty', 'Konten berita kosong.')) ?> + '</p>';
 
     document.getElementById('newsPreviewModal').classList.remove('hidden');
 }
@@ -1675,14 +1770,14 @@ function closeNewsPreviewModal() {
 function confirmApprove(id, title) {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
-            title: 'Setujui & Publikasikan?',
-            html: `Apakah Anda yakin ingin menyetujui berita:<br><strong class="text-amber-400">"${title}"</strong>?<br><br><span class="text-xs text-slate-400">Berita akan langsung tampil di portal publik dan dibaca oleh seluruh civitas sekolah.</span>`,
+            title: <?= json_encode(__t('info.news.js.approve_title', 'Setujui & Publikasikan?')) ?>,
+            html: `<?= __t('info.news.js.approve_html_prefix', 'Apakah Anda yakin ingin menyetujui berita:') ?><br><strong class="text-amber-400">"${title}"</strong>?<br><br><span class="text-xs text-slate-400"><?= __t('info.news.js.approve_html_suffix', 'Berita akan langsung tampil di portal publik dan dibaca oleh seluruh civitas sekolah.') ?></span>`,
             icon: 'question',
             showCancelButton: true,
             confirmButtonColor: '#10b981',
             cancelButtonColor: '#64748b',
-            confirmButtonText: '<i class="fa-solid fa-check mr-1"></i> Ya, Setujui & Terbitkan',
-            cancelButtonText: 'Batal',
+            confirmButtonText: <?= json_encode('<i class="fa-solid fa-check mr-1"></i> ' . __t('info.news.js.approve_confirm', 'Ya, Setujui & Terbitkan')) ?>,
+            cancelButtonText: <?= json_encode(__t('info.news.btn.cancel', 'Batal')) ?>,
             background: '#0f172a',
             color: '#fff'
         }).then((result) => {
@@ -1692,7 +1787,7 @@ function confirmApprove(id, title) {
             }
         });
     } else {
-        if (confirm(`Apakah Anda yakin ingin menyetujui dan mempublikasikan berita: "${title}"?`)) {
+        if (confirm(`<?= __t('info.news.js.approve_confirm_plain', 'Apakah Anda yakin ingin menyetujui dan mempublikasikan berita:') ?> "${title}"?`)) {
             document.getElementById('approveNewsId').value = id;
             document.getElementById('approveForm').submit();
         }
@@ -1702,7 +1797,7 @@ function confirmApprove(id, title) {
 // Modal Tolak (Reject)
 function openRejectModal(id, title) {
     document.getElementById('rejectNewsId').value = id;
-    document.getElementById('rejectModalSub').innerHTML = `Menolak pengajuan berita: <strong class="text-amber-300">"${title}"</strong>. Silakan isi catatan revisi.`;
+    document.getElementById('rejectModalSub').innerHTML = `<?= __t('info.news.js.reject_sub_prefix', 'Menolak pengajuan berita:') ?> <strong class="text-amber-300">"${title}"</strong>. <?= __t('info.news.js.reject_sub_suffix', 'Silakan isi catatan revisi.') ?>`;
     document.getElementById('rejectModal').classList.remove('hidden');
 }
 
@@ -1714,14 +1809,14 @@ function closeRejectModal() {
 function confirmDelete(id, title) {
     if (typeof Swal !== 'undefined') {
         Swal.fire({
-            title: 'Hapus Berita Ini?',
-            html: `Berita <strong class="text-rose-400">"${title}"</strong> beserta lampiran covernya akan dihapus secara permanen.`,
+            title: <?= json_encode(__t('info.news.js.delete_title', 'Hapus Berita Ini?')) ?>,
+            html: `<?= __t('info.news.js.delete_html_prefix', 'Berita') ?> <strong class="text-rose-400">"${title}"</strong> <?= __t('info.news.js.delete_html_suffix', 'beserta lampiran covernya akan dihapus secara permanen.') ?>`,
             icon: 'warning',
             showCancelButton: true,
             confirmButtonColor: '#ef4444',
             cancelButtonColor: '#64748b',
-            confirmButtonText: '<i class="fa-solid fa-trash mr-1"></i> Ya, Hapus',
-            cancelButtonText: 'Batal',
+            confirmButtonText: <?= json_encode('<i class="fa-solid fa-trash mr-1"></i> ' . __t('info.news.js.delete_confirm', 'Ya, Hapus')) ?>,
+            cancelButtonText: <?= json_encode(__t('info.news.btn.cancel', 'Batal')) ?>,
             background: '#0f172a',
             color: '#fff'
         }).then((result) => {
@@ -1731,7 +1826,7 @@ function confirmDelete(id, title) {
             }
         });
     } else {
-        if (confirm(`Apakah Anda yakin ingin menghapus berita: "${title}"?`)) {
+        if (confirm(`<?= __t('info.news.js.delete_confirm_plain', 'Apakah Anda yakin ingin menghapus berita:') ?> "${title}"?`)) {
             document.getElementById('deleteNewsId').value = id;
             document.getElementById('deleteForm').submit();
         }

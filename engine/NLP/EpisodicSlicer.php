@@ -388,12 +388,13 @@ class EpisodicSlicer
      * Meramu Kepingan Terpilih Menjadi Respons Baru yang Utuh dan Orisinal (Generative Re-Synthesis)
      * Tidak sekadar menyalin kutipan lama, tetapi mengekstraksi struktur dan mereformulasikannya.
      */
-    public static function synthesizeNovelResponse(string $query, array $selectedFragments, ?array $userProfile = null): array
+    public static function synthesizeNovelResponse(string $query, array $selectedFragments, ?array $userProfile = null, ?string $lang = null): array
     {
+        $lang = $lang ?? detectTextLanguage($query) ?? getCurrentLang();
         if (empty($selectedFragments)) {
             return [
                 'thought'    => "Pembedahan informasi dilakukan, namun tidak ditemukan kepingan riwayat percakapan yang relevan dengan topik '{$query}'.",
-                'reply'      => "Berdasarkan riwayat percakapan kita sejauh ini, saya belum menemukan kepingan informasi spesifik terkait topik tersebut. Apakah ada detail atau fakta baru yang ingin Anda bagikan?",
+                'reply'      => __tLang('ai.engine.episodic.empty', $lang),
                 'confidence' => 0.5,
                 'type'       => 'episodic_synthesis_empty'
             ];

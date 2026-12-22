@@ -2,5 +2,16 @@
 .db_migrated*
 *.log
 config/cache/*.json
+vendor/
+engine/data/sessions/
+backups/
+
+# Android / Gradle build artifacts
+apps/android/.gradle/
+apps/android/local.properties
+apps/android/**/build/
+apps/android/.idea/
+*.iml
+captures/
 
 

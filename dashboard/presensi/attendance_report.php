@@ -14,9 +14,9 @@ $selected_year  = $_GET['year'] ?? date('Y');
 $selected_type  = ($_GET['type'] ?? 'siswa') === 'gtk' ? 'gtk' : 'siswa';
 
 $months = [
-    '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
-    '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
-    '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+    '01' => __t('date.month.january', 'Januari'), '02' => __t('date.month.february', 'Februari'), '03' => __t('date.month.march', 'Maret'), '04' => __t('date.month.april', 'April'),
+    '05' => __t('date.month.may', 'Mei'), '06' => __t('date.month.june', 'Juni'), '07' => __t('date.month.july', 'Juli'), '08' => __t('date.month.august', 'Agustus'),
+    '09' => __t('date.month.september', 'September'), '10' => __t('date.month.october', 'Oktober'), '11' => __t('date.month.november', 'November'), '12' => __t('date.month.december', 'Desember')
 ];
 
 if ($selected_type === 'gtk') {
@@ -55,7 +55,7 @@ if ($selected_type === 'gtk') {
     }
     $effective_present = $tot_hadir + $tot_terlambat;
     $school_att_rate = $tot_records > 0 ? round(($effective_present / $tot_records) * 100, 1) : 100.0;
-    $page_title = "Rekapitulasi Presensi Guru & Pegawai (GTK)";
+    $page_title = __t('presensi.report.page_title_gtk', 'Rekapitulasi Presensi Guru & Pegawai (GTK)');
 } else {
     // Rekapitulasi Presensi Siswa
     $stmt = $pdo->prepare("
@@ -90,7 +90,7 @@ if ($selected_type === 'gtk') {
         $tot_records += (int)$r['total_days'];
     }
     $school_att_rate = $tot_records > 0 ? round(($tot_hadir / $tot_records) * 100, 1) : 100.0;
-    $page_title = "Laporan Rekapitulasi Presensi Siswa";
+    $page_title = __t('presensi.report.page_title_siswa', 'Laporan Rekapitulasi Presensi Siswa');
 }
 
 require_once __DIR__ . "/../includes/header.php";
@@ -104,10 +104,10 @@ require_once __DIR__ . "/../includes/header.php";
             </span>
             <div>
                 <h1 class="text-2xl font-bold text-white tracking-tight">
-                    Laporan Rekapitulasi Presensi <?= $selected_type === 'gtk' ? 'Guru & Pegawai (GTK)' : 'Siswa' ?>
+                    <?= htmlspecialchars(__t('presensi.report.heading', 'Laporan Rekapitulasi Presensi')) ?> <?= htmlspecialchars($selected_type === 'gtk' ? __t('presensi.report.heading_gtk', 'Guru & Pegawai (GTK)') : __t('presensi.report.heading_student', 'Siswa')) ?>
                 </h1>
                 <p class="text-sm text-slate-400">
-                    Arsip presensi resmi untuk verifikasi Tata Usaha, Kepala Sekolah, dan Laporan Dinas Pendidikan
+                    <?= htmlspecialchars(__t('presensi.report.subtitle', 'Arsip presensi resmi untuk verifikasi Tata Usaha, Kepala Sekolah, dan Laporan Dinas Pendidikan')) ?>
                 </p>
             </div>
         </div>
@@ -116,15 +116,15 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex items-center gap-2 flex-wrap">
         <a href="attendance_export.php?month=<?= urlencode($selected_month) ?>&year=<?= urlencode($selected_year) ?>&type=<?= urlencode($selected_type) ?>" 
            class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-file-excel"></i> Export Excel (.csv)
+            <i class="fa-solid fa-file-excel"></i> <?= htmlspecialchars(__t('presensi.report.export_excel', 'Export Excel (.csv)')) ?>
         </a>
         <a href="attendance_print.php?month=<?= urlencode($selected_month) ?>&year=<?= urlencode($selected_year) ?>&type=<?= urlencode($selected_type) ?>" 
            target="_blank"
            class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-print"></i> Cetak PDF Laporan
+            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('presensi.report.print_pdf', 'Cetak PDF Laporan')) ?>
         </a>
         <a href="../surat/requests.php" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2 text-xs font-semibold text-white transition flex items-center gap-1.5">
-            <i class="fa-solid fa-envelope-open-text"></i> Layanan Surat
+            <i class="fa-solid fa-envelope-open-text"></i> <?= htmlspecialchars(__t('presensi.report.letter_service', 'Layanan Surat')) ?>
         </a>
     </div>
 </div>
@@ -134,13 +134,13 @@ require_once __DIR__ . "/../includes/header.php";
     <a href="attendance_report.php?type=siswa&month=<?= urlencode($selected_month) ?>&year=<?= urlencode($selected_year) ?>" 
        class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 <?= $selected_type === 'siswa' ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5' ?>">
         <i class="fa-solid fa-user-graduate"></i>
-        <span>Presensi Siswa</span>
+        <span><?= htmlspecialchars(__t('presensi.report.tab_student', 'Presensi Siswa')) ?></span>
     </a>
     <a href="attendance_report.php?type=gtk&month=<?= urlencode($selected_month) ?>&year=<?= urlencode($selected_year) ?>" 
        class="px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-2 <?= $selected_type === 'gtk' ? 'bg-amber-600 text-white shadow-lg shadow-amber-500/25' : 'text-slate-400 hover:text-white hover:bg-white/5' ?>">
         <i class="fa-solid fa-chalkboard-user"></i>
-        <span>Presensi Guru & Pegawai (GTK)</span>
-        <span class="px-1.5 py-0.2 rounded-full text-[9px] font-black <?= $selected_type === 'gtk' ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-300' ?>">TU</span>
+        <span><?= htmlspecialchars(__t('presensi.report.tab_gtk', 'Presensi Guru & Pegawai (GTK)')) ?></span>
+        <span class="px-1.5 py-0.2 rounded-full text-[9px] font-black <?= $selected_type === 'gtk' ? 'bg-white/20 text-white' : 'bg-amber-500/20 text-amber-300' ?>"><?= htmlspecialchars(__t('presensi.report.badge_tu', 'TU')) ?></span>
     </a>
 </div>
 
@@ -149,7 +149,7 @@ require_once __DIR__ . "/../includes/header.php";
     <form method="GET" action="attendance_report.php" class="flex flex-wrap items-center justify-between gap-4">
         <input type="hidden" name="type" value="<?= htmlspecialchars($selected_type) ?>">
         <div class="flex items-center gap-3">
-            <label class="text-xs font-semibold uppercase text-slate-400">Pilih Periode:</label>
+            <label class="text-xs font-semibold uppercase text-slate-400"><?= htmlspecialchars(__t('presensi.report.select_period', 'Pilih Periode:')) ?></label>
             <select name="month" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none">
                 <?php foreach ($months as $k => $v): ?>
                     <option value="<?= $k ?>" <?= $selected_month === $k ? 'selected' : '' ?>><?= $v ?></option>
@@ -163,8 +163,8 @@ require_once __DIR__ . "/../includes/header.php";
         </div>
 
         <div class="text-xs text-slate-400">
-            Kategori: <strong class="text-white"><?= $selected_type === 'gtk' ? 'Pendidik & Tenaga Kependidikan' : 'Peserta Didik' ?></strong> • 
-            Lembaga: <strong class="text-white"><?= htmlspecialchars($school_info['school_name']) ?></strong>
+            <?= htmlspecialchars(__t('presensi.report.category', 'Kategori:')) ?> <strong class="text-white"><?= htmlspecialchars($selected_type === 'gtk' ? __t('presensi.report.category_gtk', 'Pendidik & Tenaga Kependidikan') : __t('presensi.report.category_student', 'Peserta Didik')) ?></strong> • 
+            <?= htmlspecialchars(__t('presensi.report.institution', 'Lembaga:')) ?> <strong class="text-white"><?= htmlspecialchars($school_info['school_name']) ?></strong>
         </div>
     </form>
 </div>
@@ -173,50 +173,50 @@ require_once __DIR__ . "/../includes/header.php";
 <?php if ($selected_type === 'gtk'): ?>
     <div class="grid grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Kehadiran GTK</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('presensi.report.kpi_gtk_rate', 'Kehadiran GTK')) ?></span>
             <p class="text-2xl font-black text-emerald-400 mt-1"><?= $school_att_rate ?>%</p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Total Hadir Tepat</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('presensi.report.kpi_present', 'Total Hadir Tepat')) ?></span>
             <p class="text-2xl font-bold text-white mt-1"><?= $tot_hadir ?></p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-amber-400">Terlambat</span>
+            <span class="text-[10px] uppercase font-bold text-amber-400"><?= htmlspecialchars(__t('presensi.report.kpi_late', 'Terlambat')) ?></span>
             <p class="text-2xl font-bold text-amber-300 mt-1"><?= $tot_terlambat ?></p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-blue-400">Izin Dinas / Pribadi</span>
+            <span class="text-[10px] uppercase font-bold text-blue-400"><?= htmlspecialchars(__t('presensi.report.kpi_permission', 'Izin Dinas / Pribadi')) ?></span>
             <p class="text-2xl font-bold text-blue-300 mt-1"><?= $tot_izin ?></p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-rose-400">Sakit</span>
+            <span class="text-[10px] uppercase font-bold text-rose-400"><?= htmlspecialchars(__t('presensi.report.kpi_sick', 'Sakit')) ?></span>
             <p class="text-2xl font-bold text-rose-300 mt-1"><?= $tot_sakit ?></p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-purple-400">Cuti Resmi</span>
+            <span class="text-[10px] uppercase font-bold text-purple-400"><?= htmlspecialchars(__t('presensi.report.kpi_leave', 'Cuti Resmi')) ?></span>
             <p class="text-2xl font-bold text-purple-300 mt-1"><?= $tot_cuti ?></p>
         </div>
     </div>
 <?php else: ?>
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Kehadiran Rata-rata</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('presensi.report.kpi_avg_rate', 'Kehadiran Rata-rata')) ?></span>
             <p class="text-2xl font-black text-emerald-400 mt-1"><?= $school_att_rate ?>%</p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Total Hadir</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('presensi.report.kpi_total_present', 'Total Hadir')) ?></span>
             <p class="text-2xl font-bold text-white mt-1"><?= $tot_hadir ?></p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Total Sakit</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('presensi.report.kpi_total_sick', 'Total Sakit')) ?></span>
             <p class="text-2xl font-bold text-amber-300 mt-1"><?= $tot_sakit ?></p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Total Izin</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('presensi.report.kpi_total_permission', 'Total Izin')) ?></span>
             <p class="text-2xl font-bold text-blue-300 mt-1"><?= $tot_izin ?></p>
         </div>
         <div class="rounded-2xl border border-white/10 bg-white/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Total Alpa</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('presensi.report.kpi_total_absent', 'Total Alpa')) ?></span>
             <p class="text-2xl font-bold text-rose-400 mt-1"><?= $tot_alpa ?></p>
         </div>
     </div>
@@ -229,27 +229,27 @@ require_once __DIR__ . "/../includes/header.php";
             <thead class="border-b border-white/10 bg-white/5 text-[10px] uppercase font-bold tracking-wider text-slate-400">
                 <?php if ($selected_type === 'gtk'): ?>
                     <tr>
-                        <th class="px-6 py-3.5">No</th>
-                        <th class="px-6 py-3.5">Nama Guru / Pegawai</th>
-                        <th class="px-4 py-3.5">Jabatan / Role</th>
-                        <th class="px-4 py-3.5 text-center">Hadir (H)</th>
-                        <th class="px-4 py-3.5 text-center">Terlambat (T)</th>
-                        <th class="px-4 py-3.5 text-center">Izin (I)</th>
-                        <th class="px-4 py-3.5 text-center">Sakit (S)</th>
-                        <th class="px-4 py-3.5 text-center">Cuti (C)</th>
-                        <th class="px-6 py-3.5 text-center font-bold text-white">% Kehadiran</th>
+                        <th class="px-6 py-3.5"><?= htmlspecialchars(__t('presensi.report.th_no', 'No')) ?></th>
+                        <th class="px-6 py-3.5"><?= htmlspecialchars(__t('presensi.report.th_teacher_name', 'Nama Guru / Pegawai')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('presensi.report.th_role', 'Jabatan / Role')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_present', 'Hadir (H)')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_late', 'Terlambat (T)')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_permission', 'Izin (I)')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_sick', 'Sakit (S)')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_leave', 'Cuti (C)')) ?></th>
+                        <th class="px-6 py-3.5 text-center font-bold text-white"><?= htmlspecialchars(__t('presensi.report.th_percentage', '% Kehadiran')) ?></th>
                     </tr>
                 <?php else: ?>
                     <tr>
-                        <th class="px-6 py-3.5">No</th>
-                        <th class="px-6 py-3.5">Nama Siswa</th>
-                        <th class="px-4 py-3.5">NISN</th>
-                        <th class="px-4 py-3.5">Kelas</th>
-                        <th class="px-4 py-3.5 text-center">Hadir (H)</th>
-                        <th class="px-4 py-3.5 text-center">Sakit (S)</th>
-                        <th class="px-4 py-3.5 text-center">Izin (I)</th>
-                        <th class="px-4 py-3.5 text-center">Alpa (A)</th>
-                        <th class="px-6 py-3.5 text-center font-bold text-white">% Kehadiran</th>
+                        <th class="px-6 py-3.5"><?= htmlspecialchars(__t('presensi.report.th_no', 'No')) ?></th>
+                        <th class="px-6 py-3.5"><?= htmlspecialchars(__t('presensi.report.th_student_name', 'Nama Siswa')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('presensi.report.th_nisn', 'NISN')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('presensi.report.th_class', 'Kelas')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_present', 'Hadir (H)')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_sick', 'Sakit (S)')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_permission', 'Izin (I)')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.report.th_absent', 'Alpa (A)')) ?></th>
+                        <th class="px-6 py-3.5 text-center font-bold text-white"><?= htmlspecialchars(__t('presensi.report.th_percentage', '% Kehadiran')) ?></th>
                     </tr>
                 <?php endif; ?>
             </thead>
@@ -257,7 +257,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <?php if (empty($report_rows)): ?>
                     <tr>
                         <td colspan="9" class="px-6 py-12 text-center text-slate-400">
-                            Tidak ada data presensi pada periode ini.
+                            <?= htmlspecialchars(__t('presensi.report.empty', 'Tidak ada data presensi pada periode ini.')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -297,7 +297,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <td class="px-6 py-3.5 font-mono text-slate-500"><?= $idx + 1 ?></td>
                             <td class="px-6 py-3.5 font-bold text-white"><?= htmlspecialchars($r['student_name']) ?></td>
                             <td class="px-4 py-3.5 font-mono text-slate-400"><?= htmlspecialchars($r['nisn'] ?: '-') ?></td>
-                            <td class="px-4 py-3.5 text-slate-300"><?= htmlspecialchars($r['class_name'] ?? 'Reguler') ?></td>
+                            <td class="px-4 py-3.5 text-slate-300"><?= htmlspecialchars($r['class_name'] ?? __t('presensi.export.class_regular', 'Reguler')) ?></td>
                             <td class="px-4 py-3.5 text-center font-bold text-emerald-400"><?= $r['total_hadir'] ?></td>
                             <td class="px-4 py-3.5 text-center font-bold text-amber-300"><?= $r['total_sakit'] ?></td>
                             <td class="px-4 py-3.5 text-center font-bold text-blue-300"><?= $r['total_izin'] ?></td>

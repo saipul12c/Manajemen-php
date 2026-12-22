@@ -7,9 +7,10 @@ require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
 requireRole(['administrator', 'staf']);
+requireStaffCapability('students.manage');
 
 $school_info = getSchoolSettings($pdo);
-$page_title  = "Buku Klapper Kesiswaan (A-Z)";
+$page_title  = __t('klapper.page_title');
 
 // Parameter Filter
 $letter_filter = strtoupper(trim($_GET['letter'] ?? ''));
@@ -27,11 +28,11 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     $out = fopen('php://output', 'w');
     fprintf($out, chr(0xEF).chr(0xBB).chr(0xBF)); // BOM UTF-8
 
-    fputcsv($out, ['BUKU KLAPPER PESERTA DIDIK (INDEKS ALFABETIS SISWA)']);
+    fputcsv($out, [__t('klapper.csv_title')]);
     fputcsv($out, [$school_info['school_name']]);
-    fputcsv($out, ['Tahun Ajaran', $school_info['academic_year']]);
+    fputcsv($out, [__t('klapper.csv_academic_year'), $school_info['academic_year']]);
     fputcsv($out, []);
-    fputcsv($out, ['No', 'Huruf Indeks', 'Nama Lengkap', 'L/P', 'NIS', 'NISN', 'Kelas / Rombel', 'No HP', 'Alamat', 'Tanggal Terdaftar']);
+    fputcsv($out, [__t('klapper.col_no'), __t('klapper.col_letter'), __t('klapper.col_name'), __t('klapper.col_gender'), __t('klapper.col_nis'), __t('klapper.col_nisn'), __t('klapper.col_class'), __t('klapper.col_phone'), __t('klapper.col_address'), __t('klapper.col_registered')]);
 
     $sql_csv = "
         SELECT u.*, c.name as class_name 
@@ -70,7 +71,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
             sanitizeCsvCell($r['gender'] ?: '-'),
             sanitizeCsvCell($r['nisn'] ?: '-'),
             sanitizeCsvCell($r['nisn'] ?: '-'),
-            sanitizeCsvCell($r['class_name'] ?? 'Belum ada kelas'),
+            sanitizeCsvCell($r['class_name'] ?? __t('klapper.no_class')),
             sanitizeCsvCell($r['phone'] ?: '-'),
             sanitizeCsvCell($r['address'] ?: '-'),
             date('d/m/Y', strtotime($r['created_at']))
@@ -125,23 +126,23 @@ require_once __DIR__ . "/../includes/header.php";
 <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2.5">
-            <span class="text-emerald-400"><i class="fa-solid fa-address-book"></i></span> Buku Klapper Kesiswaan (A–Z)
+            <span class="text-emerald-400"><i class="fa-solid fa-address-book"></i></span> <?= htmlspecialchars(__t('klapper.heading')) ?>
         </h1>
         <p class="mt-1 text-sm text-slate-400">
-            Daftar indeks alfabetis induk peserta didik untuk penelusuran nomor registrasi pokok, nisn, rombel, dan arsip kedinasan.
+            <?= htmlspecialchars(__t('klapper.subtitle')) ?>
         </p>
     </div>
 
     <div class="flex items-center gap-2 flex-wrap">
         <a href="klapper.php?export=csv<?= $letter_filter ? '&letter='.$letter_filter : '' ?><?= $class_filter ? '&class_id='.$class_filter : '' ?><?= $search ? '&search='.urlencode($search) : '' ?>" 
            class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-2">
-            <i class="fa-solid fa-file-excel"></i> Unduh CSV Klapper
+            <i class="fa-solid fa-file-excel"></i> <?= htmlspecialchars(__t('klapper.export_csv')) ?>
         </a>
         <button onclick="window.print()" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition flex items-center gap-2 cursor-pointer">
-            <i class="fa-solid fa-print"></i> Cetak Buku Klapper
+            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('klapper.print')) ?>
         </button>
         <a href="users.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition flex items-center gap-2">
-            <i class="fa-solid fa-users"></i> Kelola Siswa
+            <i class="fa-solid fa-users"></i> <?= htmlspecialchars(__t('klapper.manage_students')) ?>
         </a>
     </div>
 </div>
@@ -151,7 +152,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex items-center justify-between gap-2 overflow-x-auto pb-1 text-xs font-bold scrollbar-thin">
         <a href="klapper.php<?= $class_filter ? '?class_id='.$class_filter : '' ?>" 
            class="px-3 py-1.5 rounded-xl transition <?= $letter_filter === '' ? 'bg-emerald-600 text-white shadow-md' : 'text-slate-400 hover:text-white hover:bg-white/5' ?>">
-            Semua
+            <?= htmlspecialchars(__t('klapper.all')) ?>
         </a>
         <?php foreach (range('A', 'Z') as $char): ?>
             <a href="klapper.php?letter=<?= $char ?><?= $class_filter ? '&class_id='.$class_filter : '' ?><?= $search ? '&search='.urlencode($search) : '' ?>" 
@@ -172,13 +173,13 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex-1">
             <div class="relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-xs text-slate-400"></i>
-                <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Cari nama siswa, NISN, atau email..." class="w-full rounded-xl border border-white/10 bg-slate-950 pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-500">
+                <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="<?= htmlspecialchars(__t('klapper.search_placeholder')) ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 pl-9 pr-4 py-2 text-sm text-white placeholder-slate-500 outline-none focus:border-emerald-500">
             </div>
         </div>
 
         <div class="md:w-56">
             <select name="class_id" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500">
-                <option value="">Semua Rombel / Kelas</option>
+                <option value=""><?= htmlspecialchars(__t('klapper.all_classes')) ?></option>
                 <?php foreach ($classes as $c): ?>
                     <option value="<?= $c['id'] ?>" <?= $class_filter === (int)$c['id'] ? 'selected' : '' ?>><?= htmlspecialchars($c['name']) ?></option>
                 <?php endforeach; ?>
@@ -187,11 +188,11 @@ require_once __DIR__ . "/../includes/header.php";
 
         <div class="flex gap-2">
             <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-filter text-xs"></i> Terapkan
+                <i class="fa-solid fa-filter text-xs"></i> <?= htmlspecialchars(__t('klapper.apply')) ?>
             </button>
             <?php if ($letter_filter !== '' || $class_filter > 0 || $search !== ''): ?>
                 <a href="klapper.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-sm font-semibold text-slate-400 transition">
-                    Reset
+                    <?= htmlspecialchars(__t('klapper.reset')) ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -201,17 +202,17 @@ require_once __DIR__ . "/../includes/header.php";
 <!-- KOP KHUSUS CETAK RESMI (HANYA MUNCUL DI PRINT) -->
 <div class="hidden print:block pb-3 mb-4 border-b-4 border-slate-900 font-serif" style="border-bottom-style: double;">
     <div class="text-center font-sans">
-        <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600">PEMERINTAH DAERAH PROVINSI / KABUPATEN</h3>
-        <h4 class="text-xs font-bold uppercase tracking-widest text-slate-700">DINAS PENDIDIKAN DAN KEBUDAYAAN</h4>
+        <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600"><?= htmlspecialchars(__t('klapper.print_government')) ?></h3>
+        <h4 class="text-xs font-bold uppercase tracking-widest text-slate-700"><?= htmlspecialchars(__t('klapper.print_office')) ?></h4>
         <h1 class="text-2xl font-black uppercase tracking-tight text-slate-950 mt-0.5">
             <?= htmlspecialchars($school_info['school_name']) ?>
         </h1>
         <p class="text-xs text-slate-600">
-            <?= htmlspecialchars($school_info['school_address']) ?> | Telp: <?= htmlspecialchars($school_info['school_phone']) ?>
+            <?= htmlspecialchars($school_info['school_address']) ?> | <?= htmlspecialchars(__t('klapper.print_phone')) ?> <?= htmlspecialchars($school_info['school_phone']) ?>
         </p>
         <div class="mt-2 pt-1 border-t border-slate-300">
-            <h2 class="text-sm font-black uppercase text-slate-900">BUKU KLAPPER KESISWAAN (REGISTER ALFABETIS SISWA)</h2>
-            <p class="text-xs text-slate-600 font-mono">Tahun Ajaran: <?= htmlspecialchars($school_info['academic_year']) ?> <?= $letter_filter ? '| Indeks Huruf: ' . $letter_filter : '' ?></p>
+            <h2 class="text-sm font-black uppercase text-slate-900"><?= htmlspecialchars(__t('klapper.print_title')) ?></h2>
+            <p class="text-xs text-slate-600 font-mono"><?= htmlspecialchars(__t('klapper.print_year')) ?> <?= htmlspecialchars($school_info['academic_year']) ?> <?= $letter_filter ? '| ' . htmlspecialchars(__t('klapper.print_letter_index')) . ' ' . $letter_filter : '' ?></p>
         </div>
     </div>
 </div>
@@ -222,22 +223,22 @@ require_once __DIR__ . "/../includes/header.php";
         <table class="w-full text-left text-sm text-slate-300 print:text-slate-900 print:text-xs">
             <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-slate-400 print:bg-slate-100 print:text-slate-900 print:border-slate-800">
                 <tr>
-                    <th class="px-4 py-3.5 font-semibold text-center w-12">No</th>
-                    <th class="px-3 py-3.5 font-semibold text-center w-12">Abjad</th>
-                    <th class="px-6 py-3.5 font-semibold">Nama Peserta Didik</th>
-                    <th class="px-3 py-3.5 font-semibold text-center w-14">L/P</th>
-                    <th class="px-4 py-3.5 font-semibold font-mono">NISN</th>
-                    <th class="px-4 py-3.5 font-semibold">Kelas / Rombel</th>
-                    <th class="px-4 py-3.5 font-semibold">Alamat Tempat Tinggal</th>
-                    <th class="px-4 py-3.5 font-semibold text-center">Tgl Masuk</th>
-                    <th class="px-4 py-3.5 font-semibold text-right no-print">Aksi Tata Usaha</th>
+                    <th class="px-4 py-3.5 font-semibold text-center w-12"><?= htmlspecialchars(__t('klapper.th_no')) ?></th>
+                    <th class="px-3 py-3.5 font-semibold text-center w-12"><?= htmlspecialchars(__t('klapper.th_letter')) ?></th>
+                    <th class="px-6 py-3.5 font-semibold"><?= htmlspecialchars(__t('klapper.th_student')) ?></th>
+                    <th class="px-3 py-3.5 font-semibold text-center w-14"><?= htmlspecialchars(__t('klapper.th_gender')) ?></th>
+                    <th class="px-4 py-3.5 font-semibold font-mono"><?= htmlspecialchars(__t('klapper.col_nisn')) ?></th>
+                    <th class="px-4 py-3.5 font-semibold"><?= htmlspecialchars(__t('klapper.th_class')) ?></th>
+                    <th class="px-4 py-3.5 font-semibold"><?= htmlspecialchars(__t('klapper.th_address')) ?></th>
+                    <th class="px-4 py-3.5 font-semibold text-center"><?= htmlspecialchars(__t('klapper.th_entry_date')) ?></th>
+                    <th class="px-4 py-3.5 font-semibold text-right no-print"><?= htmlspecialchars(__t('klapper.th_action')) ?></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-white/5 print:divide-slate-300">
                 <?php if (empty($students)): ?>
                     <tr>
                         <td colspan="9" class="p-8 text-center text-slate-400 italic">
-                            Tidak ditemukan data peserta didik yang cocok dengan kriteria filter indeks klapper.
+                            <?= htmlspecialchars(__t('klapper.empty')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -258,11 +259,11 @@ require_once __DIR__ . "/../includes/header.php";
                             </td>
                             <td class="px-4 py-3 text-slate-300 print:text-slate-900">
                                 <span class="px-2 py-0.5 rounded-lg border border-white/10 bg-white/5 text-xs font-semibold print:border-none print:p-0">
-                                    <?= htmlspecialchars($st['class_name'] ?? 'Umum') ?>
+                                    <?= htmlspecialchars($st['class_name'] ?? __t('klapper.class_general')) ?>
                                 </span>
                             </td>
                             <td class="px-4 py-3 text-xs text-slate-400 print:text-slate-700 max-w-xs truncate">
-                                <?= htmlspecialchars($st['address'] ?: 'Jakarta, Indonesia') ?>
+                                <?= htmlspecialchars($st['address'] ?: __t('klapper.address_fallback')) ?>
                             </td>
                             <td class="px-4 py-3 text-center font-mono text-xs text-slate-400 print:text-slate-700">
                                 <?= date('d/m/Y', strtotime($st['created_at'])) ?>
@@ -270,12 +271,12 @@ require_once __DIR__ . "/../includes/header.php";
                             <td class="px-4 py-3 text-right no-print">
                                 <div class="flex items-center justify-end gap-1.5">
                                     <a href="student_profile_print.php?id=<?= $st['id'] ?>" target="_blank" 
-                                       class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 transition inline-flex items-center gap-1" title="Cetak Lembar Buku Induk">
-                                        <i class="fa-solid fa-address-book text-xs"></i> Buku Induk
+                                       class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-1.5 text-xs font-semibold text-emerald-400 hover:bg-emerald-500/20 transition inline-flex items-center gap-1" title="<?= htmlspecialchars(__t('klapper.master_book_title')) ?>">
+                                        <i class="fa-solid fa-address-book text-xs"></i> <?= htmlspecialchars(__t('klapper.master_book')) ?>
                                     </a>
                                     <a href="../presensi/qr_card.php?student_id=<?= $st['id'] ?>" target="_blank" 
-                                       class="rounded-lg border border-blue-500/20 bg-blue-500/10 px-2 py-1.5 text-xs font-semibold text-blue-400 hover:bg-blue-500/20 transition inline-flex items-center gap-1" title="Kartu Pelajar">
-                                        <i class="fa-solid fa-id-card text-xs"></i> Kartu
+                                       class="rounded-lg border border-blue-500/20 bg-blue-500/10 px-2 py-1.5 text-xs font-semibold text-blue-400 hover:bg-blue-500/20 transition inline-flex items-center gap-1" title="<?= htmlspecialchars(__t('klapper.card_title')) ?>">
+                                        <i class="fa-solid fa-id-card text-xs"></i> <?= htmlspecialchars(__t('klapper.card')) ?>
                                     </a>
                                 </div>
                             </td>
@@ -290,15 +291,15 @@ require_once __DIR__ . "/../includes/header.php";
 <!-- PENGESAHAN KEPALA SEKOLAH & TATA USAHA (PRINT ONLY) -->
 <div class="hidden print:grid grid-cols-2 gap-8 pt-6 mt-8 border-t border-slate-400 text-xs text-slate-900">
     <div>
-        <p>Petugas Pengelola Klapper Kesiswaan,</p>
-        <p class="font-bold mt-1">Staf Tata Usaha Urusan Kesiswaan</p>
+        <p><?= htmlspecialchars(__t('klapper.sign_staff_heading')) ?></p>
+        <p class="font-bold mt-1"><?= htmlspecialchars(__t('klapper.sign_staff_role')) ?></p>
         <div class="h-16"></div>
-        <p class="font-bold underline"><?= htmlspecialchars($_SESSION['user_name'] ?? 'Staf Tata Usaha') ?></p>
+        <p class="font-bold underline"><?= htmlspecialchars($_SESSION['user_name'] ?? __t('klapper.sign_staff_fallback')) ?></p>
         <p class="text-[10px] font-mono">NIP: <?= htmlspecialchars($_SESSION['user_nisn'] ?? 'TU-KESISWAAN') ?></p>
     </div>
     <div class="text-right">
-        <p>Jakarta, <?= date('d F Y') ?></p>
-        <p class="font-bold mt-1">Mengetahui, Kepala Sekolah</p>
+        <p>Jakarta, <?= htmlspecialchars(formatI18nDate('now')) ?></p>
+        <p class="font-bold mt-1"><?= htmlspecialchars(__t('klapper.sign_headmaster_heading')) ?></p>
         <div class="h-16"></div>
         <p class="font-bold underline"><?= htmlspecialchars($school_info['headmaster_name'] ?? 'Kepala Sekolah') ?></p>
         <p class="text-[10px] font-mono">NIP: <?= htmlspecialchars($school_info['headmaster_nip'] ?? '-') ?></p>

@@ -308,6 +308,26 @@ function saveSecureUpload(
 }
 
 /**
+ * Hapus berkas unggahan yang tersimpan di dalam folder uploads/.
+ * Hanya menerima path kanonikal 'uploads/...' agar tidak bisa menghapus berkas lain.
+ */
+function deleteStoredUpload(?string $canonicalPath): bool {
+    $canonicalPath = trim((string)$canonicalPath);
+    if ($canonicalPath === '' || strpos($canonicalPath, 'uploads/') !== 0) {
+        return false;
+    }
+    $relative = str_replace(['..', '\\'], ['', '/'], $canonicalPath);
+    $fullPath = dirname(__DIR__) . '/' . ltrim($relative, '/');
+    $uploadsRoot = dirname(__DIR__) . '/uploads/';
+    $realRoot = realpath($uploadsRoot);
+    $realFile = realpath($fullPath);
+    if ($realRoot === false || $realFile === false || strpos($realFile, $realRoot) !== 0 || !is_file($realFile)) {
+        return false;
+    }
+    return @unlink($realFile);
+}
+
+/**
  * Simpan Data Gambar Base64 (Canvas Pad / Tanda Tangan / Webcam Selfie)
  */
 function saveSecureBase64Image(

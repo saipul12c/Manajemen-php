@@ -5,6 +5,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . "/../../config/database.php";
+require_once __DIR__ . "/../../config/local_ai_helper.php";
 
 // Jika pengunjung belum login, arahkan ke Katalog Terbuka Online (OPAC Publik)
 if (!isset($_SESSION['user_id'])) {
@@ -16,7 +17,7 @@ requireLogin();
 
 $user_id   = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'];
-$page_title = "Katalog Perpustakaan & E-Book";
+$page_title = __t('perpus.books.page_title', 'Katalog Perpustakaan & E-Book');
 
 $is_librarian = in_array($user_role, ['administrator', 'staf'], true);
 
@@ -42,10 +43,10 @@ if (isset($_GET['ajax_reviews']) && (int)$_GET['ajax_reviews'] > 0) {
 // 1. TAMBAH BUKU BARU (Admin & Staf)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_book') {
     if (!$is_librarian) {
-        $message = "Anda tidak memiliki izin mengelola data buku.";
+        $message = __t('perpus.books.err_no_manage_perm', 'Anda tidak memiliki izin mengelola data buku.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.books.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $code           = trim($_POST['code'] ?? '');
@@ -63,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $ebook_file     = trim($_POST['ebook_file'] ?? '');
 
         if (empty($code) || empty($title) || empty($author)) {
-            $message = "Kode buku, judul, dan nama penulis wajib diisi.";
+            $message = __t('perpus.books.err_required_fields', 'Kode buku, judul, dan nama penulis wajib diisi.');
             $message_type = "error";
         } else {
             try {
@@ -98,11 +99,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 ]);
 
                 logActivity($pdo, 'CREATE_BOOK', "Menambahkan buku baru: $title ($code)");
-                $message = "Buku '$title' berhasil ditambahkan ke katalog perpustakaan!";
+                $message = __tf('perpus.books.msg_created', ['title' => $title], "Buku ':title' berhasil ditambahkan ke katalog perpustakaan!");
                 $message_type = "success";
             } catch (Exception $e) {
                 error_log("Create book error: " . $e->getMessage());
-                $message = "Gagal menyimpan data buku. Pastikan kode buku atau ISBN belum pernah digunakan sebelumnya.";
+                $message = __t('perpus.books.err_save_book', 'Gagal menyimpan data buku. Pastikan kode buku atau ISBN belum pernah digunakan sebelumnya.');
                 $message_type = "error";
             }
         }
@@ -112,10 +113,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 2. EDIT BUKU (Admin & Staf)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_book') {
     if (!$is_librarian) {
-        $message = "Anda tidak memiliki izin mengedit data buku.";
+        $message = __t('perpus.books.err_no_edit_perm', 'Anda tidak memiliki izin mengedit data buku.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.books.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $book_id        = (int)($_POST['book_id'] ?? 0);
@@ -170,11 +171,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 }
 
                 logActivity($pdo, 'UPDATE_BOOK', "Memperbarui buku ID $book_id: $title");
-                $message = "Informasi buku '$title' berhasil diperbarui!";
+                $message = __tf('perpus.books.msg_updated', ['title' => $title], "Informasi buku ':title' berhasil diperbarui!");
                 $message_type = "success";
             }
         } catch (Exception $e) {
-            $message = "Gagal memperbarui buku: " . $e->getMessage();
+            $message = __t('perpus.books.err_update', 'Gagal memperbarui buku: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -183,10 +184,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 3. HAPUS BUKU (Admin only)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_book') {
     if ($user_role !== 'administrator') {
-        $message = "Hanya administrator yang diizinkan menghapus koleksi buku.";
+        $message = __t('perpus.books.err_delete_perm', 'Hanya administrator yang diizinkan menghapus koleksi buku.');
         $message_type = "error";
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.books.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $del_id = (int)($_POST['book_id'] ?? 0);
@@ -195,17 +196,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt_chk_l = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE book_id = ? AND status = 'dipinjam'");
             $stmt_chk_l->execute([$del_id]);
             if ($stmt_chk_l->fetchColumn() > 0) {
-                $message = "Buku tidak dapat dihapus karena saat ini masih dalam masa peminjaman aktif oleh siswa/guru.";
+                $message = __t('perpus.books.err_delete_loaned', 'Buku tidak dapat dihapus karena saat ini masih dalam masa peminjaman aktif oleh siswa/guru.');
                 $message_type = "error";
             } else {
                 $stmt_del = $pdo->prepare("DELETE FROM library_books WHERE id = ?");
                 $stmt_del->execute([$del_id]);
                 logActivity($pdo, 'DELETE_BOOK', "Menghapus buku ID $del_id");
-                $message = "Buku berhasil dihapus dari katalog.";
+                $message = __t('perpus.books.msg_deleted', 'Buku berhasil dihapus dari katalog.');
                 $message_type = "success";
             }
         } catch (Exception $e) {
-            $message = "Gagal menghapus buku: " . $e->getMessage();
+            $message = __t('perpus.books.err_delete', 'Gagal menghapus buku: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -214,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // 4. REVIEW & RATING BUKU (Siswa, Guru, Staf)
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_review') {
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('perpus.books.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $book_id = (int)($_POST['book_id'] ?? 0);
@@ -222,7 +223,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $review_text = trim($_POST['review_text'] ?? '');
 
         if ($book_id <= 0 || empty($review_text)) {
-            $message = "Ulasan dan rating buku tidak boleh kosong.";
+            $message = __t('perpus.books.err_review_empty', 'Ulasan dan rating buku tidak boleh kosong.');
             $message_type = "error";
         } else {
             try {
@@ -242,10 +243,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 ")->execute([$book_id, $book_id, $book_id]);
 
                 logActivity($pdo, 'SUBMIT_BOOK_REVIEW', "Memberikan ulasan bintang $rating untuk buku ID $book_id");
-                $message = "Terima kasih! Ulasan dan rating buku Anda berhasil disimpan.";
+                $message = __t('perpus.books.msg_review_saved', 'Terima kasih! Ulasan dan rating buku Anda berhasil disimpan.');
                 $message_type = "success";
             } catch (Exception $e) {
-                $message = "Gagal menyimpan ulasan: " . $e->getMessage();
+                $message = __t('perpus.books.err_review_save', 'Gagal menyimpan ulasan: ') . $e->getMessage();
                 $message_type = "error";
             }
         }
@@ -264,14 +265,9 @@ if (!empty($filter_cat)) {
     $sql_params[] = $filter_cat;
 }
 
-if (!empty($search_q)) {
-    $sql_where[] = "(title LIKE ? OR author LIKE ? OR code LIKE ? OR isbn LIKE ?)";
-    $term = "%$search_q%";
-    $sql_params[] = $term;
-    $sql_params[] = $term;
-    $sql_params[] = $term;
-    $sql_params[] = $term;
-}
+// Pencarian teks dilakukan setelah pengambilan kandidat (ranking semantik lokal),
+// sehingga typo dan deskripsi tetap menemukan buku yang relevan.
+$semantic_search = !empty($search_q);
 
 $where_clause = !empty($sql_where) ? "WHERE " . implode(" AND ", $sql_where) : "";
 
@@ -280,21 +276,36 @@ $limit = in_array((int)($_GET['limit'] ?? 24), [12, 24, 48, 96], true) ? (int)$_
 $page = max(1, (int)($_GET['page'] ?? 1));
 $offset = ($page - 1) * $limit;
 
-// 1. Hitung Total Data dengan Parameterized COUNT
-$stmt_count = $pdo->prepare("SELECT COUNT(*) FROM library_books $where_clause");
-$stmt_count->execute($sql_params);
-$total_books_found = (int)$stmt_count->fetchColumn();
-$total_pages = max(1, (int)ceil($total_books_found / $limit));
+if ($semantic_search) {
+    // Ambil seluruh kandidat (filter non-teks tetap di SQL), peringkatkan secara
+    // semantik, lalu potong sesuai halaman. Katalog sekolah masih dalam skala aman.
+    $stmt_all = $pdo->prepare("SELECT * FROM library_books $where_clause ORDER BY id DESC");
+    $stmt_all->execute($sql_params);
+    $ranked_books = localAiRankByQuery($stmt_all->fetchAll(), $search_q, ['title', 'author', 'code', 'isbn', 'category', 'description']);
+    $total_books_found = count($ranked_books);
+    $total_pages = max(1, (int)ceil($total_books_found / $limit));
+    if ($page > $total_pages && $total_books_found > 0) {
+        $page = $total_pages;
+        $offset = ($page - 1) * $limit;
+    }
+    $books = array_slice($ranked_books, $offset, $limit);
+} else {
+    // 1. Hitung Total Data dengan Parameterized COUNT
+    $stmt_count = $pdo->prepare("SELECT COUNT(*) FROM library_books $where_clause");
+    $stmt_count->execute($sql_params);
+    $total_books_found = (int)$stmt_count->fetchColumn();
+    $total_pages = max(1, (int)ceil($total_books_found / $limit));
 
-if ($page > $total_pages && $total_books_found > 0) {
-    $page = $total_pages;
-    $offset = ($page - 1) * $limit;
+    if ($page > $total_pages && $total_books_found > 0) {
+        $page = $total_pages;
+        $offset = ($page - 1) * $limit;
+    }
+
+    // 2. Data Buku Terpaginasi
+    $stmt_b = $pdo->prepare("SELECT * FROM library_books $where_clause ORDER BY id DESC LIMIT " . (int)$limit . " OFFSET " . (int)$offset);
+    $stmt_b->execute($sql_params);
+    $books = $stmt_b->fetchAll();
 }
-
-// 2. Data Buku Terpaginasi
-$stmt_b = $pdo->prepare("SELECT * FROM library_books $where_clause ORDER BY id DESC LIMIT " . (int)$limit . " OFFSET " . (int)$offset);
-$stmt_b->execute($sql_params);
-$books = $stmt_b->fetchAll();
 
 // Daftar Kategori Unik
 $categories = $pdo->query("SELECT DISTINCT category FROM library_books ORDER BY category ASC")->fetchAll(PDO::FETCH_COLUMN);
@@ -317,6 +328,35 @@ $top_readers = $pdo->query("
     LIMIT 5
 ")->fetchAll();
 
+// Rekomendasi buku lokal dari afinitas kategori/penulis pada riwayat pinjam pengguna.
+$ai_recommendations = [];
+if (in_array($user_role, ['siswa', 'guru', 'orang_tua'], true)) {
+    try {
+        $stmt_hist = $pdo->prepare("
+            SELECT lb.category, lb.author, lb.title
+            FROM library_loans ll
+            JOIN library_books lb ON lb.id = ll.book_id
+            WHERE ll.user_id = ?
+            ORDER BY ll.id DESC
+            LIMIT 40
+        ");
+        $stmt_hist->execute([$user_id]);
+        $loanHistory = $stmt_hist->fetchAll(PDO::FETCH_ASSOC);
+        if (!empty($loanHistory)) {
+            $catalogCandidates = $pdo->query("
+                SELECT id, title, author, category, stock_available, cover_image
+                FROM library_books
+                WHERE stock_available > 0
+                ORDER BY id DESC
+                LIMIT 400
+            ")->fetchAll(PDO::FETCH_ASSOC);
+            $ai_recommendations = localAiRecommendBooks($loanHistory, $catalogCandidates, 3);
+        }
+    } catch (Throwable $e) {
+        $ai_recommendations = [];
+    }
+}
+
 include __DIR__ . "/../includes/header.php";
 ?>
 
@@ -329,25 +369,25 @@ include __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <div class="inline-flex items-center gap-2 rounded-full border border-teal-500/20 bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-400 mb-2">
-                <i class="fa-solid fa-book-bookmark"></i> Fasilitas Akademik & Literasi Sekolah
+                <i class="fa-solid fa-book-bookmark"></i> <?= htmlspecialchars(__t('perpus.books.hero_badge', 'Fasilitas Akademik & Literasi Sekolah')) ?>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Katalog Perpustakaan & E-Book</h1>
-            <p class="text-sm text-slate-400 mt-1">Eksplorasi ribuan koleksi buku teks pelajaran, karya sastra fiksi, ensiklopedia referensi, dan materi bacaan digital.</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white"><?= htmlspecialchars(__t('perpus.books.page_title', 'Katalog Perpustakaan & E-Book')) ?></h1>
+            <p class="text-sm text-slate-400 mt-1"><?= htmlspecialchars(__t('perpus.books.hero_desc', 'Eksplorasi ribuan koleksi buku teks pelajaran, karya sastra fiksi, ensiklopedia referensi, dan materi bacaan digital.')) ?></p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
             <button onclick="document.getElementById('modalTopReaders').classList.remove('hidden')" 
                     class="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3.5 py-2 text-xs sm:text-sm font-semibold text-amber-300 transition flex items-center gap-1.5 cursor-pointer">
-                <i class="fa-solid fa-trophy text-amber-400"></i> Duta Literasi
+                <i class="fa-solid fa-trophy text-amber-400"></i> <?= htmlspecialchars(__t('perpus.books.top_readers_btn', 'Duta Literasi')) ?>
             </button>
             <a href="loans.php" 
                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-arrows-rotate"></i> Sirkulasi <?= $stat_borrowed > 0 ? "($stat_borrowed)" : "" ?>
+                <i class="fa-solid fa-arrows-rotate"></i> <?= htmlspecialchars(__t('perpus.books.circulation', 'Sirkulasi')) ?> <?= $stat_borrowed > 0 ? "($stat_borrowed)" : "" ?>
             </a>
             <?php if ($is_librarian): ?>
                 <button onclick="openCreateModal()" 
                         class="rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-teal-600/20 transition flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-solid fa-plus"></i> Tambah Buku Baru
+                    <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('perpus.books.add_book', 'Tambah Buku Baru')) ?>
                 </button>
             <?php endif; ?>
         </div>
@@ -369,41 +409,62 @@ include __DIR__ . "/../includes/header.php";
     <!-- Statistik Ringkas -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3.5">
         <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4">
-            <span class="text-xs font-semibold text-slate-400">Judul Buku</span>
+            <span class="text-xs font-semibold text-slate-400"><?= htmlspecialchars(__t('perpus.books.stat_titles', 'Judul Buku')) ?></span>
             <p class="text-2xl font-black text-white mt-1"><?= $stat_total_books ?></p>
-            <span class="text-[11px] text-teal-400">Koleksi Terdaftar</span>
+            <span class="text-[11px] text-teal-400"><?= htmlspecialchars(__t('perpus.books.stat_titles_sub', 'Koleksi Terdaftar')) ?></span>
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4">
-            <span class="text-xs font-semibold text-slate-400">Total Eksemplar</span>
+            <span class="text-xs font-semibold text-slate-400"><?= htmlspecialchars(__t('perpus.books.stat_copies', 'Total Eksemplar')) ?></span>
             <p class="text-2xl font-black text-white mt-1"><?= $stat_total_copies ?></p>
-            <span class="text-[11px] text-slate-500">Fisik di Perpustakaan</span>
+            <span class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('perpus.books.stat_copies_sub', 'Fisik di Perpustakaan')) ?></span>
         </div>
 
         <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4">
-            <span class="text-xs font-semibold text-emerald-400">Stok Tersedia</span>
+            <span class="text-xs font-semibold text-emerald-400"><?= htmlspecialchars(__t('perpus.books.stat_available', 'Stok Tersedia')) ?></span>
             <p class="text-2xl font-black text-emerald-300 mt-1"><?= $stat_available ?></p>
-            <span class="text-[11px] text-emerald-400/70">Siap Dipinjam</span>
+            <span class="text-[11px] text-emerald-400/70"><?= htmlspecialchars(__t('perpus.books.stat_available_sub', 'Siap Dipinjam')) ?></span>
         </div>
 
         <div class="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4">
-            <span class="text-xs font-semibold text-blue-400">Sedang Dipinjam</span>
+            <span class="text-xs font-semibold text-blue-400"><?= htmlspecialchars(__t('perpus.books.stat_borrowed', 'Sedang Dipinjam')) ?></span>
             <p class="text-2xl font-black text-blue-300 mt-1"><?= $stat_borrowed ?></p>
-            <span class="text-[11px] text-blue-400/70">Sirkulasi Berjalan</span>
+            <span class="text-[11px] text-blue-400/70"><?= htmlspecialchars(__t('perpus.books.stat_borrowed_sub', 'Sirkulasi Berjalan')) ?></span>
         </div>
     </div>
+
+    <?php if (!empty($ai_recommendations)): ?>
+        <!-- Rekomendasi Buku Lokal (dari riwayat pinjam) -->
+        <div class="rounded-2xl border border-cyan-500/20 bg-cyan-500/5 p-4">
+            <div class="flex items-center justify-between mb-3">
+                <h3 class="text-sm font-bold text-cyan-300 flex items-center gap-2">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i> <?= htmlspecialchars(__t('perpus.books.rec_title', 'Rekomendasi untuk Anda')) ?>
+                </h3>
+                <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('perpus.books.rec_subtitle', 'Dari riwayat peminjaman Anda')) ?></span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <?php foreach ($ai_recommendations as $rec): ?>
+                    <div class="rounded-xl border border-white/10 bg-slate-950/60 p-3">
+                        <p class="text-xs font-bold text-white truncate" title="<?= htmlspecialchars($rec['title']) ?>"><?= htmlspecialchars($rec['title']) ?></p>
+                        <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars($rec['author'] ?: '-') ?> &middot; <?= htmlspecialchars($rec['category'] ?: __t('perpus.books.category_general', 'Umum')) ?></p>
+                        <p class="mt-1 text-[10px] text-cyan-400/80"><?= htmlspecialchars($rec['_ai_reason'] ?? __t('perpus.books.rec_local', 'Rekomendasi lokal')) ?></p>
+                    </div>
+                <?php endforeach; ?>
+            </div>
+        </div>
+    <?php endif; ?>
 
     <!-- Filter & Search Bar -->
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
         <form method="GET" class="grid grid-cols-1 sm:grid-cols-12 gap-3">
             <div class="sm:col-span-6">
-                <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="Cari judul buku, penulis, kode (BK-001), atau ISBN..."
+                <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="<?= htmlspecialchars(__t('perpus.books.search_placeholder', 'Cari judul buku, penulis, kode (BK-001), atau ISBN...'), ENT_QUOTES, 'UTF-8') ?>"
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
             </div>
 
             <div class="sm:col-span-4">
                 <select name="cat" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
-                    <option value="">-- Semua Kategori Koleksi --</option>
+                    <option value=""><?= htmlspecialchars(__t('perpus.books.all_categories', '-- Semua Kategori Koleksi --')) ?></option>
                     <?php foreach ($categories as $cat): ?>
                         <option value="<?= htmlspecialchars($cat) ?>" <?= $filter_cat === $cat ? 'selected' : '' ?>>
                             <?= htmlspecialchars($cat) ?>
@@ -414,10 +475,10 @@ include __DIR__ . "/../includes/header.php";
 
             <div class="sm:col-span-2 flex items-center gap-2">
                 <button type="submit" class="w-full rounded-xl bg-teal-600 hover:bg-teal-500 py-2 text-xs sm:text-sm font-semibold text-white transition inline-flex items-center justify-center gap-1.5">
-                    <i class="fa-solid fa-magnifying-glass"></i> Cari Buku
+                    <i class="fa-solid fa-magnifying-glass"></i> <?= htmlspecialchars(__t('perpus.books.search_btn', 'Cari Buku')) ?>
                 </button>
                 <?php if (!empty($filter_cat) || !empty($search_q)): ?>
-                    <a href="books.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs text-slate-300 transition" title="Reset">
+                    <a href="books.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs text-slate-300 transition" title="<?= htmlspecialchars(__t('perpus.books.reset', 'Reset'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-xmark"></i>
                     </a>
                 <?php endif; ?>
@@ -430,8 +491,8 @@ include __DIR__ . "/../includes/header.php";
         <?php if (empty($books)): ?>
             <div class="col-span-full rounded-3xl border border-white/10 bg-slate-900/40 p-12 text-center text-slate-400">
                 <i class="fa-solid fa-book-open text-slate-500 text-4xl block mb-2"></i>
-                <p class="text-base font-semibold text-white">Tidak ada buku yang cocok dengan kriteria pencarian.</p>
-                <p class="text-xs text-slate-500 mt-1">Coba gunakan kata kunci pencarian yang lebih umum atau reset filter.</p>
+                <p class="text-base font-semibold text-white"><?= htmlspecialchars(__t('perpus.books.empty_title', 'Tidak ada buku yang cocok dengan kriteria pencarian.')) ?></p>
+                <p class="text-xs text-slate-500 mt-1"><?= htmlspecialchars(__t('perpus.books.empty_desc', 'Coba gunakan kata kunci pencarian yang lebih umum atau reset filter.')) ?></p>
             </div>
         <?php else: ?>
             <?php foreach ($books as $b): 
@@ -447,7 +508,7 @@ include __DIR__ . "/../includes/header.php";
 
                             <span class="inline-flex items-center gap-1.5 rounded-lg border px-2 py-0.5 text-[11px] font-bold <?= $is_available ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-rose-500/30 bg-rose-500/10 text-rose-300' ?>">
                                 <span class="h-1.5 w-1.5 rounded-full <?= $is_available ? 'bg-emerald-400' : 'bg-rose-400' ?>"></span>
-                                <?= $b['stock_available'] ?> / <?= $b['stock_total'] ?> Tersedia
+                                <?= $b['stock_available'] ?> / <?= $b['stock_total'] ?> <?= htmlspecialchars(__t('perpus.books.available', 'Tersedia')) ?>
                             </span>
                         </div>
 
@@ -462,7 +523,7 @@ include __DIR__ . "/../includes/header.php";
                             <?= htmlspecialchars($b['title']) ?>
                         </h3>
                         <p class="text-xs text-slate-400 mt-1">
-                            Penulis: <strong class="text-slate-200"><?= htmlspecialchars($b['author']) ?></strong>
+                            <?= htmlspecialchars(__t('perpus.books.author_label', 'Penulis:')) ?> <strong class="text-slate-200"><?= htmlspecialchars($b['author']) ?></strong>
                             <?php if (!empty($b['publisher'])): ?>
                                 • <?= htmlspecialchars($b['publisher']) ?> (<?= $b['year'] ?: '-' ?>)
                             <?php endif; ?>
@@ -477,9 +538,9 @@ include __DIR__ . "/../includes/header.php";
                                     <i class="fa-solid fa-star <?= ($st <= round($r_val)) ? 'text-amber-400' : 'text-slate-700' ?> text-[10px]"></i>
                                 <?php endfor; ?>
                             </div>
-                            <span class="font-bold text-white text-[11px]"><?= ($r_val > 0) ? number_format($r_val, 1) : 'Baru' ?></span>
+                            <span class="font-bold text-white text-[11px]"><?= ($r_val > 0) ? number_format($r_val, 1) : htmlspecialchars(__t('perpus.books.rating_new', 'Baru')) ?></span>
                             <button type="button" onclick="openReviewModal(<?= (int)$b['id'] ?>, <?= htmlspecialchars(json_encode($b['title']), ENT_QUOTES) ?>)" class="text-teal-400 hover:underline text-[11px] cursor-pointer">
-                                (<?= (int)($b['rating_count'] ?? 0) ?> ulasan)
+                                (<?= htmlspecialchars(__tf('perpus.books.review_count', ['count' => (int)($b['rating_count'] ?? 0)], ':count ulasan')) ?>)
                             </button>
                         </div>
 
@@ -496,15 +557,15 @@ include __DIR__ . "/../includes/header.php";
                                 <i class="fa-solid fa-tag text-teal-400"></i> <?= htmlspecialchars($b['code']) ?>
                             </span>
                             <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-slate-300 border border-white/5 flex items-center gap-1.5">
-                                <i class="fa-solid fa-location-dot text-blue-400"></i> <?= htmlspecialchars($b['shelf_location'] ?: 'Rak A-1') ?>
+                                <i class="fa-solid fa-location-dot text-blue-400"></i> <?= htmlspecialchars($b['shelf_location'] ?: __t('perpus.books.default_shelf', 'Rak A-1')) ?>
                             </span>
                             <?php if (!empty($b['ddc_code']) && $b['ddc_code'] !== '000'): ?>
-                                <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-teal-300 border border-white/5 font-mono text-[10px]" title="Klasifikasi DDC">
+                                <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-teal-300 border border-white/5 font-mono text-[10px]" title="<?= htmlspecialchars(__t('perpus.books.ddc_title', 'Klasifikasi DDC'), ENT_QUOTES, 'UTF-8') ?>">
                                     DDC: <?= htmlspecialchars($b['ddc_code']) ?>
                                 </span>
                             <?php endif; ?>
                             <?php if (!empty($b['call_number'])): ?>
-                                <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-indigo-300 border border-white/5 font-mono text-[10px]" title="Nomor Panggil Buku">
+                                <span class="rounded-lg bg-slate-950 px-2.5 py-1 text-indigo-300 border border-white/5 font-mono text-[10px]" title="<?= htmlspecialchars(__t('perpus.books.call_number_title', 'Nomor Panggil Buku'), ENT_QUOTES, 'UTF-8') ?>">
                                     <?= htmlspecialchars($b['call_number']) ?>
                                 </span>
                             <?php endif; ?>
@@ -522,27 +583,27 @@ include __DIR__ . "/../includes/header.php";
                             <?php if (!empty($b['ebook_file'])): ?>
                                 <a href="reader.php?book_id=<?= $b['id'] ?>" 
                                    class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5 cursor-pointer">
-                                    <i class="fa-solid fa-book-open"></i> Baca E-Book
+                                    <i class="fa-solid fa-book-open"></i> <?= htmlspecialchars(__t('perpus.books.read_ebook', 'Baca E-Book')) ?>
                                 </a>
                             <?php endif; ?>
 
                             <button type="button" onclick="openReviewModal(<?= (int)$b['id'] ?>, <?= htmlspecialchars(json_encode($b['title']), ENT_QUOTES) ?>)"
                                     class="rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-2.5 py-1.5 text-xs font-semibold text-amber-300 transition flex items-center gap-1 cursor-pointer"
-                                    title="Beri Rating & Baca Ulasan">
-                                <i class="fa-solid fa-star text-amber-400"></i> <span class="hidden sm:inline">Ulasan</span>
+                                    title="<?= htmlspecialchars(__t('perpus.books.rate_review_title', 'Beri Rating & Baca Ulasan'), ENT_QUOTES, 'UTF-8') ?>">
+                                <i class="fa-solid fa-star text-amber-400"></i> <span class="hidden sm:inline"><?= htmlspecialchars(__t('perpus.books.review_btn', 'Ulasan')) ?></span>
                             </button>
 
                             <a href="loans.php?book_id=<?= $b['id'] ?>" 
                                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/15 px-3 py-1.5 text-xs font-semibold text-slate-200 transition inline-flex items-center gap-1">
-                                <?= $is_librarian ? 'Pinjamkan' : 'Pinjam' ?> <i class="fa-solid fa-arrow-right"></i>
+                                <?= htmlspecialchars($is_librarian ? __t('perpus.books.lend', 'Pinjamkan') : __t('perpus.books.borrow', 'Pinjam')) ?> <i class="fa-solid fa-arrow-right"></i>
                             </a>
 
                             <?php if (in_array($user_role, ['administrator', 'staf', 'guru'], true)): ?>
-                                <a href="../informasi/news.php?action=create&source=book&book_id=<?= $b['id'] ?>&title=<?= urlencode('Resensi Buku: ' . $b['title']) ?>&excerpt=<?= urlencode('Ulasan dan rekomendasi buku ' . $b['title'] . ' karya ' . $b['author'] . ' yang tersedia di Perpustakaan Sekolah.') ?>&category=artikel" 
+                                <a href="../informasi/news.php?action=create&source=book&book_id=<?= $b['id'] ?>&title=<?= urlencode(__tf('perpus.books.news_review_title', ['title' => $b['title']], 'Resensi Buku: :title')) ?>&excerpt=<?= urlencode(__tf('perpus.books.news_review_excerpt', ['title' => $b['title'], 'author' => $b['author']], 'Ulasan dan rekomendasi buku :title karya :author yang tersedia di Perpustakaan Sekolah.')) ?>&category=artikel" 
                                    class="rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-2.5 py-1.5 text-xs font-semibold text-teal-300 transition inline-flex items-center gap-1"
-                                   title="Tulis Resensi / Review Buku di Portal Berita Sekolah">
+                                   title="<?= htmlspecialchars(__t('perpus.books.news_review_link_title', 'Tulis Resensi / Review Buku di Portal Berita Sekolah'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-feather-pointed"></i>
-                                    <span class="hidden sm:inline">Resensi</span>
+                                    <span class="hidden sm:inline"><?= htmlspecialchars(__t('perpus.books.news_review_btn', 'Resensi')) ?></span>
                                 </a>
                             <?php endif; ?>
                         </div>
@@ -551,20 +612,20 @@ include __DIR__ . "/../includes/header.php";
                             <div class="flex items-center gap-1">
                                 <a href="print_labels.php?book_id=<?= $b['id'] ?>"
                                    class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/15 p-2 text-xs text-teal-400 transition"
-                                   title="Cetak Label & Barcode Buku">
+                                   title="<?= htmlspecialchars(__t('perpus.books.print_label_title', 'Cetak Label & Barcode Buku'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-tags"></i>
                                 </a>
                                 <button onclick="openEditModal(<?= htmlspecialchars(json_encode($b)) ?>)"
                                         class="rounded-lg border border-white/10 bg-white/5 hover:bg-white/15 p-2 text-xs text-slate-300 transition"
-                                        title="Edit Buku">
+                                        title="<?= htmlspecialchars(__t('perpus.books.edit_title_attr', 'Edit Buku'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-pen-to-square"></i>
                                 </button>
                                 <?php if ($user_role === 'administrator'): ?>
-                                    <form method="POST" class="inline" onsubmit="return confirm('Hapus buku ini dari katalog?');">
+                                    <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('perpus.books.confirm_delete', 'Hapus buku ini dari katalog?')), ENT_QUOTES, 'UTF-8') ?>);">
                                         <?= csrfField() ?>
                                         <input type="hidden" name="action" value="delete_book">
                                         <input type="hidden" name="book_id" value="<?= $b['id'] ?>">
-                                        <button type="submit" class="rounded-lg border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 p-2 text-xs text-rose-400 transition" title="Hapus">
+                                        <button type="submit" class="rounded-lg border border-rose-500/20 bg-rose-500/10 hover:bg-rose-500/20 p-2 text-xs text-rose-400 transition" title="<?= htmlspecialchars(__t('perpus.books.delete_title', 'Hapus'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fa-solid fa-trash-can"></i>
                                         </button>
                                     </form>
@@ -590,9 +651,9 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
     <!-- Paginasi Server-Side Katalog Buku -->
     <div class="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur shadow-lg">
         <div class="text-xs text-slate-400">
-            Menampilkan <strong class="text-white"><?= $total_books_found > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_books_found, $offset + $limit)) ?></strong> dari <strong class="text-white"><?= number_format($total_books_found) ?></strong> judul buku
+            <?= htmlspecialchars(__t('perpus.books.showing', 'Menampilkan')) ?> <strong class="text-white"><?= $total_books_found > 0 ? number_format($offset + 1) : 0 ?></strong> - <strong class="text-white"><?= number_format(min($total_books_found, $offset + $limit)) ?></strong> <?= htmlspecialchars(__t('perpus.books.of', 'dari')) ?> <strong class="text-white"><?= number_format($total_books_found) ?></strong> <?= htmlspecialchars(__t('perpus.books.titles_unit', 'judul buku')) ?>
             <?php if ($total_pages > 1): ?>
-                <span class="text-slate-500 ml-1">(Hal. <strong class="text-teal-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
+                <span class="text-slate-500 ml-1">(<?= htmlspecialchars(__t('perpus.books.page_abbr', 'Hal.')) ?> <strong class="text-teal-400"><?= $page ?></strong> / <?= $total_pages ?>)</span>
             <?php endif; ?>
         </div>
 
@@ -602,11 +663,11 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
                 <?php if ($page > 1): ?>
                     <a href="<?= getBookPaginationUrl($page - 1, $filter_cat, $search_q, $limit) ?>" 
                        class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
-                        <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i> <?= htmlspecialchars(__t('perpus.books.prev', 'Prev')) ?>
                     </a>
                 <?php else: ?>
                     <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
-                        <i class="fa-solid fa-chevron-left text-[10px]"></i> Prev
+                        <i class="fa-solid fa-chevron-left text-[10px]"></i> <?= htmlspecialchars(__t('perpus.books.prev', 'Prev')) ?>
                     </span>
                 <?php endif; ?>
 
@@ -641,11 +702,11 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
                 <?php if ($page < $total_pages): ?>
                     <a href="<?= getBookPaginationUrl($page + 1, $filter_cat, $search_q, $limit) ?>" 
                        class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition inline-flex items-center gap-1">
-                        Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        <?= htmlspecialchars(__t('perpus.books.next', 'Next')) ?> <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </a>
                 <?php else: ?>
                     <span class="rounded-xl border border-white/5 bg-white/[0.02] px-3 py-1.5 text-xs font-semibold text-slate-600 cursor-not-allowed inline-flex items-center gap-1">
-                        Next <i class="fa-solid fa-chevron-right text-[10px]"></i>
+                        <?= htmlspecialchars(__t('perpus.books.next', 'Next')) ?> <i class="fa-solid fa-chevron-right text-[10px]"></i>
                     </span>
                 <?php endif; ?>
             </div>
@@ -659,7 +720,7 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
 <div id="createModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="relative w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 my-8">
         <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
-            <h3 class="text-xl font-bold text-white">Tambah Koleksi Buku Baru</h3>
+            <h3 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('perpus.books.create_modal_title', 'Tambah Koleksi Buku Baru')) ?></h3>
             <button onclick="closeCreateModal()" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-white/10 transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
@@ -671,113 +732,113 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kode Buku / Barcode *</label>
-                    <input type="text" id="createCode" name="code" required placeholder="Contoh: BK-006"
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_code', 'Kode Buku / Barcode *')) ?></label>
+                    <input type="text" id="createCode" name="code" required placeholder="<?= htmlspecialchars(__t('perpus.books.ph_code', 'Contoh: BK-006'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
                     <div class="flex items-center justify-between mb-1">
-                        <label class="block text-xs font-semibold text-slate-300">ISBN (Opsional)</label>
+                        <label class="block text-xs font-semibold text-slate-300"><?= htmlspecialchars(__t('perpus.books.field_isbn_optional', 'ISBN (Opsional)')) ?></label>
                         <span id="isbnStatusCreate" class="text-[10px] text-teal-400 font-semibold hidden"></span>
                     </div>
                     <div class="flex gap-1.5">
-                        <input type="text" id="createIsbn" name="isbn" placeholder="Contoh: 9786020123451"
+                        <input type="text" id="createIsbn" name="isbn" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_isbn', 'Contoh: 9786020123451'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                         <button type="button" onclick="autoFillIsbn('create')" id="btnFetchIsbnCreate"
                                 class="rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/40 px-3 py-2 text-xs font-bold text-indigo-300 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
-                                title="Ambil otomatis judul, penulis, penerbit, tahun, dan sinopsis dari Google Books API">
+                                title="<?= htmlspecialchars(__t('perpus.books.autofill_create_title', 'Ambil otomatis judul, penulis, penerbit, tahun, dan sinopsis dari Google Books API'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
-                            <span class="hidden sm:inline">Auto-Fill</span>
+                            <span class="hidden sm:inline"><?= htmlspecialchars(__t('perpus.books.autofill', 'Auto-Fill')) ?></span>
                         </button>
                     </div>
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Judul Buku *</label>
-                    <input type="text" id="createTitle" name="title" required placeholder="Judul lengkap buku..."
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_title', 'Judul Buku *')) ?></label>
+                    <input type="text" id="createTitle" name="title" required placeholder="<?= htmlspecialchars(__t('perpus.books.ph_title', 'Judul lengkap buku...'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Penulis / Pengarang *</label>
-                    <input type="text" id="createAuthor" name="author" required placeholder="Nama penulis..."
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_author', 'Penulis / Pengarang *')) ?></label>
+                    <input type="text" id="createAuthor" name="author" required placeholder="<?= htmlspecialchars(__t('perpus.books.ph_author', 'Nama penulis...'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Penerbit & Tahun</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_publisher_year', 'Penerbit & Tahun')) ?></label>
                     <div class="grid grid-cols-2 gap-2">
-                        <input type="text" id="createPublisher" name="publisher" placeholder="Penerbit"
+                        <input type="text" id="createPublisher" name="publisher" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_publisher', 'Penerbit'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-teal-500 focus:outline-none transition">
-                        <input type="number" id="createYear" name="year" placeholder="Tahun" value="<?= date('Y') ?>"
+                        <input type="number" id="createYear" name="year" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_year', 'Tahun'), ENT_QUOTES, 'UTF-8') ?>" value="<?= date('Y') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-teal-500 focus:outline-none transition">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori Buku *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_category', 'Kategori Buku *')) ?></label>
                     <select id="createCategory" name="category" required
                             class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
-                        <option value="Sains & Teknologi">Sains & Teknologi</option>
-                        <option value="Novel & Sastra">Novel & Sastra</option>
-                        <option value="Referensi & Bahasa">Referensi & Bahasa</option>
-                        <option value="IPS & Sejarah">IPS & Sejarah</option>
-                        <option value="Teknologi & Komputer">Teknologi & Komputer</option>
-                        <option value="Agama & Moral">Agama & Moral</option>
-                        <option value="Umum">Umum</option>
+                        <option value="Sains & Teknologi"><?= htmlspecialchars(__t('perpus.books.cat_science', 'Sains & Teknologi')) ?></option>
+                        <option value="Novel & Sastra"><?= htmlspecialchars(__t('perpus.books.cat_novel', 'Novel & Sastra')) ?></option>
+                        <option value="Referensi & Bahasa"><?= htmlspecialchars(__t('perpus.books.cat_reference', 'Referensi & Bahasa')) ?></option>
+                        <option value="IPS & Sejarah"><?= htmlspecialchars(__t('perpus.books.cat_social', 'IPS & Sejarah')) ?></option>
+                        <option value="Teknologi & Komputer"><?= htmlspecialchars(__t('perpus.books.cat_computer', 'Teknologi & Komputer')) ?></option>
+                        <option value="Agama & Moral"><?= htmlspecialchars(__t('perpus.books.cat_religion', 'Agama & Moral')) ?></option>
+                        <option value="Umum"><?= htmlspecialchars(__t('perpus.books.category_general', 'Umum')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Jumlah Eksemplar (Stok) *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_stock', 'Jumlah Eksemplar (Stok) *')) ?></label>
                     <input type="number" name="stock_total" min="1" value="5" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Lokasi Rak Buku *</label>
-                    <input type="text" name="shelf_location" value="Rak A-1" required placeholder="Contoh: Rak Sains B-2"
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_shelf', 'Lokasi Rak Buku *')) ?></label>
+                    <input type="text" name="shelf_location" value="Rak A-1" required placeholder="<?= htmlspecialchars(__t('perpus.books.ph_shelf', 'Contoh: Rak Sains B-2'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kode DDC (Dewey Decimal)</label>
-                    <input type="text" name="ddc_code" value="000" placeholder="Contoh: 530 (Fisika)"
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_ddc', 'Kode DDC (Dewey Decimal)')) ?></label>
+                    <input type="text" name="ddc_code" value="000" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_ddc', 'Contoh: 530 (Fisika)'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Panggil (Call Number)</label>
-                    <input type="text" name="call_number" placeholder="Contoh: 530 BAM f"
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_call_number', 'Nomor Panggil (Call Number)')) ?></label>
+                    <input type="text" name="call_number" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_call_number', 'Contoh: 530 BAM f'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tautan E-Book / PDF (Opsional)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_ebook', 'Tautan E-Book / PDF (Opsional)')) ?></label>
                     <input type="url" name="ebook_file" placeholder="https://..."
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Sampul Buku / Cover (JPG, PNG, WEBP - Maks. 3MB)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_cover', 'Sampul Buku / Cover (JPG, PNG, WEBP - Maks. 3MB)')) ?></label>
                     <input type="file" name="cover_file" accept="image/jpeg,image/png,image/webp"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-600 file:text-white hover:file:bg-teal-500">
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Deskripsi Singkat / Sinopsis</label>
-                    <textarea id="createDescription" name="description" rows="2.5" placeholder="Rangkuman ringkas isi buku..."
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_desc', 'Deskripsi Singkat / Sinopsis')) ?></label>
+                    <textarea id="createDescription" name="description" rows="2.5" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_desc', 'Rangkuman ringkas isi buku...'), ENT_QUOTES, 'UTF-8') ?>"
                               class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition"></textarea>
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeCreateModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('perpus.books.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-6 py-2 text-xs font-bold text-white shadow-lg shadow-teal-600/20 transition cursor-pointer inline-flex items-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Buku
+                    <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('perpus.books.save_book', 'Simpan Buku')) ?>
                 </button>
             </div>
         </form>
@@ -788,7 +849,7 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
 <div id="editModal" class="fixed inset-0 z-50 hidden bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
     <div class="relative w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl text-slate-100 my-8">
         <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-6">
-            <h3 class="text-xl font-bold text-white">Edit Informasi Buku</h3>
+            <h3 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('perpus.books.edit_modal_title', 'Edit Informasi Buku')) ?></h3>
             <button onclick="closeEditModal()" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-white/10 transition">
                 <i class="fa-solid fa-xmark"></i>
             </button>
@@ -801,14 +862,14 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kode Buku / Barcode *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_code', 'Kode Buku / Barcode *')) ?></label>
                     <input type="text" name="code" id="editCode" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
                     <div class="flex items-center justify-between mb-1">
-                        <label class="block text-xs font-semibold text-slate-300">ISBN</label>
+                        <label class="block text-xs font-semibold text-slate-300"><?= htmlspecialchars(__t('perpus.books.isbn_label', 'ISBN')) ?></label>
                         <span id="isbnStatusEdit" class="text-[10px] text-teal-400 font-semibold hidden"></span>
                     </div>
                     <div class="flex gap-1.5">
@@ -816,79 +877,79 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
                                class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                         <button type="button" onclick="autoFillIsbn('edit')" id="btnFetchIsbnEdit"
                                 class="rounded-xl bg-indigo-600/30 hover:bg-indigo-600/50 border border-indigo-500/40 px-3 py-2 text-xs font-bold text-indigo-300 transition flex items-center gap-1.5 shrink-0 cursor-pointer"
-                                title="Auto-Fill dari Google Books">
+                                title="<?= htmlspecialchars(__t('perpus.books.autofill_edit_title', 'Auto-Fill dari Google Books'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
-                            <span class="hidden sm:inline">Auto-Fill</span>
+                            <span class="hidden sm:inline"><?= htmlspecialchars(__t('perpus.books.autofill', 'Auto-Fill')) ?></span>
                         </button>
                     </div>
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Judul Buku *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_title', 'Judul Buku *')) ?></label>
                     <input type="text" name="title" id="editTitle" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Penulis / Pengarang *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_author', 'Penulis / Pengarang *')) ?></label>
                     <input type="text" name="author" id="editAuthor" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Penerbit & Tahun</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_publisher_year', 'Penerbit & Tahun')) ?></label>
                     <div class="grid grid-cols-2 gap-2">
-                        <input type="text" name="publisher" id="editPublisher" placeholder="Penerbit"
+                        <input type="text" name="publisher" id="editPublisher" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_publisher', 'Penerbit'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-teal-500 focus:outline-none transition">
-                        <input type="number" name="year" id="editYear" placeholder="Tahun"
+                        <input type="number" name="year" id="editYear" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_year', 'Tahun'), ENT_QUOTES, 'UTF-8') ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:border-teal-500 focus:outline-none transition">
                     </div>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori Buku *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_category', 'Kategori Buku *')) ?></label>
                     <input type="text" name="category" id="editCategory" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Total Stok *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_stock_total', 'Total Stok *')) ?></label>
                     <input type="number" name="stock_total" id="editStockTotal" min="1" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Lokasi Rak *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_shelf_short', 'Lokasi Rak *')) ?></label>
                     <input type="text" name="shelf_location" id="editShelf" required
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kode DDC (Dewey Decimal)</label>
-                    <input type="text" name="ddc_code" id="editDdc" value="000" placeholder="Contoh: 530"
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_ddc', 'Kode DDC (Dewey Decimal)')) ?></label>
+                    <input type="text" name="ddc_code" id="editDdc" value="000" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_ddc_edit', 'Contoh: 530'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Panggil (Call Number)</label>
-                    <input type="text" name="call_number" id="editCallNumber" placeholder="Contoh: 530 BAM f"
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_call_number', 'Nomor Panggil (Call Number)')) ?></label>
+                    <input type="text" name="call_number" id="editCallNumber" placeholder="<?= htmlspecialchars(__t('perpus.books.ph_call_number', 'Contoh: 530 BAM f'), ENT_QUOTES, 'UTF-8') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tautan E-Book (Opsional)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_ebook_optional', 'Tautan E-Book (Opsional)')) ?></label>
                     <input type="url" name="ebook_file" id="editEbook" placeholder="https://..."
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Ganti Sampul Buku / Cover (Opsional)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_cover_replace', 'Ganti Sampul Buku / Cover (Opsional)')) ?></label>
                     <input type="file" name="cover_file" accept="image/jpeg,image/png,image/webp"
                            class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500">
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Deskripsi Singkat</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.field_desc_short', 'Deskripsi Singkat')) ?></label>
                     <textarea name="description" id="editDescription" rows="2.5"
                               class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition"></textarea>
                 </div>
@@ -896,10 +957,10 @@ function getBookPaginationUrl(int $p, string $filter_cat, string $search_q, int 
 
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="closeEditModal()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-2 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('perpus.books.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-6 py-2 text-xs font-bold text-white shadow-lg shadow-blue-600/20 transition cursor-pointer inline-flex items-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Perubahan
+                    <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('perpus.books.save_changes', 'Simpan Perubahan')) ?>
                 </button>
             </div>
         </form>
@@ -947,18 +1008,18 @@ async function autoFillIsbn(mode) {
     const cleanIsbn = rawIsbn.replace(/[^0-9X]/gi, '');
 
     if (!cleanIsbn || cleanIsbn.length < 10) {
-        alert('Harap masukkan minimal 10 atau 13 digit angka ISBN terlebih dahulu.');
+        alert(<?= json_encode(__t('perpus.books.js_isbn_min', 'Harap masukkan minimal 10 atau 13 digit angka ISBN terlebih dahulu.')) ?>);
         isbnInput.focus();
         return;
     }
 
     const origBtnHtml = btn.innerHTML;
     btn.disabled = true;
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> <span>Mencari...</span>';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin text-xs"></i> <span>' + <?= json_encode(__t('perpus.books.js_searching', 'Mencari...')) ?> + '</span>';
     if (statusText) {
         statusText.classList.remove('hidden', 'text-rose-400', 'text-teal-400');
         statusText.classList.add('text-indigo-400');
-        statusText.textContent = 'Mencari ke Google Books API...';
+        statusText.textContent = <?= json_encode(__t('perpus.books.js_searching_api', 'Mencari ke Google Books API...')) ?>;
     }
 
     try {
@@ -1039,19 +1100,19 @@ async function autoFillIsbn(mode) {
             if (statusText) {
                 statusText.classList.remove('text-indigo-400', 'text-rose-400');
                 statusText.classList.add('text-teal-400');
-                statusText.innerHTML = '<i class="fa-solid fa-check"></i> Data ditemukan & otomatis terisi!';
+                statusText.innerHTML = '<i class="fa-solid fa-check"></i> ' + <?= json_encode(__t('perpus.books.js_found', 'Data ditemukan & otomatis terisi!')) ?>;
             }
         } else {
             if (statusText) {
                 statusText.classList.remove('text-indigo-400', 'text-teal-400');
                 statusText.classList.add('text-rose-400');
-                statusText.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> Tidak ditemukan di Google Books.';
+                statusText.innerHTML = '<i class="fa-solid fa-circle-exclamation"></i> ' + <?= json_encode(__t('perpus.books.js_not_found', 'Tidak ditemukan di Google Books.')) ?>;
             }
-            alert(`Tidak dapat menemukan data untuk ISBN: ${rawIsbn}. Silakan lengkapi informasi buku secara manual.`);
+            alert(<?= json_encode(__t('perpus.books.js_isbn_not_found', 'Tidak dapat menemukan data untuk ISBN: :isbn. Silakan lengkapi informasi buku secara manual.')) ?>.replace(':isbn', () => rawIsbn));
         }
     } catch (err) {
         console.error(err);
-        alert('Gagal menghubungi API ISBN. Pastikan perangkat Anda terhubung ke internet.');
+        alert(<?= json_encode(__t('perpus.books.js_api_failed', 'Gagal menghubungi API ISBN. Pastikan perangkat Anda terhubung ke internet.')) ?>);
     } finally {
         btn.disabled = false;
         btn.innerHTML = origBtnHtml;
@@ -1068,19 +1129,19 @@ async function autoFillIsbn(mode) {
                 <i class="fa-solid fa-book-open-reader"></i>
             </div>
             <div>
-                <h4 id="ebookModalTitle" class="text-sm font-bold text-white line-clamp-1">Judul E-Book</h4>
-                <p class="text-[11px] text-slate-400">In-Browser E-Book & Modul Reader Perpustakaan</p>
+                <h4 id="ebookModalTitle" class="text-sm font-bold text-white line-clamp-1"><?= htmlspecialchars(__t('perpus.books.ebook_default_title', 'Judul E-Book')) ?></h4>
+                <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.books.ebook_subtitle', 'In-Browser E-Book & Modul Reader Perpustakaan')) ?></p>
             </div>
         </div>
         <div class="flex items-center gap-2">
-            <a id="ebookExternalLink" href="#" target="_blank" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5" title="Buka Tab Baru">
-                <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="hidden sm:inline">Tab Baru</span>
+            <a id="ebookExternalLink" href="#" target="_blank" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5" title="<?= htmlspecialchars(__t('perpus.books.new_tab_title', 'Buka Tab Baru'), ENT_QUOTES, 'UTF-8') ?>">
+                <i class="fa-solid fa-arrow-up-right-from-square"></i> <span class="hidden sm:inline"><?= htmlspecialchars(__t('perpus.books.new_tab', 'Tab Baru')) ?></span>
             </a>
-            <button onclick="toggleEbookFullscreen()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5 cursor-pointer" title="Layar Penuh">
+            <button onclick="toggleEbookFullscreen()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5 cursor-pointer" title="<?= htmlspecialchars(__t('perpus.books.fullscreen_title', 'Layar Penuh'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-expand"></i>
             </button>
             <button onclick="closeEbookReader()" class="rounded-xl bg-rose-600/80 hover:bg-rose-500 px-3.5 py-1.5 text-xs font-bold text-white transition flex items-center gap-1.5 cursor-pointer">
-                <i class="fa-solid fa-xmark"></i> Tutup
+                <i class="fa-solid fa-xmark"></i> <?= htmlspecialchars(__t('perpus.books.close', 'Tutup')) ?>
             </button>
         </div>
     </div>
@@ -1120,9 +1181,9 @@ function toggleEbookFullscreen() {
         <div class="flex items-center justify-between border-b border-white/10 pb-4 mb-4">
             <div>
                 <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-star text-amber-400"></i> Ulasan & Rating Buku
+                    <i class="fa-solid fa-star text-amber-400"></i> <?= htmlspecialchars(__t('perpus.books.review_modal_title', 'Ulasan & Rating Buku')) ?>
                 </h3>
-                <p id="reviewModalBookTitle" class="text-xs text-teal-400 font-semibold line-clamp-1 mt-0.5">Judul Buku</p>
+                <p id="reviewModalBookTitle" class="text-xs text-teal-400 font-semibold line-clamp-1 mt-0.5"><?= htmlspecialchars(__t('perpus.books.review_default_book', 'Judul Buku')) ?></p>
             </div>
             <button onclick="closeReviewModal()" class="rounded-lg p-1 text-slate-400 hover:text-white hover:bg-white/10 transition">
                 <i class="fa-solid fa-xmark"></i>
@@ -1136,7 +1197,7 @@ function toggleEbookFullscreen() {
             <input type="hidden" name="book_id" id="reviewBookId">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Beri Bintang (1 - 5):</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.rating_label', 'Beri Bintang (1 - 5):')) ?></label>
                 <div class="flex items-center gap-2">
                     <div id="starPicker" class="flex items-center gap-1.5 cursor-pointer text-xl text-amber-400">
                         <i class="fa-solid fa-star" data-val="1" onclick="setRating(1)"></i>
@@ -1145,29 +1206,29 @@ function toggleEbookFullscreen() {
                         <i class="fa-solid fa-star" data-val="4" onclick="setRating(4)"></i>
                         <i class="fa-solid fa-star" data-val="5" onclick="setRating(5)"></i>
                     </div>
-                    <span id="ratingLabel" class="text-xs font-bold text-amber-300 ml-2">5 / 5 (Sangat Baik)</span>
+                    <span id="ratingLabel" class="text-xs font-bold text-amber-300 ml-2"><?= htmlspecialchars(__t('perpus.books.rating_5', '5 / 5 (Sangat Baik)')) ?></span>
                     <input type="hidden" name="rating" id="reviewRatingInput" value="5">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Resensi / Ulasan Anda *</label>
-                <textarea name="review_text" rows="2.5" required placeholder="Tuliskan kesan, intisari, atau rekomendasi buku ini untuk pembaca lain..."
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.books.review_field', 'Resensi / Ulasan Anda *')) ?></label>
+                <textarea name="review_text" rows="2.5" required placeholder="<?= htmlspecialchars(__t('perpus.books.review_placeholder', 'Tuliskan kesan, intisari, atau rekomendasi buku ini untuk pembaca lain...'), ENT_QUOTES, 'UTF-8') ?>"
                           class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition"></textarea>
             </div>
 
             <div class="flex justify-end">
                 <button type="submit" class="rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 px-4 py-2 text-xs font-bold shadow-md transition flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-solid fa-paper-plane"></i> Kirim Ulasan
+                    <i class="fa-solid fa-paper-plane"></i> <?= htmlspecialchars(__t('perpus.books.submit_review', 'Kirim Ulasan')) ?>
                 </button>
             </div>
         </form>
 
         <!-- Daftar Ulasan Pembaca Lain -->
         <div class="mt-4">
-            <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2">Ulasan Pembaca:</h4>
+            <h4 class="text-xs font-bold text-slate-300 uppercase tracking-wider mb-2"><?= htmlspecialchars(__t('perpus.books.readers_reviews', 'Ulasan Pembaca:')) ?></h4>
             <div id="reviewsListContainer" class="space-y-2.5 max-h-56 overflow-y-auto pr-1">
-                <div class="text-xs text-slate-400 text-center py-4">Memuat ulasan pembaca...</div>
+                <div class="text-xs text-slate-400 text-center py-4"><?= htmlspecialchars(__t('perpus.books.loading_reviews', 'Memuat ulasan pembaca...')) ?></div>
             </div>
         </div>
     </div>
@@ -1182,8 +1243,8 @@ function toggleEbookFullscreen() {
                     <i class="fa-solid fa-trophy text-lg"></i>
                 </div>
                 <div>
-                    <h3 class="text-lg font-black text-white">Leaderboard Duta Literasi</h3>
-                    <p class="text-xs text-amber-400 font-semibold">Top Peminjam & Pembaca Teraktif</p>
+                    <h3 class="text-lg font-black text-white"><?= htmlspecialchars(__t('perpus.books.leaderboard_title', 'Leaderboard Duta Literasi')) ?></h3>
+                    <p class="text-xs text-amber-400 font-semibold"><?= htmlspecialchars(__t('perpus.books.leaderboard_subtitle', 'Top Peminjam & Pembaca Teraktif')) ?></p>
                 </div>
             </div>
             <button onclick="document.getElementById('modalTopReaders').classList.add('hidden')" class="rounded-lg p-1 text-slate-400 hover:text-white transition">
@@ -1194,7 +1255,7 @@ function toggleEbookFullscreen() {
         <div class="space-y-3">
             <?php if (empty($top_readers)): ?>
                 <div class="text-center py-8 text-xs text-slate-400">
-                    Belum ada data sirkulasi peminjaman untuk klasifikasi Duta Literasi.
+                    <?= htmlspecialchars(__t('perpus.books.leaderboard_empty', 'Belum ada data sirkulasi peminjaman untuk klasifikasi Duta Literasi.')) ?>
                 </div>
             <?php else: ?>
                 <?php foreach ($top_readers as $idx => $tr): 
@@ -1222,7 +1283,7 @@ function toggleEbookFullscreen() {
                         </div>
                         <div class="text-right">
                             <span class="text-xs font-black text-amber-400"><?= (int)$tr['total_borrowed'] ?></span>
-                            <span class="block text-[9px] text-slate-400">buku dibaca</span>
+                            <span class="block text-[9px] text-slate-400"><?= htmlspecialchars(__t('perpus.books.books_read', 'buku dibaca')) ?></span>
                         </div>
                     </div>
                 <?php endforeach; ?>
@@ -1230,7 +1291,7 @@ function toggleEbookFullscreen() {
         </div>
 
         <div class="mt-5 pt-3 border-t border-white/10 text-center">
-            <p class="text-[11px] text-slate-400 italic">"Membaca adalah jendela dunia. Tingkatkan frekuensi literasi Anda setiap pekan!"</p>
+            <p class="text-[11px] text-slate-400 italic">"<?= htmlspecialchars(__t('perpus.books.reading_quote', 'Membaca adalah jendela dunia. Tingkatkan frekuensi literasi Anda setiap pekan!')) ?>"</p>
         </div>
     </div>
 </div>
@@ -1243,13 +1304,13 @@ function openReviewModal(bookId, bookTitle) {
 
     // Fetch daftar ulasan via AJAX
     const container = document.getElementById('reviewsListContainer');
-    container.innerHTML = '<div class="text-xs text-slate-400 text-center py-4"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Memuat ulasan...</div>';
+    container.innerHTML = '<div class="text-xs text-slate-400 text-center py-4"><i class="fa-solid fa-spinner fa-spin mr-1"></i> ' + <?= json_encode(__t('perpus.books.js_loading_reviews', 'Memuat ulasan...')) ?> + '</div>';
 
     fetch(`books.php?ajax_reviews=${bookId}`)
         .then(r => r.json())
         .then(data => {
             if (!data || data.length === 0) {
-                container.innerHTML = '<div class="text-xs text-slate-500 text-center py-4 italic">Belum ada ulasan untuk buku ini. Jadilah yang pertama memberikan review!</div>';
+                container.innerHTML = '<div class="text-xs text-slate-500 text-center py-4 italic">' + <?= json_encode(__t('perpus.books.js_no_reviews', 'Belum ada ulasan untuk buku ini. Jadilah yang pertama memberikan review!')) ?> + '</div>';
             } else {
                 container.innerHTML = data.map(rev => `
                     <div class="p-3 rounded-xl bg-slate-950 border border-white/5 space-y-1">
@@ -1266,7 +1327,7 @@ function openReviewModal(bookId, bookTitle) {
             }
         })
         .catch(err => {
-            container.innerHTML = '<div class="text-xs text-rose-400 text-center py-4">Gagal memuat ulasan.</div>';
+            container.innerHTML = '<div class="text-xs text-rose-400 text-center py-4">' + <?= json_encode(__t('perpus.books.js_reviews_failed', 'Gagal memuat ulasan.')) ?> + '</div>';
         });
 }
 
@@ -1277,11 +1338,11 @@ function closeReviewModal() {
 function setRating(val) {
     document.getElementById('reviewRatingInput').value = val;
     const labels = {
-        1: '1 / 5 (Kurang)',
-        2: '2 / 5 (Cukup)',
-        3: '3 / 5 (Lumayan)',
-        4: '4 / 5 (Bagus)',
-        5: '5 / 5 (Sangat Baik)'
+        1: <?= json_encode(__t('perpus.books.rating_1', '1 / 5 (Kurang)')) ?>,
+        2: <?= json_encode(__t('perpus.books.rating_2', '2 / 5 (Cukup)')) ?>,
+        3: <?= json_encode(__t('perpus.books.rating_3', '3 / 5 (Lumayan)')) ?>,
+        4: <?= json_encode(__t('perpus.books.rating_4', '4 / 5 (Bagus)')) ?>,
+        5: <?= json_encode(__t('perpus.books.rating_5', '5 / 5 (Sangat Baik)')) ?>
     };
     document.getElementById('ratingLabel').textContent = labels[val] || (val + ' / 5');
     

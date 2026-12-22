@@ -10,6 +10,7 @@
  */
 declare(strict_types=1);
 require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/config/apps_helper.php';
 
 $school_info = getSchoolSettings($pdo);
 $school_name = $school_info['school_name'] ?? 'Manajemen-PHP';
@@ -21,29 +22,7 @@ $host_name = getSafeHttpHost();
 $current_dir = rtrim(str_replace('\\', '/', dirname($_SERVER['PHP_SELF'])), '/');
 $root_app_url = $protocol . $host_name . $current_dir;
 
-// Helper deteksi ketersediaan file APK di server
-function checkApkStatus(string $filename): array {
-    $filePath = __DIR__ . '/uploads/apps/' . $filename;
-    if (file_exists($filePath) && filesize($filePath) > 0) {
-        $bytes = filesize($filePath);
-        $sizeStr = ($bytes >= 1048576) 
-            ? round($bytes / 1048576, 1) . ' MB' 
-            : round($bytes / 1024, 0) . ' KB';
-        return [
-            'available' => true,
-            'url' => 'uploads/apps/' . urlencode($filename),
-            'size' => $sizeStr,
-            'updated_at' => date('d M Y', filemtime($filePath))
-        ];
-    }
-    return [
-        'available' => false,
-        'url' => '#',
-        'size' => '',
-        'updated_at' => ''
-    ];
-}
-
+// Status ketersediaan file APK Android (lihat config/apps_helper.php)
 $cbt_apk = checkApkStatus('cbt-app.apk');
 $presensi_apk = checkApkStatus('presensi-app.apk');
 $perpus_apk = checkApkStatus('perpustakaan-app.apk');
@@ -51,13 +30,17 @@ $perpus_apk = checkApkStatus('perpustakaan-app.apk');
 $nav_active = 'apps';
 ?>
 <!DOCTYPE html>
-<html lang="id" class="scroll-smooth">
+<html lang="<?= getCurrentLang() ?>" class="scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Pusat Unduh & Pemasangan Aplikasi - <?= htmlspecialchars($school_name) ?></title>
-    <meta name="description" content="Pasang dan unduh aplikasi resmi CBT Ujian Sekolah, Presensi Siswa & Guru, dan Perpustakaan Digital di HP Android, iOS, atau Laptop Anda.">
+    <title><?= htmlspecialchars(__t('apps.meta_title')) ?> - <?= htmlspecialchars($school_name) ?></title>
+    <meta name="description" content="<?= htmlspecialchars(__t('apps.meta_desc')) ?>">
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#1e3a8a">
+    <link rel="icon" type="image/png" sizes="192x192" href="icons/apps-hub-192.png">
+    <link rel="apple-touch-icon" href="icons/apps-hub-192.png">
 
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
@@ -95,31 +78,31 @@ $nav_active = 'apps';
                 <div class="max-w-3xl space-y-4">
                     <div class="inline-flex items-center gap-2 rounded-full border border-blue-400/25 bg-blue-500/10 px-3.5 py-1 text-xs text-blue-300 font-semibold">
                         <i class="fa-solid fa-layer-group text-blue-400"></i>
-                        <span>Ekosistem Aplikasi Terpadu</span>
+                        <span><?= htmlspecialchars(__t('apps.hero_badge')) ?></span>
                         <span class="inline-block h-1 w-1 rounded-full bg-blue-400"></span>
-                        <span class="text-slate-400">1 Basis Data Terhubung</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('apps.hero_db')) ?></span>
                     </div>
 
                     <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight text-white tracking-tight">
-                        Pusat Pemasangan & Unduh
+                        <?= htmlspecialchars(__t('apps.hero_title_1')) ?>
                         <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 via-sky-300 to-emerald-400">
-                            Aplikasi Sekolah
+                            <?= htmlspecialchars(__t('apps.hero_title_2')) ?>
                         </span>
                     </h1>
 
                     <p class="text-sm sm:text-base leading-relaxed text-slate-300">
-                        Pasang aplikasi sekolah langsung ke layar utama smartphone (Android & iPhone) atau komputer Anda. Tersedia dalam mode <strong>Aplikasi Ringan (PWA)</strong> tanpa perlu ruang penyimpanan besar, serta paket <strong>Installer Android (.APK)</strong>.
+                        <?= htmlspecialchars(__t('apps.hero_desc')) ?>
                     </p>
 
                     <div class="pt-2 flex flex-wrap items-center gap-3 text-xs text-slate-400">
                         <span class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 border border-white/10 px-3 py-1.5">
-                            <i class="fa-brands fa-android text-emerald-400"></i> Android Ready
+                            <i class="fa-brands fa-android text-emerald-400"></i> <?= htmlspecialchars(__t('apps.device_android')) ?>
                         </span>
                         <span class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 border border-white/10 px-3 py-1.5">
-                            <i class="fa-brands fa-apple text-slate-300"></i> iOS (iPhone & iPad)
+                            <i class="fa-brands fa-apple text-slate-300"></i> <?= htmlspecialchars(__t('apps.device_ios')) ?>
                         </span>
                         <span class="inline-flex items-center gap-1.5 rounded-lg bg-white/5 border border-white/10 px-3 py-1.5">
-                            <i class="fa-brands fa-windows text-sky-400"></i> Windows PC / Mac
+                            <i class="fa-brands fa-windows text-sky-400"></i> <?= htmlspecialchars(__t('apps.device_desktop')) ?>
                         </span>
                     </div>
                 </div>
@@ -131,8 +114,8 @@ $nav_active = 'apps';
             <div class="mx-auto max-w-7xl px-4 sm:px-6">
 
                 <div class="mb-10 text-center sm:text-left">
-                    <h2 class="text-xl sm:text-2xl font-bold text-white">Pilih Aplikasi yang Ingin Dipasang</h2>
-                    <p class="text-xs sm:text-sm text-slate-400 mt-1">Setiap aplikasi memiliki fungsi spesifik yang dirancang sesuai kebutuhan civitas sekolah.</p>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white"><?= htmlspecialchars(__t('apps.choose_title')) ?></h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1"><?= htmlspecialchars(__t('apps.choose_desc')) ?></p>
                 </div>
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-8">
@@ -148,33 +131,33 @@ $nav_active = 'apps';
                                     <img src="dashboard/Modul-ujian/icons/icon.svg" alt="CBT Icon" class="h-full w-full object-contain">
                                 </div>
                                 <span class="rounded-full border border-blue-500/30 bg-blue-500/15 px-3 py-1 text-[11px] font-bold text-blue-300 uppercase tracking-wider">
-                                    Aplikasi 1
+                                    <?= htmlspecialchars(__tf('apps.app_no', ['number' => 1])) ?>
                                 </span>
                             </div>
 
                             <!-- Judul & Deskripsi -->
                             <div>
                                 <h3 class="text-lg sm:text-xl font-bold text-white group-hover:text-blue-300 transition">
-                                    CBT Ujian Sekolah
+                                    <?= htmlspecialchars(__t('apps.cbt_title')) ?>
                                 </h3>
                                 <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                                    Aplikasi Ujian Berbasis Komputer & Latihan Soal Mandiri dengan proteksi anti-curang, layar penuh (kiosk mode), timer otomatis, dan bank soal terpusat.
+                                    <?= htmlspecialchars(__t('apps.cbt_desc')) ?>
                                 </p>
                             </div>
 
                             <!-- Spesifikasi Fitur -->
                             <div class="space-y-2 rounded-2xl bg-slate-950/70 border border-white/5 p-3.5 text-xs">
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Tampilan:</span>
-                                    <span class="text-blue-300 font-semibold">Layar Penuh (Kiosk)</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_display')) ?></span>
+                                    <span class="text-blue-300 font-semibold"><?= htmlspecialchars(__t('apps.cbt_display')) ?></span>
                                 </div>
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Pengguna:</span>
-                                    <span class="text-slate-200">Siswa & Guru Pengawas</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_users')) ?></span>
+                                    <span class="text-slate-200"><?= htmlspecialchars(__t('apps.cbt_users')) ?></span>
                                 </div>
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Pencegahan:</span>
-                                    <span class="text-emerald-400 font-medium"><i class="fa-solid fa-shield-halved mr-1"></i> Anti Buka Tab Lain</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_prevention')) ?></span>
+                                    <span class="text-emerald-400 font-medium"><i class="fa-solid fa-shield-halved mr-1"></i> <?= htmlspecialchars(__t('apps.cbt_prevention')) ?></span>
                                 </div>
                             </div>
                         </div>
@@ -185,7 +168,7 @@ $nav_active = 'apps';
                             <a href="dashboard/Modul-ujian/exams.php" 
                                class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-600/25 transition">
                                 <i class="fa-solid fa-rocket"></i>
-                                <span>Buka / Pasang di Browser</span>
+                                <span><?= htmlspecialchars(__t('apps.open_install')) ?></span>
                             </a>
 
                             <!-- Scan QR di HP -->
@@ -193,7 +176,7 @@ $nav_active = 'apps';
                                     onclick="showAppQrModal('CBT Ujian Sekolah', '<?= $root_app_url ?>/dashboard/Modul-ujian/exams.php', '#2563eb', 'CBT')"
                                     class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer">
                                 <i class="fa-solid fa-qrcode text-blue-400"></i>
-                                <span>Scan QR Pasang di HP</span>
+                                <span><?= htmlspecialchars(__t('apps.scan_qr_install')) ?></span>
                             </button>
 
                             <!-- Unduh APK -->
@@ -201,7 +184,7 @@ $nav_active = 'apps';
                                 <a href="<?= htmlspecialchars($cbt_apk['url']) ?>" download="CBT-Sekolah.apk"
                                    class="w-full inline-flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition">
                                     <span class="flex items-center gap-1.5">
-                                        <i class="fa-brands fa-android text-sm"></i> Unduh File .APK
+                                        <i class="fa-brands fa-android text-sm"></i> <?= htmlspecialchars(__t('apps.download_apk')) ?>
                                     </span>
                                     <span class="text-[10px] text-emerald-400/80"><?= $cbt_apk['size'] ?></span>
                                 </a>
@@ -209,9 +192,9 @@ $nav_active = 'apps';
                                 <button type="button" onclick="showApkGuideModal('CBT Ujian Sekolah')"
                                         class="w-full inline-flex items-center justify-between rounded-xl border border-dashed border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs text-slate-400 hover:text-slate-300 transition cursor-pointer">
                                     <span class="flex items-center gap-1.5">
-                                        <i class="fa-brands fa-android text-slate-500"></i> Paket .APK Android
+                                        <i class="fa-brands fa-android text-slate-500"></i> <?= htmlspecialchars(__t('apps.apk_package')) ?>
                                     </span>
-                                    <span class="text-[10px] text-sky-400 font-semibold">Gunakan PWA</span>
+                                    <span class="text-[10px] text-sky-400 font-semibold"><?= htmlspecialchars(__t('apps.use_pwa')) ?></span>
                                 </button>
                             <?php endif; ?>
                         </div>
@@ -228,33 +211,33 @@ $nav_active = 'apps';
                                     <img src="dashboard/presensi/icons/icon.svg" alt="Presensi Icon" class="h-full w-full object-contain">
                                 </div>
                                 <span class="rounded-full border border-emerald-500/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-300 uppercase tracking-wider">
-                                    Aplikasi 2
+                                    <?= htmlspecialchars(__tf('apps.app_no', ['number' => 2])) ?>
                                 </span>
                             </div>
 
                             <!-- Judul & Deskripsi -->
                             <div>
                                 <h3 class="text-lg sm:text-xl font-bold text-white group-hover:text-emerald-300 transition">
-                                    Presensi Siswa & Guru
+                                    <?= htmlspecialchars(__t('apps.presensi_title')) ?>
                                 </h3>
                                 <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                                    Pencatatan absensi harian kilat menggunakan pemindai QR Code kartu pelajar & guru. Terkoneksi otomatis dengan rekap kehadiran dan notifikasi terlambat.
+                                    <?= htmlspecialchars(__t('apps.presensi_desc')) ?>
                                 </p>
                             </div>
 
                             <!-- Spesifikasi Fitur -->
                             <div class="space-y-2 rounded-2xl bg-slate-950/70 border border-white/5 p-3.5 text-xs">
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Tampilan:</span>
-                                    <span class="text-emerald-300 font-semibold">Standalone App</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_display')) ?></span>
+                                    <span class="text-emerald-300 font-semibold"><?= htmlspecialchars(__t('apps.presensi_display')) ?></span>
                                 </div>
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Fitur Kamera:</span>
-                                    <span class="text-slate-200">Scanner QR Kartu Cepat</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_camera')) ?></span>
+                                    <span class="text-slate-200"><?= htmlspecialchars(__t('apps.presensi_camera')) ?></span>
                                 </div>
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Sinkronisasi:</span>
-                                    <span class="text-emerald-400 font-medium"><i class="fa-solid fa-bolt mr-1"></i> Real-time Database</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_sync')) ?></span>
+                                    <span class="text-emerald-400 font-medium"><i class="fa-solid fa-bolt mr-1"></i> <?= htmlspecialchars(__t('apps.presensi_sync')) ?></span>
                                 </div>
                             </div>
                         </div>
@@ -265,7 +248,7 @@ $nav_active = 'apps';
                             <a href="dashboard/presensi/attendance.php" 
                                class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-600/25 transition">
                                 <i class="fa-solid fa-rocket"></i>
-                                <span>Buka / Pasang di Browser</span>
+                                <span><?= htmlspecialchars(__t('apps.open_install')) ?></span>
                             </a>
 
                             <!-- Scan QR di HP -->
@@ -273,7 +256,7 @@ $nav_active = 'apps';
                                     onclick="showAppQrModal('Presensi Siswa & Guru', '<?= $root_app_url ?>/dashboard/presensi/attendance.php', '#059669', 'Presensi')"
                                     class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer">
                                 <i class="fa-solid fa-qrcode text-emerald-400"></i>
-                                <span>Scan QR Pasang di HP</span>
+                                <span><?= htmlspecialchars(__t('apps.scan_qr_install')) ?></span>
                             </button>
 
                             <!-- Unduh APK -->
@@ -281,7 +264,7 @@ $nav_active = 'apps';
                                 <a href="<?= htmlspecialchars($presensi_apk['url']) ?>" download="Presensi-Sekolah.apk"
                                    class="w-full inline-flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition">
                                     <span class="flex items-center gap-1.5">
-                                        <i class="fa-brands fa-android text-sm"></i> Unduh File .APK
+                                        <i class="fa-brands fa-android text-sm"></i> <?= htmlspecialchars(__t('apps.download_apk')) ?>
                                     </span>
                                     <span class="text-[10px] text-emerald-400/80"><?= $presensi_apk['size'] ?></span>
                                 </a>
@@ -289,9 +272,9 @@ $nav_active = 'apps';
                                 <button type="button" onclick="showApkGuideModal('Presensi Siswa & Guru')"
                                         class="w-full inline-flex items-center justify-between rounded-xl border border-dashed border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs text-slate-400 hover:text-slate-300 transition cursor-pointer">
                                     <span class="flex items-center gap-1.5">
-                                        <i class="fa-brands fa-android text-slate-500"></i> Paket .APK Android
+                                        <i class="fa-brands fa-android text-slate-500"></i> <?= htmlspecialchars(__t('apps.apk_package')) ?>
                                     </span>
-                                    <span class="text-[10px] text-emerald-400 font-semibold">Gunakan PWA</span>
+                                    <span class="text-[10px] text-emerald-400 font-semibold"><?= htmlspecialchars(__t('apps.use_pwa')) ?></span>
                                 </button>
                             <?php endif; ?>
                         </div>
@@ -308,33 +291,33 @@ $nav_active = 'apps';
                                     <img src="dashboard/perpustakaan/icons/icon.svg" alt="Perpus Icon" class="h-full w-full object-contain">
                                 </div>
                                 <span class="rounded-full border border-amber-500/30 bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-300 uppercase tracking-wider">
-                                    Aplikasi 3
+                                    <?= htmlspecialchars(__tf('apps.app_no', ['number' => 3])) ?>
                                 </span>
                             </div>
 
                             <!-- Judul & Deskripsi -->
                             <div>
                                 <h3 class="text-lg sm:text-xl font-bold text-white group-hover:text-amber-300 transition">
-                                    E-Perpustakaan Digital
+                                    <?= htmlspecialchars(__t('apps.perpus_title')) ?>
                                 </h3>
                                 <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
-                                    Akses katalog ribuan buku fisik & digital (e-book PDF reader), peminjaman barcode mandiri, reservasi buku dari rumah, dan statistik sirkulasi.
+                                    <?= htmlspecialchars(__t('apps.perpus_desc')) ?>
                                 </p>
                             </div>
 
                             <!-- Spesifikasi Fitur -->
                             <div class="space-y-2 rounded-2xl bg-slate-950/70 border border-white/5 p-3.5 text-xs">
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Tampilan:</span>
-                                    <span class="text-amber-300 font-semibold">Standalone App</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_display')) ?></span>
+                                    <span class="text-amber-300 font-semibold"><?= htmlspecialchars(__t('apps.presensi_display')) ?></span>
                                 </div>
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Scanner:</span>
-                                    <span class="text-slate-200">Barcode Buku & Tamu</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_scanner')) ?></span>
+                                    <span class="text-slate-200"><?= htmlspecialchars(__t('apps.perpus_scanner')) ?></span>
                                 </div>
                                 <div class="flex items-center justify-between text-slate-400">
-                                    <span>Katalog:</span>
-                                    <span class="text-amber-400 font-medium"><i class="fa-solid fa-book-open mr-1"></i> Terbuka Umum & Siswa</span>
+                                    <span><?= htmlspecialchars(__t('apps.label_catalog')) ?></span>
+                                    <span class="text-amber-400 font-medium"><i class="fa-solid fa-book-open mr-1"></i> <?= htmlspecialchars(__t('apps.perpus_catalog')) ?></span>
                                 </div>
                             </div>
                         </div>
@@ -345,7 +328,7 @@ $nav_active = 'apps';
                             <a href="dashboard/perpustakaan/books.php" 
                                class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-yellow-600 hover:from-amber-500 hover:to-yellow-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-amber-600/25 transition">
                                 <i class="fa-solid fa-rocket"></i>
-                                <span>Buka / Pasang di Browser</span>
+                                <span><?= htmlspecialchars(__t('apps.open_install')) ?></span>
                             </a>
 
                             <!-- Scan QR di HP -->
@@ -353,7 +336,7 @@ $nav_active = 'apps';
                                     onclick="showAppQrModal('E-Perpustakaan Digital', '<?= $root_app_url ?>/dashboard/perpustakaan/books.php', '#d97706', 'Perpustakaan')"
                                     class="w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white transition cursor-pointer">
                                 <i class="fa-solid fa-qrcode text-amber-400"></i>
-                                <span>Scan QR Pasang di HP</span>
+                                <span><?= htmlspecialchars(__t('apps.scan_qr_install')) ?></span>
                             </button>
 
                             <!-- Unduh APK -->
@@ -361,7 +344,7 @@ $nav_active = 'apps';
                                 <a href="<?= htmlspecialchars($perpus_apk['url']) ?>" download="Perpustakaan-Sekolah.apk"
                                    class="w-full inline-flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition">
                                     <span class="flex items-center gap-1.5">
-                                        <i class="fa-brands fa-android text-sm"></i> Unduh File .APK
+                                        <i class="fa-brands fa-android text-sm"></i> <?= htmlspecialchars(__t('apps.download_apk')) ?>
                                     </span>
                                     <span class="text-[10px] text-emerald-400/80"><?= $perpus_apk['size'] ?></span>
                                 </a>
@@ -369,9 +352,9 @@ $nav_active = 'apps';
                                 <button type="button" onclick="showApkGuideModal('E-Perpustakaan Digital')"
                                         class="w-full inline-flex items-center justify-between rounded-xl border border-dashed border-white/15 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs text-slate-400 hover:text-slate-300 transition cursor-pointer">
                                     <span class="flex items-center gap-1.5">
-                                        <i class="fa-brands fa-android text-slate-500"></i> Paket .APK Android
+                                        <i class="fa-brands fa-android text-slate-500"></i> <?= htmlspecialchars(__t('apps.apk_package')) ?>
                                     </span>
-                                    <span class="text-[10px] text-amber-400 font-semibold">Gunakan PWA</span>
+                                    <span class="text-[10px] text-amber-400 font-semibold"><?= htmlspecialchars(__t('apps.use_pwa')) ?></span>
                                 </button>
                             <?php endif; ?>
                         </div>
@@ -392,8 +375,8 @@ $nav_active = 'apps';
                             <i class="fa-solid fa-circle-question"></i>
                         </span>
                         <div>
-                            <h3 class="text-lg sm:text-xl font-bold text-white">Panduan Mudah Pasang Aplikasi ke Layar Utama</h3>
-                            <p class="text-xs sm:text-sm text-slate-400">Teknologi Progressive Web App (PWA) memungkinkan aplikasi berjalan layaknya aplikasi Play Store tanpa menguras memori.</p>
+                            <h3 class="text-lg sm:text-xl font-bold text-white"><?= htmlspecialchars(__t('apps.guide_title')) ?></h3>
+                            <p class="text-xs sm:text-sm text-slate-400"><?= htmlspecialchars(__t('apps.guide_desc')) ?></p>
                         </div>
                     </div>
 
@@ -401,39 +384,39 @@ $nav_active = 'apps';
                         <!-- Android -->
                         <div class="rounded-2xl border border-emerald-500/20 bg-slate-950/60 p-5 space-y-3">
                             <div class="flex items-center gap-2 text-emerald-400 font-bold text-sm">
-                                <i class="fa-brands fa-android text-base"></i> Ponsel Android (Chrome / Edge)
+                                <i class="fa-brands fa-android text-base"></i> <?= htmlspecialchars(__t('apps.guide_android_title')) ?>
                             </div>
                             <ol class="list-decimal list-inside space-y-2 leading-relaxed text-slate-300">
-                                <li>Buka salah satu modul di atas (CBT, Presensi, atau Perpus) melalui browser Chrome.</li>
-                                <li>Ketuk tombol titik tiga (⋮) di pojok kanan atas browser Anda.</li>
-                                <li>Pilih menu <strong>"Instal aplikasi"</strong> atau <strong>"Tambahkan ke Layar Utama"</strong>.</li>
-                                <li>Konfirmasi pemasangan, lalu ikon aplikasi resmi akan langsung muncul di beranda ponsel Anda!</li>
+                                <li><?= htmlspecialchars(__t('apps.guide_android_1')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_android_2')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_android_3')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_android_4')) ?></li>
                             </ol>
                         </div>
 
                         <!-- iOS / iPhone -->
                         <div class="rounded-2xl border border-blue-500/20 bg-slate-950/60 p-5 space-y-3">
                             <div class="flex items-center gap-2 text-blue-400 font-bold text-sm">
-                                <i class="fa-brands fa-apple text-base"></i> iPhone & iPad (Safari)
+                                <i class="fa-brands fa-apple text-base"></i> <?= htmlspecialchars(__t('apps.guide_ios_title')) ?>
                             </div>
                             <ol class="list-decimal list-inside space-y-2 leading-relaxed text-slate-300">
-                                <li>Buka halaman modul aplikasi di browser bawaan <strong>Safari</strong>.</li>
-                                <li>Ketuk tombol <strong>Bagikan / Share</strong> (ikon kotak dengan panah ke atas di bilah bawah).</li>
-                                <li>Gulir ke bawah dan ketuk <strong>"Tambahkan ke Layar Utama" (Add to Home Screen)</strong>.</li>
-                                <li>Ketuk tombol <strong>Tambah (Add)</strong> di pojok kanan atas layar. Selesai!</li>
+                                <li><?= htmlspecialchars(__t('apps.guide_ios_1')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_ios_2')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_ios_3')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_ios_4')) ?></li>
                             </ol>
                         </div>
 
                         <!-- Windows / PC -->
                         <div class="rounded-2xl border border-cyan-500/20 bg-slate-950/60 p-5 space-y-3">
                             <div class="flex items-center gap-2 text-cyan-400 font-bold text-sm">
-                                <i class="fa-brands fa-windows text-base"></i> Komputer / Laptop (Windows & Mac)
+                                <i class="fa-brands fa-windows text-base"></i> <?= htmlspecialchars(__t('apps.guide_pc_title')) ?>
                             </div>
                             <ol class="list-decimal list-inside space-y-2 leading-relaxed text-slate-300">
-                                <li>Buka link aplikasi di browser Chrome atau Microsoft Edge pada laptop Anda.</li>
-                                <li>Lihat pada bagian kanan bilah alamat (URL bar), akan muncul ikon <strong>Komputer / Instal (⊕)</strong>.</li>
-                                <li>Klik ikon tersebut lalu klik tombol <strong>"Instal"</strong>.</li>
-                                <li>Aplikasi akan berjalan di jendela mandiri tanpa tab browser dan shortcut terpasang di desktop.</li>
+                                <li><?= htmlspecialchars(__t('apps.guide_pc_1')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_pc_2')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_pc_3')) ?></li>
+                                <li><?= htmlspecialchars(__t('apps.guide_pc_4')) ?></li>
                             </ol>
                         </div>
                     </div>
@@ -454,10 +437,10 @@ $nav_active = 'apps';
 
             <div>
                 <span id="qrAppBadge" class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-300 border-blue-500/30 bg-blue-500/10">
-                    Aplikasi Sekolah
+                    <?= htmlspecialchars(__t('apps.qr_badge')) ?>
                 </span>
-                <h3 id="qrAppTitle" class="text-lg font-bold text-white mt-2">Pindai untuk Pasang</h3>
-                <p class="text-xs text-slate-400 mt-1">Arahkan kamera HP Anda ke QR Code di bawah untuk membuka dan memasang aplikasi.</p>
+                <h3 id="qrAppTitle" class="text-lg font-bold text-white mt-2"><?= htmlspecialchars(__t('apps.qr_title')) ?></h3>
+                <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('apps.qr_desc')) ?></p>
             </div>
 
             <!-- Kontainer QR Code -->
@@ -466,7 +449,7 @@ $nav_active = 'apps';
             </div>
 
             <div class="space-y-2">
-                <p class="text-[11px] text-slate-400">Atau salin tautan berikut ke browser HP:</p>
+                <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('apps.qr_copy_hint')) ?></p>
                 <div class="flex items-center gap-1.5 bg-slate-950/90 border border-white/10 rounded-xl p-1.5">
                     <input type="text" id="qrAppUrlInput" readonly class="w-full bg-transparent text-[11px] text-slate-300 px-2 outline-none select-all">
                     <button type="button" onclick="copyQrUrl()" class="shrink-0 rounded-lg bg-blue-600 hover:bg-blue-500 px-3 py-1 text-xs font-semibold text-white transition cursor-pointer">
@@ -476,7 +459,7 @@ $nav_active = 'apps';
             </div>
 
             <button type="button" onclick="closeAppQrModal()" class="w-full rounded-xl bg-white/10 hover:bg-white/15 py-2.5 text-xs font-semibold text-slate-200 transition cursor-pointer">
-                Tutup Jendela
+                <?= htmlspecialchars(__t('apps.qr_close')) ?>
             </button>
         </div>
     </div>
@@ -494,33 +477,33 @@ $nav_active = 'apps';
                     <i class="fa-brands fa-android"></i>
                 </span>
                 <div>
-                    <h3 class="text-base font-bold text-white">Status Paket APK Android</h3>
-                    <p class="text-xs text-slate-400" id="apkGuideAppTitle">Aplikasi Sekolah</p>
+                    <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('apps.apk_title')) ?></h3>
+                    <p class="text-xs text-slate-400" id="apkGuideAppTitle"><?= htmlspecialchars(__t('apps.apk_default_app')) ?></p>
                 </div>
             </div>
 
             <div class="rounded-2xl border border-sky-500/20 bg-sky-500/10 p-3.5 text-xs text-sky-200 leading-relaxed">
-                <p class="font-semibold mb-1"><i class="fa-solid fa-circle-check text-sky-400 mr-1"></i> Rekomendasi: Gunakan Mode PWA (Langsung Pasang)</p>
+                <p class="font-semibold mb-1"><i class="fa-solid fa-circle-check text-sky-400 mr-1"></i> <?= htmlspecialchars(__t('apps.apk_recommend')) ?></p>
                 <p class="text-slate-300">
-                    Anda tidak perlu menunggu file APK diunduh. Cukup klik tombol <strong>"Buka / Pasang di Browser"</strong> atau <strong>"Scan QR Pasang di HP"</strong>, lalu pilih <em>"Tambahkan ke Layar Utama"</em>. Aplikasi akan langsung terpasang dalam hitungan detik!
+                    <?= htmlspecialchars(__t('apps.apk_recommend_desc')) ?>
                 </p>
             </div>
 
             <div class="text-xs text-slate-400 space-y-2 border-t border-white/5 pt-3">
-                <p class="font-semibold text-slate-200">Untuk Administrator Sekolah:</p>
+                <p class="font-semibold text-slate-200"><?= htmlspecialchars(__t('apps.apk_admin_title')) ?></p>
                 <p>
-                    Jika ingin menyediakan unduhan file fisik <code>.apk</code> langsung di tombol ini, Anda dapat meletakkan file APK di folder server:
+                    <?= htmlspecialchars(__t('apps.apk_admin_desc')) ?>
                 </p>
                 <code class="block rounded-lg bg-slate-950 p-2 text-slate-300 text-[11px] font-mono border border-white/5">
                     uploads/apps/cbt-app.apk<br>
                     uploads/apps/presensi-app.apk<br>
                     uploads/apps/perpustakaan-app.apk
                 </code>
-                <p>Tombol unduh akan otomatis aktif saat file tersebut terdeteksi di server.</p>
+                <p><?= htmlspecialchars(__t('apps.apk_admin_hint')) ?></p>
             </div>
 
             <button type="button" onclick="closeApkGuideModal()" class="w-full rounded-xl bg-blue-600 hover:bg-blue-500 py-2.5 text-xs font-bold text-white transition cursor-pointer">
-                Mengerti
+                <?= htmlspecialchars(__t('apps.apk_understood')) ?>
             </button>
         </div>
     </div>
@@ -557,15 +540,20 @@ $nav_active = 'apps';
             document.body.style.overflow = 'auto';
         }
 
+        const i18nApps = <?= i18nJs([
+            'copied' => 'apps.js.copied',
+            'copied_fallback' => 'apps.js.copied_fallback',
+        ]) ?>;
+
         function copyQrUrl() {
             const input = document.getElementById('qrAppUrlInput');
             input.select();
             input.setSelectionRange(0, 99999);
             navigator.clipboard.writeText(input.value).then(() => {
-                alert('Tautan aplikasi berhasil disalin ke clipboard!');
+                alert(i18nApps.copied);
             }).catch(() => {
                 document.execCommand('copy');
-                alert('Tautan disalin!');
+                alert(i18nApps.copied_fallback);
             });
         }
 
@@ -595,6 +583,13 @@ $nav_active = 'apps';
                 closeApkGuideModal();
             }
         });
+
+        // Register Root Service Worker for PWA & PWABuilder detection
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(() => {});
+            });
+        }
     </script>
 
 </body>

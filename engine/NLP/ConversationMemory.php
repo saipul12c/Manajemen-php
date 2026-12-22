@@ -393,9 +393,10 @@ class ConversationMemory
     /**
      * Cek apakah pengguna menanyakan tentang memori, identitas, atau riwayat di sesi ini
      */
-    public function checkMemoryQuery(string $text, array $history = []): ?array
+    public function checkMemoryQuery(string $text, array $history = [], ?string $lang = null): ?array
     {
         $lower = mb_strtolower(trim($text), 'UTF-8');
+        $lang = $lang ?? detectTextLanguage($text) ?? getCurrentLang();
 
         // Pastikan fakta di-scan juga dari history sesi jika profil masih kosong
         if (empty($this->data['profile']['name'])) {
@@ -415,7 +416,7 @@ class ConversationMemory
             if (!empty($lastEntity)) {
                 return [
                     'thought' => "Melakukan pelacakan kata ganti (Anaphora Coreference Resolution). Kata 'dia/ia' merujuk ke subjek yang baru saja kita bahas: '{$lastEntity}'.",
-                    'reply'   => "Berdasarkan konteks percakapan kita sebelumnya, kata ganti **\"dia\"** merujuk kepada **{$lastEntity}**.",
+                    'reply'   => __tfLang('ai.engine.memory.anaphora', ['entity' => $lastEntity], $lang),
                     'type'    => 'anaphora_resolution'
                 ];
             }
@@ -425,19 +426,19 @@ class ConversationMemory
         if (preg_match('/\b(siapa\s+nama\s+(?:saya|aku)|siapa\s+(?:saya|aku)|kamu\s+tahu\s+nama(?:ku| saya))\b/ui', $lower)) {
             if (!empty($profile['name'])) {
                 $extra = [];
-                if (!empty($profile['role'])) $extra[] = "seorang **{$profile['role']}**";
-                if (!empty($profile['location'])) $extra[] = "berdomisili di **{$profile['location']}**";
+                if (!empty($profile['role'])) $extra[] = __tfLang('ai.engine.memory.extra_role', ['role' => $profile['role']], $lang);
+                if (!empty($profile['location'])) $extra[] = __tfLang('ai.engine.memory.extra_location', ['location' => $profile['location']], $lang);
 
                 $extraText = !empty($extra) ? " (" . implode(', ', $extra) . ")" : "";
                 return [
                     'thought' => "Pengguna menanyakan identitas diri pada sesi obrolan ini. Ditemukan profil nama: '{$profile['name']}'.",
-                    'reply'   => "Nama Anda adalah **{$profile['name']}**{$extraText}! Saya selalu mengingat identitas Anda dalam sesi obrolan ini.",
+                    'reply'   => __tfLang('ai.engine.memory.name_recall', ['name' => $profile['name'], 'extra' => $extraText], $lang),
                     'type'    => 'session_identity_recall'
                 ];
             } else {
                 return [
                     'thought' => "Pengguna menanyakan nama mereka, tetapi belum pernah memperkenalkan diri pada sesi obrolan ini.",
-                    'reply'   => "Pada sesi obrolan ini, Anda belum memberi tahu nama Anda. Siapakah nama Anda? Anda bisa memperkenalkan diri seperti: *\"Nama saya [nama Anda]\"* agar saya dapat mengingatnya!",
+                    'reply'   => __tLang('ai.engine.memory.name_ask', $lang),
                     'type'    => 'session_identity_ask'
                 ];
             }
@@ -448,13 +449,13 @@ class ConversationMemory
             if (!empty($profile['role'])) {
                 return [
                     'thought' => "Membaca profesi/pekerjaan pengguna dari memori sesi: '{$profile['role']}'.",
-                    'reply'   => "Berdasarkan percakapan di sesi ini, Anda adalah seorang **{$profile['role']}**.",
+                    'reply'   => __tfLang('ai.engine.memory.role_recall', ['role' => $profile['role']], $lang),
                     'type'    => 'session_role_recall'
                 ];
             } else {
                 return [
                     'thought' => "Profesi pengguna belum tercatat pada sesi ini.",
-                    'reply'   => "Anda belum memberi tahu apa pekerjaan atau profesi Anda di sesi ini. Anda bekerja atau berfokus di bidang apa?",
+                    'reply'   => __tLang('ai.engine.memory.role_ask', $lang),
                     'type'    => 'session_role_ask'
                 ];
             }
@@ -465,7 +466,7 @@ class ConversationMemory
             if (!empty($profile['location'])) {
                 return [
                     'thought' => "Membaca lokasi domisili pengguna dari memori sesi: '{$profile['location']}'.",
-                    'reply'   => "Di sesi ini, Anda menyebutkan bahwa Anda tinggal atau berdomisili di **{$profile['location']}**.",
+                    'reply'   => __tfLang('ai.engine.memory.location_recall', ['location' => $profile['location']], $lang),
                     'type'    => 'session_location_recall'
                 ];
             }
@@ -476,7 +477,7 @@ class ConversationMemory
             if (!empty($profile['hobby'])) {
                 return [
                     'thought' => "Membaca hobi pengguna dari memori sesi: '{$profile['hobby']}'.",
-                    'reply'   => "Dalam sesi obrolan ini, Anda menyebutkan memiliki kegemaran atau hobi **{$profile['hobby']}**.",
+                    'reply'   => __tfLang('ai.engine.memory.hobby_recall', ['hobby' => $profile['hobby']], $lang),
                     'type'    => 'session_hobby_recall'
                 ];
             }
@@ -485,13 +486,13 @@ class ConversationMemory
         // 5. Pertanyaan: "Apa saja yang sudah kamu ingat/ketahui tentang saya?" / "Sebutkan profil saya"
         if (preg_match('/\b(apa\s+(?:saja\s+)?yang\s+(?:sudah\s+)?kamu\s+(?:ingat|ketahui|catat)\s+tentang\s+(?:saya|aku)|sebutkan\s+profil\s+(?:saya|aku))\b/ui', $lower)) {
             $items = [];
-            if (!empty($profile['name'])) $items[] = "- **Nama:** {$profile['name']}";
-            if (!empty($profile['role'])) $items[] = "- **Profesi/Peran:** {$profile['role']}";
-            if (!empty($profile['location'])) $items[] = "- **Domisili:** {$profile['location']}";
-            if (!empty($profile['hobby'])) $items[] = "- **Hobi/Minat:** {$profile['hobby']}";
+            if (!empty($profile['name'])) $items[] = __tfLang('ai.engine.memory.item_name', ['value' => $profile['name']], $lang);
+            if (!empty($profile['role'])) $items[] = __tfLang('ai.engine.memory.item_role', ['value' => $profile['role']], $lang);
+            if (!empty($profile['location'])) $items[] = __tfLang('ai.engine.memory.item_location', ['value' => $profile['location']], $lang);
+            if (!empty($profile['hobby'])) $items[] = __tfLang('ai.engine.memory.item_hobby', ['value' => $profile['hobby']], $lang);
 
             if (!empty($facts)) {
-                $items[] = "\n**Fakta Khusus yang Tercatat:**";
+                $items[] = __tLang('ai.engine.memory.facts_heading', $lang);
                 foreach ($facts as $f) {
                     $items[] = "- *{$f}*";
                 }
@@ -500,13 +501,13 @@ class ConversationMemory
             if (!empty($items)) {
                 return [
                     'thought' => "Merangkum seluruh profil dan fakta pengguna yang dipelajari pada sesi obrolan saat ini.",
-                    'reply'   => "Berikut adalah informasi dan fakta yang telah saya pelajari tentang Anda di sesi obrolan ini:\n\n" . implode("\n", $items),
+                    'reply'   => __tfLang('ai.engine.memory.profile_summary', ['items' => implode("\n", $items)], $lang),
                     'type'    => 'session_profile_summary'
                 ];
             } else {
                 return [
                     'thought' => "Sesi obrolan masih baru dan belum memiliki catatan identitas pengguna.",
-                    'reply'   => "Di sesi obrolan ini, kita baru memulai dan saya belum memiliki catatan khusus tentang profil Anda. Silakan ceritakan nama, hobi, atau profesi Anda agar saya bisa mengingatnya!",
+                    'reply'   => __tLang('ai.engine.memory.profile_empty', $lang),
                     'type'    => 'session_profile_empty'
                 ];
             }
@@ -514,7 +515,7 @@ class ConversationMemory
 
         // 6. Pertanyaan: "Tadi kita membahas apa saja?" / "Rangkum obrolan kita" / Sintesis Riwayat
         if (EpisodicSlicer::isEpisodicSynthesisQuery($text) || preg_match('/\b(tadi\s+kita\s+(?:membahas|bicara|ngobrolin)\s+apa|rangkum\s+(?:obrolan|percakapan)\s+kita|topik\s+apa\s+saja)\b/ui', $lower)) {
-            $synthesized = $this->synthesizeEpisodicMemory($text, $history);
+            $synthesized = $this->synthesizeEpisodicMemory($text, $history, $lang);
             if ($synthesized !== null) {
                 return $synthesized;
             }
@@ -538,7 +539,7 @@ class ConversationMemory
             if (!empty($summaryPoints)) {
                 return [
                     'thought' => "Menganalisis riwayat obrolan sesi saat ini dan menyusun rangkuman poin-poin yang telah dibahas.",
-                    'reply'   => "Dalam sesi percakapan ini, kita telah mendiskusikan beberapa topik berikut:\n\n" . implode("\n", array_slice($summaryPoints, -6)) . "\n\nAda aspek yang ingin kita perdalam lebih lanjut?",
+                    'reply'   => __tfLang('ai.engine.memory.history_summary', ['points' => implode("\n", array_slice($summaryPoints, -6))], $lang),
                     'type'    => 'session_history_summary'
                 ];
             }
@@ -557,7 +558,7 @@ class ConversationMemory
                 $count = count($pets);
                 return [
                     'thought' => "Melakukan kueri relasional agregat pada basis graf entitas memori sesi: ditemukan {$count} entitas hewan peliharaan.",
-                    'reply'   => "Berdasarkan catatan di sesi percakapan ini, Anda memiliki **{$count}** hewan peliharaan: " . implode(', ', $pets) . " 🐾.",
+                    'reply'   => __tfLang('ai.engine.memory.pets', ['count' => $count, 'pets' => implode(', ', $pets)], $lang),
                     'type'    => 'session_relational_pets'
                 ];
             }
@@ -576,7 +577,7 @@ class ConversationMemory
                             $cat = $eData['category'] ?? 'peliharaan';
                             return [
                                 'thought' => "Menemukan korelasi atribut 'makanan' pada graf entitas terstruktur: '{$eName}' ({$cat}) -> '{$foodVal}'.",
-                                'reply'   => "Berdasarkan data terkini pada sesi ini, makanan favorit **{$eName}** ({$cat}) adalah **{$foodVal}** 🐾.",
+                                'reply'   => __tfLang('ai.engine.memory.entity_food', ['name' => $eName, 'category' => $cat, 'food' => $foodVal], $lang),
                                 'type'    => 'session_entity_attribute_recall'
                             ];
                         }
@@ -586,7 +587,7 @@ class ConversationMemory
                             $jobVal = $attributes['pekerjaan'];
                             return [
                                 'thought' => "Menemukan korelasi atribut 'pekerjaan' pada graf entitas: '{$eName}' -> '{$jobVal}'.",
-                                'reply'   => "Berdasarkan data di sesi ini, pekerjaan dari **{$eName}** adalah **{$jobVal}**.",
+                                'reply'   => __tfLang('ai.engine.memory.entity_job', ['name' => $eName, 'job' => $jobVal], $lang),
                                 'type'    => 'session_entity_attribute_recall'
                             ];
                         }
@@ -638,7 +639,7 @@ class ConversationMemory
                 $cleanFact = trim($bestFact);
                 return [
                     'thought' => "Menemukan korelasi pada fakta sesi yang tersimpan: '{$cleanFact}' dengan kecocokan {$bestMatchCount} korelasi semantik.",
-                    'reply'   => "Berdasarkan fakta yang Anda sampaikan pada sesi ini: **\"{$cleanFact}\"**.",
+                    'reply'   => __tfLang('ai.engine.memory.fact_recall', ['fact' => $cleanFact], $lang),
                     'type'    => 'session_fact_recall'
                 ];
             }
@@ -859,14 +860,14 @@ class ConversationMemory
     /**
      * Meramu kepingan riwayat menjadi respons baru orisinal
      */
-    public function synthesizeEpisodicMemory(string $query, array $history = []): ?array
+    public function synthesizeEpisodicMemory(string $query, array $history = [], ?string $lang = null): ?array
     {
         $filtered = $this->sliceAndFilterHistory($query, $history);
         if (empty($filtered['selected'])) {
             return null;
         }
 
-        return EpisodicSlicer::synthesizeNovelResponse($query, $filtered['selected'], $this->getProfile());
+        return EpisodicSlicer::synthesizeNovelResponse($query, $filtered['selected'], $this->getProfile(), $lang);
     }
 
     /**

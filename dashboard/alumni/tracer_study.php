@@ -16,7 +16,7 @@ $message_type = "";
 // -------------------------------------------------------------
 if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     if (!$is_staff) {
-        die("Akses ditolak. Hanya staf dan pimpinan yang dapat mengunduh berkas akreditasi.");
+        die(__t('alumni.tracer.error.export_denied', 'Akses ditolak. Hanya staf dan pimpinan yang dapat mengunduh berkas akreditasi.'));
     }
 
     $filter_year = trim($_GET['year'] ?? '');
@@ -45,53 +45,53 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     // BOM UTF-8 for Excel support
     fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
-    fputcsv($output, ['INSTRUMEN TRACER STUDY & JEJAK KARIR ALUMNI (STANDAR AKREDITASI BAN-SM)']);
-    fputcsv($output, ['Nama Satuan Pendidikan', $school['school_name'] ?? 'Sekolah Terpadu']);
-    fputcsv($output, ['NPSN', $school['npsn'] ?? '-']);
-    fputcsv($output, ['Tanggal Ekspor', date('d/m/Y H:i:s') . ' WIB']);
-    fputcsv($output, ['Petugas Pengekspor', $_SESSION['user_name'] ?? 'Admin']);
-    fputcsv($output, ['Total Responden Terdata', count($data_csv)]);
+    fputcsv($output, [__t('alumni.tracer.csv.title', 'INSTRUMEN TRACER STUDY & JEJAK KARIR ALUMNI (STANDAR AKREDITASI BAN-SM)')]);
+    fputcsv($output, [__t('alumni.tracer.csv.school_name', 'Nama Satuan Pendidikan'), $school['school_name'] ?? __t('alumni.tracer.csv.school_fallback', 'Sekolah Terpadu')]);
+    fputcsv($output, [__t('alumni.tracer.csv.npsn', 'NPSN'), $school['npsn'] ?? '-']);
+    fputcsv($output, [__t('alumni.tracer.csv.export_date', 'Tanggal Ekspor'), date('d/m/Y H:i:s') . ' WIB']);
+    fputcsv($output, [__t('alumni.tracer.csv.exported_by', 'Petugas Pengekspor'), $_SESSION['user_name'] ?? 'Admin']);
+    fputcsv($output, [__t('alumni.tracer.csv.total_respondents', 'Total Responden Terdata'), count($data_csv)]);
     fputcsv($output, []); // Baris Kosong
 
     fputcsv($output, [
-        'No',
-        'Nama Lengkap Alumni',
-        'NISN',
-        'Tahun Kelulusan',
-        'Nomor WhatsApp/HP',
-        'Email',
-        'Aktivitas Saat Ini',
-        'Nama Kampus / Universitas',
-        'Program Studi / Jurusan',
-        'Jenjang Studi',
-        'Jalur Penerimaan',
-        'Nama Perusahaan / Instansi',
-        'Jabatan / Posisi',
-        'Sektor Industri',
-        'Estimasi Rentang Gaji',
-        'Nama Usaha (Wirausaha)',
-        'Bidang Usaha',
-        'Estimasi Omset Usaha',
-        'Tingkat Keselarasan Ilmu',
-        'Testimoni & Saran',
-        'Waktu Pengisian'
+        __t('alumni.tracer.csv.col.no', 'No'),
+        __t('alumni.tracer.csv.col.name', 'Nama Lengkap Alumni'),
+        __t('alumni.tracer.csv.col.nisn', 'NISN'),
+        __t('alumni.tracer.csv.col.graduation_year', 'Tahun Kelulusan'),
+        __t('alumni.tracer.csv.col.phone', 'Nomor WhatsApp/HP'),
+        __t('alumni.tracer.csv.col.email', 'Email'),
+        __t('alumni.tracer.csv.col.activity', 'Aktivitas Saat Ini'),
+        __t('alumni.tracer.csv.col.campus', 'Nama Kampus / Universitas'),
+        __t('alumni.tracer.csv.col.major', 'Program Studi / Jurusan'),
+        __t('alumni.tracer.csv.col.degree', 'Jenjang Studi'),
+        __t('alumni.tracer.csv.col.admission', 'Jalur Penerimaan'),
+        __t('alumni.tracer.csv.col.company', 'Nama Perusahaan / Instansi'),
+        __t('alumni.tracer.csv.col.position', 'Jabatan / Posisi'),
+        __t('alumni.tracer.csv.col.sector', 'Sektor Industri'),
+        __t('alumni.tracer.csv.col.income', 'Estimasi Rentang Gaji'),
+        __t('alumni.tracer.csv.col.business', 'Nama Usaha (Wirausaha)'),
+        __t('alumni.tracer.csv.col.business_field', 'Bidang Usaha'),
+        __t('alumni.tracer.csv.col.revenue', 'Estimasi Omset Usaha'),
+        __t('alumni.tracer.csv.col.alignment', 'Tingkat Keselarasan Ilmu'),
+        __t('alumni.tracer.csv.col.testimonial', 'Testimoni & Saran'),
+        __t('alumni.tracer.csv.col.submitted', 'Waktu Pengisian')
     ]);
 
     $no = 1;
     foreach ($data_csv as $row) {
         $activity_label = match($row['current_activity']) {
-            'kuliah'        => 'Kuliah / Studi Lanjut',
-            'bekerja'       => 'Bekerja / Karyawan',
-            'wirausaha'     => 'Wirausaha / Bisnis Mandiri',
-            'mencari_kerja' => 'Masa Tunggu / Mencari Kerja',
+            'kuliah'        => __t('alumni.tracer.csv.activity.kuliah', 'Kuliah / Studi Lanjut'),
+            'bekerja'       => __t('alumni.tracer.csv.activity.bekerja', 'Bekerja / Karyawan'),
+            'wirausaha'     => __t('alumni.tracer.csv.activity.wirausaha', 'Wirausaha / Bisnis Mandiri'),
+            'mencari_kerja' => __t('alumni.tracer.csv.activity.mencari_kerja', 'Masa Tunggu / Mencari Kerja'),
             default         => ucfirst($row['current_activity'])
         };
 
         $alignment_label = match($row['alignment']) {
-            'sangat_selaras' => 'Sangat Selaras',
-            'selaras'        => 'Selaras',
-            'kurang_selaras' => 'Kurang Selaras',
-            'tidak_selaras'  => 'Tidak Selaras',
+            'sangat_selaras' => __t('alumni.tracer.csv.alignment.sangat_selaras', 'Sangat Selaras'),
+            'selaras'        => __t('alumni.tracer.csv.alignment.selaras', 'Selaras'),
+            'kurang_selaras' => __t('alumni.tracer.csv.alignment.kurang_selaras', 'Kurang Selaras'),
+            'tidak_selaras'  => __t('alumni.tracer.csv.alignment.tidak_selaras', 'Tidak Selaras'),
             default          => '-'
         };
 
@@ -129,7 +129,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'submit_tracer') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan coba kembali.";
+        $message = __t('alumni.tracer.msg.invalid_csrf_retry', 'Token keamanan tidak valid. Silakan coba kembali.');
         $message_type = "error";
     } else {
         $full_name        = trim($_POST['full_name'] ?? '');
@@ -159,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $business_revenue = trim($_POST['business_revenue'] ?? '');
 
         if (empty($full_name) || empty($graduation_year) || empty($current_activity)) {
-            $message = "Nama lengkap, tahun kelulusan, dan status kegiatan saat ini wajib diisi.";
+            $message = __t('alumni.tracer.msg.required_fields', 'Nama lengkap, tahun kelulusan, dan status kegiatan saat ini wajib diisi.');
             $message_type = "error";
         } else {
             try {
@@ -234,7 +234,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     ]);
 
                     logActivity($pdo, 'UPDATE_TRACER_STUDY', "Memperbarui tracer study alumni: $full_name ($graduation_year)");
-                    $message = "Terima kasih! Pembaruan data tracer study dan jejak karir Anda berhasil disimpan.";
+                    $message = __t('alumni.tracer.msg.updated', 'Terima kasih! Pembaruan data tracer study dan jejak karir Anda berhasil disimpan.');
                     $message_type = "success";
                 } else {
                     // Simpan data baru
@@ -258,11 +258,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     ]);
 
                     logActivity($pdo, 'SUBMIT_TRACER_STUDY', "Mengisi tracer study alumni baru: $full_name ($graduation_year - $current_activity)");
-                    $message = "Terima kasih! Data jejak karir Anda telah berhasil direkam ke dalam basis data akreditasi sekolah.";
+                    $message = __t('alumni.tracer.msg.recorded', 'Terima kasih! Data jejak karir Anda telah berhasil direkam ke dalam basis data akreditasi sekolah.');
                     $message_type = "success";
                 }
             } catch (Exception $e) {
-                $message = "Terjadi kesalahan saat menyimpan data: " . $e->getMessage();
+                $message = __t('alumni.tracer.msg.save_error', 'Terjadi kesalahan saat menyimpan data: ') . $e->getMessage();
                 $message_type = "error";
             }
         }
@@ -274,10 +274,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_tracer') {
     if (!$is_staff) {
-        $message = "Akses ditolak.";
+        $message = __t('alumni.tracer.msg.access_denied', 'Akses ditolak.');
         $message_type = "error";
     } elseif (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('alumni.tracer.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $del_id = (int)($_POST['tracer_id'] ?? 0);
@@ -285,7 +285,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt_del = $pdo->prepare("DELETE FROM `alumni_tracer_studies` WHERE id = ?");
             $stmt_del->execute([$del_id]);
             logActivity($pdo, 'DELETE_TRACER_STUDY', "Menghapus entri tracer study ID: $del_id");
-            $message = "Entri tracer study berhasil dihapus dari arsip.";
+            $message = __t('alumni.tracer.msg.deleted', 'Entri tracer study berhasil dihapus dari arsip.');
             $message_type = "success";
         }
     }
@@ -393,7 +393,7 @@ if (empty($years_available)) {
     $years_available = [date('Y'), date('Y') - 1, date('Y') - 2];
 }
 
-$page_title = "Tracer Study & Jejak Karir Alumni";
+$page_title = __t('alumni.tracer.page_title', 'Tracer Study & Jejak Karir Alumni');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -411,13 +411,13 @@ require_once __DIR__ . "/../includes/header.php";
                     </span>
                     <div>
                         <div class="flex items-center gap-2">
-                            <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-white">Tracer Study & Jejak Karir Alumni</h1>
+                            <h1 class="text-2xl md:text-3xl font-bold tracking-tight text-white"><?= htmlspecialchars(__t('alumni.tracer.hero.title', 'Tracer Study & Jejak Karir Alumni')) ?></h1>
                             <span class="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-semibold text-emerald-400">
-                                <i class="fa-solid fa-award text-[10px]"></i> Standar BAN-SM
+                                <i class="fa-solid fa-award text-[10px]"></i> <?= htmlspecialchars(__t('alumni.tracer.hero.badge', 'Standar BAN-SM')) ?>
                             </span>
                         </div>
                         <p class="text-sm text-slate-400 mt-1">
-                            Sistem pemantauan lulusan, keterserapan kerja (BMW: Bekerja, Melanjutkan, Wirausaha), dan keselarasan kurikulum sekolah.
+                            <?= htmlspecialchars(__t('alumni.tracer.hero.subtitle', 'Sistem pemantauan lulusan, keterserapan kerja (BMW: Bekerja, Melanjutkan, Wirausaha), dan keselarasan kurikulum sekolah.')) ?>
                         </p>
                     </div>
                 </div>
@@ -427,14 +427,14 @@ require_once __DIR__ . "/../includes/header.php";
                 <?php if ($is_staff): ?>
                     <a href="?export=csv<?= !empty($filter_year) ? '&year='.urlencode($filter_year) : '' ?><?= !empty($filter_act) ? '&activity='.urlencode($filter_act) : '' ?>" 
                        class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-4 py-2.5 text-sm font-semibold text-emerald-300 shadow-sm transition">
-                        <i class="fa-solid fa-file-excel text-emerald-400"></i> Ekspor Akreditasi BAN-SM (CSV)
+                        <i class="fa-solid fa-file-excel text-emerald-400"></i> <?= htmlspecialchars(__t('alumni.tracer.btn.export', 'Ekspor Akreditasi BAN-SM (CSV)')) ?>
                     </a>
                 <?php endif; ?>
 
                 <button onclick="document.getElementById('modalTracerForm').classList.remove('hidden')"
                         class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition cursor-pointer">
                     <i class="fa-solid fa-pen-to-square"></i>
-                    <?= ($user_role === 'siswa' && $my_submission) ? 'Perbarui Data Saya' : 'Isi Form Tracer Study' ?>
+                    <?= ($user_role === 'siswa' && $my_submission) ? __t('alumni.tracer.btn.update_mine', 'Perbarui Data Saya') : __t('alumni.tracer.btn.fill_form', 'Isi Form Tracer Study') ?>
                 </button>
             </div>
         </div>
@@ -461,25 +461,25 @@ require_once __DIR__ . "/../includes/header.php";
                     </div>
                     <div>
                         <div class="flex items-center gap-2">
-                            <h4 class="font-bold text-white text-base">Status Tracer Anda: <span class="text-blue-300">Terdaftar</span></h4>
-                            <span class="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-400 border border-emerald-500/30">Aktif</span>
+                            <h4 class="font-bold text-white text-base"><?= htmlspecialchars(__t('alumni.tracer.status.label', 'Status Tracer Anda:')) ?> <span class="text-blue-300"><?= htmlspecialchars(__t('alumni.tracer.status.registered', 'Terdaftar')) ?></span></h4>
+                            <span class="rounded-md bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-400 border border-emerald-500/30"><?= htmlspecialchars(__t('alumni.tracer.status.active', 'Aktif')) ?></span>
                         </div>
                         <p class="text-xs text-slate-300 mt-0.5">
-                            Aktivitas: <strong class="text-white capitalize"><?= htmlspecialchars($my_submission['current_activity']) ?></strong> 
+                            <?= htmlspecialchars(__t('alumni.tracer.status.activity', 'Aktivitas:')) ?> <strong class="text-white capitalize"><?= htmlspecialchars($my_submission['current_activity']) ?></strong> 
                             <?php if ($my_submission['current_activity'] === 'kuliah' && $my_submission['campus_name']): ?>
-                                di <?= htmlspecialchars($my_submission['campus_name']) ?> (<?= htmlspecialchars($my_submission['campus_major']) ?>)
+                                <?= htmlspecialchars(__t('alumni.tracer.connector.at', 'di')) ?> <?= htmlspecialchars($my_submission['campus_name']) ?> (<?= htmlspecialchars($my_submission['campus_major']) ?>)
                             <?php elseif ($my_submission['current_activity'] === 'bekerja' && $my_submission['company_name']): ?>
-                                di <?= htmlspecialchars($my_submission['company_name']) ?> (<?= htmlspecialchars($my_submission['job_title']) ?>)
+                                <?= htmlspecialchars(__t('alumni.tracer.connector.at', 'di')) ?> <?= htmlspecialchars($my_submission['company_name']) ?> (<?= htmlspecialchars($my_submission['job_title']) ?>)
                             <?php elseif ($my_submission['current_activity'] === 'wirausaha' && $my_submission['business_name']): ?>
-                                usaha <?= htmlspecialchars($my_submission['business_name']) ?>
+                                <?= htmlspecialchars(__t('alumni.tracer.connector.business', 'usaha')) ?> <?= htmlspecialchars($my_submission['business_name']) ?>
                             <?php endif; ?>
-                            • Terakhir diperbarui: <?= date('d M Y, H:i', strtotime($my_submission['submitted_at'])) ?>
+                            • <?= htmlspecialchars(__t('alumni.tracer.status.last_updated', 'Terakhir diperbarui:')) ?> <?= date('d M Y, H:i', strtotime($my_submission['submitted_at'])) ?>
                         </p>
                     </div>
                 </div>
                 <button onclick="document.getElementById('modalTracerForm').classList.remove('hidden')" 
                         class="inline-flex items-center gap-1.5 rounded-xl border border-blue-400/40 bg-blue-600/20 hover:bg-blue-600/30 px-3.5 py-1.5 text-xs font-semibold text-blue-200 transition">
-                    <i class="fa-solid fa-pencil text-[11px]"></i> Edit Data Karir
+                    <i class="fa-solid fa-pencil text-[11px]"></i> <?= htmlspecialchars(__t('alumni.tracer.btn.edit_career', 'Edit Data Karir')) ?>
                 </button>
             </div>
         </div>
@@ -490,18 +490,18 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Card 1: Total Alumni & Respon -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 backdrop-blur-xl shadow-xl hover:border-blue-500/30 transition">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Total Responden</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.kpi.total', 'Total Responden')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 border border-blue-500/20">
                     <i class="fa-solid fa-users-viewfinder text-sm"></i>
                 </span>
             </div>
             <div class="mt-3 flex items-baseline gap-2">
                 <span class="text-3xl font-black text-white"><?= number_format($total_responden) ?></span>
-                <span class="text-xs text-slate-400">dari <?= number_format($total_alumni_pool) ?> alumni</span>
+                <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.kpi.from', 'dari')) ?> <?= number_format($total_alumni_pool) ?> alumni</span>
             </div>
             <div class="mt-3">
                 <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
-                    <span>Response Rate</span>
+                    <span><?= htmlspecialchars(__t('alumni.tracer.kpi.response_rate', 'Response Rate')) ?></span>
                     <span class="font-bold text-blue-400"><?= $response_rate ?>%</span>
                 </div>
                 <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
@@ -513,7 +513,7 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Card 2: Lanjut Kuliah (PTN / PTS) -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 backdrop-blur-xl shadow-xl hover:border-cyan-500/30 transition">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Lanjut Kuliah (Studi)</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.kpi.college', 'Lanjut Kuliah (Studi)')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
                     <i class="fa-solid fa-graduation-cap text-sm"></i>
                 </span>
@@ -523,7 +523,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <span class="text-xs font-bold text-cyan-400">(<?= $pct_kuliah ?>%)</span>
             </div>
             <p class="mt-2 text-xs text-slate-400 flex items-center gap-1.5">
-                <i class="fa-solid fa-building-columns text-[11px] text-cyan-400"></i> PTN/PTS/Kedinasan/Luar Negeri
+                <i class="fa-solid fa-building-columns text-[11px] text-cyan-400"></i> <?= htmlspecialchars(__t('alumni.tracer.kpi.college_hint', 'PTN/PTS/Kedinasan/Luar Negeri')) ?>
             </p>
             <div class="mt-2.5 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
                 <div class="h-full rounded-full bg-cyan-500" style="width: <?= $pct_kuliah ?>%"></div>
@@ -533,7 +533,7 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Card 3: Bekerja & Wirausaha -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 backdrop-blur-xl shadow-xl hover:border-emerald-500/30 transition">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Karier (Kerja & Bisnis)</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.kpi.career', 'Karier (Kerja & Bisnis)')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     <i class="fa-solid fa-briefcase text-sm"></i>
                 </span>
@@ -543,7 +543,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <span class="text-xs font-bold text-emerald-400">(<?= round($pct_bekerja + $pct_wirausaha, 1) ?>%)</span>
             </div>
             <p class="mt-2 text-xs text-slate-400 flex items-center gap-1.5">
-                <i class="fa-solid fa-check-circle text-[11px] text-emerald-400"></i> Bekerja: <?= $stats_activity['bekerja'] ?> • Usaha: <?= $stats_activity['wirausaha'] ?>
+                <i class="fa-solid fa-check-circle text-[11px] text-emerald-400"></i> <?= htmlspecialchars(__t('alumni.tracer.kpi.working', 'Bekerja:')) ?> <?= $stats_activity['bekerja'] ?> • <?= htmlspecialchars(__t('alumni.tracer.kpi.business', 'Usaha:')) ?> <?= $stats_activity['wirausaha'] ?>
             </p>
             <div class="mt-2.5 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
                 <div class="h-full rounded-full bg-emerald-500" style="width: <?= round($pct_bekerja + $pct_wirausaha, 1) ?>%"></div>
@@ -553,17 +553,17 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Card 4: Indeks Keselarasan BAN-SM -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 backdrop-blur-xl shadow-xl hover:border-purple-500/30 transition">
             <div class="flex items-center justify-between">
-                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Keselarasan Kurikulum</span>
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.kpi.alignment', 'Keselarasan Kurikulum')) ?></span>
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
                     <i class="fa-solid fa-bullseye text-sm"></i>
                 </span>
             </div>
             <div class="mt-3 flex items-baseline gap-2">
                 <span class="text-3xl font-black text-white"><?= $pct_selaras ?>%</span>
-                <span class="text-xs font-semibold text-purple-300">Selaras</span>
+                <span class="text-xs font-semibold text-purple-300"><?= htmlspecialchars(__t('alumni.tracer.kpi.aligned', 'Selaras')) ?></span>
             </div>
             <p class="mt-2 text-xs text-slate-400 flex items-center gap-1.5">
-                <i class="fa-solid fa-shield-halved text-[11px] text-purple-400"></i> Standar Akreditasi Butir Lulusan
+                <i class="fa-solid fa-shield-halved text-[11px] text-purple-400"></i> <?= htmlspecialchars(__t('alumni.tracer.kpi.alignment_hint', 'Standar Akreditasi Butir Lulusan')) ?>
             </p>
             <div class="mt-2.5 h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
                 <div class="h-full rounded-full bg-purple-500" style="width: <?= $pct_selaras ?>%"></div>
@@ -577,17 +577,17 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-6 backdrop-blur-xl shadow-xl">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-chart-pie text-blue-400"></i> Distribusi Keterserapan Lulusan (BMW)
+                    <i class="fa-solid fa-chart-pie text-blue-400"></i> <?= htmlspecialchars(__t('alumni.tracer.bmw.title', 'Distribusi Keterserapan Lulusan (BMW)')) ?>
                 </h3>
-                <span class="text-xs font-semibold text-slate-400">Basis Responden: <?= $total_responden ?></span>
+                <span class="text-xs font-semibold text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.bmw.basis', 'Basis Responden:')) ?> <?= $total_responden ?></span>
             </div>
 
             <!-- Segmented Multi-Color Progress Bar -->
             <div class="h-4 w-full rounded-full bg-slate-800 overflow-hidden flex shadow-inner">
-                <div class="bg-cyan-500 transition-all hover:opacity-80" style="width: <?= $pct_kuliah ?>%" title="Kuliah: <?= $pct_kuliah ?>%"></div>
-                <div class="bg-blue-600 transition-all hover:opacity-80" style="width: <?= $pct_bekerja ?>%" title="Bekerja: <?= $pct_bekerja ?>%"></div>
-                <div class="bg-emerald-500 transition-all hover:opacity-80" style="width: <?= $pct_wirausaha ?>%" title="Wirausaha: <?= $pct_wirausaha ?>%"></div>
-                <div class="bg-amber-500 transition-all hover:opacity-80" style="width: <?= $pct_mencari_kerja ?>%" title="Mencari Kerja: <?= $pct_mencari_kerja ?>%"></div>
+                <div class="bg-cyan-500 transition-all hover:opacity-80" style="width: <?= $pct_kuliah ?>%" title="<?= htmlspecialchars(__t('alumni.tracer.bmw.bar.kuliah', 'Kuliah'), ENT_QUOTES, 'UTF-8') ?>: <?= $pct_kuliah ?>%"></div>
+                <div class="bg-blue-600 transition-all hover:opacity-80" style="width: <?= $pct_bekerja ?>%" title="<?= htmlspecialchars(__t('alumni.tracer.bmw.bar.bekerja', 'Bekerja'), ENT_QUOTES, 'UTF-8') ?>: <?= $pct_bekerja ?>%"></div>
+                <div class="bg-emerald-500 transition-all hover:opacity-80" style="width: <?= $pct_wirausaha ?>%" title="<?= htmlspecialchars(__t('alumni.tracer.bmw.bar.wirausaha', 'Wirausaha'), ENT_QUOTES, 'UTF-8') ?>: <?= $pct_wirausaha ?>%"></div>
+                <div class="bg-amber-500 transition-all hover:opacity-80" style="width: <?= $pct_mencari_kerja ?>%" title="<?= htmlspecialchars(__t('alumni.tracer.bmw.bar.mencari_kerja', 'Mencari Kerja'), ENT_QUOTES, 'UTF-8') ?>: <?= $pct_mencari_kerja ?>%"></div>
             </div>
 
             <div class="mt-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
@@ -595,28 +595,28 @@ require_once __DIR__ . "/../includes/header.php";
                     <span class="h-3 w-3 rounded-full bg-cyan-500 shrink-0"></span>
                     <div>
                         <div class="font-bold text-white"><?= $pct_kuliah ?>%</div>
-                        <div class="text-[11px] text-slate-400">Kuliah (<?= $stats_activity['kuliah'] ?>)</div>
+                        <div class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.bmw.legend.kuliah', 'Kuliah')) ?> (<?= $stats_activity['kuliah'] ?>)</div>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="h-3 w-3 rounded-full bg-blue-600 shrink-0"></span>
                     <div>
                         <div class="font-bold text-white"><?= $pct_bekerja ?>%</div>
-                        <div class="text-[11px] text-slate-400">Bekerja (<?= $stats_activity['bekerja'] ?>)</div>
+                        <div class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.bmw.legend.bekerja', 'Bekerja')) ?> (<?= $stats_activity['bekerja'] ?>)</div>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="h-3 w-3 rounded-full bg-emerald-500 shrink-0"></span>
                     <div>
                         <div class="font-bold text-white"><?= $pct_wirausaha ?>%</div>
-                        <div class="text-[11px] text-slate-400">Usaha (<?= $stats_activity['wirausaha'] ?>)</div>
+                        <div class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.bmw.legend.wirausaha', 'Usaha')) ?> (<?= $stats_activity['wirausaha'] ?>)</div>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <span class="h-3 w-3 rounded-full bg-amber-500 shrink-0"></span>
                     <div>
                         <div class="font-bold text-white"><?= $pct_mencari_kerja ?>%</div>
-                        <div class="text-[11px] text-slate-400">Masa Tunggu (<?= $stats_activity['mencari_kerja'] ?>)</div>
+                        <div class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.bmw.legend.mencari_kerja', 'Masa Tunggu')) ?> (<?= $stats_activity['mencari_kerja'] ?>)</div>
                     </div>
                 </div>
             </div>
@@ -626,16 +626,16 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-6 backdrop-blur-xl shadow-xl">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-crosshairs text-purple-400"></i> Tingkat Relevansi Pembelajaran Sekolah
+                    <i class="fa-solid fa-crosshairs text-purple-400"></i> <?= htmlspecialchars(__t('alumni.tracer.alignment.title', 'Tingkat Relevansi Pembelajaran Sekolah')) ?>
                 </h3>
-                <span class="text-xs font-bold text-emerald-400">Target BAN-SM ≥ 75%</span>
+                <span class="text-xs font-bold text-emerald-400"><?= htmlspecialchars(__t('alumni.tracer.alignment.target', 'Target BAN-SM ≥ 75%')) ?></span>
             </div>
 
             <div class="space-y-3 text-xs">
                 <div>
                     <div class="flex justify-between text-slate-300 mb-1">
-                        <span>Sangat Selaras (Relevansi Sangat Tinggi)</span>
-                        <span class="font-bold text-white"><?= $stats_alignment['sangat_selaras'] ?> lulusan</span>
+                        <span><?= htmlspecialchars(__t('alumni.tracer.alignment.high', 'Sangat Selaras (Relevansi Sangat Tinggi)')) ?></span>
+                        <span class="font-bold text-white"><?= $stats_alignment['sangat_selaras'] ?> <?= htmlspecialchars(__t('alumni.tracer.alignment.graduates', 'lulusan')) ?></span>
                     </div>
                     <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
                         <div class="h-full rounded-full bg-emerald-500" style="width: <?= $total_responden > 0 ? round(($stats_alignment['sangat_selaras']/$total_responden)*100, 1) : 0 ?>%"></div>
@@ -644,8 +644,8 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <div>
                     <div class="flex justify-between text-slate-300 mb-1">
-                        <span>Selaras (Sesuai Kompetensi / Minat)</span>
-                        <span class="font-bold text-white"><?= $stats_alignment['selaras'] ?> lulusan</span>
+                        <span><?= htmlspecialchars(__t('alumni.tracer.alignment.medium', 'Selaras (Sesuai Kompetensi / Minat)')) ?></span>
+                        <span class="font-bold text-white"><?= $stats_alignment['selaras'] ?> <?= htmlspecialchars(__t('alumni.tracer.alignment.graduates', 'lulusan')) ?></span>
                     </div>
                     <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
                         <div class="h-full rounded-full bg-blue-500" style="width: <?= $total_responden > 0 ? round(($stats_alignment['selaras']/$total_responden)*100, 1) : 0 ?>%"></div>
@@ -654,8 +654,8 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <div>
                     <div class="flex justify-between text-slate-300 mb-1">
-                        <span>Kurang / Tidak Selaras</span>
-                        <span class="font-bold text-white"><?= $stats_alignment['kurang_selaras'] + $stats_alignment['tidak_selaras'] ?> lulusan</span>
+                        <span><?= htmlspecialchars(__t('alumni.tracer.alignment.low', 'Kurang / Tidak Selaras')) ?></span>
+                        <span class="font-bold text-white"><?= $stats_alignment['kurang_selaras'] + $stats_alignment['tidak_selaras'] ?> <?= htmlspecialchars(__t('alumni.tracer.alignment.graduates', 'lulusan')) ?></span>
                     </div>
                     <div class="h-2 w-full rounded-full bg-slate-800 overflow-hidden">
                         <div class="h-full rounded-full bg-amber-500" style="width: <?= $total_responden > 0 ? round((($stats_alignment['kurang_selaras'] + $stats_alignment['tidak_selaras'])/$total_responden)*100, 1) : 0 ?>%"></div>
@@ -670,42 +670,42 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Filter Bar -->
         <div class="mb-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div>
-                <h3 class="text-lg font-bold text-white">Daftar Rekam Jejak Karir Alumni</h3>
-                <p class="text-xs text-slate-400">Menampilkan <?= count($tracer_list) ?> data responden alumni terdaftar</p>
+                <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('alumni.tracer.list.title', 'Daftar Rekam Jejak Karir Alumni')) ?></h3>
+                <p class="text-xs text-slate-400"><?= htmlspecialchars(__tf('alumni.tracer.list.showing', ['count' => count($tracer_list)], 'Menampilkan :count data responden alumni terdaftar')) ?></p>
             </div>
 
             <form method="GET" class="flex flex-wrap items-center gap-2.5">
                 <!-- Filter Tahun -->
                 <select name="year" class="rounded-xl border border-white/10 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500">
-                    <option value="">Semua Angkatan</option>
+                    <option value=""><?= htmlspecialchars(__t('alumni.tracer.filter.all_years', 'Semua Angkatan')) ?></option>
                     <?php foreach ($years_available as $yr): ?>
-                        <option value="<?= htmlspecialchars($yr) ?>" <?= $filter_year === (string)$yr ? 'selected' : '' ?>>Lulusan <?= htmlspecialchars($yr) ?></option>
+                        <option value="<?= htmlspecialchars($yr) ?>" <?= $filter_year === (string)$yr ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.filter.graduates', 'Lulusan')) ?> <?= htmlspecialchars($yr) ?></option>
                     <?php endforeach; ?>
                 </select>
 
                 <!-- Filter Aktivitas -->
                 <select name="activity" class="rounded-xl border border-white/10 bg-slate-800/80 px-3 py-2 text-xs font-semibold text-slate-200 focus:outline-none focus:border-blue-500">
-                    <option value="">Semua Aktivitas</option>
-                    <option value="kuliah" <?= $filter_act === 'kuliah' ? 'selected' : '' ?>>Kuliah</option>
-                    <option value="bekerja" <?= $filter_act === 'bekerja' ? 'selected' : '' ?>>Bekerja</option>
-                    <option value="wirausaha" <?= $filter_act === 'wirausaha' ? 'selected' : '' ?>>Wirausaha</option>
-                    <option value="mencari_kerja" <?= $filter_act === 'mencari_kerja' ? 'selected' : '' ?>>Masa Tunggu</option>
+                    <option value=""><?= htmlspecialchars(__t('alumni.tracer.filter.all_activities', 'Semua Aktivitas')) ?></option>
+                    <option value="kuliah" <?= $filter_act === 'kuliah' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.filter.kuliah', 'Kuliah')) ?></option>
+                    <option value="bekerja" <?= $filter_act === 'bekerja' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.filter.bekerja', 'Bekerja')) ?></option>
+                    <option value="wirausaha" <?= $filter_act === 'wirausaha' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.filter.wirausaha', 'Wirausaha')) ?></option>
+                    <option value="mencari_kerja" <?= $filter_act === 'mencari_kerja' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.filter.mencari_kerja', 'Masa Tunggu')) ?></option>
                 </select>
 
                 <!-- Cari Nama/Kampus/Perusahaan -->
                 <div class="relative">
-                    <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="Cari nama / instansi..." 
+                    <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="<?= htmlspecialchars(__t('alumni.tracer.filter.search_placeholder', 'Cari nama / instansi...'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="rounded-xl border border-white/10 bg-slate-800/80 pl-8 pr-3 py-2 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 w-44 sm:w-56">
                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-400"></i>
                 </div>
 
                 <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-semibold text-white transition">
-                    Filter
+                    <?= htmlspecialchars(__t('alumni.tracer.filter.submit', 'Filter')) ?>
                 </button>
 
                 <?php if (!empty($filter_year) || !empty($filter_act) || !empty($search_q)): ?>
                     <a href="tracer_study.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2 text-xs font-semibold text-slate-300 transition">
-                        Reset
+                        <?= htmlspecialchars(__t('alumni.tracer.filter.reset', 'Reset')) ?>
                     </a>
                 <?php endif; ?>
             </form>
@@ -716,12 +716,12 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-left text-sm text-slate-300">
                 <thead class="bg-white/5 text-xs font-semibold uppercase tracking-wider text-slate-400 border-b border-white/10">
                     <tr>
-                        <th class="py-3.5 px-4">Alumni</th>
-                        <th class="py-3.5 px-3">Angkatan</th>
-                        <th class="py-3.5 px-4">Status & Keterangan</th>
-                        <th class="py-3.5 px-4">Keselarasan</th>
-                        <th class="py-3.5 px-4">Kontak</th>
-                        <th class="py-3.5 px-4 text-center">Aksi</th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.tracer.table.alumni', 'Alumni')) ?></th>
+                        <th class="py-3.5 px-3"><?= htmlspecialchars(__t('alumni.tracer.table.year', 'Angkatan')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.tracer.table.status', 'Status & Keterangan')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.tracer.table.alignment', 'Keselarasan')) ?></th>
+                        <th class="py-3.5 px-4"><?= htmlspecialchars(__t('alumni.tracer.table.contact', 'Kontak')) ?></th>
+                        <th class="py-3.5 px-4 text-center"><?= htmlspecialchars(__t('alumni.tracer.table.actions', 'Aksi')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 font-normal">
@@ -732,8 +732,8 @@ require_once __DIR__ . "/../includes/header.php";
                                     <span class="flex h-12 w-12 items-center justify-center rounded-2xl bg-slate-800 text-slate-400 mb-3">
                                         <i class="fa-solid fa-inbox text-xl"></i>
                                     </span>
-                                    <p class="font-medium text-white">Belum ada data tracer study ditemukan</p>
-                                    <p class="text-xs text-slate-400 mt-1">Ubah kata kunci filter atau tambahkan data responden pertama.</p>
+                                    <p class="font-medium text-white"><?= htmlspecialchars(__t('alumni.tracer.empty.title', 'Belum ada data tracer study ditemukan')) ?></p>
+                                    <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('alumni.tracer.empty.hint', 'Ubah kata kunci filter atau tambahkan data responden pertama.')) ?></p>
                                 </div>
                             </td>
                         </tr>
@@ -762,33 +762,33 @@ require_once __DIR__ . "/../includes/header.php";
                                     <?php if ($row['current_activity'] === 'kuliah'): ?>
                                         <div>
                                             <span class="inline-flex items-center gap-1 rounded-md bg-cyan-500/10 px-2 py-0.5 text-[11px] font-bold text-cyan-400 border border-cyan-500/20 mb-1">
-                                                <i class="fa-solid fa-graduation-cap text-[10px]"></i> Kuliah
+                                                <i class="fa-solid fa-graduation-cap text-[10px]"></i> <?= htmlspecialchars(__t('alumni.tracer.badge.kuliah', 'Kuliah')) ?>
                                             </span>
-                                            <div class="font-medium text-white text-xs"><?= htmlspecialchars($row['campus_name'] ?: 'Perguruan Tinggi') ?></div>
+                                            <div class="font-medium text-white text-xs"><?= htmlspecialchars($row['campus_name'] ?: __t('alumni.tracer.fallback.campus', 'Perguruan Tinggi')) ?></div>
                                             <div class="text-[11px] text-slate-400"><?= htmlspecialchars($row['campus_major'] ?: '') ?> <?= $row['degree_level'] ? "({$row['degree_level']})" : '' ?> <?= $row['admission_track'] ? "• {$row['admission_track']}" : '' ?></div>
                                         </div>
                                     <?php elseif ($row['current_activity'] === 'bekerja'): ?>
                                         <div>
                                             <span class="inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-[11px] font-bold text-blue-400 border border-blue-500/20 mb-1">
-                                                <i class="fa-solid fa-briefcase text-[10px]"></i> Bekerja
+                                                <i class="fa-solid fa-briefcase text-[10px]"></i> <?= htmlspecialchars(__t('alumni.tracer.badge.bekerja', 'Bekerja')) ?>
                                             </span>
-                                            <div class="font-medium text-white text-xs"><?= htmlspecialchars($row['company_name'] ?: 'Instansi / Perusahaan') ?></div>
+                                            <div class="font-medium text-white text-xs"><?= htmlspecialchars($row['company_name'] ?: __t('alumni.tracer.fallback.company', 'Instansi / Perusahaan')) ?></div>
                                             <div class="text-[11px] text-slate-400"><?= htmlspecialchars($row['job_title'] ?: '') ?> <?= $row['job_sector'] ? "• {$row['job_sector']}" : '' ?></div>
                                         </div>
                                     <?php elseif ($row['current_activity'] === 'wirausaha'): ?>
                                         <div>
                                             <span class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-bold text-emerald-400 border border-emerald-500/20 mb-1">
-                                                <i class="fa-solid fa-store text-[10px]"></i> Wirausaha
+                                                <i class="fa-solid fa-store text-[10px]"></i> <?= htmlspecialchars(__t('alumni.tracer.badge.wirausaha', 'Wirausaha')) ?>
                                             </span>
-                                            <div class="font-medium text-white text-xs"><?= htmlspecialchars($row['business_name'] ?: 'Usaha Mandiri') ?></div>
+                                            <div class="font-medium text-white text-xs"><?= htmlspecialchars($row['business_name'] ?: __t('alumni.tracer.fallback.business', 'Usaha Mandiri')) ?></div>
                                             <div class="text-[11px] text-slate-400"><?= htmlspecialchars($row['business_field'] ?: '') ?></div>
                                         </div>
                                     <?php else: ?>
                                         <div>
                                             <span class="inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-400 border border-amber-500/20">
-                                                <i class="fa-solid fa-hourglass-half text-[10px]"></i> Masa Tunggu
+                                                <i class="fa-solid fa-hourglass-half text-[10px]"></i> <?= htmlspecialchars(__t('alumni.tracer.badge.mencari_kerja', 'Masa Tunggu')) ?>
                                             </span>
-                                            <div class="text-xs text-slate-400 mt-1">Mencari Kerja / Pelatihan</div>
+                                            <div class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('alumni.tracer.badge.job_seeking', 'Mencari Kerja / Pelatihan')) ?></div>
                                         </div>
                                     <?php endif; ?>
                                 </td>
@@ -796,15 +796,15 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3.5 px-4 whitespace-nowrap">
                                     <?php if ($row['alignment'] === 'sangat_selaras'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-400 border border-emerald-500/20">
-                                            <i class="fa-solid fa-circle-check text-[10px]"></i> Sangat Selaras
+                                            <i class="fa-solid fa-circle-check text-[10px]"></i> <?= htmlspecialchars(__t('alumni.tracer.alignment.badge.high', 'Sangat Selaras')) ?>
                                         </span>
                                     <?php elseif ($row['alignment'] === 'selaras'): ?>
                                         <span class="inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-xs font-semibold text-blue-400 border border-blue-500/20">
-                                            <i class="fa-solid fa-check text-[10px]"></i> Selaras
+                                            <i class="fa-solid fa-check text-[10px]"></i> <?= htmlspecialchars(__t('alumni.tracer.alignment.badge.medium', 'Selaras')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1 rounded-md bg-slate-800 px-2 py-0.5 text-xs font-semibold text-slate-400 border border-white/10">
-                                            Kurang/Tidak
+                                            <?= htmlspecialchars(__t('alumni.tracer.alignment.badge.low', 'Kurang/Tidak')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
@@ -828,18 +828,18 @@ require_once __DIR__ . "/../includes/header.php";
                                     <div class="flex items-center justify-center gap-2">
                                         <!-- Tombol Detail / Testimoni Modal -->
                                         <button onclick="showDetailModal(<?= htmlspecialchars(json_encode($row), ENT_QUOTES, 'UTF-8') ?>)" 
-                                                title="Lihat Detail & Testimoni"
+                                                title="<?= htmlspecialchars(__t('alumni.tracer.attr.view_detail', 'Lihat Detail & Testimoni'), ENT_QUOTES, 'UTF-8') ?>"
                                                 class="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600/10 text-blue-400 hover:bg-blue-600/20 border border-blue-500/20 transition cursor-pointer">
                                             <i class="fa-solid fa-eye text-xs"></i>
                                         </button>
 
                                         <?php if ($is_staff): ?>
                                             <!-- Tombol Hapus -->
-                                            <form method="POST" onsubmit="return confirm('Apakah Anda yakin ingin menghapus data responden ini?');" class="inline">
+                                            <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('alumni.tracer.confirm.delete', 'Apakah Anda yakin ingin menghapus data responden ini?')), ENT_QUOTES, 'UTF-8') ?>);" class="inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="delete_tracer">
                                                 <input type="hidden" name="tracer_id" value="<?= $row['id'] ?>">
-                                                <button type="submit" title="Hapus Data"
+                                                <button type="submit" title="<?= htmlspecialchars(__t('alumni.tracer.attr.delete', 'Hapus Data'), ENT_QUOTES, 'UTF-8') ?>"
                                                         class="flex h-8 w-8 items-center justify-center rounded-lg bg-rose-600/10 text-rose-400 hover:bg-rose-600/20 border border-rose-500/20 transition cursor-pointer">
                                                     <i class="fa-solid fa-trash-can text-xs"></i>
                                                 </button>
@@ -871,8 +871,8 @@ require_once __DIR__ . "/../includes/header.php";
                 <i class="fa-solid fa-clipboard-question text-base"></i>
             </span>
             <div>
-                <h3 class="text-xl font-bold text-white">Form Kuesioner Tracer Study Alumni</h3>
-                <p class="text-xs text-slate-400">Isi data terkini Anda untuk pembaharuan data akreditasi dan silaturahmi sekolah</p>
+                <h3 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('alumni.tracer.form.title', 'Form Kuesioner Tracer Study Alumni')) ?></h3>
+                <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.form.subtitle', 'Isi data terkini Anda untuk pembaharuan data akreditasi dan silaturahmi sekolah')) ?></p>
             </div>
         </div>
 
@@ -883,51 +883,51 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Data Pribadi Alumni -->
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nama Lengkap Alumni <span class="text-rose-400">*</span></label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.form.name', 'Nama Lengkap Alumni')) ?> <span class="text-rose-400">*</span></label>
                     <input type="text" name="full_name" required 
                            value="<?= htmlspecialchars($my_submission['full_name'] ?? ($user_info['name'] ?? '')) ?>" 
-                           placeholder="Nama lengkap beserta gelar jika ada" 
+                           placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.name_placeholder', 'Nama lengkap beserta gelar jika ada'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">NISN (Nomor Induk Siswa Nasional)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.form.nisn', 'NISN (Nomor Induk Siswa Nasional)')) ?></label>
                     <input type="text" name="nisn" 
                            value="<?= htmlspecialchars($my_submission['nisn'] ?? ($user_info['nisn'] ?? '')) ?>" 
-                           placeholder="Contoh: 0041829301" 
+                           placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.nisn_placeholder', 'Contoh: 0041829301'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
                 </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Tahun Kelulusan <span class="text-rose-400">*</span></label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.form.graduation_year', 'Tahun Kelulusan')) ?> <span class="text-rose-400">*</span></label>
                     <input type="text" name="graduation_year" required 
                            value="<?= htmlspecialchars($my_submission['graduation_year'] ?? date('Y')) ?>" 
-                           placeholder="Contoh: 2025" 
+                           placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.graduation_year_placeholder', 'Contoh: 2025'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Nomor WhatsApp / HP</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.form.phone', 'Nomor WhatsApp / HP')) ?></label>
                     <input type="text" name="phone" 
                            value="<?= htmlspecialchars($my_submission['phone'] ?? ($user_info['phone'] ?? '')) ?>" 
-                           placeholder="081234567890" 
+                           placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.phone_placeholder', '081234567890'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1.5">Email Aktif</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.form.email', 'Email Aktif')) ?></label>
                     <input type="email" name="email" 
                            value="<?= htmlspecialchars($my_submission['email'] ?? ($user_info['email'] ?? '')) ?>" 
-                           placeholder="email.alumni@gmail.com" 
+                           placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.email_placeholder', 'email.alumni@gmail.com'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
                 </div>
             </div>
 
             <!-- Pilihan Aktivitas Utama (BMW) -->
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-2">Aktivitas Utama Saat Ini <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-slate-300 mb-2"><?= htmlspecialchars(__t('alumni.tracer.form.activity_label', 'Aktivitas Utama Saat Ini')) ?> <span class="text-rose-400">*</span></label>
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
                     <?php 
                     $curr_act = $my_submission['current_activity'] ?? 'kuliah';
@@ -937,8 +937,8 @@ require_once __DIR__ . "/../includes/header.php";
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-cyan-500/10 text-cyan-400 mb-2 group-hover:scale-110 transition">
                             <i class="fa-solid fa-graduation-cap"></i>
                         </span>
-                        <span class="text-xs font-bold text-white">Kuliah</span>
-                        <span class="text-[10px] text-slate-400">PTN / PTS</span>
+                        <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('alumni.tracer.form.activity.kuliah', 'Kuliah')) ?></span>
+                        <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.form.activity.kuliah_hint', 'PTN / PTS')) ?></span>
                     </label>
 
                     <label class="flex flex-col items-center justify-center p-3 rounded-2xl border border-white/10 bg-slate-800/60 hover:bg-slate-800 transition cursor-pointer text-center group">
@@ -946,8 +946,8 @@ require_once __DIR__ . "/../includes/header.php";
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 mb-2 group-hover:scale-110 transition">
                             <i class="fa-solid fa-briefcase"></i>
                         </span>
-                        <span class="text-xs font-bold text-white">Bekerja</span>
-                        <span class="text-[10px] text-slate-400">Industri / Swasta</span>
+                        <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('alumni.tracer.form.activity.bekerja', 'Bekerja')) ?></span>
+                        <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.form.activity.bekerja_hint', 'Industri / Swasta')) ?></span>
                     </label>
 
                     <label class="flex flex-col items-center justify-center p-3 rounded-2xl border border-white/10 bg-slate-800/60 hover:bg-slate-800 transition cursor-pointer text-center group">
@@ -955,8 +955,8 @@ require_once __DIR__ . "/../includes/header.php";
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 mb-2 group-hover:scale-110 transition">
                             <i class="fa-solid fa-store"></i>
                         </span>
-                        <span class="text-xs font-bold text-white">Wirausaha</span>
-                        <span class="text-[10px] text-slate-400">Bisnis Mandiri</span>
+                        <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('alumni.tracer.form.activity.wirausaha', 'Wirausaha')) ?></span>
+                        <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.form.activity.wirausaha_hint', 'Bisnis Mandiri')) ?></span>
                     </label>
 
                     <label class="flex flex-col items-center justify-center p-3 rounded-2xl border border-white/10 bg-slate-800/60 hover:bg-slate-800 transition cursor-pointer text-center group">
@@ -964,8 +964,8 @@ require_once __DIR__ . "/../includes/header.php";
                         <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/10 text-amber-400 mb-2 group-hover:scale-110 transition">
                             <i class="fa-solid fa-hourglass-half"></i>
                         </span>
-                        <span class="text-xs font-bold text-white">Masa Tunggu</span>
-                        <span class="text-[10px] text-slate-400">Cari Kerja / Kursus</span>
+                        <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('alumni.tracer.form.activity.mencari_kerja', 'Masa Tunggu')) ?></span>
+                        <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.form.activity.mencari_kerja_hint', 'Cari Kerja / Kursus')) ?></span>
                     </label>
                 </div>
             </div>
@@ -973,39 +973,39 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- SECTION DINAMIS 1: KULIAH -->
             <div id="section_kuliah" class="rounded-2xl border border-cyan-500/30 bg-cyan-500/5 p-4 space-y-3">
                 <h4 class="text-xs font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-2">
-                    <i class="fa-solid fa-university"></i> Informasi Perguruan Tinggi
+                    <i class="fa-solid fa-university"></i> <?= htmlspecialchars(__t('alumni.tracer.form.section_college', 'Informasi Perguruan Tinggi')) ?></h4>
                 </h4>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nama Universitas / Kampus</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.campus', 'Nama Universitas / Kampus')) ?></label>
                         <input type="text" name="campus_name" 
                                value="<?= htmlspecialchars($my_submission['campus_name'] ?? '') ?>" 
-                               placeholder="Contoh: Universitas Indonesia (UI)" 
+                               placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.campus_placeholder', 'Contoh: Universitas Indonesia (UI)'), ENT_QUOTES, 'UTF-8') ?>" 
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Program Studi / Jurusan</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.major', 'Program Studi / Jurusan')) ?></label>
                         <input type="text" name="campus_major" 
                                value="<?= htmlspecialchars($my_submission['campus_major'] ?? '') ?>" 
-                               placeholder="Contoh: Teknik Informatika" 
+                               placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.major_placeholder', 'Contoh: Teknik Informatika'), ENT_QUOTES, 'UTF-8') ?>" 
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Jenjang Pendidikan</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.degree', 'Jenjang Pendidikan')) ?></label>
                         <select name="degree_level" class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
-                            <option value="S1" <?= ($my_submission['degree_level'] ?? '') === 'S1' ? 'selected' : '' ?>>S1 (Sarjana)</option>
-                            <option value="D4" <?= ($my_submission['degree_level'] ?? '') === 'D4' ? 'selected' : '' ?>>D4 (Sarjana Terapan)</option>
-                            <option value="D3" <?= ($my_submission['degree_level'] ?? '') === 'D3' ? 'selected' : '' ?>>D3 (Diploma Tiga)</option>
-                            <option value="Kedinasan" <?= ($my_submission['degree_level'] ?? '') === 'Kedinasan' ? 'selected' : '' ?>>Ikatan Dinas</option>
+                            <option value="S1" <?= ($my_submission['degree_level'] ?? '') === 'S1' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.degree.s1', 'S1 (Sarjana)')) ?></option>
+                            <option value="D4" <?= ($my_submission['degree_level'] ?? '') === 'D4' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.degree.d4', 'D4 (Sarjana Terapan)')) ?></option>
+                            <option value="D3" <?= ($my_submission['degree_level'] ?? '') === 'D3' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.degree.d3', 'D3 (Diploma Tiga)')) ?></option>
+                            <option value="Kedinasan" <?= ($my_submission['degree_level'] ?? '') === 'Kedinasan' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.degree.dinas', 'Ikatan Dinas')) ?></option>
                         </select>
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Jalur Penerimaan</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.admission', 'Jalur Penerimaan')) ?></label>
                         <select name="admission_track" class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-cyan-500">
-                            <option value="SNBP (Prestasi)" <?= ($my_submission['admission_track'] ?? '') === 'SNBP (Prestasi)' ? 'selected' : '' ?>>SNBP (Prestasi Rapor)</option>
-                            <option value="SNBT (UTBK)" <?= ($my_submission['admission_track'] ?? '') === 'SNBT (UTBK)' ? 'selected' : '' ?>>SNBT (Tes UTBK)</option>
-                            <option value="Mandiri" <?= ($my_submission['admission_track'] ?? '') === 'Mandiri' ? 'selected' : '' ?>>Seleksi Mandiri Kampus</option>
-                            <option value="Beasiswa Penuh" <?= ($my_submission['admission_track'] ?? '') === 'Beasiswa Penuh' ? 'selected' : '' ?>>Beasiswa KIP-K / Swasta</option>
+                            <option value="SNBP (Prestasi)" <?= ($my_submission['admission_track'] ?? '') === 'SNBP (Prestasi)' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.admission.snbp', 'SNBP (Prestasi Rapor)')) ?></option>
+                            <option value="SNBT (UTBK)" <?= ($my_submission['admission_track'] ?? '') === 'SNBT (UTBK)' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.admission.snbt', 'SNBT (Tes UTBK)')) ?></option>
+                            <option value="Mandiri" <?= ($my_submission['admission_track'] ?? '') === 'Mandiri' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.admission.mandiri', 'Seleksi Mandiri Kampus')) ?></option>
+                            <option value="Beasiswa Penuh" <?= ($my_submission['admission_track'] ?? '') === 'Beasiswa Penuh' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.admission.beasiswa', 'Beasiswa KIP-K / Swasta')) ?></option>
                         </select>
                     </div>
                 </div>
@@ -1014,37 +1014,37 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- SECTION DINAMIS 2: BEKERJA -->
             <div id="section_bekerja" class="rounded-2xl border border-blue-500/30 bg-blue-500/5 p-4 space-y-3 hidden">
                 <h4 class="text-xs font-bold uppercase tracking-wider text-blue-400 flex items-center gap-2">
-                    <i class="fa-solid fa-briefcase"></i> Informasi Pekerjaan & Perusahaan
+                    <i class="fa-solid fa-briefcase"></i> <?= htmlspecialchars(__t('alumni.tracer.form.section_work', 'Informasi Pekerjaan & Perusahaan')) ?></h4>
                 </h4>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nama Perusahaan / Instansi</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.company', 'Nama Perusahaan / Instansi')) ?></label>
                         <input type="text" name="company_name" 
                                value="<?= htmlspecialchars($my_submission['company_name'] ?? '') ?>" 
-                               placeholder="Contoh: PT Telkom Indonesia" 
+                               placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.company_placeholder', 'Contoh: PT Telkom Indonesia'), ENT_QUOTES, 'UTF-8') ?>" 
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Posisi / Jabatan</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.position', 'Posisi / Jabatan')) ?></label>
                         <input type="text" name="job_title" 
                                value="<?= htmlspecialchars($my_submission['job_title'] ?? '') ?>" 
-                               placeholder="Contoh: Junior Web Developer" 
+                               placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.position_placeholder', 'Contoh: Junior Web Developer'), ENT_QUOTES, 'UTF-8') ?>" 
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Sektor Industri</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.sector', 'Sektor Industri')) ?></label>
                         <input type="text" name="job_sector" 
                                value="<?= htmlspecialchars($my_submission['job_sector'] ?? '') ?>" 
-                               placeholder="Contoh: Teknologi Informasi / Perbankan" 
+                               placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.sector_placeholder', 'Contoh: Teknologi Informasi / Perbankan'), ENT_QUOTES, 'UTF-8') ?>" 
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Rentang Pendapatan / Gaji</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.income', 'Rentang Pendapatan / Gaji')) ?></label>
                         <select name="income_range" class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
-                            <option value="Di Bawah UMR" <?= ($my_submission['income_range'] ?? '') === 'Di Bawah UMR' ? 'selected' : '' ?>>Di Bawah UMR</option>
-                            <option value="Sesuai UMR (1x UMR)" <?= ($my_submission['income_range'] ?? '') === 'Sesuai UMR (1x UMR)' ? 'selected' : '' ?>>Sesuai UMR Daerah</option>
-                            <option value="1x - 2x UMR" <?= ($my_submission['income_range'] ?? '') === '1x - 2x UMR' ? 'selected' : '' ?>>1x - 2x UMR</option>
-                            <option value="Di Atas 2x UMR" <?= ($my_submission['income_range'] ?? '') === 'Di Atas 2x UMR' ? 'selected' : '' ?>>Di Atas 2x UMR</option>
+                            <option value="Di Bawah UMR" <?= ($my_submission['income_range'] ?? '') === 'Di Bawah UMR' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.income.below', 'Di Bawah UMR')) ?></option>
+                            <option value="Sesuai UMR (1x UMR)" <?= ($my_submission['income_range'] ?? '') === 'Sesuai UMR (1x UMR)' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.income.umr', 'Sesuai UMR Daerah')) ?></option>
+                            <option value="1x - 2x UMR" <?= ($my_submission['income_range'] ?? '') === '1x - 2x UMR' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.income.1to2', '1x - 2x UMR')) ?></option>
+                            <option value="Di Atas 2x UMR" <?= ($my_submission['income_range'] ?? '') === 'Di Atas 2x UMR' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.income.above2', 'Di Atas 2x UMR')) ?></option>
                         </select>
                     </div>
                 </div>
@@ -1053,21 +1053,21 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- SECTION DINAMIS 3: WIRAUSAHA -->
             <div id="section_wirausaha" class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3 hidden">
                 <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
-                    <i class="fa-solid fa-store"></i> Informasi Usaha / Bisnis Mandiri
+                    <i class="fa-solid fa-store"></i> <?= htmlspecialchars(__t('alumni.tracer.form.section_business', 'Informasi Usaha / Bisnis Mandiri')) ?></h4>
                 </h4>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Nama Usaha / Brand</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.business_name', 'Nama Usaha / Brand')) ?></label>
                         <input type="text" name="business_name" 
                                value="<?= htmlspecialchars($my_submission['business_name'] ?? '') ?>" 
-                               placeholder="Contoh: Kopi Nusantara / Fajar Creative" 
+                               placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.business_name_placeholder', 'Contoh: Kopi Nusantara / Fajar Creative'), ENT_QUOTES, 'UTF-8') ?>" 
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-slate-300 mb-1">Bidang Usaha</label>
+                        <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('alumni.tracer.form.business_field', 'Bidang Usaha')) ?></label>
                         <input type="text" name="business_field" 
                                value="<?= htmlspecialchars($my_submission['business_field'] ?? '') ?>" 
-                               placeholder="Contoh: Kuliner / Digital Agency / Fashion" 
+                               placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.business_field_placeholder', 'Contoh: Kuliner / Digital Agency / Fashion'), ENT_QUOTES, 'UTF-8') ?>" 
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                     </div>
                 </div>
@@ -1075,29 +1075,29 @@ require_once __DIR__ . "/../includes/header.php";
 
             <!-- Keselarasan Pembelajaran -->
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Keselarasan Ilmu & Kompetensi yang Diperoleh di Sekolah <span class="text-rose-400">*</span></label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.form.alignment', 'Keselarasan Ilmu & Kompetensi yang Diperoleh di Sekolah')) ?> <span class="text-rose-400">*</span></label>
                 <select name="alignment" class="w-full rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500">
-                    <option value="sangat_selaras" <?= ($my_submission['alignment'] ?? 'selaras') === 'sangat_selaras' ? 'selected' : '' ?>>Sangat Selaras (Sangat membantu karir & kuliah saya)</option>
-                    <option value="selaras" <?= ($my_submission['alignment'] ?? 'selaras') === 'selaras' ? 'selected' : '' ?>>Selaras (Cukup menunjang kegiatan saat ini)</option>
-                    <option value="kurang_selaras" <?= ($my_submission['alignment'] ?? '') === 'kurang_selaras' ? 'selected' : '' ?>>Kurang Selaras (Hanya sedikit berkaitan)</option>
-                    <option value="tidak_selaras" <?= ($my_submission['alignment'] ?? '') === 'tidak_selaras' ? 'selected' : '' ?>>Tidak Selaras (Bidang yang dijalani berbeda total)</option>
+                    <option value="sangat_selaras" <?= ($my_submission['alignment'] ?? 'selaras') === 'sangat_selaras' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.alignment.sangat', 'Sangat Selaras (Sangat membantu karir & kuliah saya)')) ?></option>
+                    <option value="selaras" <?= ($my_submission['alignment'] ?? 'selaras') === 'selaras' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.alignment.selaras', 'Selaras (Cukup menunjang kegiatan saat ini)')) ?></option>
+                    <option value="kurang_selaras" <?= ($my_submission['alignment'] ?? '') === 'kurang_selaras' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.alignment.kurang', 'Kurang Selaras (Hanya sedikit berkaitan)')) ?></option>
+                    <option value="tidak_selaras" <?= ($my_submission['alignment'] ?? '') === 'tidak_selaras' ? 'selected' : '' ?>><?= htmlspecialchars(__t('alumni.tracer.form.alignment.tidak', 'Tidak Selaras (Bidang yang dijalani berbeda total)')) ?></option>
                 </select>
             </div>
 
             <!-- Testimoni / Pesan untuk Sekolah -->
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Testimoni & Pesan/Saran untuk Almamater</label>
-                <textarea name="testimonial" rows="3" placeholder="Tuliskan pengalaman berharga selama bersekolah atau masukan untuk adik-adik kelas..." 
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.form.testimonial', 'Testimoni & Pesan/Saran untuk Almamater')) ?></label>
+                <textarea name="testimonial" rows="3" placeholder="<?= htmlspecialchars(__t('alumni.tracer.form.testimonial_placeholder', 'Tuliskan pengalaman berharga selama bersekolah atau masukan untuk adik-adik kelas...'), ENT_QUOTES, 'UTF-8') ?>" 
                           class="w-full rounded-xl border border-white/10 bg-slate-800/80 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-blue-500"><?= htmlspecialchars($my_submission['testimonial'] ?? '') ?></textarea>
             </div>
 
             <div class="pt-4 flex items-center justify-end gap-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalTracerForm').classList.add('hidden')" 
                         class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('alumni.tracer.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition cursor-pointer">
-                    <i class="fa-solid fa-paper-plane mr-1.5"></i> Simpan Data Tracer
+                    <i class="fa-solid fa-paper-plane mr-1.5"></i> <?= htmlspecialchars(__t('alumni.tracer.btn.save', 'Simpan Data Tracer')) ?>
                 </button>
             </div>
         </form>
@@ -1119,45 +1119,45 @@ require_once __DIR__ . "/../includes/header.php";
                 <i class="fa-solid fa-user-check text-lg"></i>
             </span>
             <div>
-                <h3 id="dt_name" class="text-xl font-bold text-white">Nama Alumni</h3>
-                <p id="dt_meta" class="text-xs text-slate-400">NISN: - • Lulusan 2025</p>
+                <h3 id="dt_name" class="text-xl font-bold text-white"><?= htmlspecialchars(__t('alumni.tracer.detail.name', 'Nama Alumni')) ?></h3>
+                <p id="dt_meta" class="text-xs text-slate-400">NISN: - • <?= htmlspecialchars(__t('alumni.tracer.detail.meta_graduated', 'Lulusan')) ?> 2025</p>
             </div>
         </div>
 
         <div class="space-y-4 text-xs">
             <div class="rounded-2xl border border-white/10 bg-slate-800/60 p-4 space-y-2">
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Aktivitas Utama:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.detail.activity', 'Aktivitas Utama:')) ?></span>
                     <span id="dt_activity" class="font-bold text-white capitalize">-</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Instansi / Kampus:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.detail.institution', 'Instansi / Kampus:')) ?></span>
                     <span id="dt_institution" class="font-semibold text-cyan-300">-</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Program / Posisi:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.detail.program', 'Program / Posisi:')) ?></span>
                     <span id="dt_detail_pos" class="font-semibold text-white">-</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Keselarasan Kurikulum:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.detail.alignment', 'Keselarasan Kurikulum:')) ?></span>
                     <span id="dt_alignment" class="font-bold text-emerald-400">-</span>
                 </div>
             </div>
 
             <div class="rounded-2xl border border-white/10 bg-slate-800/60 p-4 space-y-2">
-                <h5 class="font-bold text-slate-300 uppercase tracking-wider text-[10px]">Kontak Alumni</h5>
+                <h5 class="font-bold text-slate-300 uppercase tracking-wider text-[10px]"><?= htmlspecialchars(__t('alumni.tracer.detail.contact_title', 'Kontak Alumni')) ?></h5>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">WhatsApp/HP:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.detail.phone', 'WhatsApp/HP:')) ?></span>
                     <span id="dt_phone" class="font-semibold text-slate-200">-</span>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Email:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('alumni.tracer.detail.email', 'Email:')) ?></span>
                     <span id="dt_email" class="font-semibold text-slate-200">-</span>
                 </div>
             </div>
 
             <div>
-                <h5 class="font-bold text-slate-300 uppercase tracking-wider text-[10px] mb-1.5">Testimoni & Saran untuk Sekolah</h5>
+                <h5 class="font-bold text-slate-300 uppercase tracking-wider text-[10px] mb-1.5"><?= htmlspecialchars(__t('alumni.tracer.detail.testimonial_title', 'Testimoni & Saran untuk Sekolah')) ?></h5>
                 <div id="dt_testimonial" class="rounded-xl border border-white/10 bg-slate-800/40 p-3.5 text-slate-300 italic text-xs leading-relaxed">
                     -
                 </div>
@@ -1167,7 +1167,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="mt-6 flex justify-end">
             <button onclick="document.getElementById('modalDetail').classList.add('hidden')"
                     class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-white transition cursor-pointer">
-                Tutup
+                <?= htmlspecialchars(__t('alumni.tracer.detail.close', 'Tutup')) ?>
             </button>
         </div>
     </div>
@@ -1197,42 +1197,42 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 function showDetailModal(data) {
-    document.getElementById('dt_name').textContent = data.full_name || 'Alumni';
-    document.getElementById('dt_meta').textContent = 'NISN: ' + (data.nisn || '-') + ' • Lulusan ' + (data.graduation_year || '-');
+    document.getElementById('dt_name').textContent = data.full_name || <?= json_encode(__t('alumni.tracer.js.alumni_fallback', 'Alumni')) ?>;
+    document.getElementById('dt_meta').textContent = 'NISN: ' + (data.nisn || '-') + ' • ' + <?= json_encode(__t('alumni.tracer.js.graduated', 'Lulusan')) ?> + ' ' + (data.graduation_year || '-');
     
     let actLabel = data.current_activity;
     let instLabel = '-';
     let posLabel = '-';
 
     if (data.current_activity === 'kuliah') {
-        actLabel = 'Kuliah / Perguruan Tinggi';
+        actLabel = <?= json_encode(__t('alumni.tracer.js.activity.kuliah', 'Kuliah / Perguruan Tinggi')) ?>;
         instLabel = data.campus_name || '-';
         posLabel = (data.campus_major || '-') + (data.degree_level ? ' (' + data.degree_level + ')' : '');
     } else if (data.current_activity === 'bekerja') {
-        actLabel = 'Bekerja di Perusahaan';
+        actLabel = <?= json_encode(__t('alumni.tracer.js.activity.bekerja', 'Bekerja di Perusahaan')) ?>;
         instLabel = data.company_name || '-';
         posLabel = (data.job_title || '-') + (data.job_sector ? ' • ' + data.job_sector : '');
     } else if (data.current_activity === 'wirausaha') {
-        actLabel = 'Wirausaha / Bisnis Mandiri';
+        actLabel = <?= json_encode(__t('alumni.tracer.js.activity.wirausaha', 'Wirausaha / Bisnis Mandiri')) ?>;
         instLabel = data.business_name || '-';
         posLabel = data.business_field || '-';
     } else {
-        actLabel = 'Masa Tunggu / Mencari Kerja';
+        actLabel = <?= json_encode(__t('alumni.tracer.js.activity.mencari_kerja', 'Masa Tunggu / Mencari Kerja')) ?>;
     }
 
     document.getElementById('dt_activity').textContent = actLabel;
     document.getElementById('dt_institution').textContent = instLabel;
     document.getElementById('dt_detail_pos').textContent = posLabel;
     
-    let alignText = 'Selaras';
-    if (data.alignment === 'sangat_selaras') alignText = 'Sangat Selaras';
-    else if (data.alignment === 'kurang_selaras') alignText = 'Kurang Selaras';
-    else if (data.alignment === 'tidak_selaras') alignText = 'Tidak Selaras';
+    let alignText = <?= json_encode(__t('alumni.tracer.js.alignment.selaras', 'Selaras')) ?>;
+    if (data.alignment === 'sangat_selaras') alignText = <?= json_encode(__t('alumni.tracer.js.alignment.sangat', 'Sangat Selaras')) ?>;
+    else if (data.alignment === 'kurang_selaras') alignText = <?= json_encode(__t('alumni.tracer.js.alignment.kurang', 'Kurang Selaras')) ?>;
+    else if (data.alignment === 'tidak_selaras') alignText = <?= json_encode(__t('alumni.tracer.js.alignment.tidak', 'Tidak Selaras')) ?>;
     document.getElementById('dt_alignment').textContent = alignText;
 
     document.getElementById('dt_phone').textContent = data.phone || '-';
     document.getElementById('dt_email').textContent = data.email || '-';
-    document.getElementById('dt_testimonial').textContent = data.testimonial ? '"' + data.testimonial + '"' : 'Belum ada testimoni yang ditulis.';
+    document.getElementById('dt_testimonial').textContent = data.testimonial ? '"' + data.testimonial + '"' : <?= json_encode(__t('alumni.tracer.js.no_testimonial', 'Belum ada testimoni yang ditulis.')) ?>;
 
     document.getElementById('modalDetail').classList.remove('hidden');
 }

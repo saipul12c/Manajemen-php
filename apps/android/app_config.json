@@ -1,6 +1,7 @@
 {
-  "server_base_url": "http://localhost/manajemen-php",
-  "comment": "Ganti 'server_base_url' dengan IP atau domain server sekolah Anda (contoh: https://sekolah.sch.id atau http://192.168.1.10/manajemen-php)",
+  "server_base_url": "http://10.0.2.2/manajemen-php",
+  "allow_cleartext": true,
+  "comment": "server_base_url adalah SATU-SATUNYA konfigurasi alamat server. 10.0.2.2 hanya untuk emulator Android; ganti dengan domain sekolah (https://sekolah.sch.id) atau IP LAN (http://192.168.1.10/manajemen-php) sebelum build. allow_cleartext boleh diubah menjadi false bila server sudah memakai HTTPS.",
   "apps": {
     "cbt": {
       "name": "CBT Ujian Sekolah",
@@ -11,7 +12,10 @@
       "features": {
         "kiosk_mode": true,
         "fullscreen": true,
-        "keep_screen_on": true
+        "keep_screen_on": true,
+        "camera_permission": false,
+        "geolocation": false,
+        "file_chooser": false
       }
     },
     "presensi": {
@@ -21,8 +25,12 @@
       "version_code": 3,
       "target_url": "/dashboard/presensi/attendance.php",
       "features": {
+        "kiosk_mode": false,
+        "fullscreen": false,
+        "keep_screen_on": false,
         "camera_permission": true,
-        "qr_hardware_accel": true
+        "geolocation": true,
+        "file_chooser": false
       }
     },
     "perpustakaan": {
@@ -32,7 +40,11 @@
       "version_code": 3,
       "target_url": "/dashboard/perpustakaan/books.php",
       "features": {
+        "kiosk_mode": false,
+        "fullscreen": false,
+        "keep_screen_on": false,
         "camera_permission": true,
+        "geolocation": false,
         "file_chooser": true
       }
     }

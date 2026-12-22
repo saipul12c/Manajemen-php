@@ -7,6 +7,7 @@ require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
 requireRole(['staf', 'administrator']);
+requireStaffCapability('letters.registry');
 
 $mail_id = isset($_GET['id']) ? (int)$_GET['id'] : 0;
 if ($mail_id <= 0) {
@@ -48,10 +49,10 @@ $today_formatted = formatTglIndo(date('Y-m-d'), $bulan_indo);
 $mail_date_formatted = formatTglIndo($mail['mail_date'], $bulan_indo);
 $received_date_formatted = formatTglIndo($mail['received_or_sent_date'], $bulan_indo);
 
-$page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $mail['reference_no']);
+$page_title = __t('surat.disposition_print.page_title', 'Lembar Disposisi') . ' - ' . htmlspecialchars($mail['agenda_no'] ?: $mail['reference_no']);
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -72,11 +73,11 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
     <!-- Action Bar (No Print) -->
     <div class="no-print w-full max-w-3xl mb-6 flex items-center justify-between">
         <a href="archives.php" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 transition">
-            <i class="fa-solid fa-arrow-left"></i> Kembali ke Buku Agenda
+            <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('surat.disposition_print.btn.back', 'Kembali ke Buku Agenda')) ?>
         </a>
         <div class="flex items-center gap-2">
             <button onclick="window.print()" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition inline-flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-print"></i> Cetak Lembar Disposisi
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('surat.disposition_print.btn.print', 'Cetak Lembar Disposisi')) ?>
             </button>
         </div>
     </div>
@@ -88,21 +89,21 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
         <div class="relative pb-3 mb-4 border-b-4 border-slate-900" style="border-bottom-style: double;">
             <div class="flex items-center justify-center gap-5">
                 <?php if (!empty($school_info['school_logo']) && (strpos($school_info['school_logo'], 'uploads/') !== false || strpos($school_info['school_logo'], 'http') !== false || file_exists(__DIR__ . '/../../' . $school_info['school_logo']))): ?>
-                    <img src="<?= htmlspecialchars(resolveAssetUrl($school_info['school_logo'], '../../')) ?>" alt="Logo Sekolah" class="h-16 w-16 object-contain shrink-0">
+                    <img src="<?= htmlspecialchars(resolveAssetUrl($school_info['school_logo'], '../../')) ?>" alt="<?= htmlspecialchars(__t('surat.disposition_print.alt.school_logo', 'Logo Sekolah'), ENT_QUOTES, 'UTF-8') ?>" class="h-16 w-16 object-contain shrink-0">
                 <?php else: ?>
                     <div class="h-16 w-16 flex items-center justify-center rounded-2xl border-2 border-slate-800 bg-slate-50 text-slate-800 shrink-0 shadow-sm">
                         <i class="fa-solid fa-graduation-cap text-2xl"></i>
                     </div>
                 <?php endif; ?>
                 <div class="text-center font-serif">
-                    <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-700">PEMERINTAH DAERAH PROVINSI / KABUPATEN</h3>
-                    <h4 class="text-[11px] font-bold uppercase tracking-widest text-slate-800">DINAS PENDIDIKAN DAN KEBUDAYAAN</h4>
+                    <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-700"><?= htmlspecialchars(__t('surat.disposition_print.header.regional_government', 'PEMERINTAH DAERAH PROVINSI / KABUPATEN')) ?></h3>
+                    <h4 class="text-[11px] font-bold uppercase tracking-widest text-slate-800"><?= htmlspecialchars(__t('surat.disposition_print.header.education_office', 'DINAS PENDIDIKAN DAN KEBUDAYAAN')) ?></h4>
                     <h1 class="text-xl sm:text-2xl font-black uppercase tracking-tight text-slate-950 mt-0.5">
                         <?= htmlspecialchars($school_info['school_name']) ?>
                     </h1>
                     <p class="text-[10px] text-slate-600 mt-0.5 font-sans">
-                        <?= htmlspecialchars($school_info['school_address'] ?: 'Alamat Instansi Sekolah') ?> 
-                        <?php if (!empty($school_info['school_phone'])): ?> | Telp: <?= htmlspecialchars($school_info['school_phone']) ?><?php endif; ?>
+                        <?= htmlspecialchars($school_info['school_address'] ?: __t('surat.disposition_print.fallback.school_address', 'Alamat Instansi Sekolah')) ?> 
+                        <?php if (!empty($school_info['school_phone'])): ?> | <?= htmlspecialchars(__t('surat.disposition_print.label.phone', 'Telp')) ?>: <?= htmlspecialchars($school_info['school_phone']) ?><?php endif; ?>
                         <?php if (!empty($school_info['school_email'])): ?> | Email: <?= htmlspecialchars($school_info['school_email']) ?><?php endif; ?>
                     </p>
                 </div>
@@ -112,9 +113,9 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
         <!-- JUDUL DOKUMEN -->
         <div class="text-center my-3">
             <h2 class="text-base sm:text-lg font-black uppercase tracking-wider text-slate-950 underline underline-offset-4">
-                LEMBAR DISPOSISI KEPALA SEKOLAH
+                <?= htmlspecialchars(__t('surat.disposition_print.doc_title', 'LEMBAR DISPOSISI KEPALA SEKOLAH')) ?>
             </h2>
-            <p class="text-[11px] text-slate-600 mt-0.5">Bagian Administrasi & Tata Usaha Sekolah</p>
+            <p class="text-[11px] text-slate-600 mt-0.5"><?= htmlspecialchars(__t('surat.disposition_print.doc_subtitle', 'Bagian Administrasi & Tata Usaha Sekolah')) ?></p>
         </div>
 
         <!-- TABEL DATA SURAT MASUK -->
@@ -122,43 +123,43 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
             <table class="w-full border-collapse">
                 <tbody>
                     <tr class="border-b border-slate-900">
-                        <td class="w-1/4 p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700">Nomor Agenda</td>
+                        <td class="w-1/4 p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700"><?= htmlspecialchars(__t('surat.disposition_print.table.agenda_no', 'Nomor Agenda')) ?></td>
                         <td class="w-1/4 p-2.5 font-bold font-mono text-slate-900 border-r border-slate-900">
                             <?= htmlspecialchars($mail['agenda_no'] ?: '-') ?>
                         </td>
-                        <td class="w-1/4 p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700">Tingkat Keamanan</td>
+                        <td class="w-1/4 p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700"><?= htmlspecialchars(__t('surat.disposition_print.table.security_level', 'Tingkat Keamanan')) ?></td>
                         <td class="w-1/4 p-2.5 text-slate-900">
                             <span class="inline-flex items-center gap-1.5 font-medium">
-                                <span class="border border-slate-900 px-1 py-0.2 text-[10px] font-bold">✓</span> Biasa
-                                <span class="border border-slate-400 px-1 py-0.2 text-[10px] text-slate-400 ml-1"> </span> Penting
-                                <span class="border border-slate-400 px-1 py-0.2 text-[10px] text-slate-400 ml-1"> </span> Rahasia
+                                <span class="border border-slate-900 px-1 py-0.2 text-[10px] font-bold">✓</span> <?= htmlspecialchars(__t('surat.disposition_print.security.normal', 'Biasa')) ?>
+                                <span class="border border-slate-400 px-1 py-0.2 text-[10px] text-slate-400 ml-1"> </span> <?= htmlspecialchars(__t('surat.disposition_print.security.important', 'Penting')) ?>
+                                <span class="border border-slate-400 px-1 py-0.2 text-[10px] text-slate-400 ml-1"> </span> <?= htmlspecialchars(__t('surat.disposition_print.security.confidential', 'Rahasia')) ?>
                             </span>
                         </td>
                     </tr>
                     <tr class="border-b border-slate-900">
-                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700">Tanggal Penerimaan</td>
+                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700"><?= htmlspecialchars(__t('surat.disposition_print.table.received_date', 'Tanggal Penerimaan')) ?></td>
                         <td class="p-2.5 font-medium text-slate-900 border-r border-slate-900">
                             <?= $received_date_formatted ?>
                         </td>
-                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700">Tanggal Surat</td>
+                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700"><?= htmlspecialchars(__t('surat.disposition_print.table.letter_date', 'Tanggal Surat')) ?></td>
                         <td class="p-2.5 font-medium text-slate-900">
                             <?= $mail_date_formatted ?>
                         </td>
                     </tr>
                     <tr class="border-b border-slate-900">
-                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700">Nomor Surat Masuk</td>
+                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700"><?= htmlspecialchars(__t('surat.disposition_print.table.incoming_number', 'Nomor Surat Masuk')) ?></td>
                         <td colspan="3" class="p-2.5 font-bold font-mono text-slate-950">
                             <?= htmlspecialchars($mail['reference_no']) ?>
                         </td>
                     </tr>
                     <tr class="border-b border-slate-900">
-                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700">Asal Instansi / Pengirim</td>
+                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700"><?= htmlspecialchars(__t('surat.disposition_print.table.sender', 'Asal Instansi / Pengirim')) ?></td>
                         <td colspan="3" class="p-2.5 font-semibold text-slate-900">
                             <?= htmlspecialchars($mail['sender_or_recipient']) ?>
                         </td>
                     </tr>
                     <tr>
-                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700 align-top">Perihal / Ringkasan Isi</td>
+                        <td class="p-2.5 font-semibold bg-slate-100 border-r border-slate-900 text-slate-700 align-top"><?= htmlspecialchars(__t('surat.disposition_print.table.subject', 'Perihal / Ringkasan Isi')) ?></td>
                         <td colspan="3" class="p-2.5 text-slate-900 leading-relaxed">
                             <strong class="text-slate-950"><?= htmlspecialchars($mail['subject']) ?></strong>
                             <?php if (!empty($mail['description'])): ?>
@@ -175,20 +176,20 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
             <!-- Kolom Kiri: Diteruskan Kepada -->
             <div class="p-3 border-r border-slate-900">
                 <div class="font-bold text-[11px] uppercase tracking-wider text-slate-800 border-b border-slate-300 pb-1.5 mb-2.5 flex items-center justify-between">
-                    <span>1. Diteruskan Kepada:</span>
-                    <span class="text-[9px] text-slate-500 font-normal">(Centang yang dituju)</span>
+                    <span><?= htmlspecialchars(__t('surat.disposition_print.section.forward_to', '1. Diteruskan Kepada:')) ?></span>
+                    <span class="text-[9px] text-slate-500 font-normal"><?= htmlspecialchars(__t('surat.disposition_print.hint.check_target', '(Centang yang dituju)')) ?></span>
                 </div>
                 <?php
                 $targets = [
-                    'Wakasek Kurikulum / Akademik',
-                    'Wakasek Kesiswaan & Tatib',
-                    'Wakasek Sarana & Prasarana',
-                    'Wakasek Humas & Hubin',
-                    'Koordinator Bimbingan Konseling (BK)',
-                    'Kepala Tata Usaha (Ka. TU)',
-                    'Bendahara Sekolah / Keuangan',
-                    'Pembina OSIS / Ekstrakurikuler',
-                    'Wali Kelas / Dewan Guru Terkait'
+                    __t('surat.disposition_print.target.curriculum', 'Wakasek Kurikulum / Akademik'),
+                    __t('surat.disposition_print.target.student_affairs', 'Wakasek Kesiswaan & Tatib'),
+                    __t('surat.disposition_print.target.facilities', 'Wakasek Sarana & Prasarana'),
+                    __t('surat.disposition_print.target.public_relations', 'Wakasek Humas & Hubin'),
+                    __t('surat.disposition_print.target.counseling', 'Koordinator Bimbingan Konseling (BK)'),
+                    __t('surat.disposition_print.target.admin_head', 'Kepala Tata Usaha (Ka. TU)'),
+                    __t('surat.disposition_print.target.treasurer', 'Bendahara Sekolah / Keuangan'),
+                    __t('surat.disposition_print.target.student_council', 'Pembina OSIS / Ekstrakurikuler'),
+                    __t('surat.disposition_print.target.homeroom', 'Wali Kelas / Dewan Guru Terkait')
                 ];
                 $active_target = $mail['disposition_target'] ?? '';
                 ?>
@@ -204,23 +205,26 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
                         </label>
                     <?php endforeach; ?>
                 </div>
+                <?php if (!empty($active_target)): ?>
+                    <p class="text-[10px] text-slate-600 mt-2 italic"><?= htmlspecialchars(__t('surat.disposition_print.label.recorded_in_system', 'Tercatat pada sistem')) ?>: <?= htmlspecialchars($active_target) ?></p>
+                <?php endif; ?>
             </div>
 
             <!-- Kolom Kanan: Instruksi / Petunjuk Pimpinan -->
             <div class="p-3">
                 <div class="font-bold text-[11px] uppercase tracking-wider text-slate-800 border-b border-slate-300 pb-1.5 mb-2.5 flex items-center justify-between">
-                    <span>2. Instruksi / Tindak Lanjut:</span>
-                    <span class="text-[9px] text-slate-500 font-normal">(Petunjuk Kepala Sekolah)</span>
+                    <span><?= htmlspecialchars(__t('surat.disposition_print.section.instructions', '2. Instruksi / Tindak Lanjut:')) ?></span>
+                    <span class="text-[9px] text-slate-500 font-normal"><?= htmlspecialchars(__t('surat.disposition_print.hint.headmaster_instructions', '(Petunjuk Kepala Sekolah)')) ?></span>
                 </div>
                 <?php
                 $instructions = [
-                    'Tindak lanjuti & selesaikan segera',
-                    'Hadiri / Wakili & laporkan hasilnya',
-                    'Pelajari & siapkan bahan pertimbangan',
-                    'Koordinasikan dengan pihak terkait',
-                    'Jadwalkan / Agendakan kegiatan',
-                    'Balas / Buatkan konsep surat jawaban',
-                    'Untuk diketahui / Simpan arsip'
+                    __t('surat.disposition_print.instruction.follow_up', 'Tindak lanjuti & selesaikan segera'),
+                    __t('surat.disposition_print.instruction.attend', 'Hadiri / Wakili & laporkan hasilnya'),
+                    __t('surat.disposition_print.instruction.study', 'Pelajari & siapkan bahan pertimbangan'),
+                    __t('surat.disposition_print.instruction.coordinate', 'Koordinasikan dengan pihak terkait'),
+                    __t('surat.disposition_print.instruction.schedule', 'Jadwalkan / Agendakan kegiatan'),
+                    __t('surat.disposition_print.instruction.reply', 'Balas / Buatkan konsep surat jawaban'),
+                    __t('surat.disposition_print.instruction.archive', 'Untuk diketahui / Simpan arsip')
                 ];
                 $active_ins = $mail['disposition_instruction'] ?? '';
                 ?>
@@ -242,34 +246,39 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
         <!-- CATATAN KHUSUS DISPOSISI -->
         <div class="border-2 border-slate-900 rounded-lg p-3 text-xs my-4">
             <span class="font-bold text-[11px] uppercase tracking-wider text-slate-800 block mb-1">
-                Catatan / Petunjuk Tambahan Kepala Sekolah:
+                <?= htmlspecialchars(__t('surat.disposition_print.label.additional_notes', 'Catatan / Petunjuk Tambahan Kepala Sekolah:')) ?>
             </span>
             <div class="min-h-[50px] p-2 rounded bg-slate-50 border border-slate-200 text-slate-900 text-xs leading-relaxed italic">
-                <?= !empty($mail['disposition_instruction']) ? nl2br(htmlspecialchars($mail['disposition_instruction'])) : '(Belum ada catatan tertulis khusus)' ?>
+                <?= !empty($mail['disposition_instruction']) ? nl2br(htmlspecialchars($mail['disposition_instruction'])) : __t('surat.disposition_print.fallback.no_notes', '(Belum ada catatan tertulis khusus)') ?>
             </div>
+            <?php if (!empty($mail['disposition_due_date'])): ?>
+                <p class="mt-2 text-[11px] font-semibold text-slate-800">
+                    <?= htmlspecialchars(__t('surat.disposition_print.label.due_date', 'Batas waktu tindak lanjut')) ?>: <?= htmlspecialchars(formatTglIndo($mail['disposition_due_date'], $bulan_indo)) ?>
+                </p>
+            <?php endif; ?>
         </div>
 
         <!-- TANDA TANGAN KEPALA SEKOLAH & TATA USAHA -->
         <div class="grid grid-cols-2 gap-8 text-xs pt-4 mt-6">
             <div class="text-left font-sans">
-                <p class="text-slate-600">Dicatat oleh Staf Tata Usaha:</p>
-                <p class="font-bold text-slate-800 mt-0.5"><?= htmlspecialchars($mail['recorder_name'] ?: 'Staf TU Sekolah') ?></p>
+                <p class="text-slate-600"><?= htmlspecialchars(__t('surat.disposition_print.label.recorded_by', 'Dicatat oleh Staf Tata Usaha:')) ?></p>
+                <p class="font-bold text-slate-800 mt-0.5"><?= htmlspecialchars($mail['recorder_name'] ?: __t('surat.disposition_print.fallback.staff', 'Staf TU Sekolah')) ?></p>
                 <div class="h-16 flex items-end">
-                    <span class="text-[10px] text-slate-400 italic">Paraf Petugas TU: ____________</span>
+                    <span class="text-[10px] text-slate-400 italic"><?= htmlspecialchars(__t('surat.disposition_print.label.officer_initial', 'Paraf Petugas TU:')) ?> ____________</span>
                 </div>
             </div>
             <div class="text-right font-sans">
-                <p class="text-slate-700 font-medium">Ditetapkan di: <?= htmlspecialchars($school_info['school_city'] ?? 'Kota Sekolah') ?></p>
-                <p class="text-slate-700 font-medium">Pada tanggal: <?= $today_formatted ?></p>
-                <p class="font-bold text-slate-950 mt-1 uppercase">Kepala Sekolah,</p>
+                <p class="text-slate-700 font-medium"><?= htmlspecialchars(__t('surat.disposition_print.label.established_at', 'Ditetapkan di:')) ?> <?= htmlspecialchars($school_info['doc_city'] ?? __t('surat.disposition_print.fallback.city', 'Kota Sekolah')) ?></p>
+                <p class="text-slate-700 font-medium"><?= htmlspecialchars(__t('surat.disposition_print.label.on_date', 'Pada tanggal:')) ?> <?= $today_formatted ?></p>
+                <p class="font-bold text-slate-950 mt-1 uppercase"><?= htmlspecialchars(__t('surat.disposition_print.label.headmaster', 'Kepala Sekolah,')) ?></p>
                 
                 <!-- Ruang Tanda Tangan & Stempel -->
                 <div class="h-16 flex items-center justify-end">
-                    <?php if (!empty($school_info['headmaster_signature']) && file_exists(__DIR__ . '/../../' . $school_info['headmaster_signature'])): ?>
-                        <img src="<?= htmlspecialchars(resolveAssetUrl($school_info['headmaster_signature'], '../../')) ?>" alt="Tanda Tangan Kepala Sekolah" class="h-14 object-contain">
+                    <?php if (!empty($school_info['headmaster_signature_image']) && file_exists(__DIR__ . '/../../' . $school_info['headmaster_signature_image'])): ?>
+                        <img src="<?= htmlspecialchars(resolveAssetUrl($school_info['headmaster_signature_image'], '../../')) ?>" alt="<?= htmlspecialchars(__t('surat.disposition_print.alt.headmaster_signature', 'Tanda Tangan Kepala Sekolah'), ENT_QUOTES, 'UTF-8') ?>" class="h-14 object-contain">
                     <?php else: ?>
                         <div class="h-14 w-28 border border-dashed border-slate-300 rounded flex items-center justify-center text-[10px] text-slate-400">
-                            ( Tanda Tangan & Cap )
+                            <?= htmlspecialchars(__t('surat.disposition_print.label.signature_stamp', '( Tanda Tangan & Cap )')) ?>
                         </div>
                     <?php endif; ?>
                 </div>
@@ -285,8 +294,8 @@ $page_title = "Lembar Disposisi - " . htmlspecialchars($mail['agenda_no'] ?: $ma
 
         <!-- FOOTER LEMBAR DISPOSISI -->
         <div class="mt-8 pt-3 border-t border-slate-300 flex items-center justify-between text-[10px] text-slate-500 font-sans">
-            <span>Sistem Informasi Tata Usaha & Kearsipan Sekolah - Dokumen Resmi</span>
-            <span>Dicetak: <?= date('d/m/Y H:i') ?> WIB</span>
+            <span><?= htmlspecialchars(__t('surat.disposition_print.footer.system', 'Sistem Informasi Tata Usaha & Kearsipan Sekolah - Dokumen Resmi')) ?></span>
+            <span><?= htmlspecialchars(__t('surat.disposition_print.label.printed', 'Dicetak')) ?>: <?= date('d/m/Y H:i') ?> WIB</span>
         </div>
 
     </div>

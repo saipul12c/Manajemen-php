@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0f172a">
+  <title>Offline - Manajemen-PHP</title>
+  <style>
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; }
+    body { min-height: 100vh; box-sizing: border-box; margin: 0; padding: 24px; display: grid; place-items: center; }
+    main { width: min(100%, 440px); box-sizing: border-box; padding: 32px; border: 1px solid #334155; border-radius: 20px; background: #1e293b; text-align: center; }
+    p { color: #cbd5e1; line-height: 1.6; }
+    button { margin-top: 12px; padding: 12px 20px; border: 0; border-radius: 10px; background: #2563eb; color: #fff; font: inherit; font-weight: 700; cursor: pointer; }
+    button:focus-visible { outline: 3px solid #93c5fd; outline-offset: 3px; }
+  </style>
+</head>
+<body>
+  <main>
+    <div aria-hidden="true" style="font-size: 40px">📡</div>
+    <h1>Koneksi terputus</h1>
+    <p>Halaman dan data akun memerlukan koneksi ke server sekolah. Periksa jaringan, lalu coba lagi. Draf ujian dan antrean presensi lokal tetap menunggu sinkronisasi. Untuk mengantrekan scan, biarkan halaman scanner tetap terbuka saat jaringan terputus.</p>
+    <button type="button" onclick="window.location.reload()">Coba lagi</button>
+  </main>
+</body>
+</html>

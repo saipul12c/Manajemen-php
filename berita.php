@@ -172,15 +172,15 @@ try {
 } catch (Exception $e) {}
 
 $page_title_text = $is_detail && $article 
-    ? htmlspecialchars($article['title']) . ' - Berita ' . htmlspecialchars($school_info['school_name'] ?? 'Sekolah')
-    : 'Portal Berita & Kabar Sekolah - ' . htmlspecialchars($school_info['school_name'] ?? 'Sekolah');
+    ? htmlspecialchars($article['title']) . ' - ' . htmlspecialchars(__t('berita.detail_suffix')) . ' ' . htmlspecialchars($school_info['school_name'] ?? 'Sekolah')
+    : htmlspecialchars(__t('berita.portal_title')) . ' - ' . htmlspecialchars($school_info['school_name'] ?? 'Sekolah');
 
 $page_desc_text = $is_detail && $article
     ? htmlspecialchars($article['excerpt'] ?: mb_substr(strip_tags($article['content']), 0, 160))
-    : 'Liputan kegiatan resmi, prestasi siswa, inovasi akademik, dan artikel edukasi dari civitas akademika sekolah.';
+    : htmlspecialchars(__t('berita.portal_desc'));
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark scroll-smooth">
+<html lang="<?= getCurrentLang() ?>" class="dark scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -254,14 +254,14 @@ $page_desc_text = $is_detail && $article
                     <div class="h-20 w-20 rounded-3xl bg-slate-900 border border-white/10 text-slate-500 flex items-center justify-center text-3xl mx-auto shadow-2xl">
                         <i class="fa-solid fa-file-circle-xmark"></i>
                     </div>
-                    <h1 class="text-2xl font-extrabold text-white">Berita Tidak Ditemukan</h1>
+                    <h1 class="text-2xl font-extrabold text-white"><?= htmlspecialchars(__t('berita.not_found_title')) ?></h1>
                     <p class="text-sm text-slate-400 max-w-md mx-auto">
-                        Artikel yang Anda tuju mungkin belum dipublikasikan, sedang dalam peninjauan moderasi, atau telah dihapus oleh redaksi.
+                        <?= htmlspecialchars(__t('berita.not_found_desc')) ?>
                     </p>
                     <div class="pt-4">
                         <a href="berita.php" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-500/25 transition">
                             <i class="fa-solid fa-arrow-left"></i>
-                            <span>Kembali ke Portal Berita</span>
+                            <span><?= htmlspecialchars(__t('berita.back_to_portal')) ?></span>
                         </a>
                     </div>
                 </div>
@@ -276,12 +276,12 @@ $page_desc_text = $is_detail && $article
                 <section class="border-b border-white/5 bg-slate-950/80 py-3.5 px-4 sm:px-6 lg:px-8">
                     <div class="max-w-4xl mx-auto flex items-center gap-2 text-xs text-slate-400 overflow-x-auto whitespace-nowrap">
                         <a href="index.php" class="hover:text-white transition flex items-center gap-1">
-                            <i class="fa-solid fa-house text-[10px]"></i> Beranda
+                            <i class="fa-solid fa-house text-[10px]"></i> <?= htmlspecialchars(__t('pub.home')) ?>
                         </a>
                         <span class="text-slate-600">/</span>
-                        <a href="informasi.php" class="hover:text-white transition">Informasi</a>
+                        <a href="informasi.php" class="hover:text-white transition"><?= htmlspecialchars(__t('pub.info')) ?></a>
                         <span class="text-slate-600">/</span>
-                        <a href="berita.php" class="hover:text-white transition">Berita Sekolah</a>
+                        <a href="berita.php" class="hover:text-white transition"><?= htmlspecialchars(__t('pub.news')) ?></a>
                         <span class="text-slate-600">/</span>
                         <span class="text-slate-300 truncate max-w-[200px] sm:max-w-xs font-medium"><?= htmlspecialchars($article['title']) ?></span>
                     </div>
@@ -295,18 +295,18 @@ $page_desc_text = $is_detail && $article
                         <div class="flex flex-wrap items-center gap-2">
                             <a href="berita.php?category=<?= urlencode($article['category']) ?>" 
                                class="px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider border <?= $cat_info['badge'] ?> hover:opacity-80 transition">
-                                <?= htmlspecialchars($cat_info['label']) ?>
+                                <?= htmlspecialchars(__t('news.category.' . $article['category'], $cat_info['label'])) ?>
                             </a>
 
                             <?php if ($article['is_featured']): ?>
                                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500 text-slate-950 flex items-center gap-1 shadow-sm">
-                                    <i class="fa-solid fa-star text-[10px]"></i> Berita Utama
+                                    <i class="fa-solid fa-star text-[10px]"></i> <?= htmlspecialchars(__t('berita.featured_badge')) ?>
                                 </span>
                             <?php endif; ?>
 
                             <?php if ($article['status'] !== 'published'): ?>
                                 <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40">
-                                    <i class="fa-solid fa-eye text-[10px] mr-1"></i> Preview (Status: <?= htmlspecialchars(ucfirst($article['status'])) ?>)
+                                    <i class="fa-solid fa-eye text-[10px] mr-1"></i> <?= htmlspecialchars(__tf('berita.preview', ['status' => ucfirst($article['status'])])) ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -329,18 +329,18 @@ $page_desc_text = $is_detail && $article
                                         </span>
                                     </div>
                                     <p class="text-[11px] text-slate-400">
-                                        Diterbitkan: <?= date('d F Y', strtotime($article['published_at'] ?? $article['created_at'])) ?>
+                                        <?= htmlspecialchars(__t('berita.published')) ?> <?= htmlspecialchars(formatI18nDate($article['published_at'] ?? $article['created_at'])) ?>
                                     </p>
                                 </div>
                             </div>
 
                             <!-- Reading time & Views -->
                             <div class="flex items-center gap-4 text-slate-400 text-xs">
-                                <span class="flex items-center gap-1.5" title="Estimasi waktu baca">
-                                    <i class="fa-regular fa-clock text-slate-500"></i> <?= $reading_time ?> menit baca
+                                <span class="flex items-center gap-1.5" title="<?= htmlspecialchars(__t('berita.reading_time_title')) ?>">
+                                    <i class="fa-regular fa-clock text-slate-500"></i> <?= htmlspecialchars(__tf('berita.reading_time', ['count' => $reading_time])) ?>
                                 </span>
-                                <span class="flex items-center gap-1.5" title="Jumlah pembaca">
-                                    <i class="fa-regular fa-eye text-slate-500"></i> <?= number_format($article['views']) ?> kali dibaca
+                                <span class="flex items-center gap-1.5" title="<?= htmlspecialchars(__t('berita.readers_title')) ?>">
+                                    <i class="fa-regular fa-eye text-slate-500"></i> <?= htmlspecialchars(__tf('berita.readers', ['count' => number_format($article['views'])])) ?>
                                 </span>
                             </div>
                         </div>
@@ -350,7 +350,7 @@ $page_desc_text = $is_detail && $article
                             <div class="p-3 rounded-2xl bg-emerald-500/5 border border-emerald-500/20 text-emerald-300 text-xs flex items-center justify-between gap-3">
                                 <div class="flex items-center gap-2">
                                     <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                                    <span>Artikel resmi terverifikasi dan disetujui oleh <strong><?= htmlspecialchars($article['approver_name']) ?></strong> (<?= htmlspecialchars(getRoleLabel($article['approver_role'] ?? 'staf')) ?>)</span>
+                                    <span><?= htmlspecialchars(__tf('berita.approved_note', ['name' => $article['approver_name'], 'role' => getRoleLabel($article['approver_role'] ?? 'staf')])) ?></span>
                                 </div>
                                 <span class="text-[10px] text-emerald-400/80 font-mono hidden sm:inline">
                                     <?= date('d/m/Y H:i', strtotime($article['approved_at'])) ?> WIB
@@ -380,29 +380,29 @@ $page_desc_text = $is_detail && $article
                                         <i class="fa-solid fa-trophy"></i>
                                     </div>
                                     <div>
-                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400">Verifikasi Catatan Prestasi Siswa Terpadu</span>
+                                        <span class="text-[10px] font-extrabold uppercase tracking-wider text-amber-400"><?= htmlspecialchars(__t('berita.achievement_verified')) ?></span>
                                         <h4 class="text-base sm:text-lg font-bold text-white"><?= htmlspecialchars($article['counseling_title']) ?></h4>
                                     </div>
                                 </div>
                                 <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-300 font-mono font-bold text-xs">
-                                    <i class="fa-solid fa-award"></i> +<?= (int)$article['counseling_points'] ?> Poin Apresiasi
+                                    <i class="fa-solid fa-award"></i> <?= htmlspecialchars(__tf('berita.appreciation_points', ['points' => (int)$article['counseling_points']])) ?>
                                 </div>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-white/10 text-xs">
                                 <div>
-                                    <span class="text-slate-400 block text-[11px]">Siswa Berprestasi:</span>
-                                    <span class="font-bold text-slate-200"><?= htmlspecialchars($article['counseling_student_name'] ?: 'Siswa Terkait') ?></span>
+                                    <span class="text-slate-400 block text-[11px]"><?= htmlspecialchars(__t('berita.achieving_student')) ?></span>
+                                    <span class="font-bold text-slate-200"><?= htmlspecialchars($article['counseling_student_name'] ?: __t('berita.student_related')) ?></span>
                                     <?php if (!empty($article['counseling_student_class'])): ?>
                                         <span class="text-slate-400 text-[11px]">(<?= htmlspecialchars($article['counseling_student_class']) ?>)</span>
                                     <?php endif; ?>
                                 </div>
                                 <div>
-                                    <span class="text-slate-400 block text-[11px]">Kategori Capaian:</span>
-                                    <span class="font-semibold text-slate-300"><?= htmlspecialchars($article['counseling_category'] ?: 'Akademik / Non-Akademik') ?></span>
+                                    <span class="text-slate-400 block text-[11px]"><?= htmlspecialchars(__t('berita.achievement_category')) ?></span>
+                                    <span class="font-semibold text-slate-300"><?= htmlspecialchars($article['counseling_category'] ?: __t('berita.achievement_category_default')) ?></span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-400 block text-[11px]">Tanggal Verifikasi:</span>
-                                    <span class="font-mono text-slate-300"><?= date('d F Y', strtotime($article['counseling_date'] ?? $article['created_at'])) ?></span>
+                                    <span class="text-slate-400 block text-[11px]"><?= htmlspecialchars(__t('berita.verification_date')) ?></span>
+                                    <span class="font-mono text-slate-300"><?= htmlspecialchars(formatI18nDate($article['counseling_date'] ?? $article['created_at'])) ?></span>
                                 </div>
                             </div>
                             <?php if (!empty($article['counseling_notes'])): ?>
@@ -422,15 +422,15 @@ $page_desc_text = $is_detail && $article
                                     <i class="fa-solid fa-calendar-check"></i>
                                 </div>
                                 <div>
-                                    <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400">Liputan Resmi Agenda Kalender Akademik</span>
+                                    <span class="text-[10px] font-bold uppercase tracking-wider text-blue-400"><?= htmlspecialchars(__t('berita.event_official')) ?></span>
                                     <h4 class="text-sm sm:text-base font-bold text-white"><?= htmlspecialchars($article['event_title']) ?></h4>
                                     <p class="text-[11px] text-slate-400">
-                                        Jadwal Pelaksanaan: <?= date('d F Y', strtotime($article['event_date'])) ?> • Kategori: <?= htmlspecialchars(ucfirst($article['event_category'] ?? 'Kegiatan')) ?>
+                                        <?= htmlspecialchars(__t('berita.event_schedule')) ?> <?= htmlspecialchars(formatI18nDate($article['event_date'])) ?> • <?= htmlspecialchars(__t('berita.event_category')) ?> <?= htmlspecialchars(ucfirst($article['event_category'] ?? __t('berita.event_category_default'))) ?>
                                     </p>
                                 </div>
                             </div>
                             <a href="informasi.php" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-xs font-semibold text-blue-300 transition">
-                                <span>Lihat Kalender</span>
+                                <span><?= htmlspecialchars(__t('berita.view_calendar')) ?></span>
                                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
                             </a>
                         </div>
@@ -441,7 +441,7 @@ $page_desc_text = $is_detail && $article
                         <div class="rounded-3xl border border-teal-500/30 bg-gradient-to-r from-teal-950/25 via-slate-900 to-slate-900 p-6 shadow-xl space-y-4">
                             <div class="flex items-center gap-2 text-teal-400 text-xs font-extrabold uppercase tracking-wider">
                                 <i class="fa-solid fa-book-bookmark text-sm"></i>
-                                <span>Pojok Literasi: Buku Terkait di Perpustakaan Sekolah</span>
+                                <span><?= htmlspecialchars(__t('berita.literacy_corner')) ?></span>
                             </div>
 
                             <div class="flex flex-col sm:flex-row gap-5 items-start">
@@ -451,7 +451,7 @@ $page_desc_text = $is_detail && $article
                                     <?php else: ?>
                                         <div class="w-full h-full flex flex-col items-center justify-center text-teal-400/40 p-2 text-center">
                                             <i class="fa-solid fa-book text-3xl mb-1"></i>
-                                            <span class="text-[9px]">Koleksi Cetak</span>
+                                            <span class="text-[9px]"><?= htmlspecialchars(__t('berita.print_collection')) ?></span>
                                         </div>
                                     <?php endif; ?>
                                 </div>
@@ -461,21 +461,21 @@ $page_desc_text = $is_detail && $article
                                         <?= htmlspecialchars($article['book_title']) ?>
                                     </h4>
                                     <p class="text-xs text-slate-300">
-                                        Penulis: <span class="font-semibold text-white"><?= htmlspecialchars($article['book_author'] ?? '-') ?></span> 
+                                        <?= htmlspecialchars(__t('berita.author')) ?> <span class="font-semibold text-white"><?= htmlspecialchars($article['book_author'] ?? '-') ?></span> 
                                         <?php if (!empty($article['book_publisher'])): ?>
-                                            • Penerbit: <?= htmlspecialchars($article['book_publisher']) ?> (<?= htmlspecialchars((string)($article['book_year'] ?? '')) ?>)
+                                            • <?= htmlspecialchars(__t('berita.publisher')) ?> <?= htmlspecialchars($article['book_publisher']) ?> (<?= htmlspecialchars((string)($article['book_year'] ?? '')) ?>)
                                         <?php endif; ?>
                                     </p>
 
                                     <div class="flex flex-wrap items-center gap-2 pt-1 text-[11px]">
                                         <span class="px-2.5 py-1 rounded-lg bg-teal-500/10 border border-teal-500/30 text-teal-300 font-semibold">
-                                            <?= htmlspecialchars($article['book_category'] ?? 'Umum') ?>
+                                            <?= htmlspecialchars($article['book_category'] ?? __t('announcement.category.umum')) ?>
                                         </span>
                                         <span class="px-2.5 py-1 rounded-lg bg-slate-800 border border-white/10 text-slate-300">
-                                            <i class="fa-solid fa-location-dot text-teal-400 mr-1"></i> <?= htmlspecialchars($article['book_shelf'] ?: 'Rak Perpustakaan') ?>
+                                            <i class="fa-solid fa-location-dot text-teal-400 mr-1"></i> <?= htmlspecialchars($article['book_shelf'] ?: __t('berita.shelf')) ?>
                                         </span>
                                         <span class="px-2.5 py-1 rounded-lg <?= (int)($article['book_stock'] ?? 0) > 0 ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' : 'bg-rose-500/10 text-rose-400 border border-rose-500/20' ?>">
-                                            Stok Tersedia: <?= (int)($article['book_stock'] ?? 0) ?> Eks
+                                            <?= htmlspecialchars(__t('berita.stock_available')) ?> <?= htmlspecialchars(__tf('berita.stock_unit', ['count' => (int)($article['book_stock'] ?? 0)])) ?>
                                         </span>
                                     </div>
 
@@ -489,13 +489,13 @@ $page_desc_text = $is_detail && $article
                                         <a href="perpustakaan.php?search=<?= urlencode($article['book_title']) ?>" 
                                            class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white text-xs font-semibold shadow-md shadow-teal-600/20 transition">
                                             <i class="fa-solid fa-magnifying-glass text-[10px]"></i>
-                                            <span>Cari di Katalog Perpustakaan</span>
+                                            <span><?= htmlspecialchars(__t('berita.search_catalog')) ?></span>
                                         </a>
                                         <?php if (!empty($article['book_ebook'])): ?>
                                             <a href="<?= htmlspecialchars($article['book_ebook']) ?>" target="_blank"
                                                class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 text-teal-300 text-xs font-semibold transition">
                                                 <i class="fa-solid fa-file-pdf"></i>
-                                                <span>Akses E-Book Digital</span>
+                                                <span><?= htmlspecialchars(__t('berita.access_ebook')) ?></span>
                                             </a>
                                         <?php endif; ?>
                                     </div>
@@ -511,22 +511,22 @@ $page_desc_text = $is_detail && $article
                             <div class="space-y-2 max-w-xl">
                                 <div class="inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-300">
                                     <i class="fa-solid fa-graduation-cap"></i>
-                                    <span>Penerimaan Peserta Didik Baru (PPDB)</span>
+                                    <span><?= htmlspecialchars(__t('berita.ppdb_badge')) ?></span>
                                 </div>
                                 <h3 class="text-xl sm:text-2xl font-extrabold text-white leading-snug">
-                                    Tertarik Bergabung dengan Komunitas Berprestasi Kami?
+                                    <?= htmlspecialchars(__t('berita.ppdb_title')) ?>
                                 </h3>
                                 <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                                    Pendaftaran siswa baru Tahun Ajaran <?= htmlspecialchars($school_info['academic_year'] ?? date('Y') . '/' . (date('Y') + 1)) ?> telah dibuka. Dapatkan lingkungan belajar modern, fasilitas unggul, dan bimbingan prestasi terpadu.
+                                    <?= htmlspecialchars(__tf('berita.ppdb_desc', ['year' => $school_info['academic_year'] ?? date('Y') . '/' . (date('Y') + 1)])) ?>
                                 </p>
                             </div>
                             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 shrink-0">
                                 <a href="ppdb/ppdb.php" class="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold shadow-xl shadow-emerald-600/30 transition">
-                                    <span>Daftar PPDB Online</span>
+                                    <span><?= htmlspecialchars(__t('berita.ppdb_apply')) ?></span>
                                     <i class="fa-solid fa-arrow-right text-xs"></i>
                                 </a>
                                 <a href="kontak.php" class="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-xs sm:text-sm font-semibold transition">
-                                    <span>Konsultasi</span>
+                                    <span><?= htmlspecialchars(__t('berita.consult')) ?></span>
                                 </a>
                             </div>
                         </div>
@@ -535,33 +535,33 @@ $page_desc_text = $is_detail && $article
                     <!-- Share Section & Tags -->
                     <div class="pt-8 border-t border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div class="flex items-center gap-2 text-xs text-slate-400">
-                            <span class="font-bold text-white">Kategori:</span>
+                            <span class="font-bold text-white"><?= htmlspecialchars(__t('berita.category_label')) ?></span>
                             <span class="px-2.5 py-1 rounded-xl bg-white/5 border border-white/10 text-slate-300">
-                                <?= htmlspecialchars($cat_info['label']) ?>
+                                <?= htmlspecialchars(__t('news.category.' . $article['category'], $cat_info['label'])) ?>
                             </span>
                         </div>
 
                         <div class="flex items-center gap-2">
-                            <span class="text-xs font-bold text-slate-300 mr-1">Bagikan:</span>
+                            <span class="text-xs font-bold text-slate-300 mr-1"><?= htmlspecialchars(__t('berita.share')) ?></span>
                             <?php 
                                 $safe_req_uri = filter_var($_SERVER['REQUEST_URI'] ?? '/', FILTER_SANITIZE_URL) ?: '/';
                                 $share_url = urlencode((isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? "https" : "http") . "://" . getSafeHttpHost() . $safe_req_uri);
                                 $share_title = urlencode($article['title']);
                             ?>
                             <a href="https://api.whatsapp.com/send?text=<?= $share_title ?>%20<?= $share_url ?>" target="_blank" rel="noopener noreferrer" 
-                               class="h-9 w-9 rounded-xl bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white transition flex items-center justify-center text-sm" title="Bagikan ke WhatsApp">
+                               class="h-9 w-9 rounded-xl bg-emerald-600/20 text-emerald-400 hover:bg-emerald-600 hover:text-white transition flex items-center justify-center text-sm" title="<?= htmlspecialchars(__t('berita.share_wa')) ?>">
                                 <i class="fa-brands fa-whatsapp"></i>
                             </a>
                             <a href="https://twitter.com/intent/tweet?text=<?= $share_title ?>&url=<?= $share_url ?>" target="_blank" rel="noopener noreferrer"
-                               class="h-9 w-9 rounded-xl bg-sky-500/20 text-sky-400 hover:bg-sky-500 hover:text-white transition flex items-center justify-center text-sm" title="Bagikan ke X / Twitter">
+                               class="h-9 w-9 rounded-xl bg-sky-500/20 text-sky-400 hover:bg-sky-500 hover:text-white transition flex items-center justify-center text-sm" title="<?= htmlspecialchars(__t('berita.share_x')) ?>">
                                 <i class="fa-brands fa-x-twitter"></i>
                             </a>
                             <a href="https://www.facebook.com/sharer/sharer.php?u=<?= $share_url ?>" target="_blank" rel="noopener noreferrer"
-                               class="h-9 w-9 rounded-xl bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition flex items-center justify-center text-sm" title="Bagikan ke Facebook">
+                               class="h-9 w-9 rounded-xl bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white transition flex items-center justify-center text-sm" title="<?= htmlspecialchars(__t('berita.share_fb')) ?>">
                                 <i class="fa-brands fa-facebook"></i>
                             </a>
-                            <button type="button" onclick="navigator.clipboard.writeText(window.location.href); alert('Tautan berita berhasil disalin ke clipboard!');" 
-                                    class="h-9 w-9 rounded-xl bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white transition flex items-center justify-center text-sm" title="Salin Tautan">
+                            <button type="button" onclick="navigator.clipboard.writeText(window.location.href); alert(<?= htmlspecialchars(json_encode(__t('berita.copied')), ENT_QUOTES, 'UTF-8') ?>);" 
+                                    class="h-9 w-9 rounded-xl bg-white/10 text-slate-300 hover:bg-white/20 hover:text-white transition flex items-center justify-center text-sm" title="<?= htmlspecialchars(__t('berita.copy_link')) ?>">
                                 <i class="fa-solid fa-link"></i>
                             </button>
                         </div>
@@ -572,7 +572,7 @@ $page_desc_text = $is_detail && $article
                         <div class="pt-8 border-t border-white/10 space-y-4">
                             <h3 class="text-lg font-bold text-white flex items-center gap-2">
                                 <i class="fa-solid fa-newspaper text-sky-400"></i>
-                                <span>Berita Terkait Lainnya</span>
+                                <span><?= htmlspecialchars(__t('berita.related')) ?></span>
                             </h3>
                             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                                 <?php foreach ($related_news as $rel): ?>
@@ -591,7 +591,7 @@ $page_desc_text = $is_detail && $article
                                                     </div>
                                                 <?php endif; ?>
                                                 <span class="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase backdrop-blur-md border <?= $rel_cat['badge'] ?>">
-                                                    <?= htmlspecialchars($rel_cat['label']) ?>
+                                                    <?= htmlspecialchars(__t('news.category.' . $rel['category'], $rel_cat['label'])) ?>
                                                 </span>
                                             </div>
                                             <h4 class="text-xs sm:text-sm font-bold text-white line-clamp-2 group-hover:text-sky-400 transition leading-snug">
@@ -599,8 +599,8 @@ $page_desc_text = $is_detail && $article
                                             </h4>
                                         </div>
                                         <div class="pt-2 text-[10px] text-slate-400 flex items-center justify-between mt-2 border-t border-white/5">
-                                            <span><?= date('d M Y', strtotime($rel['published_at'] ?? $rel['created_at'])) ?></span>
-                                            <span class="text-sky-400 font-semibold">Baca →</span>
+                                            <span><?= htmlspecialchars(formatI18nDate($rel['published_at'] ?? $rel['created_at'], 'medium')) ?></span>
+                                            <span class="text-sky-400 font-semibold"><?= htmlspecialchars(__t('common.read')) ?> →</span>
                                         </div>
                                     </a>
                                 <?php endforeach; ?>
@@ -612,7 +612,7 @@ $page_desc_text = $is_detail && $article
                     <div class="pt-4 text-center">
                         <a href="berita.php" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white text-xs font-semibold transition">
                             <i class="fa-solid fa-arrow-left"></i>
-                            <span>Kembali ke Indeks Berita</span>
+                            <span><?= htmlspecialchars(__t('berita.back_index')) ?></span>
                         </a>
                     </div>
                 </article>
@@ -634,32 +634,32 @@ $page_desc_text = $is_detail && $article
                         <div class="max-w-2xl space-y-3">
                             <div class="inline-flex items-center gap-2 rounded-full border border-sky-500/30 bg-sky-500/10 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-sky-400">
                                 <i class="fa-solid fa-newspaper text-xs"></i>
-                                <span>Portal Kabar & Liputan Sekolah Terpadu</span>
+                                <span><?= htmlspecialchars(__t('berita.hero_badge')) ?></span>
                             </div>
                             <h1 class="text-3xl sm:text-4xl lg:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                                Berita, Prestasi & Artikel Sekolah
+                                <?= htmlspecialchars(__t('berita.hero_title')) ?>
                             </h1>
                             <p class="text-sm sm:text-base text-slate-300 leading-relaxed">
-                                Publikasi resmi liputan kegiatan edukasi, prestasi membanggakan siswa, agenda penting, serta tulisan karya pemikiran dewan guru.
+                                <?= htmlspecialchars(__t('berita.hero_desc')) ?>
                             </p>
                         </div>
 
                         <!-- Right Stats & Action Shortcut -->
                         <div class="flex flex-wrap items-center gap-3">
                             <div class="glass-card rounded-2xl px-4 py-2.5 text-center">
-                                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Total Publikasi</span>
+                                <span class="text-[10px] uppercase font-bold text-slate-400 tracking-wider"><?= htmlspecialchars(__t('berita.total_publication')) ?></span>
                                 <p class="text-xl font-extrabold text-sky-400"><?= number_format($total_published_news) ?></p>
                             </div>
 
                             <a href="informasi.php" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">
                                 <i class="fa-solid fa-bullhorn text-amber-400"></i>
-                                <span>Papan Pengumuman</span>
+                                <span><?= htmlspecialchars(__t('berita.board')) ?></span>
                             </a>
 
                             <?php if ($can_write): ?>
                                 <a href="dashboard/informasi/news.php" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-lg shadow-blue-600/30 transition">
                                     <i class="fa-solid fa-feather-pointed"></i>
-                                    <span>Tulis Berita</span>
+                                    <span><?= htmlspecialchars(__t('berita.write')) ?></span>
                                 </a>
                             <?php endif; ?>
                         </div>
@@ -676,13 +676,13 @@ $page_desc_text = $is_detail && $article
                     <div class="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
                         <a href="berita.php" 
                            class="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition <?= empty($filter_category) ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30' : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white' ?>">
-                            Semua Kategori
+                            <?= htmlspecialchars(__t('info.all_categories')) ?>
                         </a>
                         <?php foreach (NEWS_CATEGORIES as $ckey => $cdata): ?>
                             <a href="berita.php?category=<?= urlencode($ckey) ?><?= !empty($search_query) ? '&q=' . urlencode($search_query) : '' ?>" 
                                class="px-3.5 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition flex items-center gap-1.5 <?= $filter_category === $ckey ? 'bg-sky-500 text-slate-950 font-bold shadow-md shadow-sky-500/30' : 'bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white' ?>">
                                 <?= $cdata['icon'] ?>
-                                <span><?= htmlspecialchars($cdata['label']) ?></span>
+                                <span><?= htmlspecialchars(__t('news.category.' . $ckey, $cdata['label'])) ?></span>
                             </a>
                         <?php endforeach; ?>
                     </div>
@@ -695,14 +695,14 @@ $page_desc_text = $is_detail && $article
                         <div class="relative flex-1">
                             <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
                             <input type="text" name="q" value="<?= htmlspecialchars($search_query) ?>" 
-                                   placeholder="Cari berita berdasarkan judul, topik kegiatan, atau nama penulis..." 
+                                   placeholder="<?= htmlspecialchars(__t('berita.search_placeholder')) ?>" 
                                    class="w-full pl-9 pr-4 py-2.5 rounded-2xl bg-slate-950/80 border border-white/10 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none focus:border-blue-500 transition">
                         </div>
                         <button type="submit" class="px-5 py-2.5 rounded-2xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-md transition">
-                            Cari
+                            <?= htmlspecialchars(__t('berita.search')) ?>
                         </button>
                         <?php if (!empty($search_query) || !empty($filter_category)): ?>
-                            <a href="berita.php" class="px-3.5 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs font-semibold transition flex items-center" title="Reset">
+                            <a href="berita.php" class="px-3.5 py-2.5 rounded-2xl bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white text-xs font-semibold transition flex items-center" title="<?= htmlspecialchars(__t('berita.reset')) ?>">
                                 <i class="fa-solid fa-rotate-left"></i>
                             </a>
                         <?php endif; ?>
@@ -721,24 +721,24 @@ $page_desc_text = $is_detail && $article
                             <div class="lg:col-span-5 order-2 lg:order-1 space-y-4">
                                 <div class="flex items-center gap-2 flex-wrap">
                                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-amber-500 text-slate-950 flex items-center gap-1 shadow-sm">
-                                        <i class="fa-solid fa-star"></i> Berita Utama
+                                        <i class="fa-solid fa-star"></i> <?= htmlspecialchars(__t('berita.featured_badge')) ?>
                                     </span>
                                     <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border <?= $feat_cat['badge'] ?>">
-                                        <?= htmlspecialchars($feat_cat['label']) ?>
+                                        <?= htmlspecialchars(__t('news.category.' . $featured_news['category'], $feat_cat['label'])) ?>
                                     </span>
                                     <?php if (!empty($featured_news['counseling_title'])): ?>
                                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 flex items-center gap-1">
-                                            <i class="fa-solid fa-trophy text-[9px]"></i> Prestasi
+                                            <i class="fa-solid fa-trophy text-[9px]"></i> <?= htmlspecialchars(__t('berita.badge_achievement')) ?>
                                         </span>
                                     <?php endif; ?>
                                     <?php if (!empty($featured_news['event_title'])): ?>
                                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/40 flex items-center gap-1">
-                                            <i class="fa-solid fa-calendar-check text-[9px]"></i> Agenda
+                                            <i class="fa-solid fa-calendar-check text-[9px]"></i> <?= htmlspecialchars(__t('berita.badge_agenda')) ?>
                                         </span>
                                     <?php endif; ?>
                                     <?php if (!empty($featured_news['book_title'])): ?>
                                         <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/40 flex items-center gap-1">
-                                            <i class="fa-solid fa-book text-[9px]"></i> Resensi
+                                            <i class="fa-solid fa-book text-[9px]"></i> <?= htmlspecialchars(__t('berita.badge_review')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </div>
@@ -760,12 +760,12 @@ $page_desc_text = $is_detail && $article
                                         </div>
                                         <span><?= htmlspecialchars($featured_news['author_name']) ?></span>
                                     </div>
-                                    <span class="text-[11px]"><?= date('d F Y', strtotime($featured_news['published_at'] ?? $featured_news['created_at'])) ?></span>
+                                    <span class="text-[11px]"><?= htmlspecialchars(formatI18nDate($featured_news['published_at'] ?? $featured_news['created_at'])) ?></span>
                                 </div>
 
                                 <div class="pt-1">
                                     <a href="berita.php?id=<?= $featured_news['id'] ?>" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold shadow-lg shadow-blue-600/30 transition">
-                                        <span>Baca Liputan Lengkap</span>
+                                        <span><?= htmlspecialchars(__t('berita.read_full')) ?></span>
                                         <i class="fa-solid fa-arrow-right text-[11px]"></i>
                                     </a>
                                 </div>
@@ -793,13 +793,13 @@ $page_desc_text = $is_detail && $article
                         <div class="h-16 w-16 rounded-full bg-slate-800 text-slate-400 mx-auto flex items-center justify-center text-2xl">
                             <i class="fa-solid fa-magnifying-glass"></i>
                         </div>
-                        <h3 class="text-base font-bold text-white">Tidak Ada Berita yang Cocok</h3>
+                        <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('berita.no_match_title')) ?></h3>
                         <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-                            Tidak ditemukan berita untuk kata kunci atau kategori yang Anda cari. Silakan coba kata kunci lain.
+                            <?= htmlspecialchars(__t('berita.no_match_desc')) ?>
                         </p>
                         <div class="pt-2">
                             <a href="berita.php" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition">
-                                Reset Pencarian
+                                <?= htmlspecialchars(__t('berita.reset_search')) ?>
                             </a>
                         </div>
                     </div>
@@ -826,24 +826,24 @@ $page_desc_text = $is_detail && $article
                                         <!-- Category badge -->
                                         <div class="absolute top-3 left-3">
                                             <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider backdrop-blur-md border <?= $cat_info['badge'] ?>">
-                                                <?= htmlspecialchars($cat_info['label']) ?>
+                                                <?= htmlspecialchars(__t('news.category.' . $item['category'], $cat_info['label'])) ?>
                                             </span>
                                         </div>
 
                                         <!-- Integration Badges -->
                                         <div class="absolute top-3 right-3 flex items-center gap-1">
                                             <?php if (!empty($item['counseling_title'])): ?>
-                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500 text-slate-950 flex items-center gap-1 shadow" title="Terkait Catatan Prestasi Siswa">
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-amber-500 text-slate-950 flex items-center gap-1 shadow" title="<?= htmlspecialchars(__t('berita.integration_achievement_title')) ?>">
                                                     <i class="fa-solid fa-trophy"></i>
                                                 </span>
                                             <?php endif; ?>
                                             <?php if (!empty($item['event_title'])): ?>
-                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-600 text-white flex items-center gap-1 shadow" title="Liputan Agenda Sekolah">
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-blue-600 text-white flex items-center gap-1 shadow" title="<?= htmlspecialchars(__t('berita.integration_agenda_title')) ?>">
                                                     <i class="fa-solid fa-calendar-check"></i>
                                                 </span>
                                             <?php endif; ?>
                                             <?php if (!empty($item['book_title'])): ?>
-                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-teal-500 text-slate-950 flex items-center gap-1 shadow" title="Resensi Koleksi Buku Perpustakaan">
+                                                <span class="px-2 py-0.5 rounded-full text-[9px] font-bold bg-teal-500 text-slate-950 flex items-center gap-1 shadow" title="<?= htmlspecialchars(__t('berita.integration_book_title')) ?>">
                                                     <i class="fa-solid fa-book"></i>
                                                 </span>
                                             <?php endif; ?>
@@ -852,7 +852,7 @@ $page_desc_text = $is_detail && $article
                                         <!-- Date badge -->
                                         <div class="absolute bottom-2.5 left-3 text-[11px] text-slate-300 flex items-center gap-1.5">
                                             <i class="fa-regular fa-calendar-days text-slate-400"></i>
-                                            <?= date('d M Y', strtotime($item['published_at'] ?? $item['created_at'])) ?>
+                                            <?= htmlspecialchars(formatI18nDate($item['published_at'] ?? $item['created_at'], 'medium')) ?>
                                         </div>
                                     </a>
 
@@ -877,7 +877,7 @@ $page_desc_text = $is_detail && $article
                                         <span class="text-slate-500 capitalize"><?= htmlspecialchars(getRoleLabel($item['author_role'])) ?></span>
                                     </div>
                                     <a href="berita.php?id=<?= $item['id'] ?>" class="text-sky-400 font-bold group-hover:underline flex items-center gap-1">
-                                        <span>Baca</span>
+                                        <span><?= htmlspecialchars(__t('common.read')) ?></span>
                                         <i class="fa-solid fa-chevron-right text-[9px]"></i>
                                     </a>
                                 </div>

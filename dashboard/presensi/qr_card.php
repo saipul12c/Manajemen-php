@@ -95,7 +95,7 @@ if ($is_staff && $view_mode === 'single') {
     ")->fetchAll();
 }
 
-$page_title = "Generator Kartu Pelajar Digital";
+$page_title = __t('presensi.qr.page_title', 'Generator Kartu Pelajar Digital');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -145,9 +145,9 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-id-card"></i>
                 </span>
                 <div>
-                    <h1 class="text-2xl font-bold tracking-tight text-white">Generator Kartu Pelajar Digital</h1>
+                    <h1 class="text-2xl font-bold tracking-tight text-white"><?= htmlspecialchars(__t('presensi.qr.heading', 'Generator Kartu Pelajar Digital')) ?></h1>
                     <p class="text-xs sm:text-sm text-slate-400">
-                        Kartu identitas resmi siswa 2 Sisi (Depan & Belakang) dengan Barcode NISN & QR Code presensi.
+                        <?= htmlspecialchars(__t('presensi.qr.subtitle', 'Kartu identitas resmi siswa 2 Sisi (Depan & Belakang) dengan Barcode NISN & QR Code presensi.')) ?>
                     </p>
                 </div>
             </div>
@@ -157,20 +157,20 @@ require_once __DIR__ . "/../includes/header.php";
             <?php if ($is_staff): ?>
                 <?php if ($view_mode === 'single'): ?>
                     <a href="qr_card.php?mode=batch<?= $selected_class_id ? '&class_id=' . $selected_class_id : '' ?>" class="inline-flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition">
-                        <i class="fa-solid fa-layer-group"></i> Mode Cetak Massal (Rombel)
+                        <i class="fa-solid fa-layer-group"></i> <?= htmlspecialchars(__t('presensi.qr.mode_batch', 'Mode Cetak Massal (Rombel)')) ?>
                     </a>
                 <?php else: ?>
                     <a href="qr_card.php?mode=single<?= $target_student_id ? '&student_id=' . $target_student_id : '' ?>" class="inline-flex items-center gap-2 rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2 text-xs font-semibold text-blue-300 hover:bg-blue-500/20 transition">
-                        <i class="fa-solid fa-user"></i> Mode Kartu Tunggal
+                        <i class="fa-solid fa-user"></i> <?= htmlspecialchars(__t('presensi.qr.mode_single', 'Mode Kartu Tunggal')) ?>
                     </a>
                 <?php endif; ?>
                 <a href="scan_qr.php" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">
-                    <i class="fa-solid fa-camera"></i> Scanner Presensi
+                    <i class="fa-solid fa-camera"></i> <?= htmlspecialchars(__t('presensi.qr.scanner', 'Scanner Presensi')) ?>
                 </a>
             <?php endif; ?>
 
             <button onclick="window.print()" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 transition cursor-pointer">
-                <i class="fa-solid fa-print"></i> Cetak Kartu
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('presensi.qr.print_card', 'Cetak Kartu')) ?>
             </button>
         </div>
     </div>
@@ -181,28 +181,28 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Filter Rombel untuk Cetak Massal -->
             <form method="GET" class="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="mode" value="batch">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Pilih Rombel / Kelas:</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('presensi.qr.select_class', 'Pilih Rombel / Kelas:')) ?></span>
                 <select name="class_id" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:outline-none">
-                    <option value="">-- Semua Kelas (Total: <?= count($batch_students) ?> Siswa) --</option>
+                    <option value=""><?= htmlspecialchars(__tf('presensi.qr.all_classes', ['count' => count($batch_students)], '-- Semua Kelas (Total: :count Siswa) --')) ?></option>
                     <?php foreach ($classes_list as $cl): ?>
                         <option value="<?= $cl['id'] ?>" <?= ($selected_class_id == $cl['id']) ? 'selected' : '' ?>>
-                            Kelas <?= htmlspecialchars($cl['name']) ?>
+                            <?= htmlspecialchars(__t('presensi.qr.class_prefix', 'Kelas')) ?> <?= htmlspecialchars($cl['name']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
                 <span class="text-xs text-slate-400">
-                    <i class="fa-regular fa-lightbulb text-amber-400 mr-1"></i> Menampilkan <?= count($batch_students) ?> kartu siap cetak potong (Format A4).
+                    <i class="fa-regular fa-lightbulb text-amber-400 mr-1"></i> <?= htmlspecialchars(__tf('presensi.qr.showing_cards', ['count' => count($batch_students)], 'Menampilkan :count kartu siap cetak potong (Format A4).')) ?>
                 </span>
             </form>
         <?php elseif ($is_staff && !empty($all_students)): ?>
             <!-- Filter Siswa untuk Mode Tunggal -->
             <form method="GET" class="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="mode" value="single">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Pilih Siswa:</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('presensi.qr.select_student', 'Pilih Siswa:')) ?></span>
                 <select name="student_id" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:outline-none max-w-md">
                     <?php foreach ($all_students as $st): ?>
                         <option value="<?= $st['id'] ?>" <?= ($target_student_id == $st['id']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($st['name']) ?> (NISN: <?= htmlspecialchars($st['nisn'] ?: '-') ?>) - <?= htmlspecialchars($st['class_name'] ?: 'Umum') ?>
+                            <?= htmlspecialchars($st['name']) ?> (<?= htmlspecialchars(__t('presensi.qr.nisn', 'NISN:')) ?> <?= htmlspecialchars($st['nisn'] ?: '-') ?>) - <?= htmlspecialchars($st['class_name'] ?: __t('presensi.qr.general', 'Umum')) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -214,7 +214,7 @@ require_once __DIR__ . "/../includes/header.php";
     <?php if ($view_mode === 'single'): ?>
         <?php if (!$student): ?>
             <div class="rounded-2xl border border-rose-500/20 bg-rose-950/20 p-8 text-center text-rose-300">
-                Data profil siswa tidak ditemukan.
+                <?= htmlspecialchars(__t('presensi.qr.no_student', 'Data profil siswa tidak ditemukan.')) ?>
             </div>
         <?php else: ?>
             <div class="print-sheet flex flex-col lg:flex-row items-center justify-center gap-8 py-6">
@@ -224,7 +224,7 @@ require_once __DIR__ . "/../includes/header.php";
                     <!-- Glow Accents -->
                     <div class="absolute -right-8 -top-8 h-32 w-32 rounded-full bg-blue-600/25 blur-2xl pointer-events-none"></div>
                     <div class="absolute -left-8 -bottom-8 h-32 w-32 rounded-full bg-purple-600/20 blur-2xl pointer-events-none"></div>
-                    <div class="absolute top-2 right-4 text-[9px] font-mono tracking-widest text-blue-400/40 uppercase">OFFICIAL STUDENT ID</div>
+                    <div class="absolute top-2 right-4 text-[9px] font-mono tracking-widest text-blue-400/40 uppercase"><?= htmlspecialchars(__t('presensi.qr.official_id', 'KARTU PELAJAR RESMI')) ?></div>
 
                     <!-- Header Kop Kartu -->
                     <div class="relative z-10 border-b border-white/10 pb-3 flex items-center gap-2.5">
@@ -237,7 +237,7 @@ require_once __DIR__ . "/../includes/header.php";
                             </h2>
                             <p class="text-[9px] text-slate-400 leading-tight truncate"><?= htmlspecialchars($school['school_address']) ?></p>
                             <span class="inline-block mt-0.5 rounded-full bg-blue-500/20 border border-blue-400/30 px-2 py-0.2 text-[8px] font-bold text-blue-300 uppercase tracking-widest">
-                                KARTU TANDA PELAJAR
+                                <?= htmlspecialchars(__t('presensi.qr.card_type', 'KARTU TANDA PELAJAR')) ?>
                             </span>
                         </div>
                     </div>
@@ -257,32 +257,32 @@ require_once __DIR__ . "/../includes/header.php";
 
                             <!-- Bio Utama -->
                             <div class="min-w-0 flex-1">
-                                <span class="text-[9px] uppercase tracking-wider text-blue-400 font-bold block">Nama Lengkap</span>
+                                <span class="text-[9px] uppercase tracking-wider text-blue-400 font-bold block"><?= htmlspecialchars(__t('presensi.qr.full_name', 'Nama Lengkap')) ?></span>
                                 <h3 class="text-base font-extrabold text-white leading-tight truncate">
                                     <?= htmlspecialchars($student['name']) ?>
                                 </h3>
                                 
-                                <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block mt-2">Rombel / Kelas</span>
+                                <span class="text-[9px] uppercase tracking-wider text-slate-400 font-bold block mt-2"><?= htmlspecialchars(__t('presensi.qr.class_group', 'Rombel / Kelas')) ?></span>
                                 <p class="text-xs font-bold text-emerald-400 font-mono">
-                                    <?= htmlspecialchars($student['class_name'] ?: 'Reguler') ?>
+                                    <?= htmlspecialchars($student['class_name'] ?: __t('presensi.export.class_regular', 'Reguler')) ?>
                                 </p>
                             </div>
                         </div>
 
                         <!-- Data Atribut Siswa -->
                         <div class="rounded-xl border border-white/10 bg-slate-950/60 p-2.5 text-[11px] space-y-1">
-                            <div class="flex justify-between"><span class="text-slate-400">NISN</span><strong class="font-mono text-white tracking-wider"><?= htmlspecialchars($student['nisn'] ?: '-') ?></strong></div>
-                            <div class="flex justify-between"><span class="text-slate-400">Jenis Kelamin</span><span class="text-slate-200"><?= $student['gender'] === 'P' ? 'Perempuan' : 'Laki-laki' ?></span></div>
-                            <div class="flex justify-between"><span class="text-slate-400">Masa Berlaku</span><span class="text-slate-200"><?= htmlspecialchars($school['academic_year'] ?? '2026/2027') ?></span></div>
+                            <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('presensi.qr.nisn_label', 'NISN')) ?></span><strong class="font-mono text-white tracking-wider"><?= htmlspecialchars($student['nisn'] ?: '-') ?></strong></div>
+                            <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('presensi.qr.gender', 'Jenis Kelamin')) ?></span><span class="text-slate-200"><?= htmlspecialchars($student['gender'] === 'P' ? __t('presensi.qr.gender_female', 'Perempuan') : __t('presensi.qr.gender_male', 'Laki-laki')) ?></span></div>
+                            <div class="flex justify-between"><span class="text-slate-400"><?= htmlspecialchars(__t('presensi.qr.validity', 'Masa Berlaku')) ?></span><span class="text-slate-200"><?= htmlspecialchars($school['academic_year'] ?? '2026/2027') ?></span></div>
                         </div>
                     </div>
 
                     <!-- Footer Sisi Depan -->
                     <div class="relative z-10 border-t border-white/10 pt-2.5 flex items-center justify-between text-[9px] text-slate-400">
                         <span class="font-bold text-emerald-400 flex items-center gap-1">
-                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 inline-block"></span> STATUS: AKTIF
+                            <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 inline-block"></span> <?= htmlspecialchars(__t('presensi.qr.status_active', 'STATUS: AKTIF')) ?>
                         </span>
-                        <span class="font-mono text-[8px] text-slate-500">TAMPAK DEPAN</span>
+                        <span class="font-mono text-[8px] text-slate-500"><?= htmlspecialchars(__t('presensi.qr.side_front', 'TAMPAK DEPAN')) ?></span>
                     </div>
                 </div>
 
@@ -290,16 +290,16 @@ require_once __DIR__ . "/../includes/header.php";
                 <div class="id-card-wrap id-card-print relative rounded-3xl border border-slate-700/60 bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 p-5 shadow-2xl backdrop-blur flex flex-col justify-between overflow-hidden text-slate-100">
                     
                     <div class="relative z-10 border-b border-white/10 pb-2 flex items-center justify-between">
-                        <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Ketentuan Pemegang Kartu</h4>
-                        <span class="font-mono text-[8px] text-slate-500">TAMPAK BELAKANG</span>
+                        <h4 class="text-[10px] font-bold uppercase tracking-wider text-slate-300"><?= htmlspecialchars(__t('presensi.qr.rules_title', 'Ketentuan Pemegang Kartu')) ?></h4>
+                        <span class="font-mono text-[8px] text-slate-500"><?= htmlspecialchars(__t('presensi.qr.side_back', 'TAMPAK BELAKANG')) ?></span>
                     </div>
 
                     <!-- Tata Tertib Singkat -->
                     <div class="relative z-10 my-2 text-[9px] text-slate-300 space-y-1 leading-snug">
-                        <p>1. Kartu ini adalah tanda pengenal sah peserta didik <?= htmlspecialchars($school['school_name']) ?>.</p>
-                        <p>2. Wajib dibawa setiap hari dan digunakan untuk presensi gerbang & peminjaman perpustakaan.</p>
-                        <p>3. Dilarang memindahtangankan kartu ini kepada orang lain.</p>
-                        <p>4. Jika kartu hilang, segera laporkan ke bagian Tata Usaha Sekolah.</p>
+                        <p><?= htmlspecialchars(__t('presensi.qr.rule1_pre', '1. Kartu ini adalah tanda pengenal sah peserta didik')) ?> <?= htmlspecialchars($school['school_name']) ?>.</p>
+                        <p><?= htmlspecialchars(__t('presensi.qr.rule2', '2. Wajib dibawa setiap hari dan digunakan untuk presensi gerbang & peminjaman perpustakaan.')) ?></p>
+                        <p><?= htmlspecialchars(__t('presensi.qr.rule3', '3. Dilarang memindahtangankan kartu ini kepada orang lain.')) ?></p>
+                        <p><?= htmlspecialchars(__t('presensi.qr.rule4', '4. Jika kartu hilang, segera laporkan ke bagian Tata Usaha Sekolah.')) ?></p>
                     </div>
 
                     <!-- QR Code & Barcode Section -->
@@ -327,19 +327,19 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="relative z-10 border-t border-white/10 pt-2 flex items-end justify-between text-[9px]">
                         <div class="space-y-1">
                             <div>
-                                <span class="text-slate-400 block text-[7.5px] uppercase font-semibold">Tujuan Pemindaian:</span>
+                                <span class="text-slate-400 block text-[7.5px] uppercase font-semibold"><?= htmlspecialchars(__t('presensi.qr.scan_purpose', 'Tujuan Pemindaian:')) ?></span>
                                 <span class="text-emerald-400 font-bold text-[8px] flex items-center gap-1">
-                                    <i class="fa-solid fa-check-double text-[7px]"></i> Presensi & Perpus
+                                    <i class="fa-solid fa-check-double text-[7px]"></i> <?= htmlspecialchars(__t('presensi.qr.scan_targets', 'Presensi & Perpus')) ?>
                                 </span>
                             </div>
                             <div class="pt-1">
                                 <a href="<?= htmlspecialchars($single_verify_url) ?>" target="_blank" class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-300 border border-blue-500/30 text-[7px] font-mono hover:bg-blue-500/30 transition">
-                                    <i class="fa-solid fa-shield-halved text-[6px]"></i> TTE Terverifikasi
+                                    <i class="fa-solid fa-shield-halved text-[6px]"></i> <?= htmlspecialchars(__t('presensi.qr.tte_verified', 'TTE Terverifikasi')) ?>
                                 </a>
                             </div>
                         </div>
                         <div class="text-right relative max-w-[170px]">
-                            <span class="text-slate-400 block text-[7.5px] leading-tight">Kepala Sekolah,</span>
+                            <span class="text-slate-400 block text-[7.5px] leading-tight"><?= htmlspecialchars(__t('presensi.qr.headmaster', 'Kepala Sekolah,')) ?></span>
                             
                             <!-- Stempel & TTD Dinamis -->
                             <div class="relative h-12 flex items-center justify-end my-0.5">
@@ -354,12 +354,12 @@ require_once __DIR__ . "/../includes/header.php";
                                          class="h-11 max-w-[110px] object-contain relative z-10 brightness-110 drop-shadow">
                                 <?php else: // digital_qr & default (Cukup QR TTE Saja) ?>
                                     <img src="https://api.qrserver.com/v1/create-qr-code/?size=48x48&margin=0&data=<?= urlencode($single_verify_url) ?>" 
-                                         alt="QR TTE" onerror="this.style.display='none'" class="w-10 h-10 border border-white/20 p-0.5 rounded bg-white relative z-10">
+                                         alt="<?= htmlspecialchars(__t('presensi.qr.qr_tte_alt', 'QR TTE'), ENT_QUOTES, 'UTF-8') ?>" onerror="this.style.display='none'" class="w-10 h-10 border border-white/20 p-0.5 rounded bg-white relative z-10">
                                 <?php endif; ?>
                             </div>
 
                             <span class="font-bold underline text-white block text-[8.5px] leading-tight"><?= htmlspecialchars($school['headmaster_name']) ?></span>
-                            <span class="font-mono text-[7px] text-slate-400 block leading-tight">NIP. <?= htmlspecialchars($school['headmaster_nip']) ?></span>
+                            <span class="font-mono text-[7px] text-slate-400 block leading-tight"><?= htmlspecialchars(__t('presensi.qr.nip_prefix', 'NIP.')) ?> <?= htmlspecialchars($school['headmaster_nip']) ?></span>
                         </div>
                     </div>
                 </div>
@@ -422,7 +422,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-sm font-bold text-white"><i class="fa-solid fa-bolt"></i></span>
                             <div class="min-w-0">
                                 <h4 class="text-[11px] font-black uppercase text-white truncate"><?= htmlspecialchars($school['school_name']) ?></h4>
-                                <span class="rounded bg-blue-500/20 px-1.5 py-0.5 text-[7px] font-bold text-blue-300 uppercase">KARTU TANDA PELAJAR</span>
+                                <span class="rounded bg-blue-500/20 px-1.5 py-0.5 text-[7px] font-bold text-blue-300 uppercase"><?= htmlspecialchars(__t('presensi.qr.card_type', 'KARTU TANDA PELAJAR')) ?></span>
                             </div>
                         </div>
 
@@ -433,8 +433,8 @@ require_once __DIR__ . "/../includes/header.php";
                                 </div>
                                 <div class="min-w-0 flex-1">
                                     <h3 class="text-sm font-bold text-white truncate"><?= htmlspecialchars($st['name']) ?></h3>
-                                    <p class="text-xs font-semibold text-emerald-400"><?= htmlspecialchars($st['class_name'] ?: 'Reguler') ?></p>
-                                    <p class="text-[10px] font-mono text-slate-300">NISN: <?= htmlspecialchars($st['nisn'] ?: '-') ?></p>
+                                    <p class="text-xs font-semibold text-emerald-400"><?= htmlspecialchars($st['class_name'] ?: __t('presensi.export.class_regular', 'Reguler')) ?></p>
+                                    <p class="text-[10px] font-mono text-slate-300"><?= htmlspecialchars(__t('presensi.qr.nisn', 'NISN:')) ?> <?= htmlspecialchars($st['nisn'] ?: '-') ?></p>
                                 </div>
                             </div>
                         </div>
@@ -448,7 +448,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <!-- Footer Kartu: Status & TTE Kepala Sekolah -->
                         <div class="border-t border-white/10 pt-2 flex items-center justify-between text-[8px] text-slate-400">
                             <div>
-                                <span class="font-bold text-emerald-400 block">STATUS: AKTIF</span>
+                                <span class="font-bold text-emerald-400 block"><?= htmlspecialchars(__t('presensi.qr.status_active', 'STATUS: AKTIF')) ?></span>
                                 <span class="text-[7px] text-slate-400"><?= htmlspecialchars($school['academic_year'] ?? '2026/2027') ?></span>
                             </div>
                             <div class="flex items-center gap-1.5 text-right">
@@ -459,9 +459,9 @@ require_once __DIR__ . "/../includes/header.php";
                                     <img src="<?= htmlspecialchars($web_ttd_path) ?>" alt="" onerror="this.style.display='none'" class="h-7 max-w-[60px] object-contain relative z-10 brightness-110">
                                 </div>
                                 <div class="text-right leading-tight">
-                                    <span class="text-[6.5px] text-slate-400 block">Kepala Sekolah,</span>
+                                    <span class="text-[6.5px] text-slate-400 block"><?= htmlspecialchars(__t('presensi.qr.headmaster', 'Kepala Sekolah,')) ?></span>
                                     <span class="text-[7.5px] font-bold text-white underline block truncate max-w-[100px]"><?= htmlspecialchars($school['headmaster_name']) ?></span>
-                                    <span class="text-[6.5px] font-mono text-slate-400 block">NIP. <?= htmlspecialchars($school['headmaster_nip']) ?></span>
+                                    <span class="text-[6.5px] font-mono text-slate-400 block"><?= htmlspecialchars(__t('presensi.qr.nip_prefix', 'NIP.')) ?> <?= htmlspecialchars($school['headmaster_nip']) ?></span>
                                 </div>
                             </div>
                         </div>

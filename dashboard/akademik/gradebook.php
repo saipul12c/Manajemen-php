@@ -176,16 +176,16 @@ if (!empty($students)) {
         // Predikat
         if ($final_grade >= 85) {
             $predikat = 'A';
-            $status_pass = 'Sangat Baik';
+            $status_pass = __t('akademik.gradebook.sangat_baik', 'Sangat Baik');
         } elseif ($final_grade >= 75) {
             $predikat = 'B';
-            $status_pass = 'Baik / Tuntas';
+            $status_pass = __t('akademik.gradebook.baik_tuntas', 'Baik / Tuntas');
         } elseif ($final_grade >= 65) {
             $predikat = 'C';
-            $status_pass = 'Cukup / Remedial';
+            $status_pass = __t('akademik.gradebook.cukup_remedial', 'Cukup / Remedial');
         } else {
             $predikat = 'D';
-            $status_pass = 'Perlu Pendampingan';
+            $status_pass = __t('akademik.gradebook.perlu_pendampingan', 'Perlu Pendampingan');
         }
 
         $gradebook_data[] = [
@@ -202,7 +202,7 @@ if (!empty($students)) {
     }
 }
 
-$page_title = "Buku Rekap Nilai Akademik Terpadu";
+$page_title = __t('akademik.gradebook.buku_rekap_nilai_akademik_terpadu', 'Buku Rekap Nilai Akademik Terpadu');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -213,9 +213,9 @@ require_once __DIR__ . "/../includes/header.php";
                 <i class="fa-solid fa-chart-column"></i>
             </span>
             <div>
-                <h1 class="text-2xl font-bold text-white tracking-tight">Buku Rekap Nilai Gabungan</h1>
+                <h1 class="text-2xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('akademik.gradebook.buku_rekap_nilai_gabungan', 'Buku Rekap Nilai Gabungan')) ?></h1>
                 <p class="text-sm text-slate-400">
-                    Akumulasi Nilai: Presensi (10%) + Tugas (20%) + UH/SLM CBT (20%) + UTS/STS CBT (25%) + UKK/SAS/SAT CBT (25%)
+                    <?= htmlspecialchars(__t('akademik.gradebook.akumulasi_nilai_presensi_10_tugas_20_uh', 'Akumulasi Nilai: Presensi (10%) + Tugas (20%) + UH/SLM CBT (20%) + UTS/STS CBT (25%) + UKK/SAS/SAT CBT (25%)')) ?>
                 </p>
             </div>
         </div>
@@ -224,23 +224,38 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex items-center gap-2 flex-wrap">
         <button onclick="document.getElementById('modalCbtSync').classList.remove('hidden')" 
                 class="rounded-xl border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 px-3.5 py-2 text-xs font-semibold text-cyan-300 transition flex items-center gap-1.5 shadow-sm cursor-pointer">
-            <i class="fa-solid fa-laptop-code text-cyan-400"></i> Status Ujian Online (CBT)
+            <i class="fa-solid fa-laptop-code text-cyan-400"></i> <?= htmlspecialchars(__t('akademik.gradebook.status_ujian_online_cbt', 'Status Ujian Online (CBT)')) ?>
         </button>
 
         <a href="gradebook_export.php?class_id=<?= $selected_class_id ?>&subject=<?= urlencode($selected_subject) ?>" 
            class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5 shadow-sm">
-            <i class="fa-solid fa-file-excel text-emerald-400"></i> Export Excel
+            <i class="fa-solid fa-file-excel text-emerald-400"></i> <?= htmlspecialchars(__t('akademik.gradebook.export_excel', 'Export Excel')) ?>
         </a>
         <a href="gradebook_print.php?class_id=<?= $selected_class_id ?>&subject=<?= urlencode($selected_subject) ?>" 
            target="_blank"
            class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5">
-            <i class="fa-solid fa-print"></i> Cetak Leger
+            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('akademik.gradebook.cetak_leger', 'Cetak Leger')) ?>
         </a>
-        <?php if ($selected_class_id > 0): ?>
+        <?php
+        $can_print_class_report = false;
+        if ($selected_class_id > 0) {
+            if (in_array($user_role, ['administrator', 'staf'], true)) {
+                $can_print_class_report = true;
+            } else {
+                foreach ($classes as $cl_row) {
+                    if ((int)$cl_row['id'] === (int)$selected_class_id && (int)($cl_row['homeroom_teacher_id'] ?? 0) === $user_id) {
+                        $can_print_class_report = true;
+                        break;
+                    }
+                }
+            }
+        }
+        ?>
+        <?php if ($can_print_class_report): ?>
             <a href="report_card_bulk.php?class_id=<?= $selected_class_id ?>" 
                target="_blank"
                class="rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-3.5 py-2 text-xs font-semibold text-purple-300 transition flex items-center gap-1.5 shadow-sm">
-                <i class="fa-solid fa-graduation-cap text-purple-400"></i> Cetak E-Rapor Kelas
+                <i class="fa-solid fa-graduation-cap text-purple-400"></i> <?= htmlspecialchars(__t('akademik.gradebook.cetak_e_rapor_kelas', 'Cetak E-Rapor Kelas')) ?>
             </a>
         <?php endif; ?>
     </div>
@@ -251,21 +266,21 @@ require_once __DIR__ . "/../includes/header.php";
     <form method="GET" action="gradebook.php" class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 flex-wrap">
         <div class="flex flex-wrap items-center gap-3">
             <div>
-                <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Rombel / Kelas:</label>
+                <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1"><?= htmlspecialchars(__t('akademik.gradebook.rombel_kelas', 'Rombel / Kelas:')) ?></label>
                 <select name="class_id" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none">
-                    <option value="0">-- Semua Rombel --</option>
+                    <option value="0"><?= htmlspecialchars(__t('akademik.common.semua_rombel', '-- Semua Rombel --')) ?></option>
                     <?php foreach ($classes as $c): ?>
                         <option value="<?= $c['id'] ?>" <?= $selected_class_id === (int)$c['id'] ? 'selected' : '' ?>>
-                            Kelas <?= htmlspecialchars($c['name']) ?> (Tingkat <?= $c['grade_level'] ?>)
+                            <?= htmlspecialchars(__t('akademik.common.kelas', 'Kelas')) ?> <?= htmlspecialchars($c['name']) ?> <?= htmlspecialchars(__t('akademik.common.tingkat', '(Tingkat')) ?> <?= $c['grade_level'] ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
             <div>
-                <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1">Mata Pelajaran:</label>
+                <label class="block text-[11px] font-semibold uppercase text-slate-400 mb-1"><?= htmlspecialchars(__t('akademik.gradebook.mata_pelajaran', 'Mata Pelajaran:')) ?></label>
                 <select name="subject" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:border-purple-500 focus:outline-none">
-                    <option value="">-- Semua Mata Pelajaran (Rata-Rata Umum) --</option>
+                    <option value=""><?= htmlspecialchars(__t('akademik.gradebook.semua_mata_pelajaran_rata_rata_umum', '-- Semua Mata Pelajaran (Rata-Rata Umum) --')) ?></option>
                     <?php foreach ($subjects_list as $sbj): ?>
                         <option value="<?= htmlspecialchars($sbj) ?>" <?= $selected_subject === $sbj ? 'selected' : '' ?>>
                             <?= htmlspecialchars($sbj) ?>
@@ -276,9 +291,9 @@ require_once __DIR__ . "/../includes/header.php";
         </div>
 
         <div class="text-xs text-slate-400 text-left sm:text-right">
-            <div>Tahun Ajaran: <strong class="text-white"><?= htmlspecialchars($school_info['academic_year']) ?></strong></div>
+            <div><?= htmlspecialchars(__t('akademik.common.tahun_ajaran_2', 'Tahun Ajaran:')) ?> <strong class="text-white"><?= htmlspecialchars($school_info['academic_year']) ?></strong></div>
             <div class="text-[11px] text-purple-400 font-mono mt-0.5">
-                Mode: <?= !empty($selected_subject) ? "Spesifik Mapel " . htmlspecialchars($selected_subject) : "Akumulasi Rerata Seluruh Mapel" ?>
+                <?= htmlspecialchars(__t('akademik.gradebook.mode', 'Mode:')) ?> <?= !empty($selected_subject) ? __t('akademik.gradebook.spesifik_mapel', 'Spesifik Mapel') . htmlspecialchars($selected_subject) : __t('akademik.gradebook.akumulasi_rerata_seluruh_mapel', 'Akumulasi Rerata Seluruh Mapel') ?>
             </div>
         </div>
     </form>
@@ -290,24 +305,24 @@ require_once __DIR__ . "/../includes/header.php";
         <table class="w-full text-left text-sm text-slate-300">
             <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-slate-400">
                 <tr>
-                    <th class="px-6 py-4">No</th>
-                    <th class="px-6 py-4">Nama Siswa</th>
-                    <th class="px-4 py-4 text-center">Kelas</th>
-                    <th class="px-4 py-4 text-center">Presensi (10%)</th>
-                    <th class="px-4 py-4 text-center">Tugas (20%)</th>
-                    <th class="px-4 py-4 text-center">UH / SLM (20%)</th>
-                    <th class="px-4 py-4 text-center">UTS / STS (25%)</th>
-                    <th class="px-4 py-4 text-center">UKK / SAS (25%)</th>
-                    <th class="px-6 py-4 text-center font-bold text-white">Nilai Akhir</th>
-                    <th class="px-4 py-4 text-center">Predikat</th>
-                    <th class="px-4 py-4 text-center">Aksi</th>
+                    <th class="px-6 py-4"><?= htmlspecialchars(__t('akademik.common.no', 'No')) ?></th>
+                    <th class="px-6 py-4"><?= htmlspecialchars(__t('akademik.common.nama_siswa', 'Nama Siswa')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('akademik.common.kelas', 'Kelas')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('akademik.gradebook.presensi_10', 'Presensi (10%)')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('akademik.gradebook.tugas_20', 'Tugas (20%)')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('akademik.gradebook.uh_slm_20', 'UH / SLM (20%)')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('akademik.gradebook.uts_sts_25', 'UTS / STS (25%)')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('akademik.gradebook.ukk_sas_25', 'UKK / SAS (25%)')) ?></th>
+                    <th class="px-6 py-4 text-center font-bold text-white"><?= htmlspecialchars(__t('akademik.common.nilai_akhir', 'Nilai Akhir')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('akademik.common.predikat', 'Predikat')) ?></th>
+                    <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('actions', 'Aksi')) ?></th>
                 </tr>
             </thead>
             <tbody class="divide-y divide-white/5">
                 <?php if (empty($gradebook_data)): ?>
                     <tr>
                         <td colspan="11" class="px-6 py-12 text-center text-slate-400">
-                            Tidak ada data siswa pada filter ini.
+                            <?= htmlspecialchars(__t('akademik.gradebook.tidak_ada_data_siswa_pada_filter_ini', 'Tidak ada data siswa pada filter ini.')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -319,7 +334,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <td class="px-6 py-4 text-xs font-mono text-slate-500"><?= $idx + 1 ?></td>
                             <td class="px-6 py-4">
                                 <div class="font-semibold text-white"><?= htmlspecialchars($stu['name']) ?></div>
-                                <div class="text-[11px] font-mono text-slate-400">NISN: <?= htmlspecialchars($stu['nisn'] ?: '-') ?></div>
+                                <div class="text-[11px] font-mono text-slate-400"><?= htmlspecialchars(__t('akademik.common.nisn', 'NISN:')) ?> <?= htmlspecialchars($stu['nisn'] ?: '-') ?></div>
                             </td>
                             <td class="px-4 py-4 text-center text-xs font-medium text-slate-300">
                                 <?= htmlspecialchars($stu['class_name'] ?: 'Umum') ?>
@@ -347,7 +362,7 @@ require_once __DIR__ . "/../includes/header.php";
                             </td>
                             <td class="px-4 py-4 text-center">
                                 <a href="report_card.php?student_id=<?= $stu['id'] ?>" class="inline-flex items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-xs font-semibold text-purple-300 hover:bg-purple-500/20 transition">
-                                    <i class="fa-solid fa-file-invoice"></i> E-Rapor
+                                    <i class="fa-solid fa-file-invoice"></i> <?= htmlspecialchars(__t('akademik.gradebook.e_rapor', 'E-Rapor')) ?>
                                 </a>
                             </td>
                         </tr>
@@ -363,7 +378,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-2xl rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl">
         <div class="flex items-center justify-between pb-4 border-b border-white/10">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-laptop-code text-cyan-400"></i> Sinkronisasi Hasil Ujian CBT ke Buku Nilai
+                <i class="fa-solid fa-laptop-code text-cyan-400"></i> <?= htmlspecialchars(__t('akademik.gradebook.sinkronisasi_hasil_ujian_cbt_ke_buku_nilai', 'Sinkronisasi Hasil Ujian CBT ke Buku Nilai')) ?>
             </h3>
             <button onclick="document.getElementById('modalCbtSync').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer">
                 <i class="fa-solid fa-xmark text-lg"></i>
@@ -372,23 +387,23 @@ require_once __DIR__ . "/../includes/header.php";
 
         <div class="mt-4 space-y-3">
             <p class="text-xs text-slate-300 leading-relaxed">
-                Seluruh pengerjaan siswa pada <strong>Modul Ujian Online (CBT)</strong> otomatis terhubung langsung ke kolom <em>UH CBT</em>, <em>UTS CBT</em>, dan <em>UKK CBT</em> tanpa perlu input nilai manual ganda.
+                <?= htmlspecialchars(__t('akademik.gradebook.seluruh_pengerjaan_siswa_pada', 'Seluruh pengerjaan siswa pada')) ?> <strong><?= htmlspecialchars(__t('akademik.gradebook.modul_ujian_online_cbt', 'Modul Ujian Online (CBT)')) ?></strong> <?= htmlspecialchars(__t('akademik.gradebook.otomatis_terhubung_langsung_ke_kolom', 'otomatis terhubung langsung ke kolom')) ?> <em><?= htmlspecialchars(__t('akademik.gradebook.uh_cbt', 'UH CBT')) ?></em>, <em><?= htmlspecialchars(__t('akademik.gradebook.uts_cbt', 'UTS CBT')) ?></em><?= htmlspecialchars(__t('akademik.gradebook.dan', ', dan')) ?> <em><?= htmlspecialchars(__t('akademik.gradebook.ukk_cbt', 'UKK CBT')) ?></em> <?= htmlspecialchars(__t('akademik.gradebook.tanpa_perlu_input_nilai_manual_ganda', 'tanpa perlu input nilai manual ganda.')) ?>
             </p>
 
-            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 pt-2">Daftar Paket Ujian Terhubung:</h4>
+            <h4 class="text-xs font-bold uppercase tracking-wider text-slate-400 pt-2"><?= htmlspecialchars(__t('akademik.gradebook.daftar_paket_ujian_terhubung', 'Daftar Paket Ujian Terhubung:')) ?></h4>
             <div class="space-y-2">
                 <?php if (empty($cbt_exams)): ?>
-                    <p class="text-xs text-slate-500 italic py-2">Belum ada paket ujian online yang dibuat pada mata pelajaran ini.</p>
+                    <p class="text-xs text-slate-500 italic py-2"><?= htmlspecialchars(__t('akademik.gradebook.belum_ada_paket_ujian_online_yang_dibuat', 'Belum ada paket ujian online yang dibuat pada mata pelajaran ini.')) ?></p>
                 <?php else: ?>
                     <?php foreach ($cbt_exams as $ce): ?>
                         <div class="p-3 rounded-xl border border-white/5 bg-slate-950 flex items-center justify-between text-xs">
                             <div>
                                 <span class="font-bold text-white block"><?= htmlspecialchars($ce['title']) ?> (<?= htmlspecialchars($ce['subject']) ?>)</span>
-                                <span class="text-[11px] text-slate-400 uppercase">Kategori: <?= htmlspecialchars($ce['category']) ?> &bull; Durasi: <?= $ce['duration_minutes'] ?> mnt</span>
+                                <span class="text-[11px] text-slate-400 uppercase"><?= htmlspecialchars(__t('berita.event_category', 'Kategori:')) ?> <?= htmlspecialchars($ce['category']) ?> <?= htmlspecialchars(__t('akademik.gradebook.o_durasi', '• Durasi:')) ?> <?= $ce['duration_minutes'] ?> <?= htmlspecialchars(__t('akademik.common.mnt', 'mnt')) ?></span>
                             </div>
                             <div class="text-right">
-                                <span class="text-emerald-400 font-bold block"><?= $ce['total_takers'] ?> Siswa Submit</span>
-                                <span class="text-[11px] text-slate-500 font-mono">Rerata: <?= round((float)$ce['avg_cbt_score'], 1) ?></span>
+                                <span class="text-emerald-400 font-bold block"><?= $ce['total_takers'] ?> <?= htmlspecialchars(__t('akademik.gradebook.siswa_submit', 'Siswa Submit')) ?></span>
+                                <span class="text-[11px] text-slate-500 font-mono"><?= htmlspecialchars(__t('akademik.gradebook.rerata', 'Rerata:')) ?> <?= round((float)$ce['avg_cbt_score'], 1) ?></span>
                             </div>
                         </div>
                     <?php endforeach; ?>
@@ -398,10 +413,10 @@ require_once __DIR__ . "/../includes/header.php";
 
         <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between">
             <a href="../Modul-ujian/exams.php" class="text-xs font-bold text-cyan-400 hover:text-cyan-300">
-                Buka Manajemen Ujian Online (CBT) &rarr;
+                <?= htmlspecialchars(__t('akademik.gradebook.buka_manajemen_ujian_online_cbt', 'Buka Manajemen Ujian Online (CBT) →')) ?>
             </a>
             <button onclick="document.getElementById('modalCbtSync').classList.add('hidden')" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-bold text-white transition cursor-pointer">
-                Tutup
+                <?= htmlspecialchars(__t('common.close', 'Tutup')) ?>
             </button>
         </div>
     </div>

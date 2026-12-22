@@ -1,0 +1,6 @@
+// Root build script untuk 3 aplikasi Android Manajemen-PHP.
+// Versi toolchain yang dipakai: Gradle 8.9 + Android Gradle Plugin 8.7.3 + JDK 17.
+plugins {
+    id 'com.android.application' version '8.7.3' apply false
+    id 'com.android.library' version '8.7.3' apply false
+}

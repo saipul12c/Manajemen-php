@@ -11,7 +11,7 @@ requireRole(['staf', 'administrator']);
 
 $user_id   = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'];
-$page_title = "Kasir Sirkulasi Cepat (Scan Barcode & QR)";
+$page_title = __t('perpus.scan.page_title', 'Kasir Sirkulasi Cepat (Scan Barcode & QR)');
 
 // -------------------------------------------------------------
 // AJAX HANDLERS
@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     header('Content-Type: application/json');
 
     if (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        echo json_encode(['success' => false, 'message' => 'Token keamanan CSRF tidak valid.']);
+        echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_csrf', 'Token keamanan CSRF tidak valid.')]);
         exit;
     }
 
@@ -30,7 +30,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($action === 'find_borrower') {
         $raw_code = trim($_POST['code'] ?? '');
         if (empty($raw_code)) {
-            echo json_encode(['success' => false, 'message' => 'Kode identitas tidak boleh kosong.']);
+            echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_empty_identity', 'Kode identitas tidak boleh kosong.')]);
             exit;
         }
 
@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $borrower = $stmt->fetch();
 
         if (!$borrower) {
-            echo json_encode(['success' => false, 'message' => "Anggota tidak ditemukan untuk kode '$raw_code'."]);
+            echo json_encode(['success' => false, 'message' => __tf('perpus.scan.err_member_notfound', ['code' => $raw_code], "Anggota tidak ditemukan untuk kode ':code'.")]);
             exit;
         }
 
@@ -82,7 +82,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 'name' => $borrower['name'],
                 'role' => $borrower['role'],
                 'nisn' => $borrower['nisn'] ?: '-',
-                'class_name' => $borrower['class_name'] ?: ($borrower['role'] === 'guru' ? 'Dewan Guru' : 'Staf Sekolah'),
+                'class_name' => $borrower['class_name'] ?: ($borrower['role'] === 'guru' ? __t('perpus.scan.role_teacher_board', 'Dewan Guru') : __t('perpus.scan.role_school_staff', 'Staf Sekolah')),
                 'active_count' => $active_count,
                 'max_quota' => $max_quota,
                 'quota_remaining' => $quota_remaining,
@@ -96,7 +96,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($action === 'find_book') {
         $book_code = trim($_POST['book_code'] ?? '');
         if (empty($book_code)) {
-            echo json_encode(['success' => false, 'message' => 'Kode atau Barcode buku tidak boleh kosong.']);
+            echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_empty_bookcode', 'Kode atau Barcode buku tidak boleh kosong.')]);
             exit;
         }
 
@@ -111,7 +111,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $book = $stmt->fetch();
 
         if (!$book) {
-            echo json_encode(['success' => false, 'message' => "Buku dengan kode/barcode '$book_code' tidak ditemukan di katalog."]);
+            echo json_encode(['success' => false, 'message' => __tf('perpus.scan.err_book_notfound', ['code' => $book_code], "Buku dengan kode/barcode ':code' tidak ditemukan di katalog.")]);
             exit;
         }
 
@@ -124,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 'title' => $book['title'],
                 'author' => $book['author'],
                 'category' => $book['category'],
-                'shelf_location' => $book['shelf_location'] ?: 'Rak Umum',
+                'shelf_location' => $book['shelf_location'] ?: __t('perpus.scan.shelf_general', 'Rak Umum'),
                 'stock_available' => (int)$book['stock_available'],
                 'stock_total' => (int)$book['stock_total'],
                 'cover_image' => !empty($book['cover_image']) ? resolveAssetUrl($book['cover_image'], '../../') : null
@@ -140,7 +140,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $days_duration  = (int)($_POST['duration_days'] ?? 7);
 
         if ($target_user_id <= 0 || empty($book_ids)) {
-            echo json_encode(['success' => false, 'message' => 'Peminjam atau daftar buku belum dipilih.']);
+            echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_borrower_books', 'Peminjam atau daftar buku belum dipilih.')]);
             exit;
         }
 
@@ -152,7 +152,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmt_u->execute([$target_user_id]);
             $borrower_role = $stmt_u->fetchColumn();
             if (!$borrower_role) {
-                throw new Exception("Data anggota peminjam tidak ditemukan.");
+                throw new Exception(__t('perpus.scan.err_member_data', 'Data anggota peminjam tidak ditemukan.'));
             }
             $max_quota = in_array($borrower_role, ['guru', 'administrator', 'staf'], true) ? 5 : 3;
 
@@ -160,19 +160,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $stmt_act->execute([$target_user_id]);
             $active_count = (int)$stmt_act->fetchColumn();
             if (($active_count + count($book_ids)) > $max_quota) {
-                throw new Exception("Melebihi batas maksimal kuota peminjaman ($max_quota buku). Aktif saat ini: $active_count buku.");
+                throw new Exception(__tf('perpus.scan.err_quota', ['max' => $max_quota, 'active' => $active_count], 'Melebihi batas maksimal kuota peminjaman (:max buku). Aktif saat ini: :active buku.'));
             }
 
             $stmt_ov = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND status = 'dipinjam' AND due_date < CURRENT_DATE()");
             $stmt_ov->execute([$target_user_id]);
             if ((int)$stmt_ov->fetchColumn() > 0) {
-                throw new Exception("Anggota masih memiliki buku pinjaman yang melewati jatuh tempo.");
+                throw new Exception(__t('perpus.scan.err_overdue', 'Anggota masih memiliki buku pinjaman yang melewati jatuh tempo.'));
             }
 
             $stmt_fn = $pdo->prepare("SELECT COUNT(*) FROM library_loans WHERE user_id = ? AND fine_amount > 0 AND fine_status = 'belum_dibayar'");
             $stmt_fn->execute([$target_user_id]);
             if ((int)$stmt_fn->fetchColumn() > 0) {
-                throw new Exception("Anggota masih memiliki tunggakan denda perpustakaan yang belum dilunasi.");
+                throw new Exception(__t('perpus.scan.err_fines', 'Anggota masih memiliki tunggakan denda perpustakaan yang belum dilunasi.'));
             }
 
             $today = date('Y-m-d');
@@ -188,7 +188,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $b_info = $stmt_chk->fetch();
 
                 if (!$b_info || (int)$b_info['stock_available'] <= 0) {
-                    throw new Exception("Stok untuk buku '{$b_info['title']}' sudah habis atau tidak valid.");
+                    throw new Exception(__tf('perpus.scan.err_stock_empty', ['title' => $b_info['title']], "Stok untuk buku ':title' sudah habis atau tidak valid."));
                 }
 
                 // Catat transaksi peminjaman
@@ -211,13 +211,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             echo json_encode([
                 'success' => true,
-                'message' => "Berhasil meminjamkan " . count($borrowed_titles) . " buku. Jatuh tempo: " . date('d/m/Y', strtotime($due_date)),
+                'message' => __tf('perpus.scan.msg_borrowed', ['count' => count($borrowed_titles), 'date' => date('d/m/Y', strtotime($due_date))], 'Berhasil meminjamkan :count buku. Jatuh tempo: :date'),
                 'due_date_formatted' => date('d/m/Y', strtotime($due_date))
             ]);
             exit;
         } catch (Exception $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            echo json_encode(['success' => false, 'message' => 'Gagal memproses peminjaman: ' . $e->getMessage()]);
+            echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_borrow_failed', 'Gagal memproses peminjaman:') . ' ' . $e->getMessage()]);
             exit;
         }
     }
@@ -226,7 +226,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($action === 'lookup_active_loan') {
         $book_code = trim($_POST['book_code'] ?? '');
         if (empty($book_code)) {
-            echo json_encode(['success' => false, 'message' => 'Scan atau masukkan barcode buku.']);
+            echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_scan_book', 'Scan atau masukkan barcode buku.')]);
             exit;
         }
 
@@ -248,7 +248,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         $loan = $stmt->fetch();
 
         if (!$loan) {
-            echo json_encode(['success' => false, 'message' => "Tidak ada data pinjaman aktif untuk buku dengan barcode '$book_code'."]);
+            echo json_encode(['success' => false, 'message' => __tf('perpus.scan.err_no_active_loan', ['code' => $book_code], "Tidak ada data pinjaman aktif untuk buku dengan barcode ':code'.")]);
             exit;
         }
 
@@ -263,10 +263,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 'book_id' => (int)$loan['book_id'],
                 'book_code' => $loan['book_code'],
                 'book_title' => $loan['book_title'],
-                'shelf_location' => $loan['shelf_location'] ?: 'Rak A-1',
+                'shelf_location' => $loan['shelf_location'] ?: __t('perpus.scan.shelf_default', 'Rak A-1'),
                 'borrower_name' => $loan['borrower_name'],
                 'borrower_role' => $loan['borrower_role'],
-                'class_name' => $loan['class_name'] ?: ($loan['borrower_role'] === 'guru' ? 'Dewan Guru' : 'Staf'),
+                'class_name' => $loan['class_name'] ?: ($loan['borrower_role'] === 'guru' ? __t('perpus.scan.role_teacher_board', 'Dewan Guru') : __t('perpus.scan.role_staff', 'Staf')),
                 'borrow_date' => date('d/m/Y', strtotime($loan['borrow_date'])),
                 'due_date' => date('d/m/Y', strtotime($loan['due_date'])),
                 'days_late' => $days_late,
@@ -281,7 +281,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if ($action === 'process_quick_return') {
         $loan_id = (int)($_POST['loan_id'] ?? 0);
         if ($loan_id <= 0) {
-            echo json_encode(['success' => false, 'message' => 'ID peminjaman tidak valid.']);
+            echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_invalid_loan_id', 'ID peminjaman tidak valid.')]);
             exit;
         }
 
@@ -291,7 +291,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $loan = $stmt_l->fetch();
 
             if (!$loan) {
-                echo json_encode(['success' => false, 'message' => 'Peminjaman tidak ditemukan atau sudah dikembalikan.']);
+                echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_loan_notfound', 'Peminjaman tidak ditemukan atau sudah dikembalikan.')]);
                 exit;
             }
 
@@ -336,19 +336,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
             echo json_encode([
                 'success' => true,
-                'message' => "Buku berhasil dikembalikan ke rak!" . ($fine_amount > 0 ? " Total denda: " . formatRupiah($fine_amount) : " (Tepat waktu tanpa denda)."),
+                'message' => __t('perpus.scan.msg_returned', 'Buku berhasil dikembalikan ke rak!') . ($fine_amount > 0 ? ' ' . __tf('perpus.scan.msg_returned_fine', ['fine' => formatRupiah($fine_amount)], 'Total denda: :fine') : ' ' . __t('perpus.scan.msg_returned_ontime', '(Tepat waktu tanpa denda).')),
                 'fine_amount' => $fine_amount,
                 'fine_formatted' => formatRupiah($fine_amount)
             ]);
             exit;
         } catch (Exception $e) {
             if ($pdo->inTransaction()) { $pdo->rollBack(); }
-            echo json_encode(['success' => false, 'message' => 'Gagal memproses pengembalian: ' . $e->getMessage()]);
+            echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_return_failed', 'Gagal memproses pengembalian:') . ' ' . $e->getMessage()]);
             exit;
         }
     }
 
-    echo json_encode(['success' => false, 'message' => 'Aksi tidak dikenali.']);
+    echo json_encode(['success' => false, 'message' => __t('perpus.scan.err_unknown_action', 'Aksi tidak dikenali.')]);
     exit;
 }
 
@@ -382,18 +382,18 @@ include __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <div class="inline-flex items-center gap-2 rounded-full border border-blue-500/20 bg-blue-500/10 px-3 py-1 text-xs font-semibold text-blue-400 mb-2">
-                <i class="fa-solid fa-barcode"></i> Fast Circulation Desk
+                <i class="fa-solid fa-barcode"></i> <?= htmlspecialchars(__t('perpus.scan.badge', 'Fast Circulation Desk')) ?>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Kasir Sirkulasi Cepat</h1>
-            <p class="text-sm text-slate-400 mt-1">Pindai barcode buku dan kartu QR siswa untuk transaksi peminjaman & pengembalian buku dalam 3 detik.</p>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white"><?= htmlspecialchars(__t('perpus.scan.heading', 'Kasir Sirkulasi Cepat')) ?></h1>
+            <p class="text-sm text-slate-400 mt-1"><?= htmlspecialchars(__t('perpus.scan.subtitle', 'Pindai barcode buku dan kartu QR siswa untuk transaksi peminjaman & pengembalian buku dalam 3 detik.')) ?></p>
         </div>
 
         <div class="flex items-center gap-3">
             <div class="rounded-xl border border-white/10 bg-slate-900/60 px-3.5 py-2 text-right backdrop-blur">
-                <span class="text-[11px] text-slate-400 block">Sirkulasi Hari Ini</span>
+                <span class="text-[11px] text-slate-400 block"><?= htmlspecialchars(__t('perpus.scan.today_circulation', 'Sirkulasi Hari Ini')) ?></span>
                 <span class="text-sm font-bold text-white">
-                    <span class="text-emerald-400">+<?= $today_borrows ?> Pinjam</span> • 
-                    <span class="text-blue-400"><?= $today_returns ?> Kembali</span>
+                    <span class="text-emerald-400"><?= htmlspecialchars(__tf('perpus.scan.today_borrows', ['count' => $today_borrows], '+:count Pinjam')) ?></span> • 
+                    <span class="text-blue-400"><?= htmlspecialchars(__tf('perpus.scan.today_returns', ['count' => $today_returns], ':count Kembali')) ?></span>
                 </span>
             </div>
         </div>
@@ -403,11 +403,11 @@ include __DIR__ . "/../includes/header.php";
     <div class="grid grid-cols-2 gap-3 max-w-md">
         <button type="button" id="tabBorrowBtn" onclick="switchMode('borrow')"
                 class="rounded-2xl border p-3.5 text-center font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer border-teal-500/50 bg-teal-500/20 text-white shadow-lg shadow-teal-500/10">
-            <i class="fa-solid fa-book-medical text-base text-teal-400"></i> Peminjaman Cepat
+            <i class="fa-solid fa-book-medical text-base text-teal-400"></i> <?= htmlspecialchars(__t('perpus.scan.tab_borrow', 'Peminjaman Cepat')) ?>
         </button>
         <button type="button" id="tabReturnBtn" onclick="switchMode('return')"
                 class="rounded-2xl border p-3.5 text-center font-bold text-xs sm:text-sm transition-all flex items-center justify-center gap-2 cursor-pointer border-white/10 bg-slate-900/40 text-slate-400 hover:text-white">
-            <i class="fa-solid fa-box-archive text-base text-blue-400"></i> Pengembalian Cepat
+            <i class="fa-solid fa-box-archive text-base text-blue-400"></i> <?= htmlspecialchars(__t('perpus.scan.tab_return', 'Pengembalian Cepat')) ?>
         </button>
     </div>
 
@@ -423,23 +423,23 @@ include __DIR__ . "/../includes/header.php";
                             <i class="fa-solid fa-camera"></i>
                         </div>
                         <div>
-                            <h3 class="text-sm font-bold text-white">Scanner Optik / Kamera</h3>
-                            <p class="text-[11px] text-slate-400">Arahkan QR atau Barcode ke kamera</p>
+                            <h3 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('perpus.scan.scanner_title', 'Scanner Optik / Kamera')) ?></h3>
+                            <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.scan.scanner_subtitle', 'Arahkan QR atau Barcode ke kamera')) ?></p>
                         </div>
                     </div>
                     <button type="button" id="toggleCameraBtn" onclick="toggleCamera()"
                             class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-power-off text-emerald-400"></i> <span id="cameraStatusText">Buka Kamera</span>
+                        <i class="fa-solid fa-power-off text-emerald-400"></i> <span id="cameraStatusText"><?= htmlspecialchars(__t('perpus.scan.camera_open', 'Buka Kamera')) ?></span>
                     </button>
                 </div>
 
                 <!-- Pilihan Perangkat Kamera -->
                 <div class="mt-2.5 mb-1 flex items-center gap-2 rounded-xl border border-white/5 bg-slate-950/70 p-2">
                     <label for="libCameraSelect" class="text-xs text-slate-400 font-semibold shrink-0 flex items-center gap-1">
-                        <i class="fa-solid fa-video text-teal-400"></i> Kamera:
+                        <i class="fa-solid fa-video text-teal-400"></i> <?= htmlspecialchars(__t('perpus.scan.camera_label', 'Kamera:')) ?>
                     </label>
                     <select id="libCameraSelect" onchange="onLibCameraChange()" class="flex-1 rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1 text-xs text-slate-200 focus:border-teal-500 focus:outline-none">
-                        <option value="">Deteksi perangkat kamera...</option>
+                        <option value=""><?= htmlspecialchars(__t('perpus.scan.camera_detecting', 'Deteksi perangkat kamera...')) ?></option>
                     </select>
                 </div>
 
@@ -449,8 +449,8 @@ include __DIR__ . "/../includes/header.php";
                     
                     <div id="cameraPlaceholder" class="absolute inset-0 flex flex-col items-center justify-center p-6 text-center text-slate-500 bg-slate-950">
                         <i class="fa-solid fa-qrcode text-5xl mb-3 text-slate-700 animate-pulse"></i>
-                        <p class="text-xs font-medium text-slate-400">Kamera scanner sedang nonaktif</p>
-                        <p class="text-[11px] text-slate-600 mt-1 max-w-xs">Klik tombol di atas untuk menyalakan kamera, atau gunakan input barcode keyboard/laser di bawah ini.</p>
+                        <p class="text-xs font-medium text-slate-400"><?= htmlspecialchars(__t('perpus.scan.camera_inactive', 'Kamera scanner sedang nonaktif')) ?></p>
+                        <p class="text-[11px] text-slate-600 mt-1 max-w-xs"><?= htmlspecialchars(__t('perpus.scan.camera_inactive_hint', 'Klik tombol di atas untuk menyalakan kamera, atau gunakan input barcode keyboard/laser di bawah ini.')) ?></p>
                     </div>
 
                     <!-- Target Scan Box Overlay -->
@@ -460,7 +460,7 @@ include __DIR__ . "/../includes/header.php";
                             <i class="fa-solid fa-angle-right"></i>
                         </div>
                         <div class="text-center text-[10px] bg-black/60 backdrop-blur rounded px-2 py-0.5 text-teal-300 mx-auto">
-                            Sejajarkan barcode / QR di dalam area ini
+                            <?= htmlspecialchars(__t('perpus.scan.scan_align', 'Sejajarkan barcode / QR di dalam area ini')) ?>
                         </div>
                         <div class="flex justify-between text-teal-400 text-xs">
                             <i class="fa-solid fa-angle-left rotate-180"></i>
@@ -472,21 +472,21 @@ include __DIR__ . "/../includes/header.php";
                 <!-- Barcode Gun / Manual Input -->
                 <div class="mt-4 pt-4 border-t border-white/10">
                     <label class="block text-xs font-semibold text-slate-300 mb-1.5 flex items-center justify-between">
-                        <span><i class="fa-solid fa-keyboard mr-1 text-slate-400"></i> Input Barcode / Laser Scanner USB</span>
-                        <span class="text-[10px] text-teal-400 font-mono">Auto-detect Enter</span>
+                        <span><i class="fa-solid fa-keyboard mr-1 text-slate-400"></i> <?= htmlspecialchars(__t('perpus.scan.manual_input_label', 'Input Barcode / Laser Scanner USB')) ?></span>
+                        <span class="text-[10px] text-teal-400 font-mono"><?= htmlspecialchars(__t('perpus.scan.auto_enter', 'Auto-detect Enter')) ?></span>
                     </label>
                     <div class="relative">
-                        <input type="text" id="manualCodeInput" placeholder="Arahkan scanner laser atau ketik kode..."
+                        <input type="text" id="manualCodeInput" placeholder="<?= htmlspecialchars(__t('perpus.scan.manual_input_placeholder', 'Arahkan scanner laser atau ketik kode...'), ENT_QUOTES, 'UTF-8') ?>"
                                autofocus
                                class="w-full rounded-xl border border-white/15 bg-slate-950 px-4 py-2.5 pl-10 text-xs sm:text-sm text-white placeholder-slate-500 focus:border-teal-500 focus:ring-1 focus:ring-teal-500 focus:outline-none transition font-mono">
                         <i class="fa-solid fa-barcode absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-sm"></i>
                         <button type="button" onclick="submitManualCode()"
                                 class="absolute right-1.5 top-1/2 -translate-y-1/2 rounded-lg bg-teal-600 hover:bg-teal-500 px-3 py-1.5 text-xs font-bold text-white transition cursor-pointer">
-                            Cari
+                            <?= htmlspecialchars(__t('perpus.scan.search', 'Cari')) ?>
                         </button>
                     </div>
                     <p class="text-[11px] text-slate-500 mt-1.5">
-                        Tip: Jika menggunakan barcode scanner USB, letakkan kursor pada kolom di atas dan tembak barcode.
+                        <?= htmlspecialchars(__t('perpus.scan.manual_input_tip', 'Tip: Jika menggunakan barcode scanner USB, letakkan kursor pada kolom di atas dan tembak barcode.')) ?>
                     </p>
                 </div>
             </div>
@@ -494,17 +494,17 @@ include __DIR__ . "/../includes/header.php";
             <!-- Panduan Cepat -->
             <div class="rounded-2xl border border-white/10 bg-slate-900/40 p-4 text-xs text-slate-400 space-y-2">
                 <div class="font-bold text-slate-200 flex items-center gap-1.5">
-                    <i class="fa-solid fa-circle-question text-teal-400"></i> Petunjuk Penggunaan Cepat:
+                    <i class="fa-solid fa-circle-question text-teal-400"></i> <?= htmlspecialchars(__t('perpus.scan.guide_title', 'Petunjuk Penggunaan Cepat:')) ?>
                 </div>
                 <div id="guideBorrow" class="space-y-1.5 text-[11px]">
-                    <p>1. Pindai <strong>Kartu Siswa (QR / NISN)</strong> terlebih dahulu untuk memuat profil peminjam.</p>
-                    <p>2. Pindai <strong>Barcode Buku (BK-xxx)</strong> untuk menambahkan buku ke daftar pinjaman.</p>
-                    <p>3. Tinjau batas waktu jatuh tempo lalu klik <strong>Selesaikan Peminjaman</strong>.</p>
+                    <p><?= htmlspecialchars(__t('perpus.scan.guide_b1_pre', '1. Pindai')) ?> <strong><?= htmlspecialchars(__t('perpus.scan.guide_b1_em', 'Kartu Siswa (QR / NISN)')) ?></strong> <?= htmlspecialchars(__t('perpus.scan.guide_b1_post', 'terlebih dahulu untuk memuat profil peminjam.')) ?></p>
+                    <p><?= htmlspecialchars(__t('perpus.scan.guide_b2_pre', '2. Pindai')) ?> <strong><?= htmlspecialchars(__t('perpus.scan.guide_book_barcode', 'Barcode Buku (BK-xxx)')) ?></strong> <?= htmlspecialchars(__t('perpus.scan.guide_b2_post', 'untuk menambahkan buku ke daftar pinjaman.')) ?></p>
+                    <p><?= htmlspecialchars(__t('perpus.scan.guide_b3_pre', '3. Tinjau batas waktu jatuh tempo lalu klik')) ?> <strong><?= htmlspecialchars(__t('perpus.scan.guide_b3_em', 'Selesaikan Peminjaman')) ?></strong>.</p>
                 </div>
                 <div id="guideReturn" class="space-y-1.5 text-[11px] hidden">
-                    <p>1. Langsung pindai <strong>Barcode Buku (BK-xxx)</strong> yang dikembalikan siswa.</p>
-                    <p>2. Sistem langsung menampilkan nama peminjam dan menghitung denda otomatis jika telat.</p>
-                    <p>3. Klik <strong>Konfirmasi Pengembalian</strong> untuk mengembalikan stok buku ke rak.</p>
+                    <p><?= htmlspecialchars(__t('perpus.scan.guide_r1_pre', '1. Langsung pindai')) ?> <strong><?= htmlspecialchars(__t('perpus.scan.guide_book_barcode', 'Barcode Buku (BK-xxx)')) ?></strong> <?= htmlspecialchars(__t('perpus.scan.guide_r1_post', 'yang dikembalikan siswa.')) ?></p>
+                    <p><?= htmlspecialchars(__t('perpus.scan.guide_r2', '2. Sistem langsung menampilkan nama peminjam dan menghitung denda otomatis jika telat.')) ?></p>
+                    <p><?= htmlspecialchars(__t('perpus.scan.guide_r3_pre', '3. Klik')) ?> <strong><?= htmlspecialchars(__t('perpus.scan.guide_r3_em', 'Konfirmasi Pengembalian')) ?></strong> <?= htmlspecialchars(__t('perpus.scan.guide_r3_post', 'untuk mengembalikan stok buku ke rak.')) ?></p>
                 </div>
             </div>
         </div>
@@ -522,18 +522,18 @@ include __DIR__ . "/../includes/header.php";
                     <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
                         <span class="text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
                             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-teal-500/20 text-[10px]">1</span>
-                            Identitas Peminjam
+                            <?= htmlspecialchars(__t('perpus.scan.borrower_identity', 'Identitas Peminjam')) ?>
                         </span>
                         <button type="button" id="resetBorrowerBtn" onclick="resetBorrower()" class="text-xs text-rose-400 hover:text-rose-300 hidden">
-                            <i class="fa-solid fa-user-xmark mr-1"></i> Ganti Peminjam
+                            <i class="fa-solid fa-user-xmark mr-1"></i> <?= htmlspecialchars(__t('perpus.scan.change_borrower', 'Ganti Peminjam')) ?>
                         </button>
                     </div>
 
                     <!-- Placeholder Peminjam Kosong -->
                     <div id="borrowerEmptyState" class="py-6 text-center text-slate-500">
                         <i class="fa-solid fa-id-card-clip text-4xl mb-2 text-slate-700"></i>
-                        <p class="text-xs text-slate-300 font-semibold">Belum Ada Peminjam Terpilih</p>
-                        <p class="text-[11px] text-slate-500 mt-0.5">Scan kartu QR siswa atau ketik NISN pada kolom scanner untuk memulai.</p>
+                        <p class="text-xs text-slate-300 font-semibold"><?= htmlspecialchars(__t('perpus.scan.borrower_empty_title', 'Belum Ada Peminjam Terpilih')) ?></p>
+                        <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('perpus.scan.borrower_empty_hint', 'Scan kartu QR siswa atau ketik NISN pada kolom scanner untuk memulai.')) ?></p>
                     </div>
 
                     <!-- Card Detail Peminjam (Muncul setelah scan) -->
@@ -544,22 +544,22 @@ include __DIR__ . "/../includes/header.php";
                                     <span id="bInitials">A</span>
                                 </div>
                                 <div>
-                                    <h4 id="bName" class="text-base font-bold text-white leading-tight">Nama Anggota</h4>
+                                    <h4 id="bName" class="text-base font-bold text-white leading-tight"><?= htmlspecialchars(__t('perpus.scan.member_name_ph', 'Nama Anggota')) ?></h4>
                                     <div class="flex flex-wrap items-center gap-2 mt-1 text-xs text-slate-400">
-                                        <span id="bRoleBadge" class="rounded-md bg-teal-500/10 border border-teal-500/30 px-2 py-0.5 text-[10px] font-bold text-teal-300 uppercase">Siswa</span>
+                                        <span id="bRoleBadge" class="rounded-md bg-teal-500/10 border border-teal-500/30 px-2 py-0.5 text-[10px] font-bold text-teal-300 uppercase"><?= htmlspecialchars(__t('perpus.scan.role_student', 'Siswa')) ?></span>
                                         <span>•</span>
-                                        <span id="bClass" class="text-slate-300">Kelas</span>
+                                        <span id="bClass" class="text-slate-300"><?= htmlspecialchars(__t('perpus.scan.class_label', 'Kelas')) ?></span>
                                         <span>•</span>
-                                        <span class="font-mono text-[11px] text-slate-400">NISN: <span id="bNisn">-</span></span>
+                                        <span class="font-mono text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.scan.nisn_label', 'NISN:')) ?> <span id="bNisn">-</span></span>
                                     </div>
                                 </div>
                             </div>
 
                             <!-- Kuota Pinjam Box -->
                             <div class="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-center sm:text-right">
-                                <span class="text-[10px] text-slate-400 block uppercase font-semibold">Sisa Kuota Pinjam</span>
+                                <span class="text-[10px] text-slate-400 block uppercase font-semibold"><?= htmlspecialchars(__t('perpus.scan.quota_remaining', 'Sisa Kuota Pinjam')) ?></span>
                                 <span class="text-lg font-black text-teal-400">
-                                    <span id="bQuotaRemaining">0</span> / <span id="bQuotaMax">3</span> Buku
+                                    <span id="bQuotaRemaining">0</span> / <span id="bQuotaMax">3</span> <?= htmlspecialchars(__t('perpus.scan.book_unit', 'Buku')) ?>
                                 </span>
                             </div>
                         </div>
@@ -567,7 +567,7 @@ include __DIR__ . "/../includes/header.php";
                         <!-- Info Pinjaman Aktif -->
                         <div id="activeLoansWarning" class="mt-3.5 pt-3 border-t border-white/5 text-xs hidden">
                             <p class="text-amber-400 font-semibold flex items-center gap-1.5 mb-1.5">
-                                <i class="fa-solid fa-triangle-exclamation"></i> Buku Yang Sedang Dipinjam Sebelumnya:
+                                <i class="fa-solid fa-triangle-exclamation"></i> <?= htmlspecialchars(__t('perpus.scan.active_loans_title', 'Buku Yang Sedang Dipinjam Sebelumnya:')) ?>
                             </p>
                             <div id="activeLoansList" class="space-y-1 text-[11px] text-slate-400"></div>
                         </div>
@@ -579,34 +579,34 @@ include __DIR__ . "/../includes/header.php";
                     <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
                         <span class="text-xs font-bold uppercase tracking-wider text-teal-400 flex items-center gap-1.5">
                             <span class="flex h-5 w-5 items-center justify-center rounded-full bg-teal-500/20 text-[10px]">2</span>
-                            Daftar Buku Yang Dipinjam
+                            <?= htmlspecialchars(__t('perpus.scan.borrow_list_title', 'Daftar Buku Yang Dipinjam')) ?>
                         </span>
-                        <span id="bookCountBadge" class="text-xs font-mono rounded-lg bg-slate-800 px-2.5 py-1 text-slate-300">0 Buku</span>
+                        <span id="bookCountBadge" class="text-xs font-mono rounded-lg bg-slate-800 px-2.5 py-1 text-slate-300"><?= htmlspecialchars(__tf('perpus.scan.book_count', ['count' => 0], ':count Buku')) ?></span>
                     </div>
 
                     <!-- List Buku Terpilih -->
                     <div id="borrowCartList" class="space-y-2.5 min-h-[120px]">
                         <div id="emptyCartMessage" class="py-8 text-center text-slate-500">
                             <i class="fa-solid fa-book text-3xl mb-2 text-slate-700"></i>
-                            <p class="text-xs text-slate-400">Keranjang Buku Masih Kosong</p>
-                            <p class="text-[11px] text-slate-600">Scan barcode buku fisik satu per satu untuk dimasukkan ke daftar ini.</p>
+                            <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('perpus.scan.cart_empty_title', 'Keranjang Buku Masih Kosong')) ?></p>
+                            <p class="text-[11px] text-slate-600"><?= htmlspecialchars(__t('perpus.scan.cart_empty_hint', 'Scan barcode buku fisik satu per satu untuk dimasukkan ke daftar ini.')) ?></p>
                         </div>
                     </div>
 
                     <!-- Parameter Durasi & Jatuh Tempo -->
                     <div class="mt-5 pt-4 border-t border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Durasi Peminjaman</label>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.scan.duration_label', 'Durasi Peminjaman')) ?></label>
                             <select id="borrowDuration" onchange="updateDueDate()"
                                     class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-white focus:border-teal-500 focus:outline-none transition">
-                                <option value="7" selected>7 Hari (Standar Siswa)</option>
-                                <option value="14">14 Hari (Standar Guru / Tugas Panjang)</option>
-                                <option value="3">3 Hari (Buku Referensi Kilat)</option>
-                                <option value="30">30 Hari (Modul Khusus)</option>
+                                <option value="7" selected><?= htmlspecialchars(__t('perpus.scan.duration_7', '7 Hari (Standar Siswa)')) ?></option>
+                                <option value="14"><?= htmlspecialchars(__t('perpus.scan.duration_14', '14 Hari (Standar Guru / Tugas Panjang)')) ?></option>
+                                <option value="3"><?= htmlspecialchars(__t('perpus.scan.duration_3', '3 Hari (Buku Referensi Kilat)')) ?></option>
+                                <option value="30"><?= htmlspecialchars(__t('perpus.scan.duration_30', '30 Hari (Modul Khusus)')) ?></option>
                             </select>
                         </div>
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Jatuh Tempo</label>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('perpus.scan.due_date_label', 'Tanggal Jatuh Tempo')) ?></label>
                             <div id="previewDueDate" class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs sm:text-sm text-teal-400 font-bold font-mono">
                                 <?= date('d/m/Y', strtotime('+7 days')) ?>
                             </div>
@@ -617,11 +617,11 @@ include __DIR__ . "/../includes/header.php";
                     <div class="mt-5 pt-4 border-t border-white/10 flex items-center justify-end gap-3">
                         <button type="button" onclick="clearBorrowCart()"
                                 class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                            Reset Form
+                            <?= htmlspecialchars(__t('perpus.scan.reset_form', 'Reset Form')) ?>
                         </button>
                         <button type="button" id="submitBorrowBtn" onclick="submitQuickBorrow()" disabled
                                 class="rounded-xl bg-teal-600 hover:bg-teal-500 disabled:opacity-40 disabled:cursor-not-allowed px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-teal-600/20 transition cursor-pointer inline-flex items-center gap-2">
-                            <i class="fa-solid fa-floppy-disk"></i> Selesaikan Peminjaman (1 Klik)
+                            <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('perpus.scan.submit_borrow', 'Selesaikan Peminjaman (1 Klik)')) ?>
                         </button>
                     </div>
                 </div>
@@ -635,16 +635,16 @@ include __DIR__ . "/../includes/header.php";
                 <div class="rounded-3xl border border-white/10 bg-slate-900/70 p-6 backdrop-blur-xl shadow-2xl">
                     <div class="flex items-center justify-between pb-3 mb-5 border-b border-white/10">
                         <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                            <i class="fa-solid fa-rotate-left text-blue-400"></i> Pengembalian Koleksi Buku
+                            <i class="fa-solid fa-rotate-left text-blue-400"></i> <?= htmlspecialchars(__t('perpus.scan.return_title', 'Pengembalian Koleksi Buku')) ?>
                         </h3>
-                        <span class="text-xs text-slate-400">Status Instan</span>
+                        <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('perpus.scan.instant_status', 'Status Instan')) ?></span>
                     </div>
 
                     <!-- Placeholder Pengembalian Kosong -->
                     <div id="returnEmptyState" class="py-12 text-center text-slate-500">
                         <i class="fa-solid fa-barcode text-5xl mb-3 text-slate-700 animate-bounce"></i>
-                        <p class="text-sm text-slate-300 font-bold">Siap Menerima Pengembalian Buku</p>
-                        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto">Cukup arahkan barcode buku ke kamera scanner atau tembakkan scanner USB ke kolom barcode.</p>
+                        <p class="text-sm text-slate-300 font-bold"><?= htmlspecialchars(__t('perpus.scan.return_empty_title', 'Siap Menerima Pengembalian Buku')) ?></p>
+                        <p class="text-xs text-slate-500 mt-1 max-w-sm mx-auto"><?= htmlspecialchars(__t('perpus.scan.return_empty_hint', 'Cukup arahkan barcode buku ke kamera scanner atau tembakkan scanner USB ke kolom barcode.')) ?></p>
                     </div>
 
                     <!-- Hasil Scan Peminjaman Ditemukan -->
@@ -653,31 +653,31 @@ include __DIR__ . "/../includes/header.php";
                             <div class="flex items-start justify-between gap-4">
                                 <div>
                                     <span class="rounded-md bg-blue-500/10 border border-blue-500/30 px-2 py-0.5 text-[10px] font-bold text-blue-400 font-mono" id="retBookCode">BK-001</span>
-                                    <h3 id="retBookTitle" class="text-base sm:text-lg font-bold text-white mt-1.5">Judul Buku</h3>
-                                    <p class="text-xs text-slate-400 mt-0.5">Lokasi Rak: <strong id="retShelfLocation" class="text-slate-200">Rak A-1</strong></p>
+                                    <h3 id="retBookTitle" class="text-base sm:text-lg font-bold text-white mt-1.5"><?= htmlspecialchars(__t('perpus.scan.book_title_ph', 'Judul Buku')) ?></h3>
+                                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('perpus.scan.shelf_label', 'Lokasi Rak:')) ?> <strong id="retShelfLocation" class="text-slate-200"><?= htmlspecialchars(__t('perpus.scan.shelf_default', 'Rak A-1')) ?></strong></p>
                                 </div>
                                 <div class="text-right">
-                                    <span class="text-[10px] text-slate-500 block uppercase">Peminjam</span>
-                                    <span id="retBorrowerName" class="text-sm font-bold text-white">Nama Peminjam</span>
-                                    <span id="retBorrowerClass" class="text-xs text-slate-400 block">Kelas</span>
+                                    <span class="text-[10px] text-slate-500 block uppercase"><?= htmlspecialchars(__t('perpus.scan.borrower_label', 'Peminjam')) ?></span>
+                                    <span id="retBorrowerName" class="text-sm font-bold text-white"><?= htmlspecialchars(__t('perpus.scan.borrower_name_ph', 'Nama Peminjam')) ?></span>
+                                    <span id="retBorrowerClass" class="text-xs text-slate-400 block"><?= htmlspecialchars(__t('perpus.scan.class_label', 'Kelas')) ?></span>
                                 </div>
                             </div>
 
                             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-4 pt-4 border-t border-white/10 text-xs">
                                 <div>
-                                    <span class="text-slate-500 block text-[10px]">Tgl Pinjam</span>
+                                    <span class="text-slate-500 block text-[10px]"><?= htmlspecialchars(__t('perpus.scan.borrow_date_label', 'Tgl Pinjam')) ?></span>
                                     <span id="retBorrowDate" class="font-mono text-slate-300">-</span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 block text-[10px]">Jatuh Tempo</span>
+                                    <span class="text-slate-500 block text-[10px]"><?= htmlspecialchars(__t('perpus.scan.due_date_short', 'Jatuh Tempo')) ?></span>
                                     <span id="retDueDate" class="font-mono text-slate-300">-</span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 block text-[10px]">Keterlambatan</span>
-                                    <span id="retLateDays" class="font-bold text-emerald-400">0 Hari</span>
+                                    <span class="text-slate-500 block text-[10px]"><?= htmlspecialchars(__t('perpus.scan.lateness_label', 'Keterlambatan')) ?></span>
+                                    <span id="retLateDays" class="font-bold text-emerald-400"><?= htmlspecialchars(__tf('perpus.scan.days_count', ['count' => 0], ':count Hari')) ?></span>
                                 </div>
                                 <div>
-                                    <span class="text-slate-500 block text-[10px]">Denda Dihitung</span>
+                                    <span class="text-slate-500 block text-[10px]"><?= htmlspecialchars(__t('perpus.scan.fine_calculated', 'Denda Dihitung')) ?></span>
                                     <span id="retFineAmount" class="font-bold text-slate-300">Rp 0</span>
                                 </div>
                             </div>
@@ -688,8 +688,8 @@ include __DIR__ . "/../includes/header.php";
                             <div class="flex items-center gap-3">
                                 <i class="fa-solid fa-triangle-exclamation text-amber-400 text-lg"></i>
                                 <div>
-                                    <span class="font-bold block">Peminjaman Melebihi Batas Jatuh Tempo!</span>
-                                    <span>Siswa dikenakan denda keterlambatan sebesar <strong id="alertFineText">Rp 0</strong>. Mohon terima pembayaran denda di kasir.</span>
+                                    <span class="font-bold block"><?= htmlspecialchars(__t('perpus.scan.late_alert_title', 'Peminjaman Melebihi Batas Jatuh Tempo!')) ?></span>
+                                    <span><?= htmlspecialchars(__t('perpus.scan.late_alert_pre', 'Siswa dikenakan denda keterlambatan sebesar')) ?> <strong id="alertFineText">Rp 0</strong><?= htmlspecialchars(__t('perpus.scan.late_alert_post', '. Mohon terima pembayaran denda di kasir.')) ?></span>
                                 </div>
                             </div>
                         </div>
@@ -698,11 +698,11 @@ include __DIR__ . "/../includes/header.php";
                         <div class="flex items-center justify-end gap-3 pt-3">
                             <button type="button" onclick="cancelReturn()"
                                     class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold text-slate-300 transition cursor-pointer">
-                                Batal
+                                <?= htmlspecialchars(__t('perpus.scan.cancel', 'Batal')) ?>
                             </button>
                             <button type="button" id="confirmReturnBtn" onclick="submitQuickReturn()"
                                     class="rounded-xl bg-blue-600 hover:bg-blue-500 px-6 py-2.5 text-xs sm:text-sm font-bold text-white shadow-lg shadow-blue-600/20 transition cursor-pointer inline-flex items-center gap-2">
-                                <i class="fa-solid fa-circle-check"></i> Konfirmasi Pengembalian Buku
+                                <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars(__t('perpus.scan.confirm_return', 'Konfirmasi Pengembalian Buku')) ?>
                             </button>
                         </div>
                     </div>
@@ -714,19 +714,19 @@ include __DIR__ . "/../includes/header.php";
             <div class="rounded-3xl border border-white/10 bg-slate-900/50 p-5 backdrop-blur-xl">
                 <div class="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
                     <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
-                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i> Transaksi Sirkulasi Terbaru
+                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i> <?= htmlspecialchars(__t('perpus.scan.recent_transactions', 'Transaksi Sirkulasi Terbaru')) ?>
                     </h3>
-                    <a href="loans.php" class="text-xs text-teal-400 hover:underline">Lihat Semua Sirkulasi &rarr;</a>
+                    <a href="loans.php" class="text-xs text-teal-400 hover:underline"><?= htmlspecialchars(__t('perpus.scan.view_all', 'Lihat Semua Sirkulasi')) ?> &rarr;</a>
                 </div>
 
                 <div class="overflow-x-auto">
                     <table class="w-full text-left text-xs">
                         <thead>
                             <tr class="border-b border-white/5 text-[11px] text-slate-400">
-                                <th class="py-2">Peminjam</th>
-                                <th class="py-2">Buku</th>
-                                <th class="py-2">Jatuh Tempo</th>
-                                <th class="py-2 text-right">Status</th>
+                                <th class="py-2"><?= htmlspecialchars(__t('perpus.scan.borrower_label', 'Peminjam')) ?></th>
+                                <th class="py-2"><?= htmlspecialchars(__t('perpus.scan.book_unit', 'Buku')) ?></th>
+                                <th class="py-2"><?= htmlspecialchars(__t('perpus.scan.due_date_short', 'Jatuh Tempo')) ?></th>
+                                <th class="py-2 text-right"><?= htmlspecialchars(__t('perpus.scan.status', 'Status')) ?></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-white/5 text-slate-300" id="recentCirculationTable">
@@ -745,11 +745,11 @@ include __DIR__ . "/../includes/header.php";
                                     </td>
                                     <td class="py-2.5 text-right">
                                         <?php if ($rt['status'] === 'dipinjam'): ?>
-                                            <span class="rounded-full bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-300">Dipinjam</span>
+                                            <span class="rounded-full bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-300"><?= htmlspecialchars(__t('perpus.scan.status_borrowed', 'Dipinjam')) ?></span>
                                         <?php elseif ($rt['status'] === 'kembali'): ?>
-                                            <span class="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">Kembali</span>
+                                            <span class="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300"><?= htmlspecialchars(__t('perpus.scan.status_returned', 'Kembali')) ?></span>
                                         <?php else: ?>
-                                            <span class="rounded-full bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold text-rose-300">Hilang</span>
+                                            <span class="rounded-full bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold text-rose-300"><?= htmlspecialchars(__t('perpus.scan.status_lost', 'Hilang')) ?></span>
                                         <?php endif; ?>
                                     </td>
                                 </tr>
@@ -768,6 +768,35 @@ include __DIR__ . "/../includes/header.php";
 <!-- SCRIPT SCANNER & SIRKULASI -->
 <script>
 const CSRF_TOKEN = '<?= generateCsrfToken() ?>';
+const i18nScan = {
+    camera: <?= json_encode(__t('perpus.scan.js_camera', 'Kamera')) ?>,
+    cameraNone: <?= json_encode(__t('perpus.scan.js_camera_none', 'Tidak ada kamera terdeteksi')) ?>,
+    cameraOpenDetect: <?= json_encode(__t('perpus.scan.js_camera_open_detect', '(Buka kamera untuk deteksi perangkat)')) ?>,
+    cameraError: <?= json_encode(__t('perpus.scan.js_camera_error', 'Tidak dapat mengakses kamera:')) ?>,
+    cameraOpen: <?= json_encode(__t('perpus.scan.camera_open', 'Buka Kamera')) ?>,
+    cameraClose: <?= json_encode(__t('perpus.scan.camera_close', 'Matikan Kamera')) ?>,
+    tipScanCard: <?= json_encode(__t('perpus.scan.js_tip_scan_card', 'Tip: Pindai Kartu Siswa / NISN terlebih dahulu.')) ?>,
+    networkError: <?= json_encode(__t('perpus.scan.js_network_error', 'Terjadi kesalahan jaringan:')) ?>,
+    dueLabel: <?= json_encode(__t('perpus.scan.js_due_label', 'Jatuh tempo:')) ?>,
+    lateDays: <?= json_encode(__t('perpus.scan.js_late_days', '(Telat :count hari)')) ?>,
+    scanCardFirst: <?= json_encode(__t('perpus.scan.js_scan_card_first', 'Pindai kartu identitas peminjam terlebih dahulu.')) ?>,
+    quotaReached: <?= json_encode(__t('perpus.scan.js_quota_reached', 'Batas kuota peminjaman tercapai! :name hanya dapat meminjam maksimal :quota buku lagi.')) ?>,
+    duplicateBook: <?= json_encode(__t('perpus.scan.js_duplicate_book', 'Buku ini sudah ada di dalam keranjang peminjaman.')) ?>,
+    stockEmpty: <?= json_encode(__t('perpus.scan.js_stock_empty', "Maaf, stok buku ':title' sedang habis dipinjam.")) ?>,
+    stockLabel: <?= json_encode(__t('perpus.scan.js_stock_label', 'Stok:')) ?>,
+    bookUnit: <?= json_encode(__t('perpus.scan.book_unit', 'Buku')) ?>,
+    cartEmptyTitle: <?= json_encode(__t('perpus.scan.cart_empty_title', 'Keranjang Buku Masih Kosong')) ?>,
+    cartEmptyHint: <?= json_encode(__t('perpus.scan.cart_empty_hint', 'Scan barcode buku fisik satu per satu untuk dimasukkan ke daftar ini.')) ?>,
+    remove: <?= json_encode(__t('perpus.scan.js_remove', 'Hapus')) ?>,
+    saving: <?= json_encode(__t('perpus.scan.js_saving', 'Menyimpan...')) ?>,
+    submitBorrow: <?= json_encode(__t('perpus.scan.submit_borrow', 'Selesaikan Peminjaman (1 Klik)')) ?>,
+    error: <?= json_encode(__t('perpus.scan.js_error', 'Terjadi kesalahan:')) ?>,
+    daysLate: <?= json_encode(__t('perpus.scan.js_days_late', ':count Hari Terlambat')) ?>,
+    ontime: <?= json_encode(__t('perpus.scan.js_ontime', 'Tepat Waktu')) ?>,
+    noFine: <?= json_encode(__t('perpus.scan.js_no_fine', 'Rp 0 (Bebas Denda)')) ?>,
+    processing: <?= json_encode(__t('perpus.scan.js_processing', 'Memproses...')) ?>,
+    confirmReturn: <?= json_encode(__t('perpus.scan.confirm_return', 'Konfirmasi Pengembalian Buku')) ?>
+};
 let currentMode = 'borrow'; // 'borrow' atau 'return'
 
 // Audio Synthesis Beep
@@ -832,7 +861,7 @@ function initLibCameraDevices() {
             devices.forEach((device, index) => {
                 const opt = document.createElement('option');
                 opt.value = device.id;
-                opt.text = device.label || `Kamera ${index + 1}`;
+                opt.text = device.label || `${i18nScan.camera} ${index + 1}`;
                 select.appendChild(opt);
             });
             if (!selectedLibCameraId) {
@@ -841,10 +870,10 @@ function initLibCameraDevices() {
                 select.value = selectedLibCameraId;
             }
         } else {
-            select.innerHTML = '<option value="">Tidak ada kamera terdeteksi</option>';
+            select.innerHTML = '<option value="">' + i18nScan.cameraNone + '</option>';
         }
     }).catch(() => {
-        select.innerHTML = '<option value="">(Buka kamera untuk deteksi perangkat)</option>';
+        select.innerHTML = '<option value="">' + i18nScan.cameraOpenDetect + '</option>';
     });
 }
 
@@ -898,12 +927,12 @@ function startCamera() {
         isCameraRunning = true;
         document.getElementById('cameraPlaceholder').classList.add('hidden');
         document.getElementById('scannerOverlay').classList.remove('hidden');
-        document.getElementById('cameraStatusText').textContent = 'Matikan Kamera';
+        document.getElementById('cameraStatusText').textContent = i18nScan.cameraClose;
 
         // Refresh label perangkat setelah izin disetujui browser
         initLibCameraDevices();
     }).catch(err => {
-        alert("Tidak dapat mengakses kamera: " + err);
+        alert(i18nScan.cameraError + " " + err);
     });
 }
 
@@ -913,7 +942,7 @@ function stopCamera() {
             isCameraRunning = false;
             document.getElementById('cameraPlaceholder').classList.remove('hidden');
             document.getElementById('scannerOverlay').classList.add('hidden');
-            document.getElementById('cameraStatusText').textContent = 'Buka Kamera';
+            document.getElementById('cameraStatusText').textContent = i18nScan.cameraOpen;
         }).catch(err => console.error(err));
     }
 }
@@ -1020,10 +1049,10 @@ function lookupBorrower(code) {
             } else {
                 playAudioBeep('error');
                 // Cek apakah mungkin yang discan adalah buku saat peminjam belum dipilih
-                alert(res.message + "\n\nTip: Pindai Kartu Siswa / NISN terlebih dahulu.");
+                alert(res.message + "\n\n" + i18nScan.tipScanCard);
             }
         })
-        .catch(err => alert("Terjadi kesalahan jaringan: " + err));
+        .catch(err => alert(i18nScan.networkError + " " + err));
 }
 
 function renderBorrowerCard() {
@@ -1050,7 +1079,7 @@ function renderBorrowerCard() {
             <div class="flex items-center justify-between py-0.5">
                 <span>• ${al.title} (${al.code})</span>
                 <span class="${al.days_overdue > 0 ? 'text-rose-400 font-bold' : 'text-slate-400'}">
-                    Jatuh tempo: ${al.due_date} ${al.days_overdue > 0 ? `(Telat ${al.days_overdue} hari)` : ''}
+                    ${i18nScan.dueLabel} ${al.due_date} ${al.days_overdue > 0 ? i18nScan.lateDays.replace(':count', al.days_overdue) : ''}
                 </span>
             </div>
         `).join('');
@@ -1071,21 +1100,21 @@ function resetBorrower() {
 
 function lookupBookForBorrow(bookCode) {
     if (!selectedBorrower) {
-        alert("Pindai kartu identitas peminjam terlebih dahulu.");
+        alert(i18nScan.scanCardFirst);
         return;
     }
 
     // Cek batas kuota
     if (borrowCart.length >= selectedBorrower.quota_remaining) {
         playAudioBeep('error');
-        alert(`Batas kuota peminjaman tercapai! ${selectedBorrower.name} hanya dapat meminjam maksimal ${selectedBorrower.quota_remaining} buku lagi.`);
+        alert(i18nScan.quotaReached.replace(':name', selectedBorrower.name).replace(':quota', selectedBorrower.quota_remaining));
         return;
     }
 
     // Cek duplikasi di keranjang
     if (borrowCart.some(b => b.code.toLowerCase() === bookCode.toLowerCase() || b.isbn.toLowerCase() === bookCode.toLowerCase())) {
         playAudioBeep('error');
-        alert("Buku ini sudah ada di dalam keranjang peminjaman.");
+        alert(i18nScan.duplicateBook);
         return;
     }
 
@@ -1100,7 +1129,7 @@ function lookupBookForBorrow(bookCode) {
             if (res.success) {
                 if (res.book.stock_available <= 0) {
                     playAudioBeep('error');
-                    alert(`Maaf, stok buku '${res.book.title}' sedang habis dipinjam.`);
+                    alert(i18nScan.stockEmpty.replace(':title', res.book.title));
                     return;
                 }
                 playAudioBeep('success');
@@ -1111,20 +1140,20 @@ function lookupBookForBorrow(bookCode) {
                 alert(res.message);
             }
         })
-        .catch(err => alert("Terjadi kesalahan jaringan: " + err));
+        .catch(err => alert(i18nScan.networkError + " " + err));
 }
 
 function renderBorrowCart() {
     const list = document.getElementById('borrowCartList');
     const badge = document.getElementById('bookCountBadge');
-    badge.textContent = `${borrowCart.length} Buku`;
+    badge.textContent = `${borrowCart.length} ${i18nScan.bookUnit}`;
 
     if (borrowCart.length === 0) {
         list.innerHTML = `
             <div id="emptyCartMessage" class="py-8 text-center text-slate-500">
                 <i class="fa-solid fa-book text-3xl mb-2 text-slate-700"></i>
-                <p class="text-xs text-slate-400">Keranjang Buku Masih Kosong</p>
-                <p class="text-[11px] text-slate-600">Scan barcode buku fisik satu per satu untuk dimasukkan ke daftar ini.</p>
+                <p class="text-xs text-slate-400">${i18nScan.cartEmptyTitle}</p>
+                <p class="text-[11px] text-slate-600">${i18nScan.cartEmptyHint}</p>
             </div>
         `;
     } else {
@@ -1141,11 +1170,11 @@ function renderBorrowCart() {
                             <span>•</span>
                             <span>${b.shelf_location}</span>
                             <span>•</span>
-                            <span>Stok: ${b.stock_available}</span>
+                            <span>${i18nScan.stockLabel} ${b.stock_available}</span>
                         </div>
                     </div>
                 </div>
-                <button type="button" onclick="removeBookFromCart(${idx})" class="p-1.5 text-slate-500 hover:text-rose-400 transition" title="Hapus">
+                <button type="button" onclick="removeBookFromCart(${idx})" class="p-1.5 text-slate-500 hover:text-rose-400 transition" title="${i18nScan.remove}">
                     <i class="fa-solid fa-trash-can"></i>
                 </button>
             </div>
@@ -1197,13 +1226,13 @@ function submitQuickBorrow() {
     fd.append('book_ids', JSON.stringify(borrowCart.map(b => b.id)));
 
     const btn = document.getElementById('submitBorrowBtn');
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Menyimpan...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + i18nScan.saving;
     btn.disabled = true;
 
     fetch('scan.php', { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Selesaikan Peminjaman (1 Klik)';
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + i18nScan.submitBorrow;
             if (res.success) {
                 playAudioBeep('double');
                 alert(res.message);
@@ -1215,9 +1244,9 @@ function submitQuickBorrow() {
             }
         })
         .catch(err => {
-            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Selesaikan Peminjaman (1 Klik)';
+            btn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> ' + i18nScan.submitBorrow;
             btn.disabled = false;
-            alert("Terjadi kesalahan jaringan: " + err);
+            alert(i18nScan.networkError + " " + err);
         });
 }
 
@@ -1244,7 +1273,7 @@ function lookupLoanForReturn(bookCode) {
                 alert(res.message);
             }
         })
-        .catch(err => alert("Terjadi kesalahan: " + err));
+        .catch(err => alert(i18nScan.error + " " + err));
 }
 
 function renderReturnCard() {
@@ -1266,7 +1295,7 @@ function renderReturnCard() {
     const lateAlert = document.getElementById('lateFineAlert');
 
     if (activeReturnLoan.days_late > 0) {
-        lateDaysElem.textContent = `${activeReturnLoan.days_late} Hari Terlambat`;
+        lateDaysElem.textContent = i18nScan.daysLate.replace(':count', activeReturnLoan.days_late);
         lateDaysElem.className = 'font-bold text-rose-400';
         fineElem.textContent = activeReturnLoan.fine_formatted;
         fineElem.className = 'font-bold text-rose-400 font-mono';
@@ -1274,9 +1303,9 @@ function renderReturnCard() {
         document.getElementById('alertFineText').textContent = activeReturnLoan.fine_formatted;
         lateAlert.classList.remove('hidden');
     } else {
-        lateDaysElem.textContent = 'Tepat Waktu';
+        lateDaysElem.textContent = i18nScan.ontime;
         lateDaysElem.className = 'font-bold text-emerald-400';
-        fineElem.textContent = 'Rp 0 (Bebas Denda)';
+        fineElem.textContent = i18nScan.noFine;
         fineElem.className = 'font-bold text-emerald-400';
         lateAlert.classList.add('hidden');
     }
@@ -1298,13 +1327,13 @@ function submitQuickReturn() {
     fd.append('loan_id', activeReturnLoan.loan_id);
 
     const btn = document.getElementById('confirmReturnBtn');
-    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Memproses...';
+    btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> ' + i18nScan.processing;
     btn.disabled = true;
 
     fetch('scan.php', { method: 'POST', body: fd })
         .then(r => r.json())
         .then(res => {
-            btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Konfirmasi Pengembalian Buku';
+            btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> ' + i18nScan.confirmReturn;
             if (res.success) {
                 playAudioBeep('double');
                 alert(res.message);
@@ -1316,9 +1345,9 @@ function submitQuickReturn() {
             }
         })
         .catch(err => {
-            btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> Konfirmasi Pengembalian Buku';
+            btn.innerHTML = '<i class="fa-solid fa-circle-check"></i> ' + i18nScan.confirmReturn;
             btn.disabled = false;
-            alert("Terjadi kesalahan jaringan: " + err);
+            alert(i18nScan.networkError + " " + err);
         });
 }
 </script>

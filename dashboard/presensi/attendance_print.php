@@ -16,20 +16,20 @@ $selected_class = isset($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
 $selected_type  = ($_GET['type'] ?? 'siswa') === 'gtk' ? 'gtk' : 'siswa';
 
 $months = [
-    '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
-    '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
-    '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+    '01' => __t('date.month.january', 'Januari'), '02' => __t('date.month.february', 'Februari'), '03' => __t('date.month.march', 'Maret'), '04' => __t('date.month.april', 'April'),
+    '05' => __t('date.month.may', 'Mei'), '06' => __t('date.month.june', 'Juni'), '07' => __t('date.month.july', 'Juli'), '08' => __t('date.month.august', 'Agustus'),
+    '09' => __t('date.month.september', 'September'), '10' => __t('date.month.october', 'Oktober'), '11' => __t('date.month.november', 'November'), '12' => __t('date.month.december', 'Desember')
 ];
 $month_name = $months[$selected_month] ?? $selected_month;
 
 // Ambil info nama kelas jika dipilih
-$class_name_filter = "Seluruh Kelas";
+$class_name_filter = __t('presensi.print.all_classes', 'Seluruh Kelas');
 if ($selected_class > 0) {
     $stmt_c = $pdo->prepare("SELECT name FROM classes WHERE id = ?");
     $stmt_c->execute([$selected_class]);
     $c_row = $stmt_c->fetch();
     if ($c_row) {
-        $class_name_filter = "Kelas " . $c_row['name'];
+        $class_name_filter = __t('presensi.print.class_prefix', 'Kelas') . " " . $c_row['name'];
     }
 }
 
@@ -114,11 +114,11 @@ if ($selected_type === 'gtk') {
 }
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Laporan Presensi <?= htmlspecialchars($month_name . ' ' . $selected_year) ?> - <?= htmlspecialchars($school_info['school_name']) ?></title>
+    <title><?= htmlspecialchars(__t('presensi.print.title', 'Laporan Presensi')) ?> <?= htmlspecialchars($month_name . ' ' . $selected_year) ?> - <?= htmlspecialchars($school_info['school_name']) ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <style>
         @page {
@@ -342,17 +342,17 @@ if ($selected_type === 'gtk') {
     <div class="toolbar">
         <div style="display: flex; align-items: center; gap: 8px;">
             <a href="attendance_report.php?month=<?= urlencode($selected_month) ?>&year=<?= urlencode($selected_year) ?>" class="btn-back">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Laporan
+                <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('presensi.print.back', 'Kembali ke Laporan')) ?>
             </a>
             <span style="opacity: 0.6;">|</span>
-            <span>Laporan Rekapitulasi Presensi</span>
+            <span><?= htmlspecialchars(__t('presensi.print.toolbar_title', 'Laporan Rekapitulasi Presensi')) ?></span>
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
             <a href="attendance_export.php?month=<?= urlencode($selected_month) ?>&year=<?= urlencode($selected_year) ?>&class_id=<?= $selected_class ?>" class="btn-excel">
-                <i class="fa-solid fa-file-excel"></i> Unduh Excel (.csv)
+                <i class="fa-solid fa-file-excel"></i> <?= htmlspecialchars(__t('presensi.print.download_excel', 'Unduh Excel (.csv)')) ?>
             </a>
             <button onclick="window.print()" class="btn-print">
-                <i class="fa-solid fa-print"></i> Cetak / Simpan PDF
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('presensi.print.print_pdf', 'Cetak / Simpan PDF')) ?>
             </button>
         </div>
     </div>
@@ -366,38 +366,38 @@ if ($selected_type === 'gtk') {
             ?>
             <div class="kop-logo">
                 <?php if ($att_logo_exists): ?>
-                    <img src="<?= htmlspecialchars($clean_att_logo) ?>" alt="Logo" style="max-height: 70px; max-width: 70px; object-fit: contain;">
+                    <img src="<?= htmlspecialchars($clean_att_logo) ?>" alt="<?= htmlspecialchars(__t('presensi.print.logo_alt', 'Logo'), ENT_QUOTES, 'UTF-8') ?>" style="max-height: 70px; max-width: 70px; object-fit: contain;">
                 <?php else: ?>
                     <i class="fa-solid fa-graduation-cap"></i>
                 <?php endif; ?>
             </div>
             <div class="kop-text">
-                <h2>PEMERINTAH DAERAH PROVINSI / DINAS PENDIDIKAN</h2>
+                <h2><?= htmlspecialchars(__t('presensi.print.header_gov', 'PEMERINTAH DAERAH PROVINSI / DINAS PENDIDIKAN')) ?></h2>
                 <h1><?= htmlspecialchars($school_info['school_name'] ?? 'SMA BINA BANGSA NUSANTARA') ?></h1>
-                <p><?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan Nasional No. 45') ?> | Telp: <?= htmlspecialchars($school_info['school_phone'] ?? '-') ?></p>
-                <p>Website: <?= htmlspecialchars($school_info['school_website'] ?? 'https://sekolah.sch.id') ?> | Email: <?= htmlspecialchars($school_info['school_email'] ?? 'info@sekolah.sch.id') ?></p>
+                <p><?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan Nasional No. 45') ?> | <?= htmlspecialchars(__t('presensi.print.phone', 'Telp:')) ?> <?= htmlspecialchars($school_info['school_phone'] ?? '-') ?></p>
+                <p><?= htmlspecialchars(__t('presensi.print.website', 'Website:')) ?> <?= htmlspecialchars($school_info['school_website'] ?? 'https://sekolah.sch.id') ?> | <?= htmlspecialchars(__t('presensi.print.email', 'Email:')) ?> <?= htmlspecialchars($school_info['school_email'] ?? 'info@sekolah.sch.id') ?></p>
             </div>
         </div>
 
         <!-- Judul Dokumen -->
         <div class="doc-title">
-            <h3>LAPORAN REKAPITULASI PRESENSI <?= $selected_type === 'gtk' ? 'GURU & TENAGA KEPENDIDIKAN (GTK)' : 'SISWA' ?></h3>
-            <p>Periode Bulan: <?= htmlspecialchars($month_name . ' ' . $selected_year) ?></p>
+            <h3><?= htmlspecialchars(__t('presensi.print.doc_heading', 'LAPORAN REKAPITULASI PRESENSI')) ?> <?= htmlspecialchars($selected_type === 'gtk' ? __t('presensi.print.doc_heading_gtk', 'GURU & TENAGA KEPENDIDIKAN (GTK)') : __t('presensi.print.doc_heading_student', 'SISWA')) ?></h3>
+            <p><?= htmlspecialchars(__t('presensi.print.period', 'Periode Bulan:')) ?> <?= htmlspecialchars($month_name . ' ' . $selected_year) ?></p>
         </div>
 
         <!-- Metadata -->
         <table class="meta-table">
             <tr>
-                <td style="width: 15%;">Tahun Ajaran</td>
+                <td style="width: 15%;"><?= htmlspecialchars(__t('presensi.print.academic_year', 'Tahun Ajaran')) ?></td>
                 <td style="width: 35%;">: <strong><?= htmlspecialchars($school_info['academic_year'] ?? '2026/2027 Ganjil') ?></strong></td>
-                <td style="width: 15%;"><?= $selected_type === 'gtk' ? 'Kategori' : 'Rombel / Kelas' ?></td>
-                <td style="width: 35%;">: <strong><?= $selected_type === 'gtk' ? 'Pendidik & Tenaga Kependidikan' : htmlspecialchars($class_name_filter) ?></strong></td>
+                <td style="width: 15%;"><?= htmlspecialchars($selected_type === 'gtk' ? __t('presensi.print.category', 'Kategori') : __t('presensi.print.class_group', 'Rombel / Kelas')) ?></td>
+                <td style="width: 35%;">: <strong><?= $selected_type === 'gtk' ? htmlspecialchars(__t('presensi.print.category_gtk', 'Pendidik & Tenaga Kependidikan')) : htmlspecialchars($class_name_filter) ?></strong></td>
             </tr>
             <tr>
-                <td>Tanggal Unduh</td>
+                <td><?= htmlspecialchars(__t('presensi.print.download_date', 'Tanggal Unduh')) ?></td>
                 <td>: <?= date('d F Y') ?></td>
-                <td><?= $selected_type === 'gtk' ? 'Total Pegawai' : 'Total Siswa' ?></td>
-                <td>: <strong><?= count($report_rows) ?> <?= $selected_type === 'gtk' ? 'Orang' : 'Siswa' ?></strong></td>
+                <td><?= htmlspecialchars($selected_type === 'gtk' ? __t('presensi.print.total_employees', 'Total Pegawai') : __t('presensi.print.total_students', 'Total Siswa')) ?></td>
+                <td>: <strong><?= count($report_rows) ?> <?= htmlspecialchars($selected_type === 'gtk' ? __t('presensi.print.people_unit', 'Orang') : __t('presensi.print.students_unit', 'Siswa')) ?></strong></td>
             </tr>
         </table>
 
@@ -406,27 +406,27 @@ if ($selected_type === 'gtk') {
             <thead>
                 <?php if ($selected_type === 'gtk'): ?>
                     <tr>
-                        <th style="width: 5%;">No</th>
-                        <th style="width: 30%;">Nama Guru / Pegawai</th>
-                        <th style="width: 18%;">Role / Jabatan</th>
-                        <th style="width: 8%;">Hadir</th>
-                        <th style="width: 8%;">Terlambat</th>
-                        <th style="width: 8%;">Izin</th>
-                        <th style="width: 8%;">Sakit</th>
-                        <th style="width: 7%;">Cuti</th>
-                        <th style="width: 8%;">% Hadir</th>
+                        <th style="width: 5%;"><?= htmlspecialchars(__t('presensi.print.th_no', 'No')) ?></th>
+                        <th style="width: 30%;"><?= htmlspecialchars(__t('presensi.print.th_teacher_name', 'Nama Guru / Pegawai')) ?></th>
+                        <th style="width: 18%;"><?= htmlspecialchars(__t('presensi.print.th_role', 'Role / Jabatan')) ?></th>
+                        <th style="width: 8%;"><?= htmlspecialchars(__t('presensi.print.th_present', 'Hadir')) ?></th>
+                        <th style="width: 8%;"><?= htmlspecialchars(__t('presensi.print.th_late', 'Terlambat')) ?></th>
+                        <th style="width: 8%;"><?= htmlspecialchars(__t('presensi.print.th_permission', 'Izin')) ?></th>
+                        <th style="width: 8%;"><?= htmlspecialchars(__t('presensi.print.th_sick', 'Sakit')) ?></th>
+                        <th style="width: 7%;"><?= htmlspecialchars(__t('presensi.print.th_leave', 'Cuti')) ?></th>
+                        <th style="width: 8%;"><?= htmlspecialchars(__t('presensi.print.th_percentage', '% Hadir')) ?></th>
                     </tr>
                 <?php else: ?>
                     <tr>
-                        <th style="width: 5%;">No</th>
-                        <th style="width: 32%;">Nama Siswa</th>
-                        <th style="width: 15%;">NISN</th>
-                        <th style="width: 12%;">Kelas</th>
-                        <th style="width: 7%;">Hadir</th>
-                        <th style="width: 7%;">Sakit</th>
-                        <th style="width: 7%;">Izin</th>
-                        <th style="width: 7%;">Alpa</th>
-                        <th style="width: 8%;">% Hadir</th>
+                        <th style="width: 5%;"><?= htmlspecialchars(__t('presensi.print.th_no', 'No')) ?></th>
+                        <th style="width: 32%;"><?= htmlspecialchars(__t('presensi.print.th_student_name', 'Nama Siswa')) ?></th>
+                        <th style="width: 15%;"><?= htmlspecialchars(__t('presensi.print.th_nisn', 'NISN')) ?></th>
+                        <th style="width: 12%;"><?= htmlspecialchars(__t('presensi.print.th_class', 'Kelas')) ?></th>
+                        <th style="width: 7%;"><?= htmlspecialchars(__t('presensi.print.th_present', 'Hadir')) ?></th>
+                        <th style="width: 7%;"><?= htmlspecialchars(__t('presensi.print.th_sick', 'Sakit')) ?></th>
+                        <th style="width: 7%;"><?= htmlspecialchars(__t('presensi.print.th_permission', 'Izin')) ?></th>
+                        <th style="width: 7%;"><?= htmlspecialchars(__t('presensi.print.th_absent', 'Alpa')) ?></th>
+                        <th style="width: 8%;"><?= htmlspecialchars(__t('presensi.print.th_percentage', '% Hadir')) ?></th>
                     </tr>
                 <?php endif; ?>
             </thead>
@@ -434,7 +434,7 @@ if ($selected_type === 'gtk') {
                 <?php if (empty($report_rows)): ?>
                     <tr>
                         <td colspan="<?= $selected_type === 'gtk' ? '9' : '9' ?>" class="text-center" style="padding: 20px;">
-                            Tidak ada data presensi pada periode bulan <?= htmlspecialchars($month_name . ' ' . $selected_year) ?>.
+                            <?= htmlspecialchars(__tf('presensi.print.empty', ['period' => $month_name . ' ' . $selected_year], 'Tidak ada data presensi pada periode bulan :period.')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -474,7 +474,7 @@ if ($selected_type === 'gtk') {
                             <td class="text-center"><?= $no++ ?></td>
                             <td><strong><?= htmlspecialchars($row['student_name']) ?></strong></td>
                             <td class="text-center" style="font-family: monospace; font-size: 8.5pt;"><?= htmlspecialchars($row['nisn'] ?: '-') ?></td>
-                            <td class="text-center"><?= htmlspecialchars($row['class_name'] ?? 'Reguler') ?></td>
+                            <td class="text-center"><?= htmlspecialchars($row['class_name'] ?? __t('presensi.export.class_regular', 'Reguler')) ?></td>
                             <td class="text-center"><?= $hadir ?></td>
                             <td class="text-center"><?= $sakit ?></td>
                             <td class="text-center"><?= $izin ?></td>
@@ -489,7 +489,7 @@ if ($selected_type === 'gtk') {
             <tfoot>
                 <?php if ($selected_type === 'gtk'): ?>
                     <tr style="background: #f8fafc; font-weight: bold;">
-                        <td colspan="3" class="text-center">TOTAL KESELURUHAN</td>
+                        <td colspan="3" class="text-center"><?= htmlspecialchars(__t('presensi.print.total', 'TOTAL KESELURUHAN')) ?></td>
                         <td class="text-center"><?= $tot_hadir ?></td>
                         <td class="text-center"><?= $tot_terlambat ?></td>
                         <td class="text-center"><?= $tot_izin ?></td>
@@ -499,7 +499,7 @@ if ($selected_type === 'gtk') {
                     </tr>
                 <?php else: ?>
                     <tr style="background: #f8fafc; font-weight: bold;">
-                        <td colspan="4" class="text-center">TOTAL KESELURUHAN</td>
+                        <td colspan="4" class="text-center"><?= htmlspecialchars(__t('presensi.print.total', 'TOTAL KESELURUHAN')) ?></td>
                         <td class="text-center"><?= $tot_hadir ?></td>
                         <td class="text-center"><?= $tot_sakit ?></td>
                         <td class="text-center"><?= $tot_izin ?></td>
@@ -512,15 +512,15 @@ if ($selected_type === 'gtk') {
 
         <!-- Ringkasan Statistik -->
         <div class="summary-box">
-            <strong>Catatan Ringkasan Kehadiran <?= $selected_type === 'gtk' ? 'Pendidik & Tenaga Kependidikan' : 'Siswa' ?>:</strong>
+            <strong><?= htmlspecialchars(__t('presensi.print.summary_title', 'Catatan Ringkasan Kehadiran')) ?> <?= htmlspecialchars($selected_type === 'gtk' ? __t('presensi.print.summary_gtk', 'Pendidik & Tenaga Kependidikan') : __t('presensi.print.summary_student', 'Siswa')) ?>:</strong>
             <ul style="margin-left: 18px; margin-top: 4px;">
-                <li>Rata-rata Tingkat Kehadiran: <strong><?= number_format($school_att_rate, 1) ?>%</strong></li>
+                <li><?= htmlspecialchars(__t('presensi.print.avg_rate', 'Rata-rata Tingkat Kehadiran:')) ?> <strong><?= number_format($school_att_rate, 1) ?>%</strong></li>
                 <?php if ($selected_type === 'gtk'): ?>
-                    <li>Akumulasi Hadir Tepat: <strong><?= $tot_hadir ?></strong> kali | Terlambat: <strong><?= $tot_terlambat ?></strong> kali | Izin/Cuti: <strong><?= $tot_izin + $tot_cuti ?></strong> kali</li>
-                    <li>Laporan ini sah digunakan sebagai arsip evaluasi kinerja pegawai oleh Kepala Sekolah dan Yayasan / Dinas Pendidikan.</li>
+                    <li><?= htmlspecialchars(__t('presensi.print.acc_present', 'Akumulasi Hadir Tepat:')) ?> <strong><?= $tot_hadir ?></strong> <?= htmlspecialchars(__t('presensi.print.times', 'kali')) ?> | <?= htmlspecialchars(__t('presensi.print.acc_late', 'Terlambat:')) ?> <strong><?= $tot_terlambat ?></strong> <?= htmlspecialchars(__t('presensi.print.times', 'kali')) ?> | <?= htmlspecialchars(__t('presensi.print.acc_permission_leave', 'Izin/Cuti:')) ?> <strong><?= $tot_izin + $tot_cuti ?></strong> <?= htmlspecialchars(__t('presensi.print.times', 'kali')) ?></li>
+                    <li><?= htmlspecialchars(__t('presensi.print.valid_gtk', 'Laporan ini sah digunakan sebagai arsip evaluasi kinerja pegawai oleh Kepala Sekolah dan Yayasan / Dinas Pendidikan.')) ?></li>
                 <?php else: ?>
-                    <li>Akumulasi Hari Sakit: <strong><?= $tot_sakit ?></strong> kali | Izin: <strong><?= $tot_izin ?></strong> kali | Alpa: <strong><?= $tot_alpa ?></strong> kali</li>
-                    <li>Laporan ini sah digunakan sebagai arsip evaluasi ketertiban siswa oleh Bagian Bimbingan Konseling dan Dinas Pendidikan.</li>
+                    <li><?= htmlspecialchars(__t('presensi.print.acc_sick', 'Akumulasi Hari Sakit:')) ?> <strong><?= $tot_sakit ?></strong> <?= htmlspecialchars(__t('presensi.print.times', 'kali')) ?> | <?= htmlspecialchars(__t('presensi.print.acc_permission', 'Izin:')) ?> <strong><?= $tot_izin ?></strong> <?= htmlspecialchars(__t('presensi.print.times', 'kali')) ?> | <?= htmlspecialchars(__t('presensi.print.acc_absent', 'Alpa:')) ?> <strong><?= $tot_alpa ?></strong> <?= htmlspecialchars(__t('presensi.print.times', 'kali')) ?></li>
+                    <li><?= htmlspecialchars(__t('presensi.print.valid_student', 'Laporan ini sah digunakan sebagai arsip evaluasi ketertiban siswa oleh Bagian Bimbingan Konseling dan Dinas Pendidikan.')) ?></li>
                 <?php endif; ?>
             </ul>
             </ul>
@@ -529,11 +529,11 @@ if ($selected_type === 'gtk') {
         <!-- Tanda Tangan Resmi & TTE -->
         <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; page-break-inside: avoid;">
             <div>
-                <p style="font-size: 9.5pt; color: #475569; margin-bottom: 4px; text-align: center;">Mengetahui / Memeriksa,</p>
+                <p style="font-size: 9.5pt; color: #475569; margin-bottom: 4px; text-align: center;"><?= htmlspecialchars(__t('presensi.print.signature_note', 'Mengetahui / Memeriksa,')) ?></p>
                 <?= renderOfficialSignatureHtml($pdo, 'tu_head', [
                     'doc_type' => 'REKAP_PRESENSI',
                     'doc_num' => "LAP-ABS/{$filter_year}" . ($filter_month ? "/{$filter_month}" : ""),
-                    'doc_title' => 'Laporan Rekapitulasi Presensi Kehadiran Siswa',
+                    'doc_title' => __t('presensi.print.doc_title', 'Laporan Rekapitulasi Presensi Kehadiran Siswa'),
                     'show_city_date' => false,
                     'align' => 'center'
                 ]) ?>
@@ -543,7 +543,7 @@ if ($selected_type === 'gtk') {
                 <?= renderOfficialSignatureHtml($pdo, 'headmaster', [
                     'doc_type' => 'REKAP_PRESENSI',
                     'doc_num' => "LAP-ABS/{$filter_year}" . ($filter_month ? "/{$filter_month}" : ""),
-                    'doc_title' => 'Laporan Rekapitulasi Presensi Kehadiran Siswa',
+                    'doc_title' => __t('presensi.print.doc_title', 'Laporan Rekapitulasi Presensi Kehadiran Siswa'),
                     'show_city_date' => true,
                     'align' => 'center'
                 ]) ?>

@@ -1,6 +1,6 @@
 <p align="center">
   <img src="https://img.shields.io/badge/Version-1.3.0-blue?style=for-the-badge" alt="Version 1.3.0">
-  <img src="https://img.shields.io/badge/PHP-8.0+-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.0+">
+  <img src="https://img.shields.io/badge/PHP-8.1+-777BB4?style=for-the-badge&logo=php&logoColor=white" alt="PHP 8.1+">
   <img src="https://img.shields.io/badge/MySQL-8.0+-4479A1?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL 8.0+">
   <img src="https://img.shields.io/badge/TailwindCSS-4.x-06B6D4?style=for-the-badge&logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4">
   <img src="https://img.shields.io/badge/License-MIT-green?style=for-the-badge" alt="License MIT">
@@ -33,7 +33,7 @@
 
 **Manajemen-PHP** adalah sistem informasi manajemen sekolah (School Management Information System / SMIS) yang dibangun menggunakan **PHP 8+ Native** dan **MySQL** dengan koneksi **PDO**. Sistem ini dirancang untuk mendigitalisasi seluruh proses operasional sekolah — mulai dari pendaftaran siswa baru (PPDB), manajemen akademik, sistem ujian online, hingga administrasi keuangan dan perpustakaan — dalam satu platform terpadu.
 
-Aplikasi ini mengimplementasikan **Role-Based Access Control (RBAC)** dengan 5 peran pengguna yang memiliki hak akses dan tampilan dashboard berbeda, memastikan setiap stakeholder mendapatkan informasi dan fitur yang relevan dengan perannya masing-masing.
+Aplikasi ini mengimplementasikan **Role-Based Access Control (RBAC)** dengan 6 peran pengguna yang memiliki hak akses dan tampilan dashboard berbeda, memastikan setiap stakeholder mendapatkan informasi dan fitur yang relevan dengan perannya masing-masing.
 
 ### 🎯 Tujuan Proyek
 
@@ -50,10 +50,10 @@ Aplikasi ini mengimplementasikan **Role-Based Access Control (RBAC)** dengan 5 p
 
 | Layer          | Teknologi                                                                                 |
 | -------------- | ----------------------------------------------------------------------------------------- |
-| **Backend**    | PHP 8.0+ (Native, tanpa framework)                                                       |
-| **Database**   | MySQL 8.0+ dengan PDO (Prepared Statements, 58 tabel relasional)                          |
+| **Backend**    | PHP 8.1+ (Native, tanpa framework)                                                       |
+| **Database**   | MySQL 8.0+ dengan PDO (Prepared Statements, 100+ tabel relasional termasuk modul tambahan) |
 | **Frontend**   | Tailwind CSS v4 (CDN), Font Awesome 6.5, Plus Jakarta Sans                                |
-| **AI & NLP**   | Hybrid AI Engine (Kecerdasan Buatan Mandiri Lokal Tanpa API + Fallback Google Gemini / OpenAI LLM) |
+| **AI & NLP**   | AI Engine Mandiri Lokal (Kecerdasan Buatan Lokal Tanpa API Eksternal) |
 | **Mobile & PWA**| Service Worker PWA, Web App Manifests, Android Studio Native Wrapper (Java WebView Shell) |
 | **QR & Barcode**| Standalone Vector SVG QR Engine (Offline Fallback), html5-qrcode, qrcodejs                |
 | **Web Server** | Apache (XAMPP / Laragon) dengan `.htaccess` (Larangan Eksekusi Skrip di `uploads/`)       |
@@ -74,6 +74,8 @@ manajemen-php/
 ├── apps.php                     # Pusat unduhan & pemasangan multi aplikasi mobile (Android APK & PWA)
 ├── sw.js                        # Service Worker PWA root untuk caching offline & installability
 ├── verify_document.php          # Portal publik validasi keaslian dokumen & Tanda Tangan Elektronik (QR TTE)
+├── mitra_kantin.php             # Portal publik pengajuan, cek status & banding kemitraan kantin (tanpa akun)
+├── verify_mitra_kantin.php      # Verifikasi publik keaslian surat izin mitra kantin via kode
 ├── .htaccess                    # Konfigurasi Apache (security headers, rewrite rules, error pages)
 │
 ├── includes/                    # Template layout bersama untuk halaman publik
@@ -95,7 +97,8 @@ manajemen-php/
 │       ├── Staf.md              #     Buku panduan Tata Usaha (persuratan, BKU, sarpras, legalisir, perpus)
 │       ├── Guru.md              #     Buku panduan Tenaga Pendidik (KBM, ujian online, presensi, rapor, P5)
 │       ├── OrangTua.md          #     Buku panduan Wali Murid (monitoring multi-anak, izin, bayar SPP)
-│       └── Siswa.md             #     Buku panduan Peserta Didik (e-learning, ujian, QR, tracer study)
+│       ├── Siswa.md             #     Buku panduan Peserta Didik (e-learning, ujian, QR, tracer study)
+│       └── MitraKantin.md       #     Buku panduan Mitra Kantin (produk, stok, surat izin kemitraan)
 │
 ├── ppdb/                        # Modul PPDB Online Terpadu
 │   ├── ppdb.php                 #   Portal pendaftaran 4 jalur & tracking seleksi mandiri
@@ -111,7 +114,7 @@ manajemen-php/
 │
 ├── config/                      # Konfigurasi & Helper Sistem
 │   ├── database.php             #   Koneksi PDO, auto-migration, CSRF, helper & scoring, TTE engine
-│   ├── ai_chat_helper.php       #   Engine AI mandiri lokal, knowledge retrieval & connector Cloud LLM
+│   ├── ai_chat_helper.php       #   Engine AI mandiri lokal & knowledge retrieval
 │   └── upload_helper.php        #   Pusat validasi unggahan aman terpusat (MIME inspector & SVG sanitizer)
 │
 ├── api/                         # Endpoint API Eksternal & Integrasi Webhook
@@ -190,7 +193,7 @@ manajemen-php/
 │   │   └── icons/icon.svg       #     Ikon aplikasi presensi
 │   │
 │   ├── keuangan/                #   Modul Keuangan & SPP
-│   │   ├── payments.php         #     Tagihan, pembayaran online gateway & simulasi instant settlement
+│   │   ├── payments.php         #     Tagihan, pembayaran online Midtrans & pencatatan settlement gateway
 │   │   ├── payroll.php          #     Penggajian & honor mengajar guru (otomatisasi KBM, wali kelas, potongan)
 │   │   ├── payroll_slip.php     #     Cetak slip gaji digital guru resmi standar dinas
 │   │   ├── expenses.php         #     Buku Kas Umum (BKU) & pengeluaran kas operasional
@@ -199,6 +202,12 @@ manajemen-php/
 │   │   ├── financial_report.php #     Laporan keuangan
 │   │   ├── financial_print.php  #     Cetak laporan keuangan
 │   │   └── financial_export.php #     Export data keuangan
+│   │
+│   ├── kantin/                  #   Modul Kantin & Kemitraan
+│   │   ├── index.php            #     POS kasir kantin cashless (tabungan, QR/RFID, shift, tutup kasir)
+│   │   ├── partners.php         #     Verifikasi & persetujuan pengajuan/banding mitra kantin
+│   │   ├── partner.php          #     Portal mitra: produk sendiri, stok, rekap penjualan, surat izin
+│   │   └── permit_print.php     #     Cetak surat izin kemitraan ber-QR verifikasi
 │   │
 │   ├── sarpras/                 #   Modul Sarana & Prasarana (Sarpras)
 │   │   └── inventory.php        #     Buku inventaris aset ruangan, kondisi barang, & sirkulasi pinjam
@@ -251,7 +260,7 @@ manajemen-php/
 │   └── 503.php                  #   Service Unavailable
 │
 ├── sql/                         # Skema Database
-│   └── database.sql             #   File SQL lengkap (DDL + seed data 58 tabel)
+│   └── database.sql             #   File SQL lengkap (DDL + seed data 79 tabel)
 │
 └── uploads/                     # Direktori Berkas Upload Sistem
     ├── .htaccess                #   Proteksi Apache: Larangan eksekusi skrip PHP/CGI di folder unggahan
@@ -275,7 +284,7 @@ manajemen-php/
 
 ## 👥 Sistem Role (Hak Akses)
 
-Manajemen-PHP mengimplementasikan 5 peran pengguna dengan hak akses berlapis:
+Manajemen-PHP mengimplementasikan 6 peran pengguna dengan hak akses berlapis:
 
 | # | Role                | Deskripsi                               | Hak Akses Utama                                                                                                     |
 |---|---------------------|-----------------------------------------|----------------------------------------------------------------------------------------------------------------------|
@@ -284,8 +293,23 @@ Manajemen-PHP mengimplementasikan 5 peran pengguna dengan hak akses berlapis:
 | 3 | 🟢 **Guru**          | Pengajar / tenaga pendidik              | Jurnal mengajar KBM, perangkat ajar Kurikulum Merdeka, fasilitator & penilaian Projek P5, presensi mandiri (GPS Geofencing Haversine), bank soal CBT proctoring & analisis butir, buku nilai, e-rapor massal Wali Kelas, Student 360, pembina ekskul, publikasi berita sekolah |
 | 4 | 🟣 **Orang Tua**     | Wali murid / orang tua siswa            | Monitoring nilai anak, presensi real-time, Radar Profil Siswa 360, tagihan & bayar SPP online (QRIS/VA), verifikasi keaslian kuitansi QR, permohonan surat izin sakit online, pesan konsultasi ke guru, catatan BK |
 | 5 | 🔵 **Siswa & Alumni**| Peserta didik aktif & alumni lulusan    | Pengerjaan ujian online anti-cheat proctoring, materi & tugas, presensi QR, jadwal, rapor, perpustakaan & in-browser e-reader, ekskul, pengajuan surat mandiri, instalasi multi-aplikasi PWA/APK, kuesioner Tracer Study alumni, dan pengajuan legalisir ijazah online |
+| 6 | 🟡 **Mitra Kantin**  | Pengelola/pemilik usaha kantin mitra    | Mengelola produk jualannya sendiri (harga, stok, SKU), melihat ringkasan penjualan, mengunduh surat izin kemitraan ber-QR verifikasi. Akun dibuat otomatis setelah pengajuan kemitraan disetujui administrator/staf |
 
-> **Catatan:** Registrasi publik hanya mengizinkan role `siswa` dan `orang_tua`. Role `administrator`, `staf`, dan `guru` hanya dapat dibuat oleh Administrator melalui panel admin.
+> **Catatan:** Registrasi publik hanya mengizinkan role `siswa` dan `orang_tua`. Role `administrator`, `staf`, dan `guru` hanya dapat dibuat oleh Administrator melalui panel admin. Role `mitra_kantin` dibuat otomatis oleh sistem ketika pengajuan kemitraan kantin disetujui (pendaftaran publik di `mitra_kantin.php`, tanpa akun).
+
+### 🪜 Tingkatan di Dalam Role Staf
+
+Role `staf` memiliki lima tingkatan yang membatasi modul Tata Usaha yang dapat dibuka. Tingkatan ditetapkan Administrator melalui `dashboard/admin/users.php` atau form DUK GTK:
+
+| Tingkatan | Fokus wewenang |
+| :--- | :--- |
+| **Staf Magang** | Layanan depan: tamu, live chat, sirkulasi perpustakaan, presensi |
+| **Staf Pelaksana** | + persuratan dasar, kasir SPP, sarpras |
+| **Staf Administrasi** | + akun siswa/ortu, PPDB, BKU, laporan keuangan, register surat |
+| **Koordinator Tata Usaha** | + kelas/kenaikan massal, Dapodik, DUK & cuti, payroll (hitung) |
+| **Kepala Tata Usaha** | + finalisasi payroll dan broadcast WhatsApp Gateway |
+
+Staf tanpa tingkatan (data lama) tetap memakai akses penuh sampai dipetakan. Modul khusus Administrator (pengaturan sistem, backup/restore, audit log, API eksternal) tidak pernah terbuka untuk staf mana pun.
 
 ### 📚 Buku Panduan Operasional Per Role
 
@@ -293,11 +317,12 @@ Untuk panduan mendalam langkah-demi-langkah (SOP), alur kerja terperinci, dan ba
 
 | Peran Pengguna | Dokumen Panduan | Fokus & Cakupan Operasional Utama |
 | :--- | :--- | :--- |
-| 🔴 **Administrator** | [**Administrator.md**](dokumentasi/dokumentasi-role/Administrator.md) | Otoritas penuh sistem, tata kelola akun 5 role, pengaturan kuota & gelombang PPDB, verifikasi skoring 4 jalur, audit log keamanan, pemeliharaan database (*backup & restore*), serta cetak lembar buku induk siswa Kemendikbud. |
+| 🔴 **Administrator** | [**Administrator.md**](dokumentasi/dokumentasi-role/Administrator.md) | Otoritas penuh sistem, tata kelola akun 6 role, pengaturan kuota & gelombang PPDB, verifikasi skoring 4 jalur, audit log keamanan, pemeliharaan database (*backup & restore*), serta cetak lembar buku induk siswa Kemendikbud. |
 | 🟠 **Staf Tata Usaha** | [**Staf.md**](dokumentasi/dokumentasi-role/Staf.md) | Operasional harian kesiswaan, verifikasi permohonan surat & sinkronisasi absensi otomatis, penerbitan SPT dinas GTK ber-QR verifikasi, Buku Agenda Surat Masuk/Keluar (`AG-IN`/`AG-OUT`), Buku Kas Umum (BKU), inventaris sarpras, dan sirkulasi perpustakaan (Auto-Fill ISBN). |
 | 🟢 **Guru / Pendidik** | [**Guru.md**](dokumentasi/dokumentasi-role/Guru.md) | Jurnal KBM harian & inval, administrasi Kurikulum Merdeka (Modul Ajar/RPP/Silabus/Prota/Promes), presensi mandiri (Smart Clock-In/Out), bank asesmen CBT 6 kategori & analisis butir soal (indeks $P$ & distraktor), dashboard & monitoring rombel Wali Kelas, cetak e-rapor massal kelas, serta peminjaman sarpras mandiri. |
 | 🟣 **Orang Tua / Wali**| [**OrangTua.md**](dokumentasi/dokumentasi-role/OrangTua.md) | Pemantauan kehadiran anak real-time, dukungan multi-anak (*multi-child switcher*), kontrol pengerjaan tugas & rapor digital, pengajuan izin sakit online (upload surat dokter), pembayaran mandiri SPP via Transfer/QRIS & unduh kwitansi sah, serta konsultasi privat ke guru. |
 | 🔵 **Siswa / Murid**   | [**Siswa.md**](dokumentasi/dokumentasi-role/Siswa.md) | Unduh modul belajar, serahkan berkas jawaban tugas, pengerjaan asesmen ujian online ber-countdown timer, kartu presensi digital QR Code, In-Browser E-Book reader layar penuh, booking buku mandiri (reservasi 2 hari), serta pengajuan surat siswa mandiri. |
+| 🟡 **Mitra Kantin**   | [**MitraKantin.md**](dokumentasi/dokumentasi-role/MitraKantin.md) | Pengelolaan produk milik sendiri (harga, stok, SKU, foto), ringkasan penjualan, unduh/cetak surat izin kemitraan ber-QR, serta alur pengajuan, banding maksimal 3x, dan verifikasi publik izin. |
 
 ---
 
@@ -309,7 +334,7 @@ Untuk panduan mendalam langkah-demi-langkah (SOP), alur kerja terperinci, dan ba
   - Hero section modern dengan animasi visual, countdown/highlight status PPDB real-time, dan navigasi terpadu
   - Tautan cepat ke seluruh layanan civitas sekolah (PPDB, Pengumuman, Perpustakaan OPAC, Profil, Kontak)
 - **Halaman Profil Sekolah (`about.php`)**:
-  - Profil kelembagaan, visi & misi resmi, sambutan kepala sekolah, dan struktur ekosistem 5 peran pengguna
+  - Profil kelembagaan, visi & misi resmi, sambutan kepala sekolah, dan struktur ekosistem 6 peran pengguna
   - Counter statistik civitas real-time (jumlah siswa aktif, guru/tenaga pendidik, koleksi perpustakaan, dan pendaftar PPDB)
 - **Pusat Bantuan & Pengaduan Tamu (`kontak.php`)**:
   - Formulir pengiriman tiket pengaduan / pesan publik dengan penomoran tiket otomatis (`TKT-YYYYMMDD-XXXX`)
@@ -344,10 +369,9 @@ Untuk panduan mendalam langkah-demi-langkah (SOP), alur kerja terperinci, dan ba
 
 Inovasi layanan percakapan interaktif cerdas tanpa ketergantungan API pihak ketiga:
 
-- **Arsitektur Cerdas Hybrid (In-House Rule Engine + Cloud LLM)**:
+- **Arsitektur Cerdas Mandiri Lokal (In-House Rule Engine)**:
   - **Kecerdasan Buatan Mandiri Lokal**: 100% berjalan di server sekolah tanpa biaya token atau kuota API eksternal. Berbasis *Context-Aware Knowledge Base* yang membaca data sekolah secara langsung dan real-time dari database (profil, PPDB, agenda, koleksi perpustakaan, tagihan).
-  - **Integrasi Cloud LLM Opsional**: Kompatibel dengan model Google Gemini, OpenAI GPT, atau Self-Hosted Ollama/LocalAI dengan pendekatan RAG (*Retrieval-Augmented Generation*).
-  - **Pencegah Gangguan Otomatis (*Auto-Fallback*)**: Bila kuota API eksternal habis atau jaringan internet luar terputus, sistem secara mulus beralih ke engine AI mandiri internal tanpa membuat chat terputus.
+  - **Tanpa Layanan AI Eksternal**: asisten tidak memanggil model AI eksternal mana pun; seluruh penalaran (intent, RAG dokumen sekolah, memori percakapan) berjalan pada engine NLP lokal di `engine/NLP/`.
 - **Pengalaman Pengguna Interaktif (Live Chat Experience)**:
   - Tersedia di seluruh halaman publik untuk memandu calon wali murid dan tamu tanpa perlu membuat akun.
   - Sesi otomatis terhubung untuk pengguna login (Guru, Siswa, Orang Tua, Staf) dengan identifikasi peran instan.
@@ -615,15 +639,18 @@ Sistem perpustakaan sekolah modern yang terintegrasi penuh antara **katalog publ
 ### 📄 Layanan Surat, Agenda Masuk/Keluar & Penugasan Dinas
 
 - **Layanan Permohonan Surat Siswa & Orang Tua**:
-  - Pengajuan mandiri siswa & wali murid: Surat Keterangan Aktif, SKBB, SKL Sementara, Undangan Orang Tua, Rekomendasi Beasiswa, Surat Izin Sakit, & Dispensasi
+  - Pengajuan mandiri siswa & wali murid: surat aktif, SKBB, SKL sementara, ranking/prestasi, bebas tanggungan, mutasi, rekomendasi PIP/beasiswa, SKPI, dispensasi, dan izin sakit
+  - Permohonan wali juga mendukung keterangan sosial berdasarkan dokumen pendukung, keterangan alamat berdasarkan data sekolah, dan pernyataan penghasilan orang tua/wali
+  - Keterangan sosial dan alamat tidak menetapkan status sosial-ekonomi atau domisili pemerintah; angka penghasilan adalah pernyataan pemohon dan memerlukan tinjauan petugas
   - Pipeline verifikasi permohonan: `Menunggu → Diproses → Selesai / Ditolak`
   - Lampiran dokumen/surat dokter dengan validasi MIME-type aman
   - **Integrasi Presensi Otomatis**: Persetujuan surat izin/sakit otomatis menyinkronkan status kehadiran siswa ke tabel `student_attendance`
   - **Aksesibilitas Multi-Anak Orang Tua**: Wali murid dapat memantau dan mencetak surat untuk semua anak yang terhubung via tabel `parent_students`
 - **Penerbitan Surat Resmi Langsung & SPT Guru/Pegawai**:
-  - Staf TU dapat langsung menerbitkan surat resmi sekolah berkop dinas
+  - Staf TU dapat menerbitkan 23 jenis dokumen pada katalog surat, termasuk penerima eksternal untuk surat edaran dan kerja sama/kunjungan
+  - Dokumen untuk instansi pemerintah yang menjadi kewenangan penerbit lain (mis. ijazah asli atau surat domisili pemerintah) tidak diterbitkan oleh aplikasi
   - **Surat Perintah Tugas (SPT / SPPD) Guru & Pegawai** — Surat penugasan resmi bagi pendidik dan tenaga kependidikan untuk tugas kedinasan, kepengawasan, dan pelatihan MGMP dengan format standar kedinasan Republik Indonesia
-  - Format cetak resmi berstandar Kemendikbud: Kop surat resmi, penomoran kode klasifikasi arsip (`421.3`, `800/SPT-GTK`, dll.), tanda tangan digital Kepala Sekolah, simulasi stempel basah terakreditasi, dan verifikasi hash QR code
+  - Format cetak resmi berstandar Kemendikbud: Kop surat resmi, penomoran kode klasifikasi arsip (`421.3`, `800/SPT-GTK`, dll.), tanda tangan digital Kepala Sekolah, stempel sekolah digital, dan verifikasi hash QR code
 - **Buku Agenda Surat Masuk & Surat Keluar (`archives.php`)**:
   - Dua tab navigasi terpisah untuk Surat Masuk dan Surat Keluar
   - Penomoran agenda resmi otomatis: `AG-IN/YYYY/MM/NNN` dan `AG-OUT/YYYY/MM/NNN`
@@ -634,7 +661,7 @@ Sistem perpustakaan sekolah modern yang terintegrasi penuh antara **katalog publ
 ### 🛠️ Panel Administrasi & Kesiswaan
 
 - **Manajemen Pengguna & Kredensial Pendidik (`dashboard/admin/users.php`)**:
-  - CRUD pengguna (5 role) dengan proteksi hak akses hirarkis (Staf TU khusus mengelola siswa & wali murid)
+  - CRUD pengguna (6 role) dengan proteksi hak akses hirarkis (Staf TU khusus mengelola siswa & wali murid)
   - **Manajemen Kredensial & TTE Guru**: Penetapan NIP/NUPTK, gelar akademik (`title_degree`), pratinjau scan tanda tangan digital guru, unggah scan baru, atau reset ke generator SVG otomatis
   - **Impor Siswa Massal via CSV** — Unggah banyak data siswa sekaligus dari Excel/CSV lengkap dengan pemetaan kelas otomatis dan pembuatan password default
   - **Unduh Template CSV** contoh resmi langsung dari dashboard
@@ -643,7 +670,7 @@ Sistem perpustakaan sekolah modern yang terintegrasi penuh antara **katalog publ
   - Pemantauan seluruh sesi obrolan pengunjung publik dan civitas sekolah secara real-time
   - Fitur pengalihan instan dari bot ke petugas staf/admin (*Human Takeover*)
   - Pustaka *Quick Reply Templates* untuk menjawab pertanyaan berulang dengan 1 klik
-  - Konfigurasi engine AI (Model, System Prompt, Endpoint, Ground-truth context) dan live testing simulator
+  - Konfigurasi engine AI lokal (System Prompt, Ground-truth context) dan live testing AI
 - **🎯 Radar Profil Siswa 360 Derajat (`dashboard/admin/student_360.php`)**:
   - Tampilan profil analitik holistik siswa dalam satu layar terpadu: biodata lengkap Dapodik, grafik radar nilai capaian belajar, rasio presensi kehadiran, akumulasi rekam jejak kedisiplinan & prestasi BK, riwayat tagihan SPP keuangan, keanggotaan klub ekskul, dan catatan rapor semester
   - Aksesibilitas multi-role: Administrator, Staf TU, Guru/Wali Kelas, serta Siswa & Orang Tua (monitoring mandiri)
@@ -688,14 +715,18 @@ Terobosan digitalisasi layanan purna-studi bagi lulusan sekolah:
 
 Sistem mengusung konsep **1 Terpusat Database, Multi-Aplikasi Mandiri** yang memudahkan akses civitas sekolah tanpa perlu membuka browser secara manual:
 
-- **3 Aplikasi Android Native Wrapper (`apps/android/`)**:
-  1. **Aplikasi CBT Ujian (`apps/android/cbt-app/`)**: Paket `com.sekolah.cbt`, dioptimalkan dengan mode **Kiosk Screen**, layar penuh (*immersive fullscreen*), anti-screenshot, dan kunci layar tetap menyala (*keep screen on*)
-  2. **Aplikasi Presensi (`apps/android/presensi-app/`)**: Paket `com.sekolah.presensi`, dengan izin kamera bawaan instan untuk scan barcode/QR kartu kehadiran dan integrasi GPS Geofencing radius
-  3. **Aplikasi E-Perpustakaan (`apps/android/perpustakaan-app/`)**: Paket `com.sekolah.perpustakaan`, dilengkapi barcode scanner koleksi buku dan pembaca E-Book PDF layar penuh
-- **Paket Konfigurasi Terpusat (`apps/android/app_config.json`)**:
-  - Cukup ubah `server_base_url` ke IP LAN atau domain sekolah Anda, seluruh target aplikasi otomatis tersinkronisasi
+- **3 Aplikasi Android (`apps/android/`)** — proyek Gradle lengkap dengan modul bersama `common/`:
+  1. **Aplikasi CBT Ujian (`apps/android/cbt-app/`)**: Paket `com.sekolah.cbt`, mode **kiosk** (screen pinning + `FLAG_SECURE` anti-screenshot), layar penuh, dan keep screen on
+  2. **Aplikasi Presensi (`apps/android/presensi-app/`)**: Paket `com.sekolah.presensi`, izin kamera runtime untuk scan QR/barcode dan izin lokasi untuk GPS geofencing presensi guru
+  3. **Aplikasi E-Perpustakaan (`apps/android/perpustakaan-app/`)**: Paket `com.sekolah.perpustakaan`, kamera barcode scanner, upload berkas, dan unduhan e-book via DownloadManager
+- **Konfigurasi Terpusat (`apps/android/app_config.json`)**:
+  - `server_base_url` dan `features` tiap aplikasi dibaca Gradle saat build dan di-generate menjadi `BuildConfig`; tidak ada URL yang perlu diedit di kode Java
+  - APK hasil build diletakkan di `uploads/apps/` (`cbt-app.apk`, `presensi-app.apk`, `perpustakaan-app.apk`) agar tombol unduh di `apps.php` aktif otomatis
 - **Progressive Web App (PWA) Standar Modern**:
-  - Dilengkapi Service Worker (`sw.js`) di root & dashboard untuk caching offline aset inti
+  - Dilengkapi Service Worker (`sw.js`) di root & dashboard untuk caching aset statis dan halaman fallback; halaman PHP/API dinamis tidak disimpan di cache
+  - Draf ujian disimpan lokal untuk pemulihan, tetapi input dan pengumpulan dijeda saat offline; batas waktu dan validasi tetap mengikuti server
+  - Scan presensi pada halaman scanner yang sudah terbuka hanya masuk antrean lokal saat jaringan klien terputus; jika database server tidak tersedia, scanner dan sinkronisasi dinonaktifkan. Status antrean belum tercatat sebelum server memvalidasi; waktu presensi memakai waktu server saat sinkronisasi, sedangkan waktu perangkat hanya metadata audit
+  - Antrean presensi menyimpan kode QR/barcode di browser perangkat sampai tersinkron atau dihapus; gunakan perangkat tepercaya dan tinjau antrean gagal
   - Tiga file **Web App Manifest** terpisah:
     - CBT Ujian: `dashboard/Modul-ujian/manifest.json`
     - Presensi: `dashboard/presensi/manifest.json`
@@ -711,11 +742,28 @@ Sistem mengusung konsep **1 Terpusat Database, Multi-Aplikasi Mandiri** yang mem
 - Saran penyelesaian masalah untuk pengguna
 - Penanganan cerdas error koneksi database (MySQL mati, database tidak ditemukan, akses ditolak)
 
+### 🧩 Modul Tambahan (terimplementasi)
+
+Modul-modul berikut sudah terimplementasi penuh dan tertaut di navigasi dashboard, namun tidak termasuk dalam uraian fitur utama di atas:
+
+- **UKS** (`dashboard/uks/`): kunjungan, stok obat, rekam medis & alergi siswa.
+- **Asrama** (`dashboard/asrama/`): kamar, penempatan berkapasitas, perizinan keluar/masuk, piket kebersihan.
+- **Kantin cashless** (`dashboard/kantin/`): POS terhubung tabungan siswa (QR/RFID/barcode), limit harian/mingguan/bulanan orang tua, PIN dompet, pembatalan transaksi, mutasi stok, foto produk, shift kasir, rekap tutup kasir, export CSV, struk thermal, dan top up saldo online via Midtrans (QRIS/VA/e-wallet) dengan kredit otomatis dari webhook.
+- **Kemitraan kantin** (`mitra_kantin.php`, `dashboard/kantin/partners.php`, `dashboard/kantin/partner.php`): pendaftaran mitra publik dengan kualifikasi, persetujuan administrator/staf, banding maksimal 3 kali, pembuatan akun `mitra_kantin` otomatis, surat izin ber-QR (`permit_print.php` + `verify_mitra_kantin.php`), dan pengelolaan produk mitra yang langsung masuk katalog POS.
+- **E-Voting** OSIS (`dashboard/evoting/`): ballot anonim (partisipasi dan pilihan disimpan terpisah), 1 akun 1 suara, target pemilih per role/kelas, rekap real-time untuk panitia, bukti suara, export CSV, reset suara ber-audit log, dan penutupan otomatis via cron (`cron/evoting_scheduler.php`); **Tabungan siswa & cicilan/beasiswa** (`dashboard/keuangan/savings.php`, `scholarships.php`).
+- **PKL** (`dashboard/akademik/pkl.php`), **kelas daring terjadwal** (`live_classes.php`, room Jitsi otomatis / tautan Zoom-Meet manual).
+- **REST API v1** (`api/v1/`, JWT: login, profil, pengumuman, presensi, tagihan, nilai, tabungan, kantin, asrama) + endpoint RFID gerbang (`api/rfid_attendance.php`).
+- **Pusat notifikasi & preferensi**, **helpdesk tiket SLA**, **pusat privasi** (persetujuan & retensi), **tinjauan risiko siswa**, **analitik kompetensi**, **pemantau sinkronisasi** (`dashboard/notifications.php`, `support_tickets.php`, `privacy_center.php`, `parent_overview.php`, `admin/student_risk.php`, `admin/competency_analytics.php`, `admin/sync_monitor.php`).
+- **Cron**: `auto_billing.php` (tagihan SPP bulanan + pengingat WA), `daily_reminders.php` (tunggakan, buku lewat tempo, izin asrama), `retry_notifications.php` (ulang kirim WA/push gagal), `retention_cleanup.php` (penegakan retensi), `backup_database.php` (dump terjadwal + retensi berkas).
+- **Pembayaran online Midtrans**: tombol "Bayar Online" membuat transaksi Snap (`config/payment_helper.php`); pelunasan dicatat webhook bertanda tangan (`api/payment_webhook.php`). Staf TU dapat mencatat pembayaran gateway manual melalui tombol "Catat Pembayaran Gateway" dengan referensi transaksi wajib.
+- **Pemeliharaan preventif sarpras** (`dashboard/sarpras/preventif.php`) dan **laporan realisasi BOS** (`dashboard/keuangan/bos_report.php`).
+- **Tracer study publik** (`tracer_publik.php`, verifikasi NISN+email alumni) dan **email transaksional** (`config/mail_helper.php`, terhubung ke panel API eksternal).
+
 ---
 
 ## 🗄️ Skema Database
 
-Sistem menggunakan database `website_login` dengan **58 tabel** yang saling berelasi:
+Sistem menggunakan database `website_login` dengan **79 tabel pada dump SQL** (`sql/database.sql`) dan **100+ tabel pada auto-migrasi** (`config/database.php`, termasuk modul tambahan di bawah) yang saling berelasi:
 
 | #  | Tabel                     | Deskripsi                                                    |
 |----|---------------------------|--------------------------------------------------------------|
@@ -790,7 +838,8 @@ Sistem menggunakan database `website_login` dengan **58 tabel** yang saling bere
 
 | Kebutuhan      | Versi Minimum | Rekomendasi                          |
 |----------------|---------------|--------------------------------------|
-| PHP            | 8.0+          | XAMPP 8.2 / Laragon 6                |
+| PHP            | 8.1+          | XAMPP 8.2 / Laragon 6                |
+| PHP Extensions | cURL, OpenSSL | Required by the optional Web Push integration |
 | MySQL/MariaDB  | 5.7+ / 10.4+  | MySQL 8.0 atau MariaDB 10.6         |
 | Web Server     | Apache 2.4+   | Dengan `mod_rewrite` & `mod_headers` |
 | Browser        | Modern        | Chrome, Firefox, Edge, Safari        |
@@ -816,7 +865,15 @@ cp -r Manajemen-php/ C:/laragon/www/manajemen-php/
 cp -r Manajemen-php/ /var/www/html/manajemen-php/
 ```
 
-#### 3. Buat Database
+#### 3. Pasang Dependency PHP
+
+Jalankan Composer dari direktori aplikasi:
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+#### 4. Buat Database
 
 **Opsi A — Otomatis (Direkomendasikan):**
 
@@ -836,7 +893,19 @@ Sistem akan otomatis membuat seluruh tabel dan data sampel saat pertama kali dia
 mysql -u root -p website_login < sql/database.sql
 ```
 
-#### 4. Konfigurasi Database
+Jika database sudah ada, jalankan migrasi untuk idempotensi antrean scan presensi:
+
+```bash
+mysql -u root -p website_login < sql/migrations/20261203_offline_attendance_scans.sql
+```
+
+Untuk melengkapi skema dan data contoh seluruh modul tambahan (asrama, UKS, kantin, tabungan siswa, PKL, live class, LMS kompetensi, e-voting, support ticket, workflow persetujuan, privasi, notifikasi, integrasi, sarpras preventif):
+
+```bash
+mysql -u root -p website_login < sql/migrations/20261220_module_schema_and_seed.sql
+```
+
+#### 5. Konfigurasi Database
 
 Edit file `config/database.php` jika konfigurasi database Anda berbeda dari default:
 
@@ -847,7 +916,27 @@ $username    = "root";         // Username MySQL
 $password_db = "";             // Password MySQL (kosong untuk XAMPP/Laragon)
 ```
 
-#### 5. Akses Aplikasi
+#### 6. Konfigurasi Web Push (Opsional)
+
+Web Push memerlukan HTTPS, Composer dependency, dan kredensial VAPID. Buat pasangan kunci sekali untuk tiap deployment:
+
+```bash
+php -r "require 'vendor/autoload.php'; print_r(\Minishlink\WebPush\VAPID::createVapidKeys());"
+```
+
+Jika PHP tidak menemukan konfigurasi OpenSSL saat membuat kunci, atur `OPENSSL_CONF` agar menunjuk ke file `openssl.cnf` instalasi PHP sebelum menjalankan perintah.
+
+Simpan nilai yang dihasilkan sebagai environment variable server atau di file `.env` yang tidak di-commit:
+
+```dotenv
+VAPID_PUBLIC_KEY=...
+VAPID_PRIVATE_KEY=...
+VAPID_SUBJECT=mailto:admin@sekolah.id
+```
+
+Jangan membagikan atau meng-commit private key. Tombol aktivasi push hanya tersedia setelah dependency dan ketiga variabel tersebut dikonfigurasi.
+
+#### 7. Akses Aplikasi
 
 Buka browser dan navigasi ke:
 
@@ -866,6 +955,8 @@ Setelah import `sql/database.sql`, tersedia akun demo berikut:
 | Guru          | guru@sekolah.id              | password      |
 | Orang Tua     | orangtua@sekolah.id          | password      |
 | Siswa         | siswa@sekolah.id             | password      |
+
+> ℹ️ **Mitra Kantin** tidak memiliki akun demo: akun `mitra_kantin` dibuat otomatis saat pengajuan kemitraan di `mitra_kantin.php` disetujui Administrator/Staf.
 
 > ⚠️ **Penting:** Segera ubah password default setelah instalasi di lingkungan produksi.
 
@@ -968,6 +1059,17 @@ Setelah import `sql/database.sql`, tersedia akun demo berikut:
 5. Staf mencetak buku rekapitulasi inventaris untuk pertanggungjawaban aset sekolah
 ```
 
+### Alur Kemitraan Kantin (Mitra)
+
+```
+1. Pemohon membuka mitra_kantin.php → isi formulir kualifikasi (tanpa akun)
+2. Admin/Staf meninjau di dashboard/kantin/partners.php → setujui atau tolak dengan catatan
+3. Jika ditolak: pemohon dapat banding maksimal 3x; setelah itu status final (exhausted)
+4. Jika disetujui: sistem membuat akun mitra_kantin + kata sandi sementara + surat izin ber-QR
+5. Mitra login → dashboard/kantin/partner.php → kelola produk (harga, stok, SKU, foto)
+6. Produk mitra langsung masuk katalog POS kantin; surat izin diverifikasi via verify_mitra_kantin.php
+```
+
 ### Alur Projek Penguatan Profil Pelajar Pancasila (P5 Kurikulum Merdeka)
 
 ```
@@ -1006,7 +1108,7 @@ Setelah import `sql/database.sql`, tersedia akun demo berikut:
 1. Akses portal publik apps.php atau buka dashboard/apps_hub.php
 2. Untuk PWA di Browser HP/Laptop: buka halaman aplikasi (CBT / Presensi / Perpustakaan) → klik "Install Aplikasi" di menu peramban
 3. Untuk Android APK via Cloud: kunjungi PWABuilder.com → masukkan tautan modul web → generate APK instan
-4. Untuk Android Native Studio: buka folder apps/android/[app-folder] di Android Studio → sesuaikan URL server di app_config.json → klik Build APK
+4. Untuk Android Native Studio: buka folder apps/android di Android Studio → sesuaikan server_base_url di app_config.json → Build APK (atau jalankan gradlew.bat assembleDebug)
 ```
 
 ---
@@ -1024,6 +1126,7 @@ Manajemen-PHP mengimplementasikan berbagai lapisan keamanan:
 | **Password Hashing**           | `password_hash()` dengan `PASSWORD_DEFAULT` (bcrypt) & `password_verify()`                        |
 | **Rate Limiting**              | Maks. 5 percobaan login per 15 menit per session                                                  |
 | **Role Enforcement**           | `requireRole()` & `requireLogin()` di setiap halaman terproteksi                                  |
+| **Staff Level Enforcement**    | `requireStaffCapability()` membatasi modul Tata Usaha per tingkatan staf; Administrator tetap penuh |
 | **File Upload Validation**     | Validasi biner tipe MIME (`finfo`/`exif_imagetype`), whitelist ekstensi ketat, maks. 5 MB, rename dengan `random_bytes()` |
 | **Arbitrary Upload & RCE Guard** | Pustaka `handleSecureUpload()` di 23 titik unggahan & penguncian `uploads/.htaccess` (`php_flag engine off`, pemblokiran eksekusi skrip PHP/CGI) |
 | **SVG Stored XSS Sanitizer**   | Pembersihan XML/DOM parser otomatis melucuti `<script>`, event listener JavaScript, dan `<foreignObject>` pada berkas vektor TTD |
@@ -1088,13 +1191,12 @@ Sistem Manajemen Sekolah telah ditingkatkan secara menyeluruh melalui implementa
   * Server-side validation pada aksi *Clock-In* yang menyimpan `latitude`, `longitude`, dan `distance_meters` ke basis data.
   * Tautan koordinat presensi langsung ke Google Maps pada tabel riwayat absensi.
 
-### 💳 Fase 4: Automated Online Payment Gateway Simulation & Webhook
-* **Integrasi Saluran Pembayaran Digital (`dashboard/keuangan/payments.php`)**:
-  * Mendukung **QRIS Nasional** dengan kode QR dinamis bersertifikasi NMID.
-  * Mendukung **Virtual Account Otomatis** untuk 4 bank besar: BCA VA (`8808...`), Mandiri VA (`8890...`), BRI VA (`8812...`), dan BNI VA (`8834...`).
-  * Fitur 1-klik *Salin Nomor VA* dan petunjuk transaksi mobile banking.
-* **Simulator Instant Settlement & Webhook (`api/payment_webhook.php`)**:
-  * Menerima callback webhook JSON dari payment gateway.
+### 💳 Fase 4: Pembayaran Online Midtrans & Webhook
+* **Pembayaran Online (`dashboard/keuangan/payments.php`, `config/payment_helper.php`)**:
+  * Orang tua/siswa membayar tagihan melalui transaksi **Midtrans Snap** (QRIS, Virtual Account bank, e-wallet) menggunakan Server Key yang dikonfigurasi administrator di panel API Eksternal.
+  * Staf TU mencatat pembayaran gateway yang sudah diterima secara manual melalui tombol **Catat Pembayaran Gateway** dengan referensi transaksi wajib.
+* **Webhook Settlement (`api/payment_webhook.php`)**:
+  * Menerima callback webhook JSON dari payment gateway dengan verifikasi signature (SHA-512 Midtrans / HMAC-SHA256).
   * Memvalidasi kode tagihan, menandai status tagihan menjadi `lunas`, mencatat `gateway_trx_id`, dan otomatis menembakkan kuitansi digital via WhatsApp Gateway.
 
 ### 💼 Fase 5: Modul Penggajian & Honor Pendidik Terintegrasi (Teacher Payroll)
@@ -1117,7 +1219,7 @@ Sistem Manajemen Sekolah telah ditingkatkan secara menyeluruh melalui implementa
     3. **E-Perpustakaan Digital**: Sirkulasi barcode scanner & in-browser PDF reader layar penuh.
   * Dukungan Service Worker (`sw.js`) dan 3 file `manifest.json` modul untuk instalasi instan di Android/iOS/Desktop.
 * **Source Code Android Native Studio Shell (`apps/android/`)**:
-  * Konfigurasi fleksibel via `app_config.json` dan source code Java WebView Shell resmi siap compile menjadi 3 file installer `.apk`.
+  * Proyek Gradle lengkap (3 modul aplikasi + library `common/`) dengan konfigurasi fleksibel via `app_config.json`, siap dikompilasi menjadi 3 file installer `.apk`.
 
 ### 🌟 Fase 7: Kurikulum Merdeka P5 & Student 360 Holistic Profile Radar
 * **Manajemen & Asesmen Projek P5 (`dashboard/akademik/p5_*.php`)**:
@@ -1136,7 +1238,7 @@ Sistem Manajemen Sekolah telah ditingkatkan secara menyeluruh melalui implementa
 
 ### 🤖 Fase 9: Asisten AI Real-Time, Hardening Berkas Skala Enterprise & Ekosistem TTE Kedinasan (v1.3.0)
 * **Asisten Virtual AI Mandiri & Real-Time Live Chat (`api/live_chat.php` & `dashboard/admin/live_chat.php`)**:
-  * Arsitektur cerdas hybrid: AI lokal mandiri berbasis basis pengetahuan sekolah (*zero API cost / offline ready*) dengan fallback integrasi Google Gemini / OpenAI LLM.
+  * Arsitektur cerdas lokal mandiri berbasis basis pengetahuan sekolah (*zero API cost / offline ready*), tanpa layanan AI eksternal.
   * Widget live chat pengunjung publik dan pengguna terdaftar (multi-role) dengan animasi *typing indicator* dan auto-response topik sekolah (PPDB, SPP, Kalender, dsb.).
   * Konsol Admin & Staf untuk pemantauan obrolan aktif secara real-time, pengalihan obrolan bot ke petugas (*human takeover*), dan template balasan kilat (*quick replies*).
 * **Hardening Keamanan Unggahan Terpusat Skala Enterprise (`config/upload_helper.php` & `uploads/.htaccess`)**:

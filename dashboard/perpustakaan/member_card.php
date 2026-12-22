@@ -18,7 +18,7 @@ if (!$is_public_verify && !$is_logged_in) {
 
 $user_id   = $is_logged_in ? (int) $_SESSION['user_id'] : 0;
 $user_role = $is_logged_in ? $_SESSION['user_role'] : 'tamu';
-$page_title = "Kartu Anggota Perpustakaan Digital";
+$page_title = __t('perpus.card.page_title', 'Kartu Anggota Perpustakaan Digital');
 
 $is_librarian = in_array($user_role, ['administrator', 'staf'], true);
 
@@ -92,11 +92,11 @@ $member_code = $member ? sprintf("LIB-%s-%05d", strtoupper(substr($member['role'
 if ($is_public_verify && !$is_logged_in):
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="<?= getCurrentLang() ?>" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Kartu Anggota Perpustakaan - <?= htmlspecialchars($school_name) ?></title>
+    <title><?= htmlspecialchars(__t('perpus.card.verify_title', 'Verifikasi Kartu Anggota Perpustakaan')) ?> - <?= htmlspecialchars($school_name) ?></title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -121,10 +121,10 @@ if ($is_public_verify && !$is_logged_in):
         <div class="flex items-center justify-between border-b border-white/10 pb-4 no-print">
             <a href="../../perpustakaan.php" class="flex items-center gap-2.5 text-white hover:text-teal-400 transition">
                 <i class="fa-solid fa-arrow-left"></i>
-                <span class="text-xs sm:text-sm font-bold">Katalog Perpustakaan Terbuka</span>
+                <span class="text-xs sm:text-sm font-bold"><?= htmlspecialchars(__t('perpus.card.open_catalog', 'Katalog Perpustakaan Terbuka')) ?></span>
             </a>
             <a href="../../auth/login.php" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-3.5 py-1.5 text-xs font-bold text-white transition">
-                <i class="fa-solid fa-arrow-right-to-bracket mr-1"></i> Login Anggota
+                <i class="fa-solid fa-arrow-right-to-bracket mr-1"></i> <?= htmlspecialchars(__t('perpus.card.member_login', 'Login Anggota')) ?>
             </a>
         </div>
 
@@ -134,13 +134,13 @@ if ($is_public_verify && !$is_logged_in):
                 <div class="h-16 w-16 mx-auto rounded-2xl bg-rose-500/20 text-rose-400 flex items-center justify-center text-3xl">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
-                <h2 class="text-xl font-bold text-white">Kartu Anggota Tidak Ditemukan</h2>
+                <h2 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('perpus.card.not_found', 'Kartu Anggota Tidak Ditemukan')) ?></h2>
                 <p class="text-xs sm:text-sm text-slate-400 max-w-md mx-auto">
-                    Kode verifikasi <strong><?= htmlspecialchars($verify_param) ?></strong> tidak terdaftar dalam basis data resmi sekolah atau telah dinonaktifkan.
+                    <?= htmlspecialchars(__t('perpus.card.not_found_pre', 'Kode verifikasi')) ?> <strong><?= htmlspecialchars($verify_param) ?></strong> <?= htmlspecialchars(__t('perpus.card.not_found_post', 'tidak terdaftar dalam basis data resmi sekolah atau telah dinonaktifkan.')) ?>
                 </p>
                 <div class="pt-2">
                     <a href="../../perpustakaan.php" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-5 py-2.5 text-xs font-bold text-white transition">
-                        Kembali ke Katalog
+                        <?= htmlspecialchars(__t('perpus.card.back_catalog', 'Kembali ke Katalog')) ?>
                     </a>
                 </div>
             </div>
@@ -154,16 +154,16 @@ if ($is_public_verify && !$is_logged_in):
                     <div>
                         <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 uppercase tracking-wider mb-1">
                             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                            Terverifikasi Resmi
+                            <?= htmlspecialchars(__t('perpus.card.verified_badge', 'Terverifikasi Resmi')) ?>
                         </span>
-                        <h2 class="text-base sm:text-lg font-black text-white">Kartu Anggota Perpustakaan Asli & Aktif</h2>
+                        <h2 class="text-base sm:text-lg font-black text-white"><?= htmlspecialchars(__t('perpus.card.verified_heading', 'Kartu Anggota Perpustakaan Asli & Aktif')) ?></h2>
                         <p class="text-xs text-slate-400 mt-0.5">
-                            Anggota terdaftar resmi di <strong><?= htmlspecialchars($school_name) ?></strong>.
+                            <?= htmlspecialchars(__t('perpus.card.registered_at', 'Anggota terdaftar resmi di')) ?> <strong><?= htmlspecialchars($school_name) ?></strong>.
                         </p>
                     </div>
                 </div>
                 <button onclick="window.print()" class="rounded-xl bg-white/10 hover:bg-white/20 border border-white/10 px-4 py-2 text-xs font-bold text-white transition flex items-center gap-1.5 shrink-0 no-print cursor-pointer">
-                    <i class="fa-solid fa-print"></i> Cetak Dokumen
+                    <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('perpus.card.print_doc', 'Cetak Dokumen')) ?>
                 </button>
             </div>
 
@@ -181,13 +181,13 @@ if ($is_public_verify && !$is_logged_in):
                                 <i class="fa-solid fa-school text-lg"></i>
                             </div>
                             <div>
-                                <div class="text-[10px] font-bold uppercase tracking-wider text-teal-400">PERPUSTAKAAN DIGITAL</div>
+                                <div class="text-[10px] font-bold uppercase tracking-wider text-teal-400"><?= htmlspecialchars(__t('perpus.card.digital_library', 'PERPUSTAKAAN DIGITAL')) ?></div>
                                 <div class="text-xs sm:text-sm font-black text-white leading-tight"><?= htmlspecialchars($school_name) ?></div>
                             </div>
                         </div>
                         <div class="text-right">
                             <span class="inline-flex items-center gap-1 rounded-full border border-teal-400/30 bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-teal-300">
-                                <i class="fa-solid fa-circle text-[6px] text-teal-400 animate-pulse"></i> ACTIVE
+                                <i class="fa-solid fa-circle text-[6px] text-teal-400 animate-pulse"></i> <?= htmlspecialchars(__t('perpus.card.active', 'AKTIF')) ?>
                             </span>
                         </div>
                     </div>
@@ -196,7 +196,7 @@ if ($is_public_verify && !$is_logged_in):
                         <div class="relative flex-shrink-0">
                             <div class="h-20 w-20 rounded-2xl border-2 border-teal-400/40 bg-slate-800 p-0.5 shadow-lg overflow-hidden flex items-center justify-center">
                                 <?php if (!empty($member['avatar']) && file_exists(__DIR__ . '/../../' . $member['avatar'])): ?>
-                                    <img src="../../<?= htmlspecialchars($member['avatar']) ?>" alt="Foto" class="h-full w-full object-cover rounded-xl">
+                                    <img src="../../<?= htmlspecialchars($member['avatar']) ?>" alt="<?= htmlspecialchars(__t('perpus.card.photo_alt', 'Foto'), ENT_QUOTES, 'UTF-8') ?>" class="h-full w-full object-cover rounded-xl">
                                 <?php else: ?>
                                     <div class="h-full w-full rounded-xl bg-gradient-to-br from-teal-600/40 to-blue-600/40 flex items-center justify-center text-teal-200 text-2xl font-bold">
                                         <?= strtoupper(mb_substr($member['name'] ?? 'M', 0, 1)) ?>
@@ -219,22 +219,22 @@ if ($is_public_verify && !$is_logged_in):
                             </div>
                             <?php if (!empty($member['nisn'])): ?>
                                 <div class="text-[11px] text-slate-400">
-                                    NISN: <span class="font-mono text-slate-200"><?= htmlspecialchars($member['nisn']) ?></span>
+                                    <?= htmlspecialchars(__t('perpus.card.nisn', 'NISN:')) ?> <span class="font-mono text-slate-200"><?= htmlspecialchars($member['nisn']) ?></span>
                                 </div>
                             <?php endif; ?>
                             <?php if (!empty($member['class_name'])): ?>
                                 <div class="text-[11px] text-slate-400">
-                                    Kelas: <span class="text-slate-200 font-semibold"><?= htmlspecialchars($member['class_name']) ?></span>
+                                    <?= htmlspecialchars(__t('perpus.card.class', 'Kelas:')) ?> <span class="text-slate-200 font-semibold"><?= htmlspecialchars($member['class_name']) ?></span>
                                 </div>
                             <?php endif; ?>
                             <div class="text-[10px] text-slate-400 pt-0.5">
-                                Status: <strong class="text-emerald-400">Terdaftar Resmi</strong>
+                                <?= htmlspecialchars(__t('perpus.card.status', 'Status:')) ?> <strong class="text-emerald-400"><?= htmlspecialchars(__t('perpus.card.registered', 'Terdaftar Resmi')) ?></strong>
                             </div>
                         </div>
 
                         <div class="flex flex-col items-center flex-shrink-0">
                             <div id="memberQrCode" class="bg-white p-1 rounded-xl shadow-md"></div>
-                            <span class="text-[8px] font-mono text-slate-400 mt-1 uppercase">Scan Petugas</span>
+                            <span class="text-[8px] font-mono text-slate-400 mt-1 uppercase"><?= htmlspecialchars(__t('perpus.card.scan_staff', 'Scan Petugas')) ?></span>
                         </div>
                     </div>
 
@@ -248,29 +248,29 @@ if ($is_public_verify && !$is_logged_in):
                     <div>
                         <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
                             <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                                <i class="fa-solid fa-scale-balanced text-teal-400"></i> KETENTUAN ANGGOTA PERPUSTAKAAN
+                                <i class="fa-solid fa-scale-balanced text-teal-400"></i> <?= htmlspecialchars(__t('perpus.card.rules_title', 'KETENTUAN ANGGOTA PERPUSTAKAAN')) ?>
                             </span>
                             <span class="text-[10px] text-slate-400 font-mono"><?= htmlspecialchars($member_code) ?></span>
                         </div>
 
                         <ol class="text-[10px] space-y-1.5 text-slate-300 leading-relaxed list-decimal list-inside">
-                            <li>Kartu ini adalah identitas resmi anggota Perpustakaan <strong><?= htmlspecialchars($school_name) ?></strong>.</li>
-                            <li>Setiap siswa yang terdaftar resmi otomatis berhak meminjam koleksi buku.</li>
-                            <li>Wajib dibawa saat berkunjung, meminjam, atau mengembalikan koleksi buku.</li>
-                            <li>Maksimal peminjaman mandiri 2-3 buku dengan durasi pinjam 7 hari kalender.</li>
-                            <li>Denda keterlambatan berlaku <strong>Rp 1.000 / hari keterlambatan</strong> per buku.</li>
-                            <li>Dilarang memindahtangankan kartu anggota ini kepada orang lain.</li>
+                            <li><?= htmlspecialchars(__t('perpus.card.rule1_pre', 'Kartu ini adalah identitas resmi anggota Perpustakaan')) ?> <strong><?= htmlspecialchars($school_name) ?></strong>.</li>
+                            <li><?= htmlspecialchars(__t('perpus.card.rule2_public', 'Setiap siswa yang terdaftar resmi otomatis berhak meminjam koleksi buku.')) ?></li>
+                            <li><?= htmlspecialchars(__t('perpus.card.rule3', 'Wajib dibawa saat berkunjung, meminjam, atau mengembalikan koleksi buku.')) ?></li>
+                            <li><?= htmlspecialchars(__t('perpus.card.rule4', 'Maksimal peminjaman mandiri 2-3 buku dengan durasi pinjam 7 hari kalender.')) ?></li>
+                            <li><?= htmlspecialchars(__t('perpus.card.rule5_pre', 'Denda keterlambatan berlaku')) ?> <strong>Rp 1.000 / <?= htmlspecialchars(__t('perpus.card.per_day', 'hari keterlambatan')) ?></strong> <?= htmlspecialchars(__t('perpus.card.rule5_post', 'per buku.')) ?></li>
+                            <li><?= htmlspecialchars(__t('perpus.card.rule6', 'Dilarang memindahtangankan kartu anggota ini kepada orang lain.')) ?></li>
                         </ol>
                     </div>
 
                     <div class="pt-3 border-t border-white/10 flex items-end justify-between text-[9px] text-slate-400">
                         <div>
                             <div><?= htmlspecialchars($school_address) ?></div>
-                            <div>Telp: <?= htmlspecialchars($school_phone) ?></div>
+                            <div><?= htmlspecialchars(__t('perpus.card.phone', 'Telp:')) ?> <?= htmlspecialchars($school_phone) ?></div>
                         </div>
                         <div class="text-right">
-                            <div class="italic text-[8px] text-slate-500">Ttd / Stempel Digital</div>
-                            <div class="font-bold text-white mt-1">Kepala Perpustakaan</div>
+                            <div class="italic text-[8px] text-slate-500"><?= htmlspecialchars(__t('perpus.card.digital_sign', 'Ttd / Stempel Digital')) ?></div>
+                            <div class="font-bold text-white mt-1"><?= htmlspecialchars(__t('perpus.card.head_librarian', 'Kepala Perpustakaan')) ?></div>
                         </div>
                     </div>
                 </div>
@@ -279,19 +279,19 @@ if ($is_public_verify && !$is_logged_in):
             <!-- Detail Verifikasi Keanggotaan -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 no-print">
                 <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
-                    <span class="text-xs text-slate-400">Pinjaman Aktif</span>
-                    <p class="text-2xl font-black text-white mt-1"><?= (int)($member['active_loans_count'] ?? 0) ?> Buku</p>
-                    <span class="text-[11px] text-teal-400">Dalam masa pinjam</span>
+                    <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('perpus.card.active_loans', 'Pinjaman Aktif')) ?></span>
+                    <p class="text-2xl font-black text-white mt-1"><?= htmlspecialchars(__tf('perpus.card.book_count', ['count' => (int)($member['active_loans_count'] ?? 0)], ':count Buku')) ?></p>
+                    <span class="text-[11px] text-teal-400"><?= htmlspecialchars(__t('perpus.card.within_loan', 'Dalam masa pinjam')) ?></span>
                 </div>
                 <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
-                    <span class="text-xs text-slate-400">Riwayat Pengembalian</span>
-                    <p class="text-2xl font-black text-emerald-400 mt-1"><?= (int)($member['total_returned_count'] ?? 0) ?> Buku</p>
-                    <span class="text-[11px] text-slate-400">Telah dikembalikan tepat waktu</span>
+                    <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('perpus.card.return_history', 'Riwayat Pengembalian')) ?></span>
+                    <p class="text-2xl font-black text-emerald-400 mt-1"><?= htmlspecialchars(__tf('perpus.card.book_count', ['count' => (int)($member['total_returned_count'] ?? 0)], ':count Buku')) ?></p>
+                    <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.card.returned_on_time', 'Telah dikembalikan tepat waktu')) ?></span>
                 </div>
                 <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
-                    <span class="text-xs text-slate-400">Hak Akses Sirkulasi</span>
-                    <p class="text-lg font-bold text-teal-300 mt-1">Aktif & Sah</p>
-                    <span class="text-[11px] text-slate-400">Peminjaman, Booking & E-Book</span>
+                    <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('perpus.card.access_rights', 'Hak Akses Sirkulasi')) ?></span>
+                    <p class="text-lg font-bold text-teal-300 mt-1"><?= htmlspecialchars(__t('perpus.card.access_valid', 'Aktif & Sah')) ?></p>
+                    <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.card.access_desc', 'Peminjaman, Booking & E-Book')) ?></span>
                 </div>
             </div>
         <?php endif; ?>
@@ -399,17 +399,17 @@ include __DIR__ . "/../includes/header.php";
             </span>
             <div>
                 <div class="flex items-center gap-2">
-                    <span class="text-xs font-bold text-teal-300">Hak Akses Anggota Otomatis</span>
-                    <span class="rounded px-1.5 py-0.2 text-[9px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 uppercase">Siswa Terdaftar</span>
+                    <span class="text-xs font-bold text-teal-300"><?= htmlspecialchars(__t('perpus.card.auto_access', 'Hak Akses Anggota Otomatis')) ?></span>
+                    <span class="rounded px-1.5 py-0.2 text-[9px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30 uppercase"><?= htmlspecialchars(__t('perpus.card.registered_student', 'Siswa Terdaftar')) ?></span>
                 </div>
                 <p class="text-xs text-slate-300 mt-0.5">
-                    Setiap siswa yang terdaftar resmi di sekolah <strong>otomatis memiliki kartu perpustakaan aktif</strong> ini tanpa perlu mendaftar ulang.
+                    <?= htmlspecialchars(__t('perpus.card.auto_access_pre', 'Setiap siswa yang terdaftar resmi di sekolah')) ?> <strong><?= htmlspecialchars(__t('perpus.card.auto_access_mid', 'otomatis memiliki kartu perpustakaan aktif')) ?></strong> <?= htmlspecialchars(__t('perpus.card.auto_access_post', 'ini tanpa perlu mendaftar ulang.')) ?>
                 </p>
             </div>
         </div>
         <div class="flex items-center gap-2 shrink-0">
             <a href="../../perpustakaan.php" target="_blank" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-globe text-teal-400"></i> Katalog Publik
+                <i class="fa-solid fa-globe text-teal-400"></i> <?= htmlspecialchars(__t('perpus.card.public_catalog', 'Katalog Publik')) ?>
             </a>
         </div>
     </div>
@@ -418,22 +418,22 @@ include __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 no-print">
         <div>
             <div class="inline-flex items-center gap-2 rounded-full border border-teal-500/20 bg-teal-500/10 px-3 py-1 text-xs font-semibold text-teal-400 mb-2">
-                <i class="fa-solid fa-id-card"></i> Identitas Digital Perpustakaan
+                <i class="fa-solid fa-id-card"></i> <?= htmlspecialchars(__t('perpus.card.digital_identity', 'Identitas Digital Perpustakaan')) ?>
             </div>
-            <h1 class="text-2xl sm:text-3xl font-extrabold text-white">Kartu Anggota Perpustakaan</h1>
+            <h1 class="text-2xl sm:text-3xl font-extrabold text-white"><?= htmlspecialchars(__t('perpus.card.heading', 'Kartu Anggota Perpustakaan')) ?></h1>
             <p class="text-sm text-slate-400 mt-1">
-                Kartu identitas resmi peminjaman buku perpustakaan lengkap dengan Barcode & QR Code verifikasi kilat.
+                <?= htmlspecialchars(__t('perpus.card.subtitle', 'Kartu identitas resmi peminjaman buku perpustakaan lengkap dengan Barcode & QR Code verifikasi kilat.')) ?>
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
             <button onclick="window.print()" 
                     class="rounded-xl bg-teal-600 hover:bg-teal-500 px-4 py-2 text-xs sm:text-sm font-bold text-white shadow-lg shadow-teal-600/20 transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-print"></i> Cetak Kartu Fisik
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('perpus.card.print_physical', 'Cetak Kartu Fisik')) ?>
             </button>
             <a href="books.php" 
                class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs sm:text-sm font-semibold text-slate-200 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-book-bookmark"></i> Jelajah Buku
+                <i class="fa-solid fa-book-bookmark"></i> <?= htmlspecialchars(__t('perpus.card.explore_books', 'Jelajah Buku')) ?>
             </a>
         </div>
     </div>
@@ -443,7 +443,7 @@ include __DIR__ . "/../includes/header.php";
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur no-print">
             <form method="GET" action="member_card.php" class="flex flex-col sm:flex-row items-center gap-3">
                 <div class="w-full sm:w-auto text-xs font-semibold text-slate-300 whitespace-nowrap flex items-center gap-2">
-                    <i class="fa-solid fa-user-gear text-teal-400"></i> Pilih Anggota:
+                    <i class="fa-solid fa-user-gear text-teal-400"></i> <?= htmlspecialchars(__t('perpus.card.select_member', 'Pilih Anggota:')) ?>
                 </div>
                 <div class="flex-1 w-full">
                     <select name="user_id" onchange="this.form.submit()"
@@ -457,7 +457,7 @@ include __DIR__ . "/../includes/header.php";
                     </select>
                 </div>
                 <button type="submit" class="w-full sm:w-auto rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-slate-200 transition">
-                    Tampilkan Kartu
+                    <?= htmlspecialchars(__t('perpus.card.show_card', 'Tampilkan Kartu')) ?>
                 </button>
             </form>
         </div>
@@ -480,13 +480,13 @@ include __DIR__ . "/../includes/header.php";
                         <i class="fa-solid fa-school text-lg"></i>
                     </div>
                     <div>
-                        <div class="text-[10px] font-bold uppercase tracking-wider text-teal-400">PERPUSTAKAAN DIGITAL</div>
+                        <div class="text-[10px] font-bold uppercase tracking-wider text-teal-400"><?= htmlspecialchars(__t('perpus.card.digital_library', 'PERPUSTAKAAN DIGITAL')) ?></div>
                         <div class="text-xs sm:text-sm font-black text-white leading-tight"><?= htmlspecialchars($school_name) ?></div>
                     </div>
                 </div>
                 <div class="text-right">
                     <span class="inline-flex items-center gap-1 rounded-full border border-teal-400/30 bg-teal-400/10 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest text-teal-300">
-                        <i class="fa-solid fa-circle text-[6px] text-teal-400 animate-pulse"></i> ACTIVE
+                        <i class="fa-solid fa-circle text-[6px] text-teal-400 animate-pulse"></i> <?= htmlspecialchars(__t('perpus.card.active', 'AKTIF')) ?>
                     </span>
                 </div>
             </div>
@@ -497,7 +497,7 @@ include __DIR__ . "/../includes/header.php";
                 <div class="relative flex-shrink-0">
                     <div class="h-20 w-20 rounded-2xl border-2 border-teal-400/40 bg-slate-800 p-0.5 shadow-lg overflow-hidden flex items-center justify-center">
                         <?php if (!empty($member['avatar']) && file_exists(__DIR__ . '/../../' . $member['avatar'])): ?>
-                            <img src="../../<?= htmlspecialchars($member['avatar']) ?>" alt="Foto" class="h-full w-full object-cover rounded-xl">
+                            <img src="../../<?= htmlspecialchars($member['avatar']) ?>" alt="<?= htmlspecialchars(__t('perpus.card.photo_alt', 'Foto'), ENT_QUOTES, 'UTF-8') ?>" class="h-full w-full object-cover rounded-xl">
                         <?php else: ?>
                             <div class="h-full w-full rounded-xl bg-gradient-to-br from-teal-600/40 to-blue-600/40 flex items-center justify-center text-teal-200 text-2xl font-bold">
                                 <?= strtoupper(mb_substr($member['name'] ?? 'M', 0, 1)) ?>
@@ -521,23 +521,23 @@ include __DIR__ . "/../includes/header.php";
                     </div>
                     <?php if (!empty($member['nisn'])): ?>
                         <div class="text-[11px] text-slate-400">
-                            NISN: <span class="font-mono text-slate-200"><?= htmlspecialchars($member['nisn']) ?></span>
+                            <?= htmlspecialchars(__t('perpus.card.nisn', 'NISN:')) ?> <span class="font-mono text-slate-200"><?= htmlspecialchars($member['nisn']) ?></span>
                         </div>
                     <?php endif; ?>
                     <?php if (!empty($member['class_name'])): ?>
                         <div class="text-[11px] text-slate-400">
-                            Kelas: <span class="text-slate-200 font-semibold"><?= htmlspecialchars($member['class_name']) ?></span>
+                            <?= htmlspecialchars(__t('perpus.card.class', 'Kelas:')) ?> <span class="text-slate-200 font-semibold"><?= htmlspecialchars($member['class_name']) ?></span>
                         </div>
                     <?php endif; ?>
                     <div class="text-[10px] text-slate-400 pt-0.5">
-                        Masa Berlaku: <strong class="text-emerald-400">T.A. 2026/2027</strong>
+                        <?= htmlspecialchars(__t('perpus.card.validity', 'Masa Berlaku:')) ?> <strong class="text-emerald-400">T.A. 2026/2027</strong>
                     </div>
                 </div>
 
                 <!-- QR Code Validasi Cepat -->
                 <div class="flex flex-col items-center flex-shrink-0">
                     <div id="memberQrCode" class="bg-white p-1 rounded-xl shadow-md"></div>
-                    <span class="text-[8px] font-mono text-slate-400 mt-1 uppercase">Scan Petugas</span>
+                    <span class="text-[8px] font-mono text-slate-400 mt-1 uppercase"><?= htmlspecialchars(__t('perpus.card.scan_staff', 'Scan Petugas')) ?></span>
                 </div>
             </div>
 
@@ -552,29 +552,29 @@ include __DIR__ . "/../includes/header.php";
             <div>
                 <div class="flex items-center justify-between border-b border-white/10 pb-2 mb-3">
                     <span class="text-xs font-bold text-white uppercase tracking-wider flex items-center gap-1.5">
-                        <i class="fa-solid fa-scale-balanced text-teal-400"></i> KETENTUAN ANGGOTA PERPUSTAKAAN
+                        <i class="fa-solid fa-scale-balanced text-teal-400"></i> <?= htmlspecialchars(__t('perpus.card.rules_title', 'KETENTUAN ANGGOTA PERPUSTAKAAN')) ?>
                     </span>
                     <span class="text-[10px] text-slate-400 font-mono"><?= htmlspecialchars($member_code) ?></span>
                 </div>
 
                 <ol class="text-[10px] space-y-1.5 text-slate-300 leading-relaxed list-decimal list-inside">
-                    <li>Kartu ini adalah identitas resmi anggota Perpustakaan <strong><?= htmlspecialchars($school_name) ?></strong>.</li>
-                    <li>Setiap siswa yang terdaftar resmi di sekolah otomatis memiliki status keanggotaan aktif.</li>
-                    <li>Wajib dibawa saat berkunjung, meminjam, atau mengembalikan koleksi buku.</li>
-                    <li>Maksimal peminjaman mandiri 2-3 buku dengan durasi pinjam 7 hari kalender.</li>
-                    <li>Denda keterlambatan berlaku <strong>Rp 1.000 / hari keterlambatan</strong> per buku.</li>
-                    <li>Dilarang memindahtangankan kartu anggota ini kepada orang lain.</li>
+                    <li><?= htmlspecialchars(__t('perpus.card.rule1_pre', 'Kartu ini adalah identitas resmi anggota Perpustakaan')) ?> <strong><?= htmlspecialchars($school_name) ?></strong>.</li>
+                    <li><?= htmlspecialchars(__t('perpus.card.rule2_internal', 'Setiap siswa yang terdaftar resmi di sekolah otomatis memiliki status keanggotaan aktif.')) ?></li>
+                    <li><?= htmlspecialchars(__t('perpus.card.rule3', 'Wajib dibawa saat berkunjung, meminjam, atau mengembalikan koleksi buku.')) ?></li>
+                    <li><?= htmlspecialchars(__t('perpus.card.rule4', 'Maksimal peminjaman mandiri 2-3 buku dengan durasi pinjam 7 hari kalender.')) ?></li>
+                    <li><?= htmlspecialchars(__t('perpus.card.rule5_pre', 'Denda keterlambatan berlaku')) ?> <strong>Rp 1.000 / <?= htmlspecialchars(__t('perpus.card.per_day', 'hari keterlambatan')) ?></strong> <?= htmlspecialchars(__t('perpus.card.rule5_post', 'per buku.')) ?></li>
+                    <li><?= htmlspecialchars(__t('perpus.card.rule6', 'Dilarang memindahtangankan kartu anggota ini kepada orang lain.')) ?></li>
                 </ol>
             </div>
 
             <div class="pt-3 border-t border-white/10 flex items-end justify-between text-[9px] text-slate-400">
                 <div>
                     <div><?= htmlspecialchars($school_address) ?></div>
-                    <div>Telp: <?= htmlspecialchars($school_phone) ?></div>
+                    <div><?= htmlspecialchars(__t('perpus.card.phone', 'Telp:')) ?> <?= htmlspecialchars($school_phone) ?></div>
                 </div>
                 <div class="text-right">
-                    <div class="italic text-[8px] text-slate-500">Ttd / Stempel Digital</div>
-                    <div class="font-bold text-white mt-1">Kepala Perpustakaan</div>
+                    <div class="italic text-[8px] text-slate-500"><?= htmlspecialchars(__t('perpus.card.digital_sign', 'Ttd / Stempel Digital')) ?></div>
+                    <div class="font-bold text-white mt-1"><?= htmlspecialchars(__t('perpus.card.head_librarian', 'Kepala Perpustakaan')) ?></div>
                 </div>
             </div>
         </div>
@@ -585,27 +585,27 @@ include __DIR__ . "/../includes/header.php";
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 no-print">
         <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4 flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold text-slate-400">Pinjaman Sedang Aktif</span>
+                <span class="text-xs font-semibold text-slate-400"><?= htmlspecialchars(__t('perpus.card.active_loans_stat', 'Pinjaman Sedang Aktif')) ?></span>
                 <p class="text-2xl font-black text-white mt-1"><?= (int)($member['active_loans_count'] ?? 0) ?></p>
-                <span class="text-[11px] text-teal-400">Buku di tangan</span>
+                <span class="text-[11px] text-teal-400"><?= htmlspecialchars(__t('perpus.card.books_in_hand', 'Buku di tangan')) ?></span>
             </div>
             <i class="fa-solid fa-book-open text-teal-400 text-3xl"></i>
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4 flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold text-slate-400">Total Riwayat Selesai</span>
+                <span class="text-xs font-semibold text-slate-400"><?= htmlspecialchars(__t('perpus.card.total_history', 'Total Riwayat Selesai')) ?></span>
                 <p class="text-2xl font-black text-emerald-400 mt-1"><?= (int)($member['total_returned_count'] ?? 0) ?></p>
-                <span class="text-[11px] text-slate-400">Buku telah dikembalikan</span>
+                <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.card.books_returned', 'Buku telah dikembalikan')) ?></span>
             </div>
             <i class="fa-solid fa-circle-check text-emerald-400 text-3xl"></i>
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-slate-900/50 p-4 flex items-center justify-between">
             <div>
-                <span class="text-xs font-semibold text-slate-400">Status Keanggotaan</span>
-                <p class="text-lg font-bold text-teal-300 mt-1">Anggota Resmi Terdaftar</p>
-                <span class="text-[11px] text-slate-400">Akses Pustaka Lengkap 100%</span>
+                <span class="text-xs font-semibold text-slate-400"><?= htmlspecialchars(__t('perpus.card.membership_status', 'Status Keanggotaan')) ?></span>
+                <p class="text-lg font-bold text-teal-300 mt-1"><?= htmlspecialchars(__t('perpus.card.membership_registered', 'Anggota Resmi Terdaftar')) ?></p>
+                <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('perpus.card.membership_access', 'Akses Pustaka Lengkap 100%')) ?></span>
             </div>
             <i class="fa-solid fa-shield-check text-blue-400 text-3xl"></i>
         </div>

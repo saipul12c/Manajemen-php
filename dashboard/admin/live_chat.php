@@ -30,7 +30,7 @@ $message_type  = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if (!validateCsrfToken()) {
-        $message_alert = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
+        $message_alert = __t('admin.live_chat.csrf_invalid', 'Token keamanan tidak valid. Silakan muat ulang halaman.');
         $message_type  = 'error';
     } else {
         $post_action = $_POST['action'];
@@ -42,10 +42,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $stmt_del = $pdo->prepare("DELETE FROM live_chat_sessions WHERE id = ?");
                     $stmt_del->execute([$sess_id]);
                     logActivity($pdo, 'DELETE_LIVE_CHAT', "Menghapus sesi live chat ID $sess_id");
-                    $message_alert = "Sesi live chat berhasil dihapus.";
+                    $message_alert = __t('admin.live_chat.session_deleted', 'Sesi live chat berhasil dihapus.');
                     $message_type  = "success";
                 } catch (Exception $e) {
-                    $message_alert = "Gagal menghapus sesi: " . $e->getMessage();
+                    $message_alert = __tf('admin.live_chat.delete_failed', ['error' => $e->getMessage()], 'Gagal menghapus sesi: :error');
                     $message_type  = "error";
                 }
             }
@@ -53,10 +53,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             try {
                 $pdo->exec("UPDATE live_chat_sessions SET status = 'closed', updated_at = NOW() WHERE status = 'active'");
                 logActivity($pdo, 'CLOSE_ALL_LIVE_CHAT', "Menandai seluruh sesi live chat aktif sebagai selesai");
-                $message_alert = "Seluruh sesi aktif telah ditandai selesai.";
+                $message_alert = __t('admin.live_chat.all_closed', 'Seluruh sesi aktif telah ditandai selesai.');
                 $message_type  = "success";
             } catch (Exception $e) {
-                $message_alert = "Gagal memperbarui status: " . $e->getMessage();
+                $message_alert = __tf('admin.live_chat.update_failed', ['error' => $e->getMessage()], 'Gagal memperbarui status: :error');
                 $message_type  = "error";
             }
         }
@@ -70,7 +70,7 @@ $unreadMessages = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_messages WHER
 $guestSessions  = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_sessions WHERE user_id IS NULL")->fetchColumn();
 $userSessions   = (int)$pdo->query("SELECT COUNT(*) FROM live_chat_sessions WHERE user_id IS NOT NULL")->fetchColumn();
 
-$page_title = "Layanan Live Chat Masuk";
+$page_title = __t('admin.live_chat.page_title', 'Layanan Live Chat Masuk');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -84,9 +84,9 @@ require_once __DIR__ . "/../includes/header.php";
                     <i class="fa-solid fa-headset text-lg"></i>
                 </span>
                 <div>
-                    <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">Konsol Live Chat Masuk</h1>
+                    <h1 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight"><?= htmlspecialchars(__t('admin.live_chat.title', 'Konsol Live Chat Masuk')) ?></h1>
                     <p class="text-xs text-slate-400">
-                        Pusat obrolan langsung realtime dari pengunjung publik (sebelum login) dan civitas sekolah (sesudah login).
+                        <?= htmlspecialchars(__t('admin.live_chat.subtitle', 'Pusat obrolan langsung realtime dari pengunjung publik (sebelum login) dan civitas sekolah (sesudah login).')) ?>
                     </p>
                 </div>
             </div>
@@ -95,26 +95,26 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex items-center gap-2.5">
             <!-- Tombol Modal Pengaturan AI -->
             <button type="button" 
-                    onclick="openAiSettingsModal()" 
+                    onclick="openLocalAiSettingsModal()" 
                     class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3.5 py-2 text-xs font-semibold text-indigo-300 transition cursor-pointer shadow-sm shadow-indigo-500/10">
                 <i class="fa-solid fa-robot text-xs text-indigo-400"></i>
-                <span>Pengaturan AI</span>
+                <span><?= htmlspecialchars(__t('admin.live_chat.ai_settings', 'Pengaturan AI')) ?></span>
             </button>
 
             <button type="button" 
                     onclick="fetchSessionList(true)" 
                     class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition cursor-pointer">
                 <i id="btnRefreshIcon" class="fa-solid fa-rotate text-xs"></i>
-                <span>Segarkan</span>
+                <span><?= htmlspecialchars(__t('admin.live_chat.refresh', 'Segarkan')) ?></span>
             </button>
 
             <?php if ($user_role === 'administrator'): ?>
-                <form method="POST" onsubmit="return confirm('Tandai seluruh sesi obrolan aktif sebagai Selesai?');" class="inline">
+                <form method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.live_chat.confirm_close_all', 'Tandai seluruh sesi obrolan aktif sebagai Selesai?')), ENT_QUOTES, 'UTF-8') ?>);" class="inline">
                     <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
                     <input type="hidden" name="action" value="bulk_close">
                     <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 py-2 text-xs font-semibold text-rose-300 transition cursor-pointer">
                         <i class="fa-solid fa-check-double text-xs"></i>
-                        <span>Selesaikan Semua</span>
+                        <span><?= htmlspecialchars(__t('admin.live_chat.close_all', 'Selesaikan Semua')) ?></span>
                     </button>
                 </form>
             <?php endif; ?>
@@ -136,46 +136,46 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
             <div class="flex items-center justify-between">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pesan Belum Dibaca</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.stat_unread', 'Pesan Belum Dibaca')) ?></p>
                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-rose-500/20 text-rose-400 text-xs">
                     <i class="fa-solid fa-envelope"></i>
                 </span>
             </div>
             <p id="statUnreadCount" class="text-2xl font-black text-rose-400 mt-2"><?= $unreadMessages ?></p>
-            <p class="text-[10px] text-slate-500 mt-1">Butuh respon segera</p>
+            <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('admin.live_chat.stat_unread_sub', 'Butuh respon segera')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
             <div class="flex items-center justify-between">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Sesi Aktif</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.stat_active', 'Sesi Aktif')) ?></p>
                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-teal-500/20 text-teal-400 text-xs">
                     <i class="fa-solid fa-comments"></i>
                 </span>
             </div>
             <p id="statActiveCount" class="text-2xl font-black text-teal-400 mt-2"><?= $activeSessions ?></p>
-            <p class="text-[10px] text-slate-500 mt-1">Obrolan sedang berlangsung</p>
+            <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('admin.live_chat.stat_active_sub', 'Obrolan sedang berlangsung')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
             <div class="flex items-center justify-between">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Tamu (Sebelum Login)</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.stat_guest', 'Tamu (Sebelum Login)')) ?></p>
                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400 text-xs">
                     <i class="fa-solid fa-user-tag"></i>
                 </span>
             </div>
             <p class="text-2xl font-black text-amber-300 mt-2"><?= $guestSessions ?></p>
-            <p class="text-[10px] text-slate-500 mt-1">Pengunjung & Calon Siswa</p>
+            <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('admin.live_chat.stat_guest_sub', 'Pengunjung & Calon Siswa')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur-xl">
             <div class="flex items-center justify-between">
-                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Civitas Terdaftar</p>
+                <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.stat_users', 'Civitas Terdaftar')) ?></p>
                 <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-500/20 text-blue-400 text-xs">
                     <i class="fa-solid fa-graduation-cap"></i>
                 </span>
             </div>
             <p class="text-2xl font-black text-blue-400 mt-2"><?= $userSessions ?></p>
-            <p class="text-[10px] text-slate-500 mt-1">Siswa, Guru, Staf, Ortu</p>
+            <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('admin.live_chat.stat_users_sub', 'Siswa, Guru, Staf, Ortu')) ?></p>
         </div>
     </div>
 
@@ -190,7 +190,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <div class="relative">
                     <input type="text" 
                            id="searchChatQuery" 
-                           placeholder="Cari nama, email, pesan..." 
+                           placeholder="<?= htmlspecialchars(__t('admin.live_chat.search_placeholder', 'Cari nama, email, pesan...'), ENT_QUOTES, 'UTF-8') ?>" 
                            oninput="debounceSearch()"
                            class="w-full rounded-xl border border-white/10 bg-white/5 pl-9 pr-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none transition">
                     <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-xs text-slate-500"></i>
@@ -199,31 +199,31 @@ require_once __DIR__ . "/../includes/header.php";
                 <!-- Tab Filter Kategori -->
                 <div class="flex items-center gap-1 overflow-x-auto no-scrollbar pb-0.5 text-[11px]">
                     <button type="button" onclick="setSessionFilter('all', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-bold bg-teal-600 text-white transition cursor-pointer">
-                        Semua
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_all', 'Semua')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('needs_human', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-rose-500/10 text-rose-300 hover:text-white transition cursor-pointer flex items-center gap-1">
-                        <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> Butuh Petugas
+                        <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> <?= htmlspecialchars(__t('admin.live_chat.filter_needs_human', 'Butuh Petugas')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('mine', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
-                        Obrolan Saya
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_mine', 'Obrolan Saya')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('unclaimed', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
-                        Antrean Bebas
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_unclaimed', 'Antrean Bebas')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('unread', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
-                        Unread
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_unread', 'Belum Dibaca')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('active', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
-                        Aktif
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_active', 'Aktif')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('guest', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
-                        Tamu
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_guest', 'Tamu')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('user', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
-                        Civitas
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_user', 'Civitas')) ?>
                     </button>
                     <button type="button" onclick="setSessionFilter('closed', this)" class="session-tab-btn px-2.5 py-1 rounded-lg font-semibold bg-white/5 text-slate-300 hover:text-white transition cursor-pointer">
-                        Selesai
+                        <?= htmlspecialchars(__t('admin.live_chat.filter_closed', 'Selesai')) ?>
                     </button>
                 </div>
             </div>
@@ -232,16 +232,16 @@ require_once __DIR__ . "/../includes/header.php";
             <div id="sessionListContainer" class="flex-1 overflow-y-auto divide-y divide-white/5">
                 <div class="p-8 text-center text-xs text-slate-500">
                     <i class="fa-solid fa-spinner fa-spin text-lg text-teal-400 mb-2"></i>
-                    <p>Memuat daftar live chat...</p>
+                    <p><?= htmlspecialchars(__t('admin.live_chat.loading_sessions', 'Memuat daftar live chat...')) ?></p>
                 </div>
             </div>
 
             <!-- Footer Kolom Kiri -->
             <div class="p-3 border-t border-white/10 bg-slate-950/60 flex items-center justify-between text-[11px] text-slate-500">
-                <span id="sessionListCountText">0 obrolan</span>
+                <span id="sessionListCountText"><?= htmlspecialchars(__tf('admin.live_chat.sessions_count', ['count' => 0], ':count obrolan')) ?></span>
                 <span class="flex items-center gap-1 text-emerald-400">
                     <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
-                    <span>Realtime Polling Aktif</span>
+                    <span><?= htmlspecialchars(__t('admin.live_chat.polling_active', 'Realtime Polling Aktif')) ?></span>
                 </span>
             </div>
 
@@ -255,9 +255,9 @@ require_once __DIR__ . "/../includes/header.php";
                 <div class="h-20 w-20 rounded-3xl border border-white/10 bg-white/5 flex items-center justify-center text-3xl text-slate-600 mb-4">
                     <i class="fa-solid fa-comments"></i>
                 </div>
-                <h3 class="text-base font-bold text-white">Belum Ada Percakapan Dipilih</h3>
+                <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('admin.live_chat.empty_title', 'Belum Ada Percakapan Dipilih')) ?></h3>
                 <p class="text-xs text-slate-400 max-w-sm mt-1">
-                    Silakan pilih salah satu sesi obrolan di sebelah kiri untuk melihat percakapan lengkap dan membalas pengunjung.
+                    <?= htmlspecialchars(__t('admin.live_chat.empty_sub', 'Silakan pilih salah satu sesi obrolan di sebelah kiri untuk melihat percakapan lengkap dan membalas pengunjung.')) ?>
                 </p>
             </div>
 
@@ -276,12 +276,12 @@ require_once __DIR__ . "/../includes/header.php";
 
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
-                                <h3 id="threadName" class="text-sm font-bold text-white truncate">Nama Pengunjung</h3>
+                                <h3 id="threadName" class="text-sm font-bold text-white truncate"><?= htmlspecialchars(__t('admin.live_chat.visitor_name', 'Nama Pengunjung')) ?></h3>
                                 <span id="threadRoleBadge" class="text-[9px] font-extrabold px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-white/10 uppercase">
-                                    Tamu
+                                    <?= htmlspecialchars(__t('admin.live_chat.role_guest', 'Tamu')) ?>
                                 </span>
                                 <span id="threadDeptBadge" class="text-[9px] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-300 border border-teal-500/20">
-                                    Layanan Umum
+                                    <?= htmlspecialchars(__t('admin.live_chat.dept_general', 'Layanan Umum')) ?>
                                 </span>
                             </div>
 
@@ -298,9 +298,9 @@ require_once __DIR__ . "/../includes/header.php";
                                 id="btnThreadClaim" 
                                 onclick="toggleCurrentSessionClaim()" 
                                 class="inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-xs font-semibold text-teal-300 transition cursor-pointer" 
-                                title="Klaim penanganan sesi ini">
+                                title="<?= htmlspecialchars(__t('admin.live_chat.claim_title', 'Klaim penanganan sesi ini'), ENT_QUOTES, 'UTF-8') ?>">
                             <i id="threadClaimIcon" class="fa-solid fa-user-plus text-xs"></i>
-                            <span id="threadClaimText">Klaim Chat</span>
+                            <span id="threadClaimText"><?= htmlspecialchars(__t('admin.live_chat.claim_chat', 'Klaim Chat')) ?></span>
                         </button>
 
                         <!-- Toggle AI Sesi Ini (Ambil Alih / Serahkan ke AI) -->
@@ -308,9 +308,9 @@ require_once __DIR__ . "/../includes/header.php";
                                 id="btnThreadAiToggle" 
                                 onclick="toggleCurrentSessionAi()" 
                                 class="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3 py-1.5 text-xs font-semibold text-indigo-300 transition cursor-pointer" 
-                                title="Ambil alih obrolan atau aktifkan AI kembali">
+                                title="<?= htmlspecialchars(__t('admin.live_chat.ai_toggle_title', 'Ambil alih obrolan atau aktifkan AI kembali'), ENT_QUOTES, 'UTF-8') ?>">
                             <i id="threadAiIcon" class="fa-solid fa-robot text-xs text-indigo-400"></i>
-                            <span id="threadAiText">AI Aktif</span>
+                            <span id="threadAiText"><?= htmlspecialchars(__t('admin.live_chat.ai_active', 'AI Aktif')) ?></span>
                         </button>
 
                         <!-- Direct WhatsApp -->
@@ -331,25 +331,25 @@ require_once __DIR__ . "/../includes/header.php";
                                 onclick="toggleCurrentSessionStatus()"
                                 class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition cursor-pointer">
                             <i id="btnStatusIcon" class="fa-solid fa-circle-check text-xs"></i>
-                            <span id="btnStatusText">Selesai</span>
+                            <span id="btnStatusText"><?= htmlspecialchars(__t('admin.live_chat.status_done', 'Selesai')) ?></span>
                         </button>
 
                         <!-- Cetak Transkrip Arsip -->
                         <button type="button" 
                                 onclick="printAdminChatTranscript()" 
                                 class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition cursor-pointer" 
-                                title="Cetak Transkrip Obrolan">
+                                title="<?= htmlspecialchars(__t('admin.live_chat.print_title', 'Cetak Transkrip Obrolan'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-print text-xs"></i>
-                            <span class="hidden sm:inline">Cetak</span>
+                            <span class="hidden sm:inline"><?= htmlspecialchars(__t('admin.live_chat.print', 'Cetak')) ?></span>
                         </button>
 
                         <?php if ($user_role === 'administrator'): ?>
                             <!-- Hapus Sesi -->
-                            <form id="formDeleteCurrentSession" method="POST" onsubmit="return confirm('Hapus percakapan ini secara permanen?');" class="inline">
+                            <form id="formDeleteCurrentSession" method="POST" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('admin.live_chat.confirm_delete', 'Hapus percakapan ini secara permanen?')), ENT_QUOTES, 'UTF-8') ?>);" class="inline">
                                 <input type="hidden" name="csrf_token" value="<?= $_SESSION['csrf_token'] ?>">
                                 <input type="hidden" name="action" value="delete_session">
                                 <input type="hidden" name="session_id" id="deleteSessionId" value="0">
-                                <button type="submit" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-white/5 transition cursor-pointer" title="Hapus Permanen">
+                                <button type="submit" class="p-2 rounded-xl text-slate-500 hover:text-rose-400 hover:bg-white/5 transition cursor-pointer" title="<?= htmlspecialchars(__t('admin.live_chat.delete_title', 'Hapus Permanen'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-trash-can text-xs"></i>
                                 </button>
                             </form>
@@ -364,21 +364,21 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <!-- 3. Template Jawaban Cepat (Canned Responses) -->
                 <div class="px-4 py-2 border-t border-white/5 bg-slate-950/40 flex items-center gap-2 overflow-x-auto no-scrollbar text-xs">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0">Template Cepat:</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-500 shrink-0"><?= htmlspecialchars(__t('admin.live_chat.quick_templates', 'Template Cepat:')) ?></span>
                     <button type="button" onclick="insertCannedResponse('Halo, terima kasih telah menghubungi kami. Ada yang bisa kami bantu?')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-teal-300 border border-white/10 transition cursor-pointer text-[11px]">
-                        👋 Salam Pembuka
+                        👋 <?= htmlspecialchars(__t('admin.live_chat.canned_greeting', 'Salam Pembuka')) ?>
                     </button>
                     <button type="button" onclick="insertCannedResponse('Pendaftaran PPDB online dapat diakses melalui menu PPDB Online di halaman utama web kami.')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-teal-300 border border-white/10 transition cursor-pointer text-[11px]">
-                        🎓 Info PPDB
+                        🎓 <?= htmlspecialchars(__t('admin.live_chat.canned_ppdb', 'Info PPDB')) ?>
                     </button>
                     <button type="button" onclick="insertCannedResponse('Untuk rincian tagihan dan konfirmasi pembayaran SPP, Anda dapat mengeceknya pada menu Keuangan di dashboard masing-masing.')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-teal-300 border border-white/10 transition cursor-pointer text-[11px]">
-                        💳 Biaya SPP
+                        💳 <?= htmlspecialchars(__t('admin.live_chat.canned_fee', 'Biaya SPP')) ?>
                     </button>
                     <button type="button" onclick="insertCannedResponse('Layanan kantor Tata Usaha beroperasi hari Senin s.d. Jumat pukul 07.30 - 15.30 WIB.')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-teal-300 border border-white/10 transition cursor-pointer text-[11px]">
-                        â° Jam Kerja TU
+                        â° <?= htmlspecialchars(__t('admin.live_chat.canned_hours', 'Jam Kerja TU')) ?>
                     </button>
                     <button type="button" onclick="insertCannedResponse('Sama-sama, senang bisa membantu Anda. Jika ada pertanyaan lain, jangan ragu untuk menghubungi kami kembali!')" class="shrink-0 px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-teal-300 border border-white/10 transition cursor-pointer text-[11px]">
-                        ✅ Salam Penutup
+                        ✅ <?= htmlspecialchars(__t('admin.live_chat.canned_closing', 'Salam Penutup')) ?>
                     </button>
                 </div>
 
@@ -402,7 +402,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <button type="button" 
                                 onclick="document.getElementById('adminAttachmentInput').click()" 
                                 class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/5 hover:bg-white/10 text-slate-400 hover:text-teal-300 transition cursor-pointer" 
-                                title="Kirim Berkas / Foto (Maks 5MB)">
+                                title="<?= htmlspecialchars(__t('admin.live_chat.attachment_title', 'Kirim Berkas / Foto (Maks 5MB)'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-paperclip text-xs"></i>
                         </button>
 
@@ -410,7 +410,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <textarea id="adminReplyInput" 
                                       rows="2" 
                                       maxlength="3000"
-                                      placeholder="Ketik balasan untuk pengunjung ini... (Tekan Enter untuk mengirim, Shift+Enter untuk baris baru)"
+                                      placeholder="<?= htmlspecialchars(__t('admin.live_chat.reply_placeholder', 'Ketik balasan untuk pengunjung ini... (Tekan Enter untuk mengirim, Shift+Enter untuk baris baru)'), ENT_QUOTES, 'UTF-8') ?>"
                                       onkeydown="handleAdminKeyDown(event)"
                                       class="w-full resize-none rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs text-white placeholder-slate-500 focus:border-teal-500 focus:outline-none focus:ring-1 focus:ring-teal-500 transition leading-relaxed"></textarea>
                         </div>
@@ -418,13 +418,13 @@ require_once __DIR__ . "/../includes/header.php";
                         <button type="submit" 
                                 id="btnAdminSend"
                                 class="inline-flex items-center justify-center gap-2 rounded-2xl bg-gradient-to-tr from-teal-600 via-emerald-600 to-cyan-500 hover:from-teal-500 hover:to-cyan-400 px-5 py-3.5 text-xs font-bold text-white shadow-lg shadow-teal-500/25 transition cursor-pointer shrink-0">
-                            <span>Kirim</span>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.send', 'Kirim')) ?></span>
                             <i class="fa-solid fa-paper-plane text-xs"></i>
                         </button>
                     </form>
                     <p class="text-[10px] text-slate-500 mt-2 flex items-center justify-between">
-                        <span>Balasan Anda akan langsung muncul di widget live chat pengunjung.</span>
-                        <span>Shift+Enter untuk baris baru</span>
+                        <span><?= htmlspecialchars(__t('admin.live_chat.reply_hint', 'Balasan Anda akan langsung muncul di widget live chat pengunjung.')) ?></span>
+                        <span><?= htmlspecialchars(__t('admin.live_chat.shift_enter', 'Shift+Enter untuk baris baru')) ?></span>
                     </p>
                 </div>
 
@@ -448,10 +448,10 @@ require_once __DIR__ . "/../includes/header.php";
                 </span>
                 <div>
                     <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                        <span>Pusat Kendali Kecerdasan Buatan (AI) Live Chat</span>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Sentinel NLP Active</span>
+                        <span><?= htmlspecialchars(__t('admin.live_chat.ai_modal_title', 'Pusat Kendali Kecerdasan Buatan (AI) Live Chat')) ?></span>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"><?= htmlspecialchars(__t('admin.live_chat.ai_nlp_active', 'Sentinel NLP Active')) ?></span>
                     </h3>
-                    <p class="text-[11px] text-slate-400">Konfigurasi mesin NLP mandiri in-house, pelatihan pengetahuan, dan integrasi model LLM</p>
+                    <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.ai_modal_sub', 'Konfigurasi mesin NLP mandiri in-house dan pelatihan pengetahuan')) ?></p>
                 </div>
             </div>
             <button type="button" onclick="closeAiSettingsModal()" class="p-2 rounded-xl text-slate-400 hover:text-white hover:bg-white/5 transition cursor-pointer">
@@ -462,16 +462,16 @@ require_once __DIR__ . "/../includes/header.php";
         <!-- Tab Navigation -->
         <div class="flex items-center gap-2 border-b border-white/10 px-6 pt-3 bg-slate-950/40 overflow-x-auto no-scrollbar">
             <button type="button" onclick="switchAiTab('config')" id="tabBtnAiConfig" class="px-4 py-2 text-xs font-bold border-b-2 border-indigo-500 text-indigo-400 transition flex items-center gap-2 shrink-0">
-                <i class="fa-solid fa-sliders text-xs"></i> <span>Konfigurasi Mesin</span>
+                <i class="fa-solid fa-sliders text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.tab_config', 'Konfigurasi Mesin')) ?></span>
             </button>
             <button type="button" onclick="switchAiTab('nlp')" id="tabBtnAiNlp" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2 shrink-0">
-                <i class="fa-solid fa-brain text-xs"></i> <span>Sentinel NLP & Pelatihan</span>
+                <i class="fa-solid fa-brain text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.tab_nlp', 'Sentinel NLP & Pelatihan')) ?></span>
             </button>
             <button type="button" onclick="switchAiTab('bench')" id="tabBtnAiBench" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2 shrink-0">
-                <i class="fa-solid fa-flask text-xs"></i> <span>Uji Coba & CoT</span>
+                <i class="fa-solid fa-flask text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.tab_bench', 'Uji Coba & CoT')) ?></span>
             </button>
             <button type="button" onclick="switchAiTab('feedback')" id="tabBtnAiFeedback" class="px-4 py-2 text-xs font-semibold border-b-2 border-transparent text-slate-400 hover:text-slate-200 transition flex items-center gap-2 shrink-0">
-                <i class="fa-solid fa-thumbs-up text-xs"></i> <span>Evaluasi Respon (RLHF)</span>
+                <i class="fa-solid fa-thumbs-up text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.tab_feedback', 'Evaluasi Respon (RLHF)')) ?></span>
             </button>
         </div>
 
@@ -484,8 +484,8 @@ require_once __DIR__ . "/../includes/header.php";
                     <!-- Toggle Aktifkan AI Global -->
                     <div class="flex items-center justify-between p-3.5 rounded-2xl border border-white/10 bg-white/5">
                         <div>
-                            <h4 class="text-xs font-bold text-white">Aktifkan Respon Otomatis AI</h4>
-                            <p class="text-[10px] text-slate-400 mt-0.5">AI akan otomatis menjawab pertanyaan pengunjung & civitas 24/7</p>
+                            <h4 class="text-xs font-bold text-white"><?= htmlspecialchars(__t('admin.live_chat.ai_enable', 'Aktifkan Respon Otomatis AI')) ?></h4>
+                            <p class="text-[10px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('admin.live_chat.ai_enable_sub', 'AI akan otomatis menjawab pertanyaan pengunjung & civitas 24/7')) ?></p>
                         </div>
                         <label class="relative inline-flex items-center cursor-pointer">
                             <input type="checkbox" id="aiSettingEnabled" class="sr-only peer">
@@ -497,39 +497,39 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="p-3.5 rounded-2xl bg-indigo-500/10 border border-indigo-500/25 space-y-2">
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Asisten AI</label>
-                            <input type="text" id="aiSettingBotName" placeholder="Contoh: AI Asisten Sekolah" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
+                            <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.live_chat.ai_bot_name', 'Nama Asisten AI')) ?></label>
+                            <input type="text" id="aiSettingBotName" placeholder="<?= htmlspecialchars(__t('admin.live_chat.ai_bot_name_placeholder', 'Contoh: AI Asisten Sekolah'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
                         </div>
 
                         <div>
-                            <label class="block text-xs font-semibold text-slate-300 mb-1">Mesin AI (100% Lokal)</label>
-                            <select id="aiSettingProvider" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none transition cursor-pointer">
-                                <option value="local">⚡ Sentinel NLP Mandiri Murni (100% In-House, Tanpa API Key Eksternal)</option>
-                            </select>
+                            <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.live_chat.ai_engine', 'Mesin AI (100% Lokal)')) ?></label>
+                            <div class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-slate-200 flex items-center gap-2">
+                                <option value="local">⚡ <?= htmlspecialchars(__t('admin.live_chat.ai_engine_local', 'Sentinel NLP Mandiri Murni (100% In-House, Tanpa API Key Eksternal')) ?>
+                            </div>
                         </div>
                     </div>
 
                     <!-- System Prompt / Persona -->
                     <div>
                         <div class="flex items-center justify-between mb-1">
-                            <label class="block text-xs font-semibold text-slate-300">Instruksi Khusus / Persona AI</label>
+                            <label class="block text-xs font-semibold text-slate-300"><?= htmlspecialchars(__t('admin.live_chat.ai_prompt_label', 'Instruksi Khusus / Persona AI')) ?></label>
                             <button type="button" onclick="insertSmartCotPrompt()" class="text-[10px] text-teal-400 hover:text-teal-300 transition flex items-center gap-1 cursor-pointer font-semibold">
-                                <i class="fa-solid fa-wand-magic-sparkles"></i> Gunakan Template Prompt Cerdas (CoT & Multi-Intent)
+                                <i class="fa-solid fa-wand-magic-sparkles"></i> <?= htmlspecialchars(__t('admin.live_chat.ai_prompt_template', 'Gunakan Template Prompt Cerdas (CoT & Multi-Intent)')) ?>
                             </button>
                         </div>
-                        <textarea id="aiSettingPrompt" rows="3" placeholder="Aturan tone suara atau petunjuk khusus untuk AI..." class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition leading-relaxed"></textarea>
-                        <p class="text-[10px] text-slate-500 mt-1">Sistem secara otomatis menyertakan data profil sekolah, kuota PPDB, daftar SPP, dan jam operasional TU dari database sebagai referensi jawaban.</p>
+                        <textarea id="aiSettingPrompt" rows="3" placeholder="<?= htmlspecialchars(__t('admin.live_chat.ai_prompt_placeholder', 'Aturan tone suara atau petunjuk khusus untuk AI...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-white/5 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition leading-relaxed"></textarea>
+                        <p class="text-[10px] text-slate-500 mt-1"><?= htmlspecialchars(__t('admin.live_chat.ai_prompt_note', 'Sistem secara otomatis menyertakan data profil sekolah, kuota PPDB, daftar SPP, dan jam operasional TU dari database sebagai referensi jawaban.')) ?></p>
                     </div>
 
                     <div id="aiSettingsSaveAlert" class="hidden text-xs p-3 rounded-xl"></div>
 
                     <div class="flex items-center justify-end gap-2 pt-2 border-t border-white/10">
                         <button type="button" onclick="closeAiSettingsModal()" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-400 hover:text-white hover:bg-white/5 transition">
-                            Batal
+                            <?= htmlspecialchars(__t('admin.live_chat.cancel', 'Batal')) ?>
                         </button>
                         <button type="submit" id="btnSaveAiSettings" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-teal-600 to-indigo-600 hover:from-teal-500 hover:to-indigo-500 text-xs font-bold text-white shadow-md transition">
                             <i class="fa-solid fa-floppy-disk text-xs"></i>
-                            <span>Simpan Konfigurasi</span>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.save_config', 'Simpan Konfigurasi')) ?></span>
                         </button>
                     </div>
                 </form>
@@ -540,10 +540,10 @@ require_once __DIR__ . "/../includes/header.php";
                 <!-- Statistik Mesin NLP -->
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     <div class="p-3.5 rounded-2xl border border-white/10 bg-white/5 text-center">
-                        <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Status NLP</span>
+                        <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('admin.live_chat.nlp_status', 'Status NLP')) ?></span>
                         <span id="nlpStatStatus" class="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-400 mt-1">
                             <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                            <span>Online</span>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.nlp_online', 'Online')) ?></span>
                         </span>
                     </div>
                     <div class="p-3.5 rounded-2xl border border-white/10 bg-white/5 text-center">
@@ -551,11 +551,11 @@ require_once __DIR__ . "/../includes/header.php";
                         <span id="nlpStatIntents" class="text-sm font-bold text-indigo-300 mt-1 block">-</span>
                     </div>
                     <div class="p-3.5 rounded-2xl border border-white/10 bg-white/5 text-center">
-                        <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Pola Pertanyaan</span>
+                        <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('admin.live_chat.nlp_patterns', 'Pola Pertanyaan')) ?></span>
                         <span id="nlpStatPatterns" class="text-sm font-bold text-teal-300 mt-1 block">-</span>
                     </div>
                     <div class="p-3.5 rounded-2xl border border-white/10 bg-white/5 text-center">
-                        <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider">Terpelajari</span>
+                        <span class="block text-[10px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('admin.live_chat.nlp_learned', 'Terpelajari')) ?></span>
                         <span id="nlpStatLearned" class="text-sm font-bold text-amber-300 mt-1 block">-</span>
                     </div>
                 </div>
@@ -565,31 +565,50 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="flex items-center justify-between">
                         <h4 class="text-xs font-bold text-indigo-300 flex items-center gap-2">
                             <i class="fa-solid fa-graduation-cap text-indigo-400"></i>
-                            <span>Latih Pengetahuan AI Mandiri (Self-Learning Q&A)</span>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.train_title', 'Latih Pengetahuan AI Mandiri (Self-Learning Q&A)')) ?></span>
                         </h4>
-                        <span class="text-[10px] text-slate-400">Tersimpan permanen di engine/data/knowledge.json</span>
+                        <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.train_note', 'Tersimpan permanen di engine/data/knowledge.json')) ?></span>
                     </div>
                     <p class="text-[11px] text-slate-300 leading-relaxed">
-                        Ajarkan pola pertanyaan baru dan jawaban resmi spesifik untuk sekolah Anda. Mesin Sentinel NLP akan otomatis mengekstrak kata kunci dan melakukan pencocokan semantik Skip-Gram & TF-IDF.
+                        <?= htmlspecialchars(__t('admin.live_chat.train_desc', 'Ajarkan pola pertanyaan baru dan jawaban resmi spesifik untuk sekolah Anda. Mesin Sentinel NLP akan otomatis mengekstrak kata kunci dan melakukan pencocokan semantik Skip-Gram & TF-IDF.')) ?>
                     </p>
 
                     <form id="formTeachNlp" onsubmit="handleTeachNlp(event)" class="space-y-3 pt-1">
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Pertanyaan / Kata Kunci Baru</label>
-                            <input type="text" id="teachQuestionInput" required placeholder="Contoh: apakah ada beasiswa prestasi untuk siswa baru?" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.live_chat.train_question_label', 'Pertanyaan / Kata Kunci Baru')) ?></label>
+                            <input type="text" id="teachQuestionInput" required placeholder="<?= htmlspecialchars(__t('admin.live_chat.train_question_placeholder', 'Contoh: apakah ada beasiswa prestasi untuk siswa baru?'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Jawaban Resmi AI</label>
-                            <textarea id="teachAnswerInput" required rows="3" placeholder="Tuliskan jawaban lengkap yang ingin disampaikan oleh AI saat pertanyaan tersebut diajukan..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition leading-relaxed"></textarea>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.live_chat.train_answer_label', 'Jawaban Resmi AI')) ?></label>
+                            <textarea id="teachAnswerInput" required rows="3" placeholder="<?= htmlspecialchars(__t('admin.live_chat.train_answer_placeholder', 'Tuliskan jawaban lengkap yang ingin disampaikan oleh AI saat pertanyaan tersebut diajukan...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition leading-relaxed"></textarea>
                         </div>
                         <div id="teachAlertBox" class="hidden text-xs p-3 rounded-xl"></div>
                         <div class="flex justify-end">
                             <button type="submit" id="btnTeachSubmit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white shadow transition">
                                 <i class="fa-solid fa-plus text-xs"></i>
-                                <span>Ajarkan ke Otak AI</span>
+                                <span><?= htmlspecialchars(__t('admin.live_chat.train_submit', 'Ajarkan ke Otak AI')) ?></span>
                             </button>
                         </div>
                     </form>
+                </div>
+
+                <!-- Antrean Pertanyaan Belum Terjawab (Auto-Learning) -->
+                <div class="p-4 rounded-2xl border border-amber-500/30 bg-amber-950/10 space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h4 class="text-xs font-bold text-amber-300 flex items-center gap-2">
+                            <i class="fa-solid fa-inbox text-amber-400"></i>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.queue_title', 'Antrean Pertanyaan Belum Terjawab')) ?></span>
+                        </h4>
+                        <button type="button" onclick="loadLearningQueue()" class="text-[11px] text-amber-400 hover:text-amber-300 transition flex items-center gap-1">
+                            <i class="fa-solid fa-rotate text-[10px]"></i> <?= htmlspecialchars(__t('admin.live_chat.refresh', 'Segarkan')) ?>
+                        </button>
+                    </div>
+                    <p class="text-[11px] text-slate-300 leading-relaxed">
+                        <?= htmlspecialchars(__t('admin.live_chat.queue_desc', 'Pertanyaan yang tidak dikenali Sentinel AI dikumpulkan otomatis. Tinjau, isi jawaban resmi, lalu setujui agar AI mempelajarinya. Tidak ada jawaban yang diajarkan tanpa persetujuan staf.')) ?>
+                    </p>
+                    <div id="nlpLearningQueueContainer" class="max-h-64 overflow-y-auto space-y-2 text-xs text-slate-400">
+                        <div class="text-center py-3 text-slate-500 text-xs"><?= htmlspecialchars(__t('admin.live_chat.queue_loading', 'Memuat antrean...')) ?></div>
+                    </div>
                 </div>
 
                 <!-- Daftar Pengetahuan Terpelajari -->
@@ -597,14 +616,14 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="flex items-center justify-between">
                         <h4 class="text-xs font-bold text-slate-200 flex items-center gap-2">
                             <i class="fa-solid fa-list-check text-slate-400"></i>
-                            <span>Daftar Pengetahuan Hasil Pelatihan Mandiri</span>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.learned_title', 'Daftar Pengetahuan Hasil Pelatihan Mandiri')) ?></span>
                         </h4>
                         <button type="button" onclick="loadNlpStatsAndLearned()" class="text-[11px] text-indigo-400 hover:text-indigo-300 transition flex items-center gap-1">
-                            <i class="fa-solid fa-rotate text-[10px]"></i> Segarkan
+                            <i class="fa-solid fa-rotate text-[10px]"></i> <?= htmlspecialchars(__t('admin.live_chat.refresh', 'Segarkan')) ?>
                         </button>
                     </div>
                     <div id="nlpLearnedListContainer" class="p-3 rounded-2xl border border-white/10 bg-slate-950/60 max-h-48 overflow-y-auto space-y-2 text-xs text-slate-400">
-                        <div class="text-center py-4 text-slate-500 text-xs">Memuat daftar pengetahuan...</div>
+                        <div class="text-center py-4 text-slate-500 text-xs"><?= htmlspecialchars(__t('admin.live_chat.learned_loading', 'Memuat daftar pengetahuan...')) ?></div>
                     </div>
                 </div>
 
@@ -613,34 +632,34 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="flex items-center justify-between">
                         <h4 class="text-xs font-bold text-cyan-300 flex items-center gap-1.5">
                             <i class="fa-solid fa-file-lines text-xs"></i>
-                            <span>Basis Dokumen Referensi Sekolah (Document RAG)</span>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.rag_title', 'Basis Dokumen Referensi Sekolah (Document RAG)')) ?></span>
                         </h4>
-                        <span class="text-[10px] text-slate-400">Diindeks otomatis per potongan (chunk) ke MySQL</span>
+                        <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.rag_note', 'Diindeks otomatis per potongan (chunk) ke MySQL')) ?></span>
                     </div>
                     <p class="text-[11px] text-slate-300 leading-relaxed">
-                        Unggah file teks (<code class="text-cyan-300">.txt / .md / .csv</code>) atau tempel teks panduan resmi (mis. Tata Tertib, Panduan PPDB, Jadwal Ujian) agar Sentinel AI dapat merujuk isinya saat menjawab pengunjung.
+                        <?= htmlspecialchars(__t('admin.live_chat.rag_desc1', 'Unggah file teks (')) ?><code class="text-cyan-300">.txt / .md / .csv</code><?= htmlspecialchars(__t('admin.live_chat.rag_desc2', ') atau tempel teks panduan resmi (mis. Tata Tertib, Panduan PPDB, Jadwal Ujian) agar Sentinel AI dapat merujuk isinya saat menjawab pengunjung.')) ?>
                     </p>
 
                     <form id="formIngestRagDoc" onsubmit="handleIngestRagDoc(event)" class="space-y-3 pt-1">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                             <div>
-                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Judul Dokumen</label>
-                                <input type="text" id="ragDocTitleInput" required placeholder="Contoh: Panduan Tata Tertib Siswa 2026" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition">
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.live_chat.rag_doc_title', 'Judul Dokumen')) ?></label>
+                                <input type="text" id="ragDocTitleInput" required placeholder="<?= htmlspecialchars(__t('admin.live_chat.rag_doc_title_placeholder', 'Contoh: Panduan Tata Tertib Siswa 2026'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition">
                             </div>
                             <div>
-                                <label class="block text-[11px] font-semibold text-slate-300 mb-1">Unggah File Teks (Opsional, Maks. 2 MB)</label>
+                                <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.live_chat.rag_file_label', 'Unggah File Teks (Opsional, Maks. 2 MB)')) ?></label>
                                 <input type="file" id="ragDocFileInput" accept=".txt,.md,.csv,.json" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-slate-300 file:mr-3 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-cyan-500/20 file:text-cyan-300 hover:file:bg-cyan-500/30 transition">
                             </div>
                         </div>
                         <div>
-                            <label class="block text-[11px] font-semibold text-slate-300 mb-1">Isi Dokumen (Kosongkan jika mengunggah file)</label>
-                            <textarea id="ragDocContentInput" rows="3" placeholder="Tempel teks dokumen referensi sekolah di sini..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition leading-relaxed"></textarea>
+                            <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.live_chat.rag_content_label', 'Isi Dokumen (Kosongkan jika mengunggah file)')) ?></label>
+                            <textarea id="ragDocContentInput" rows="3" placeholder="<?= htmlspecialchars(__t('admin.live_chat.rag_content_placeholder', 'Tempel teks dokumen referensi sekolah di sini...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none transition leading-relaxed"></textarea>
                         </div>
                         <div id="ragDocAlertBox" class="hidden text-xs p-3 rounded-xl"></div>
                         <div class="flex justify-end">
                             <button type="submit" id="btnRagDocSubmit" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-xs font-bold text-white shadow transition">
                                 <i class="fa-solid fa-cloud-arrow-up text-xs"></i>
-                                <span>Indeks ke Document RAG</span>
+                                <span><?= htmlspecialchars(__t('admin.live_chat.rag_submit', 'Indeks ke Document RAG')) ?></span>
                             </button>
                         </div>
                     </form>
@@ -649,14 +668,14 @@ require_once __DIR__ . "/../includes/header.php";
                         <div class="flex items-center justify-between">
                             <h5 class="text-[11px] font-bold text-slate-200 flex items-center gap-1.5">
                                 <i class="fa-solid fa-folder-open text-cyan-400"></i>
-                                <span>Dokumen Terindeks Aktif</span>
+                                <span><?= htmlspecialchars(__t('admin.live_chat.rag_docs_title', 'Dokumen Terindeks Aktif')) ?></span>
                             </h5>
                             <button type="button" onclick="loadNlpRagDocs()" class="text-[11px] text-cyan-400 hover:text-cyan-300 transition flex items-center gap-1">
-                                <i class="fa-solid fa-rotate text-[10px]"></i> Segarkan
+                                <i class="fa-solid fa-rotate text-[10px]"></i> <?= htmlspecialchars(__t('admin.live_chat.refresh', 'Segarkan')) ?>
                             </button>
                         </div>
                         <div id="nlpRagDocsContainer" class="p-3 rounded-2xl border border-white/10 bg-slate-950/60 max-h-44 overflow-y-auto space-y-2 text-xs text-slate-400">
-                            <div class="text-center py-3 text-slate-500 text-xs">Memuat daftar dokumen RAG...</div>
+                            <div class="text-center py-3 text-slate-500 text-xs"><?= htmlspecialchars(__t('admin.live_chat.rag_docs_loading', 'Memuat daftar dokumen RAG...')) ?></div>
                         </div>
                     </div>
                 </div>
@@ -669,26 +688,26 @@ require_once __DIR__ . "/../includes/header.php";
                         <i class="fa-solid fa-flask text-xs"></i>
                         <span>Live Test Bench & Cognitive Inspector</span>
                     </h4>
-                    <p class="text-[11px] text-slate-400">Uji coba penalaran Sentinel NLP secara langsung dan inspeksi alur berpikir (Chain of Thought), analisis sentimen, serta waktu inferensi.</p>
+                    <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.bench_desc', 'Uji coba penalaran Sentinel NLP secara langsung dan inspeksi alur berpikir (Chain of Thought), analisis sentimen, serta waktu inferensi.')) ?></p>
                 </div>
 
                 <!-- Pintasan Pertanyaan Populer -->
                 <div class="flex flex-wrap gap-1.5 items-center">
-                    <span class="text-[10px] text-slate-500 font-semibold mr-1">Contoh Cepat:</span>
-                    <button type="button" onclick="setAiTestQuery('Bagaimana syarat dan alur PPDB online?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">📋 Info PPDB</button>
-                    <button type="button" onclick="setAiTestQuery('Berapa rincian biaya SPP dan metode pembayarannya?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">💳 Tagihan SPP</button>
-                    <button type="button" onclick="setAiTestQuery('Kapan jam operasional pelayanan kantor TU?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">â° Jam TU</button>
-                    <button type="button" onclick="setAiTestQuery('Hitung 250000 * 3')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">🧮 Matematika</button>
-                    <button type="button" onclick="setAiTestQuery('Saya merasa sangat lelah dan sedih hari ini')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">â¤ï¸ Empati Afektif</button>
-                    <button type="button" onclick="setAiTestQuery('Bagaimana alur pendaftaran PPDB online dan berapa rincian biaya SPP serta jam buka pelayanan TU?')" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-[10px] text-indigo-300 transition font-medium">🔀 Kalimat Majemuk (Multi-Intent)</button>
-                    <button type="button" onclick="setAiTestQuery('Uang gedung mahal tapi fasilitas kelas banyak yang rusak')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-[10px] text-rose-300 transition font-medium">⚠ï¸ Komplain & Sarkasme</button>
+                    <span class="text-[10px] text-slate-500 font-semibold mr-1"><?= htmlspecialchars(__t('admin.live_chat.bench_quick', 'Contoh Cepat:')) ?></span>
+                    <button type="button" onclick="setAiTestQuery('Bagaimana syarat dan alur PPDB online?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">📋 <?= htmlspecialchars(__t('admin.live_chat.bench_ppdb', 'Info PPDB')) ?></button>
+                    <button type="button" onclick="setAiTestQuery('Berapa rincian biaya SPP dan metode pembayarannya?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">💳 <?= htmlspecialchars(__t('admin.live_chat.bench_fee', 'Tagihan SPP')) ?></button>
+                    <button type="button" onclick="setAiTestQuery('Kapan jam operasional pelayanan kantor TU?')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">â° <?= htmlspecialchars(__t('admin.live_chat.bench_hours', 'Jam TU')) ?></button>
+                    <button type="button" onclick="setAiTestQuery('Hitung 250000 * 3')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">🧮 <?= htmlspecialchars(__t('admin.live_chat.bench_math', 'Matematika')) ?></button>
+                    <button type="button" onclick="setAiTestQuery('Saya merasa sangat lelah dan sedih hari ini')" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-slate-300 transition">â¤ï¸ <?= htmlspecialchars(__t('admin.live_chat.bench_empathy', 'Empati Afektif')) ?></button>
+                    <button type="button" onclick="setAiTestQuery('Bagaimana alur pendaftaran PPDB online dan berapa rincian biaya SPP serta jam buka pelayanan TU?')" class="px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 border border-indigo-500/30 text-[10px] text-indigo-300 transition font-medium">🔀 <?= htmlspecialchars(__t('admin.live_chat.bench_multi', 'Kalimat Majemuk (Multi-Intent)')) ?></button>
+                    <button type="button" onclick="setAiTestQuery('Uang gedung mahal tapi fasilitas kelas banyak yang rusak')" class="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-[10px] text-rose-300 transition font-medium">⚠ï¸ <?= htmlspecialchars(__t('admin.live_chat.bench_complaint', 'Komplain & Sarkasme')) ?></button>
                 </div>
 
-                <!-- Input Simulasi -->
+                <!-- Input Uji AI -->
                 <div class="flex items-center gap-2">
-                    <input type="text" id="aiTestQueryInput" placeholder="Ketik pertanyaan untuk diuji oleh Sentinel NLP..." class="flex-1 rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
+                    <input type="text" id="aiTestQueryInput" placeholder="<?= htmlspecialchars(__t('admin.live_chat.bench_placeholder', 'Ketik pertanyaan untuk diuji oleh Sentinel NLP...'), ENT_QUOTES, 'UTF-8') ?>" class="flex-1 rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white placeholder-slate-500 focus:border-indigo-500 focus:outline-none transition">
                     <button type="button" onclick="executeAiSimulation()" id="btnExecuteAiTest" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition shrink-0 flex items-center gap-1.5 shadow">
-                        <i class="fa-solid fa-play text-xs"></i> <span>Uji AI</span>
+                        <i class="fa-solid fa-play text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.bench_submit', 'Uji AI')) ?></span>
                     </button>
                 </div>
 
@@ -704,31 +723,31 @@ require_once __DIR__ . "/../includes/header.php";
                     <div>
                         <h4 class="text-xs font-bold text-teal-300 flex items-center gap-1.5 mb-1">
                             <i class="fa-solid fa-thumbs-up text-xs"></i>
-                            <span>Evaluasi Umpan Balik Pengunjung (RLHF Loop)</span>
+                            <span><?= htmlspecialchars(__t('admin.live_chat.feedback_title', 'Evaluasi Umpan Balik Pengunjung (RLHF Loop)')) ?></span>
                         </h4>
-                        <p class="text-[11px] text-slate-400">Pantau rating kepuasan pengunjung terhadap balasan bot AI dan sempurnakan respon yang dinilai kurang tepat.</p>
+                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('admin.live_chat.feedback_desc', 'Pantau rating kepuasan pengunjung terhadap balasan bot AI dan sempurnakan respon yang dinilai kurang tepat.')) ?></p>
                     </div>
                     <div class="flex items-center gap-2">
                         <div class="px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-xs flex items-center gap-1.5">
                             <i class="fa-solid fa-thumbs-up"></i>
-                            <span id="statFeedbackLikes" class="font-bold">0</span> <span>Suka</span>
+                            <span id="statFeedbackLikes" class="font-bold">0</span> <span><?= htmlspecialchars(__t('admin.live_chat.feedback_likes', 'Suka')) ?></span>
                         </div>
                         <div class="px-3 py-1.5 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex items-center gap-1.5">
                             <i class="fa-solid fa-thumbs-down"></i>
-                            <span id="statFeedbackDislikes" class="font-bold">0</span> <span>Kurang Tepat</span>
+                            <span id="statFeedbackDislikes" class="font-bold">0</span> <span><?= htmlspecialchars(__t('admin.live_chat.feedback_dislikes', 'Kurang Tepat')) ?></span>
                         </div>
                     </div>
                 </div>
 
                 <div class="space-y-2">
                     <div class="text-[11px] font-bold text-slate-300 flex items-center justify-between">
-                        <span>Daftar Balasan yang Membutuhkan Koreksi (Downvoted):</span>
+                        <span><?= htmlspecialchars(__t('admin.live_chat.feedback_list_title', 'Daftar Balasan yang Membutuhkan Koreksi (Downvoted):')) ?></span>
                         <button type="button" onclick="loadAiFeedbackEval()" class="text-teal-400 hover:text-teal-300 text-[10px] flex items-center gap-1 transition cursor-pointer">
-                            <i class="fa-solid fa-rotate-right"></i> Segarkan
+                            <i class="fa-solid fa-rotate-right"></i> <?= htmlspecialchars(__t('admin.live_chat.refresh', 'Segarkan')) ?>
                         </button>
                     </div>
                     <div id="aiFeedbackListContainer" class="space-y-2.5 max-h-[40vh] overflow-y-auto pr-1">
-                        <div class="p-6 text-center text-xs text-slate-500">Memuat data evaluasi...</div>
+                        <div class="p-6 text-center text-xs text-slate-500"><?= htmlspecialchars(__t('admin.live_chat.feedback_loading', 'Memuat data evaluasi...')) ?></div>
                     </div>
                 </div>
             </div>
@@ -830,7 +849,7 @@ require_once __DIR__ . "/../includes/header.php";
                     const curUnread = parseInt(data.total_unread) || 0;
                     if (previousTotalUnread !== null && curUnread > previousTotalUnread) {
                         playNotificationChime();
-                        triggerDesktopNotification('Live Chat Sekolah', 'Ada pesan baru masuk dari pengunjung/civitas.');
+                        triggerDesktopNotification(<?= json_encode(__t('admin.live_chat.js_school_chat', 'Live Chat Sekolah')) ?>, <?= json_encode(__t('admin.live_chat.js_new_message', 'Ada pesan baru masuk dari pengunjung/civitas.')) ?>);
                     }
                     previousTotalUnread = curUnread;
                 }
@@ -841,7 +860,7 @@ require_once __DIR__ . "/../includes/header.php";
                     if (parseInt(s.needs_human) === 1 && !knownNeedsHumanIds.has(sId)) {
                         knownNeedsHumanIds.add(sId);
                         playNotificationChime();
-                        triggerDesktopNotification('Perhatian: Butuh Petugas!', `Pengunjung "${s.guest_name || s.reg_user_name || 'Tamu'}" meminta bantuan staf.`);
+                        triggerDesktopNotification(<?= json_encode(__t('admin.live_chat.js_attention', 'Perhatian: Butuh Petugas!')) ?>, <?= json_encode(__t('admin.live_chat.js_visitor_prefix', 'Pengunjung')) ?> + ' "' + (s.guest_name || s.reg_user_name || <?= json_encode(__t('admin.live_chat.role_guest', 'Tamu')) ?>) + '" ' + <?= json_encode(__t('admin.live_chat.js_needs_staff', 'meminta bantuan staf.')) ?>);
                     }
                 });
             }
@@ -857,13 +876,13 @@ require_once __DIR__ . "/../includes/header.php";
     // 2. Render Daftar Sesi ke Kolom Kiri
     function renderSessionList(sessions) {
         const countText = document.getElementById('sessionListCountText');
-        if (countText) countText.textContent = `${sessions.length} obrolan`;
+        if (countText) countText.textContent = sessions.length + ' ' + <?= json_encode(__t('admin.live_chat.sessions_unit', 'obrolan')) ?>;
 
         if (sessions.length === 0) {
             sessionListContainer.innerHTML = `
                 <div class="p-8 text-center text-xs text-slate-500">
                     <i class="fa-solid fa-inbox text-2xl mb-2 text-slate-600"></i>
-                    <p>Tidak ada percakapan yang cocok dengan filter.</p>
+                    <p><?= htmlspecialchars(__t('admin.live_chat.js_no_sessions', 'Tidak ada percakapan yang cocok dengan filter.')) ?></p>
                 </div>
             `;
             return;
@@ -873,8 +892,8 @@ require_once __DIR__ . "/../includes/header.php";
         sessions.forEach(sess => {
             const isSelected = (parseInt(sess.id) === selectedSessionId);
             const isGuest = !sess.user_id;
-            const displayName = isGuest ? (sess.guest_name || 'Tamu Tanpa Nama') : (sess.reg_user_name || sess.guest_name || 'Pengguna');
-            const roleLabel = isGuest ? 'Tamu' : (sess.reg_user_role || sess.role_label || 'Civitas');
+            const displayName = isGuest ? (sess.guest_name || <?= json_encode(__t('admin.live_chat.js_guest_anonymous', 'Tamu Tanpa Nama')) ?>) : (sess.reg_user_name || sess.guest_name || <?= json_encode(__t('admin.live_chat.js_user', 'Pengguna')) ?>);
+            const roleLabel = isGuest ? <?= json_encode(__t('admin.live_chat.role_guest', 'Tamu')) ?> : (sess.reg_user_role || sess.role_label || <?= json_encode(__t('admin.live_chat.role_civitas', 'Civitas')) ?>);
             const initial = displayName.charAt(0).toUpperCase();
             const unread = parseInt(sess.unread_count) || 0;
             const isClosed = sess.status === 'closed';
@@ -906,7 +925,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 <span>${escapeHtml(displayName)}</span>
                                 ${isNeedsHuman ? `
                                     <span class="inline-flex items-center gap-1 text-[8px] font-black uppercase px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse">
-                                        <i class="fa-solid fa-triangle-exclamation"></i> Butuh Petugas
+                                        <i class="fa-solid fa-triangle-exclamation"></i> <?= htmlspecialchars(__t('admin.live_chat.filter_needs_human', 'Butuh Petugas')) ?>
                                     </span>
                                 ` : ''}
                             </h4>
@@ -918,27 +937,27 @@ require_once __DIR__ . "/../includes/header.php";
                                 ${escapeHtml(roleLabel)}
                             </span>
                             <span class="text-[9px] text-slate-400 truncate">
-                                ${escapeHtml(sess.department || 'Umum')}
+                                ${escapeHtml(sess.department || <?= json_encode(__t('admin.live_chat.js_general_dept', 'Umum')) ?>)}
                             </span>
                             ${sess.claimed_by_name ? `
-                                <span class="text-[8px] font-bold uppercase px-1.5 py-0.2 rounded ${isClaimedByMe ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'} truncate max-w-[120px]" title="Ditangani oleh ${escapeHtml(sess.claimed_by_name)}">
+                                <span class="text-[8px] font-bold uppercase px-1.5 py-0.2 rounded ${isClaimedByMe ? 'bg-teal-500/20 text-teal-300 border border-teal-500/30' : 'bg-indigo-500/20 text-indigo-300 border border-indigo-500/30'} truncate max-w-[120px]" title="<?= htmlspecialchars(__t('admin.live_chat.handled_by', 'Ditangani oleh'), ENT_QUOTES, 'UTF-8') ?> ${escapeHtml(sess.claimed_by_name)}">
                                     <i class="fa-solid fa-user-check text-[7px]"></i> ${escapeHtml(sess.claimed_by_name)}
                                 </span>
                             ` : `
                                 <span class="text-[8px] font-semibold uppercase px-1.5 py-0.2 rounded bg-slate-800 text-slate-400 border border-slate-700">
-                                    Antrean Bebas
+                                    <?= htmlspecialchars(__t('admin.live_chat.filter_unclaimed', 'Antrean Bebas')) ?>
                                 </span>
                             `}
                             ${sess.ai_enabled !== undefined && parseInt(sess.ai_enabled) === 0 ? `
                                 <span class="text-[8px] font-semibold uppercase px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-300 border border-amber-500/20">
-                                    <i class="fa-solid fa-robot"></i> AI Dijeda
+                                    <i class="fa-solid fa-robot"></i> <?= htmlspecialchars(__t('admin.live_chat.js_ai_paused', 'AI Dijeda')) ?>
                                 </span>
                             ` : ''}
                         </div>
 
                         <p class="text-[11px] text-slate-400 truncate mt-1">
                             ${sess.last_sender ? `<span class="text-slate-300 font-semibold">${escapeHtml(sess.last_sender)}:</span> ` : ''}
-                            ${escapeHtml(sess.last_message || 'Belum ada pesan')}
+                            ${escapeHtml(sess.last_message || <?= json_encode(__t('admin.live_chat.js_no_message', 'Belum ada pesan')) ?>)}
                         </p>
                     </div>
 
@@ -967,7 +986,7 @@ require_once __DIR__ . "/../includes/header.php";
         messagesBox.innerHTML = `
             <div class="p-8 text-center text-xs text-slate-500">
                 <i class="fa-solid fa-spinner fa-spin text-lg text-teal-400 mb-2"></i>
-                <p>Memuat riwayat percakapan...</p>
+                <p><?= htmlspecialchars(__t('admin.live_chat.js_loading_history', 'Memuat riwayat percakapan...')) ?></p>
             </div>
         `;
 
@@ -1002,16 +1021,16 @@ require_once __DIR__ . "/../includes/header.php";
     // 5. Update Header Obrolan
     function updateThreadHeader(sess) {
         const isGuest = !sess.user_id;
-        const displayName = isGuest ? (sess.guest_name || 'Tamu') : (sess.reg_user_name || sess.guest_name || 'Pengguna');
-        const roleLabel = isGuest ? 'Tamu' : (sess.reg_user_role || sess.role_label || 'Civitas');
-        const contact = sess.guest_email || sess.reg_user_email || sess.guest_phone || 'Tanpa kontak tambahan';
+        const displayName = isGuest ? (sess.guest_name || <?= json_encode(__t('admin.live_chat.role_guest', 'Tamu')) ?>) : (sess.reg_user_name || sess.guest_name || <?= json_encode(__t('admin.live_chat.js_user', 'Pengguna')) ?>);
+        const roleLabel = isGuest ? <?= json_encode(__t('admin.live_chat.role_guest', 'Tamu')) ?> : (sess.reg_user_role || sess.role_label || <?= json_encode(__t('admin.live_chat.role_civitas', 'Civitas')) ?>);
+        const contact = sess.guest_email || sess.reg_user_email || sess.guest_phone || <?= json_encode(__t('admin.live_chat.js_no_contact', 'Tanpa kontak tambahan')) ?>;
         const isClosed = sess.status === 'closed';
 
         document.getElementById('threadAvatar').textContent = displayName.charAt(0).toUpperCase();
         document.getElementById('threadName').textContent = displayName;
         document.getElementById('threadRoleBadge').textContent = roleLabel;
-        document.getElementById('threadDeptBadge').textContent = sess.department || 'Umum';
-        document.getElementById('threadContactInfo').textContent = `${contact} • Dimulai: ${formatDate(sess.created_at)}`;
+        document.getElementById('threadDeptBadge').textContent = sess.department || <?= json_encode(__t('admin.live_chat.js_general_dept', 'Umum')) ?>;
+        document.getElementById('threadContactInfo').textContent = `${contact} • <?= htmlspecialchars(__t('admin.live_chat.started', 'Dimulai:'), ENT_QUOTES, 'UTF-8') ?> ${formatDate(sess.created_at)}`;
 
         // Status Indicator
         const indicator = document.getElementById('threadStatusIndicator');
@@ -1025,7 +1044,7 @@ require_once __DIR__ . "/../includes/header.php";
         if (phone.startsWith('0')) phone = '62' + phone.substring(1);
         if (phone) {
             btnWa.classList.remove('hidden');
-            btnWa.href = `https://wa.me/${phone}?text=${encodeURIComponent('Halo ' + displayName + ', menindaklanjuti pesan live chat Anda di portal sekolah, ')}`;
+            btnWa.href = `https://wa.me/${phone}?text=${encodeURIComponent(<?= json_encode(__t('admin.live_chat.js_wa_greeting', 'Halo ')) ?> + displayName + <?= json_encode(__t('admin.live_chat.js_wa_followup', ', menindaklanjuti pesan live chat Anda di portal sekolah, ')) ?>)}`;
         } else {
             btnWa.classList.add('hidden');
         }
@@ -1035,7 +1054,7 @@ require_once __DIR__ . "/../includes/header.php";
         const email = sess.guest_email || sess.reg_user_email;
         if (email) {
             btnMail.classList.remove('hidden');
-            btnMail.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Tindak Lanjut Live Chat Sekolah')}`;
+            btnMail.href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(<?= json_encode(__t('admin.live_chat.js_mail_subject', 'Tindak Lanjut Live Chat Sekolah')) ?>)}`;
         } else {
             btnMail.classList.add('hidden');
         }
@@ -1044,10 +1063,10 @@ require_once __DIR__ . "/../includes/header.php";
         const btnStatusText = document.getElementById('btnStatusText');
         const btnStatusIcon = document.getElementById('btnStatusIcon');
         if (isClosed) {
-            btnStatusText.textContent = 'Buka Kembali';
+            btnStatusText.textContent = <?= json_encode(__t('admin.live_chat.js_reopen', 'Buka Kembali')) ?>;
             btnStatusIcon.className = 'fa-solid fa-rotate-left text-xs text-amber-400';
         } else {
-            btnStatusText.textContent = 'Tandai Selesai';
+            btnStatusText.textContent = <?= json_encode(__t('admin.live_chat.js_mark_done', 'Tandai Selesai')) ?>;
             btnStatusIcon.className = 'fa-solid fa-circle-check text-xs text-emerald-400';
         }
 
@@ -1058,11 +1077,11 @@ require_once __DIR__ . "/../includes/header.php";
         if (btnAi) {
             const isAiOn = (sess.ai_enabled === undefined || parseInt(sess.ai_enabled) === 1);
             if (isAiOn) {
-                textAi.textContent = 'AI Aktif (Ambil Alih)';
+                textAi.textContent = <?= json_encode(__t('admin.live_chat.js_ai_on_takeover', 'AI Aktif (Ambil Alih)')) ?>;
                 btnAi.className = 'inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3 py-1.5 text-xs font-semibold text-indigo-300 transition cursor-pointer';
                 iconAi.className = 'fa-solid fa-robot text-xs text-indigo-400';
             } else {
-                textAi.textContent = 'Manual (Aktifkan AI)';
+                textAi.textContent = <?= json_encode(__t('admin.live_chat.js_manual_enable_ai', 'Manual (Aktifkan AI)')) ?>;
                 btnAi.className = 'inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 transition cursor-pointer';
                 iconAi.className = 'fa-solid fa-user-check text-xs text-amber-400';
             }
@@ -1075,31 +1094,31 @@ require_once __DIR__ . "/../includes/header.php";
         if (btnClaim) {
             const claimId = sess.claimed_by_id ? parseInt(sess.claimed_by_id) : 0;
             if (claimId === CURRENT_USER_ID) {
-                textClaim.textContent = 'Lepas Klaim Saya';
+                textClaim.textContent = <?= json_encode(__t('admin.live_chat.js_unclaim_mine', 'Lepas Klaim Saya')) ?>;
                 iconClaim.className = 'fa-solid fa-user-minus text-xs text-amber-400';
                 btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 px-3 py-1.5 text-xs font-semibold text-amber-300 transition cursor-pointer';
                 btnClaim.disabled = false;
-                btnClaim.title = 'Lepas penanganan sesi ini kembali ke antrean bebas';
+                btnClaim.title = <?= json_encode(__t('admin.live_chat.js_unclaim_title', 'Lepas penanganan sesi ini kembali ke antrean bebas')) ?>;
             } else if (claimId > 0) {
                 if (CURRENT_USER_ROLE === 'administrator') {
-                    textClaim.textContent = `Ambil Alih (${sess.claimed_by_name || 'Petugas'})`;
+                    textClaim.textContent = <?= json_encode(__t('admin.live_chat.js_takeover', 'Ambil Alih')) ?> + ` (${sess.claimed_by_name || <?= json_encode(__t('admin.live_chat.js_officer', 'Petugas')) ?>})`;
                     iconClaim.className = 'fa-solid fa-shield-halved text-xs text-rose-400';
                     btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-300 transition cursor-pointer';
                     btnClaim.disabled = false;
-                    btnClaim.title = 'Super-Admin: Ambil alih paksa penanganan obrolan dari staf lain';
+                    btnClaim.title = <?= json_encode(__t('admin.live_chat.js_takeover_title', 'Super-Admin: Ambil alih paksa penanganan obrolan dari staf lain')) ?>;
                 } else {
-                    textClaim.textContent = `Ditangani: ${sess.claimed_by_name || 'Staf Lain'}`;
+                    textClaim.textContent = <?= json_encode(__t('admin.live_chat.js_handled_prefix', 'Ditangani:')) ?> + ` ${sess.claimed_by_name || <?= json_encode(__t('admin.live_chat.js_other_staff', 'Staf Lain')) ?>}`;
                     iconClaim.className = 'fa-solid fa-lock text-xs text-slate-400';
                     btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-800 text-slate-400 px-3 py-1.5 text-xs font-semibold cursor-not-allowed';
                     btnClaim.disabled = true;
-                    btnClaim.title = 'Sesi ini sedang ditangani oleh petugas lain';
+                    btnClaim.title = <?= json_encode(__t('admin.live_chat.js_handled_other_title', 'Sesi ini sedang ditangani oleh petugas lain')) ?>;
                 }
             } else {
-                textClaim.textContent = 'Klaim Obrolan Ini';
+                textClaim.textContent = <?= json_encode(__t('admin.live_chat.js_claim_this', 'Klaim Obrolan Ini')) ?>;
                 iconClaim.className = 'fa-solid fa-user-plus text-xs text-teal-400';
                 btnClaim.className = 'inline-flex items-center gap-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-xs font-semibold text-teal-300 transition cursor-pointer';
                 btnClaim.disabled = false;
-                btnClaim.title = 'Ambil dan tangani percakapan ini secara eksklusif';
+                btnClaim.title = <?= json_encode(__t('admin.live_chat.js_claim_title', 'Ambil dan tangani percakapan ini secara eksklusif')) ?>;
             }
         }
     }
@@ -1136,10 +1155,10 @@ require_once __DIR__ . "/../includes/header.php";
                 fetchSessionList(false);
                 fetchChatMessages(selectedSessionId);
             } else {
-                alert(data.message || 'Gagal mengubah status klaim.');
+                alert(data.message || <?= json_encode(__t('admin.live_chat.js_claim_failed', 'Gagal mengubah status klaim.')) ?>);
             }
         } catch (e) {
-            alert('Terjadi kesalahan jaringan.');
+            alert(<?= json_encode(__t('admin.live_chat.js_network_error', 'Terjadi kesalahan jaringan.')) ?>);
         }
     };
 
@@ -1149,7 +1168,7 @@ require_once __DIR__ . "/../includes/header.php";
         if (messages.length === 0) {
             messagesBox.innerHTML = `
                 <div class="p-8 text-center text-xs text-slate-500">
-                    <p>Belum ada pesan dalam sesi ini.</p>
+                    <p><?= htmlspecialchars(__t('admin.live_chat.js_empty_thread', 'Belum ada pesan dalam sesi ini.')) ?></p>
                 </div>
             `;
             return;
@@ -1187,8 +1206,8 @@ require_once __DIR__ . "/../includes/header.php";
             if (isImg) {
                 attachmentHtml = `
                     <div class="mt-2 rounded-xl overflow-hidden border border-white/10 max-w-[260px]">
-                        <a href="${attUrl}" target="_blank" title="Klik untuk memperbesar gambar">
-                            <img src="${attUrl}" alt="Lampiran" class="w-full h-auto max-h-52 object-cover hover:opacity-90 transition rounded-lg" loading="lazy">
+                        <a href="${attUrl}" target="_blank" title="<?= htmlspecialchars(__t('admin.live_chat.js_enlarge_image', 'Klik untuk memperbesar gambar'), ENT_QUOTES, 'UTF-8') ?>">
+                            <img src="${attUrl}" alt="<?= htmlspecialchars(__t('admin.live_chat.js_attachment', 'Lampiran'), ENT_QUOTES, 'UTF-8') ?>" class="w-full h-auto max-h-52 object-cover hover:opacity-90 transition rounded-lg" loading="lazy">
                         </a>
                     </div>
                 `;
@@ -1197,7 +1216,7 @@ require_once __DIR__ . "/../includes/header.php";
                     <div class="mt-2">
                         <a href="${attUrl}" target="_blank" download class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold text-teal-300 transition border border-white/10">
                             <i class="fa-solid fa-file-arrow-down"></i>
-                            <span class="truncate max-w-[160px]">Unduh Dokumen</span>
+                            <span class="truncate max-w-[160px]"><?= htmlspecialchars(__t('admin.live_chat.js_download_doc', 'Unduh Dokumen')) ?></span>
                         </a>
                     </div>
                 `;
@@ -1209,16 +1228,16 @@ require_once __DIR__ . "/../includes/header.php";
             let ratingBadge = '';
             const rating = parseInt(msg.feedback_rating) || 0;
             if (rating === 1) {
-                ratingBadge = `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 ml-1.5"><i class="fa-solid fa-thumbs-up"></i> Disukai Pengunjung</span>`;
+                ratingBadge = `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 ml-1.5"><i class="fa-solid fa-thumbs-up"></i> <?= htmlspecialchars(__t('admin.live_chat.js_liked', 'Disukai Pengunjung')) ?></span>`;
             } else if (rating === -1) {
-                ratingBadge = `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20 ml-1.5"><i class="fa-solid fa-thumbs-down"></i> Kurang Tepat</span>`;
+                ratingBadge = `<span class="inline-flex items-center gap-1 text-[9px] font-bold text-rose-400 bg-rose-500/10 px-2 py-0.5 rounded-full border border-rose-500/20 ml-1.5"><i class="fa-solid fa-thumbs-down"></i> <?= htmlspecialchars(__t('admin.live_chat.feedback_dislikes', 'Kurang Tepat')) ?></span>`;
             }
 
             wrapper.className = 'flex justify-center my-2';
             wrapper.innerHTML = `
                 <div class="max-w-[85%] rounded-2xl bg-indigo-950/40 border border-indigo-500/20 text-indigo-300 px-4 py-2 text-xs text-center leading-relaxed">
                     <span class="inline-flex items-center gap-1 font-bold text-[10px] uppercase tracking-wider text-indigo-400 mb-0.5">
-                        <i class="fa-solid fa-robot text-xs"></i> Virtual Assistant Bot:
+                        <i class="fa-solid fa-robot text-xs"></i> <?= htmlspecialchars(__t('admin.live_chat.js_bot_label', 'Virtual Assistant Bot:')) ?>
                     </span>
                     ${ratingBadge}<br>
                     ${safeText}
@@ -1231,8 +1250,8 @@ require_once __DIR__ . "/../includes/header.php";
             wrapper.className = 'flex flex-col items-end space-y-1';
             wrapper.innerHTML = `
                 <div class="flex items-center gap-1.5 pr-1">
-                    <span class="text-[10px] font-bold text-teal-400">${escapeHtml(msg.sender_name || 'Petugas')}</span>
-                    <span class="text-[8px] font-extrabold uppercase px-1 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30">Admin</span>
+                    <span class="text-[10px] font-bold text-teal-400">${escapeHtml(msg.sender_name || <?= json_encode(__t('admin.live_chat.js_officer', 'Petugas')) ?>)}</span>
+                    <span class="text-[8px] font-extrabold uppercase px-1 rounded bg-teal-500/20 text-teal-300 border border-teal-500/30"><?= htmlspecialchars(__t('admin.live_chat.js_admin', 'Admin')) ?></span>
                 </div>
                 <div class="max-w-[78%] rounded-2xl rounded-tr-sm bg-gradient-to-r from-teal-600 to-emerald-600 text-white px-4 py-2.5 text-xs shadow-md leading-relaxed break-words">
                     ${safeText}
@@ -1248,8 +1267,8 @@ require_once __DIR__ . "/../includes/header.php";
             wrapper.className = 'flex flex-col items-start space-y-1';
             wrapper.innerHTML = `
                 <div class="flex items-center gap-1.5 pl-1">
-                    <span class="text-[10px] font-bold text-slate-300">${escapeHtml(msg.sender_name || 'Pengunjung')}</span>
-                    <span class="text-[8px] font-extrabold uppercase px-1 rounded bg-white/10 text-slate-400 border border-white/10">${msg.sender_type === 'user' ? 'Civitas' : 'Tamu'}</span>
+                    <span class="text-[10px] font-bold text-slate-300">${escapeHtml(msg.sender_name || <?= json_encode(__t('admin.live_chat.js_visitor', 'Pengunjung')) ?>)}</span>
+                    <span class="text-[8px] font-extrabold uppercase px-1 rounded bg-white/10 text-slate-400 border border-white/10">${msg.sender_type === 'user' ? <?= json_encode(__t('admin.live_chat.role_civitas', 'Civitas')) ?> : <?= json_encode(__t('admin.live_chat.role_guest', 'Tamu')) ?>}</span>
                 </div>
                 <div class="max-w-[78%] rounded-2xl rounded-tl-sm bg-slate-800 border border-white/10 text-slate-200 px-4 py-2.5 text-xs shadow-md leading-relaxed break-words">
                     ${safeText}
@@ -1325,23 +1344,23 @@ require_once __DIR__ . "/../includes/header.php";
                 appendAdminThreadMessage({
                     id: data.message_id || Date.now(),
                     sender_type: 'admin',
-                    sender_name: '<?= htmlspecialchars($user_name) ?> (Petugas)',
-                    message: text || '[Lampiran]',
+                    sender_name: '<?= htmlspecialchars($user_name) ?> <?= htmlspecialchars(__t('admin.live_chat.js_officer_suffix', '(Petugas)'), ENT_QUOTES, 'UTF-8') ?>',
+                    message: text || <?= json_encode(__t('admin.live_chat.js_attachment_placeholder', '[Lampiran]')) ?>,
                     attachment_url: data.attachment_url || null,
-                    time_str: data.time_str || 'Baru saja'
+                    time_str: data.time_str || <?= json_encode(__t('admin.live_chat.js_just_now', 'Baru saja')) ?>
                 });
                 messagesBox.scrollTop = messagesBox.scrollHeight;
 
                 // Segarkan daftar sesi di kiri
                 fetchSessionList(false);
             } else {
-                alert(data.message || 'Gagal mengirim balasan.');
+                alert(data.message || <?= json_encode(__t('admin.live_chat.js_send_failed', 'Gagal mengirim balasan.')) ?>);
             }
         } catch (err) {
-            alert('Terjadi kesalahan jaringan.');
+            alert(<?= json_encode(__t('admin.live_chat.js_network_error', 'Terjadi kesalahan jaringan.')) ?>);
         } finally {
             sendBtn.disabled = false;
-            sendBtn.innerHTML = '<span>Kirim</span> <i class="fa-solid fa-paper-plane text-xs"></i>';
+            sendBtn.innerHTML = '<span><?= htmlspecialchars(__t('admin.live_chat.send', 'Kirim')) ?></span> <i class="fa-solid fa-paper-plane text-xs"></i>';
             replyInput.focus();
         }
     };
@@ -1387,7 +1406,7 @@ require_once __DIR__ . "/../includes/header.php";
                 fetchChatMessages(selectedSessionId);
             }
         } catch (e) {
-            alert('Gagal mengubah status sesi.');
+            alert(<?= json_encode(__t('admin.live_chat.js_status_failed', 'Gagal mengubah status sesi.')) ?>);
         }
     };
 
@@ -1434,22 +1453,22 @@ require_once __DIR__ . "/../includes/header.php";
     // Cetak Transkrip Arsip Admin
     window.printAdminChatTranscript = function() {
         if (!selectedSession || !selectedSessionId) {
-            alert('Pilih salah satu sesi obrolan terlebih dahulu untuk mencetak transkrip.');
+            alert(<?= json_encode(__t('admin.live_chat.js_print_select', 'Pilih salah satu sesi obrolan terlebih dahulu untuk mencetak transkrip.')) ?>);
             return;
         }
         const msgNodes = messagesBox.children;
         if (!msgNodes || msgNodes.length === 0) {
-            alert('Belum ada pesan dalam sesi ini.');
+            alert(<?= json_encode(__t('admin.live_chat.js_empty_thread', 'Belum ada pesan dalam sesi ini.')) ?>);
             return;
         }
 
-        const sessName = escapeHtml(selectedSession.guest_name || selectedSession.reg_user_name || 'Tamu');
+        const sessName = escapeHtml(selectedSession.guest_name || selectedSession.reg_user_name || <?= json_encode(__t('admin.live_chat.role_guest', 'Tamu')) ?>);
         let printContent = `
             <!DOCTYPE html>
-            <html lang="id">
+            <html lang="<?= getCurrentLang() ?>">
             <head>
                 <meta charset="UTF-8">
-                <title>Transkrip Arsip Live Chat - #${selectedSessionId} ${sessName}</title>
+                <title><?= htmlspecialchars(__t('admin.live_chat.js_print_title', 'Transkrip Arsip Live Chat'), ENT_QUOTES, 'UTF-8') ?> - #${selectedSessionId} ${sessName}</title>
                 <style>
                     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; padding: 25px; color: #1e293b; line-height: 1.5; font-size: 13px; }
                     .header { border-bottom: 2px solid #0d9488; padding-bottom: 12px; margin-bottom: 20px; }
@@ -1465,8 +1484,8 @@ require_once __DIR__ . "/../includes/header.php";
             </head>
             <body>
                 <div class="header">
-                    <h2>Arsip Konsultasi Live Chat Sekolah</h2>
-                    <p>Sesi ID: #${selectedSessionId} • Klien: <strong>${sessName}</strong> (${selectedSession.role_label || 'Tamu'}) • Departemen: ${escapeHtml(selectedSession.department || 'Umum')} • Tanggal: ${new Date().toLocaleString('id-ID')}</p>
+                    <h2><?= htmlspecialchars(__t('admin.live_chat.js_print_heading', 'Arsip Konsultasi Live Chat Sekolah')) ?></h2>
+                    <p><?= htmlspecialchars(__t('admin.live_chat.js_print_session_id', 'Sesi ID:'), ENT_QUOTES, 'UTF-8') ?> #${selectedSessionId} • <?= htmlspecialchars(__t('admin.live_chat.js_print_client', 'Klien:'), ENT_QUOTES, 'UTF-8') ?> <strong>${sessName}</strong> (${selectedSession.role_label || <?= json_encode(__t('admin.live_chat.role_guest', 'Tamu')) ?>}) • <?= htmlspecialchars(__t('admin.live_chat.js_print_dept', 'Departemen:'), ENT_QUOTES, 'UTF-8') ?> ${escapeHtml(selectedSession.department || <?= json_encode(__t('admin.live_chat.js_general_dept', 'Umum')) ?>)} • <?= htmlspecialchars(__t('admin.live_chat.js_print_date', 'Tanggal:'), ENT_QUOTES, 'UTF-8') ?> ${new Date().toLocaleString('id-ID')}</p>
                 </div>
         `;
 
@@ -1480,7 +1499,7 @@ require_once __DIR__ . "/../includes/header.php";
 
         printContent += `
                 <div style="margin-top: 30px; text-align: center; font-size: 11px; color: #94a3b8; border-top: 1px dashed #cbd5e1; padding-top: 15px;">
-                    Arsip resmi dicetak dari Konsol Operator Sistem Manajemen Sekolah.
+                    <?= htmlspecialchars(__t('admin.live_chat.js_print_footer', 'Arsip resmi dicetak dari Konsol Operator Sistem Manajemen Sekolah.')) ?>
                 </div>
                 <script>window.onload = function() { window.print(); }<\/script>
             </body>
@@ -1504,9 +1523,9 @@ require_once __DIR__ . "/../includes/header.php";
         const diffMin = Math.floor(diffSec / 60);
         const diffHr  = Math.floor(diffMin / 60);
 
-        if (diffSec < 60) return 'Baru saja';
-        if (diffMin < 60) return `${diffMin} mnt lalu`;
-        if (diffHr < 24) return `${diffHr} jam lalu`;
+        if (diffSec < 60) return <?= json_encode(__t('admin.live_chat.js_just_now', 'Baru saja')) ?>;
+        if (diffMin < 60) return diffMin + ' ' + <?= json_encode(__t('admin.live_chat.js_minutes_ago', 'mnt lalu')) ?>;
+        if (diffHr < 24) return diffHr + ' ' + <?= json_encode(__t('admin.live_chat.js_hours_ago', 'jam lalu')) ?>;
         return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
     }
 
@@ -1553,7 +1572,7 @@ require_once __DIR__ . "/../includes/header.php";
         }
     };
 
-    window.openAiSettingsModal = function() {
+    window.openLocalAiSettingsModal = function() {
         document.getElementById('modalAiSettings').classList.remove('hidden');
         loadAiSettings();
         loadNlpStatsAndLearned();
@@ -1564,49 +1583,6 @@ require_once __DIR__ . "/../includes/header.php";
         document.getElementById('modalAiSettings').classList.add('hidden');
         const alertBox = document.getElementById('aiSettingsSaveAlert');
         if (alertBox) alertBox.classList.add('hidden');
-    };
-
-    window.toggleAiProviderFields = function() {
-        const prov = document.getElementById('aiSettingProvider').value;
-        const credBlock = document.getElementById('aiCredentialsBlock');
-        const endpGroup = document.getElementById('aiEndpointGroup');
-        const modelInput = document.getElementById('aiSettingModel');
-
-        if (prov === 'local') {
-            credBlock.classList.add('hidden');
-        } else {
-            credBlock.classList.remove('hidden');
-            if (prov === 'custom_llm') {
-                endpGroup.classList.remove('hidden');
-                modelInput.placeholder = 'llama3 / mistral / custom';
-            } else if (prov === 'openai') {
-                endpGroup.classList.add('hidden');
-                modelInput.placeholder = 'gpt-4o-mini / gpt-4o';
-            } else {
-                endpGroup.classList.add('hidden');
-                modelInput.placeholder = 'gemini-1.5-flash / gemini-2.0-flash';
-            }
-        }
-    };
-
-    window.applyAiPreset = function(type) {
-        if (type === 'gemini2') {
-            document.getElementById('aiSettingProvider').value = 'gemini';
-            document.getElementById('aiSettingModel').value = 'gemini-2.0-flash';
-            document.getElementById('aiSettingEndpoint').value = '';
-            toggleAiProviderFields();
-        } else if (type === 'openai4o') {
-            document.getElementById('aiSettingProvider').value = 'openai';
-            document.getElementById('aiSettingModel').value = 'gpt-4o-mini';
-            document.getElementById('aiSettingEndpoint').value = '';
-            toggleAiProviderFields();
-        } else if (type === 'ollama') {
-            document.getElementById('aiSettingProvider').value = 'custom_llm';
-            document.getElementById('aiSettingModel').value = 'deepseek-r1:8b';
-            document.getElementById('aiSettingEndpoint').value = 'http://localhost:11434/v1/chat/completions';
-            toggleAiProviderFields();
-        }
-        insertSmartCotPrompt();
     };
 
     window.insertSmartCotPrompt = function() {
@@ -1629,8 +1605,7 @@ PEDOMAN PENALARAN & MENJAWAB:
             const data = await res.json();
             if (data.success) {
                 document.getElementById('aiSettingEnabled').checked = (data.livechat_ai_enabled === '1');
-                document.getElementById('aiSettingBotName').value = data.livechat_ai_bot_name || 'AI Asisten Sekolah';
-                document.getElementById('aiSettingProvider').value = 'local';
+                document.getElementById('aiSettingBotName').value = data.livechat_ai_bot_name || <?= json_encode(__t('admin.live_chat.ai_default_name', 'AI Asisten Sekolah')) ?>;
                 document.getElementById('aiSettingPrompt').value = data.livechat_ai_system_prompt || '';
             }
         } catch (e) {
@@ -1648,17 +1623,17 @@ PEDOMAN PENALARAN & MENJAWAB:
                 const statusEl = document.getElementById('nlpStatStatus');
                 if (statusEl) {
                     statusEl.innerHTML = s.status === 'online'
-                        ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span>Online (PHP ${escapeHtml(s.engine_version || '2.0')})</span>`
-                        : `<span class="w-2 h-2 rounded-full bg-amber-500"></span> <span>Siaga</span>`;
+                        ? `<span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span> <span><?= htmlspecialchars(__t('admin.live_chat.nlp_online_prefix', 'Online (PHP'), ENT_QUOTES, 'UTF-8') ?> ${escapeHtml(s.engine_version || '2.0')})</span>`
+                        : `<span class="w-2 h-2 rounded-full bg-amber-500"></span> <span><?= htmlspecialchars(__t('admin.live_chat.nlp_standby', 'Siaga')) ?></span>`;
                 }
                 const intentsEl = document.getElementById('nlpStatIntents');
-                if (intentsEl) intentsEl.textContent = (s.total_intents || 0) + ' Kategori';
+                if (intentsEl) intentsEl.textContent = (s.total_intents || 0) + ' ' + <?= json_encode(__t('admin.live_chat.js_category_unit', 'Kategori')) ?>;
 
                 const patternsEl = document.getElementById('nlpStatPatterns');
-                if (patternsEl) patternsEl.textContent = (s.total_patterns || 0) + ' Pola';
+                if (patternsEl) patternsEl.textContent = (s.total_patterns || 0) + ' ' + <?= json_encode(__t('admin.live_chat.js_pattern_unit', 'Pola')) ?>;
 
                 const learnedEl = document.getElementById('nlpStatLearned');
-                if (learnedEl) learnedEl.textContent = (s.total_learned || 0) + ' Entri';
+                if (learnedEl) learnedEl.textContent = (s.total_learned || 0) + ' ' + <?= json_encode(__t('admin.live_chat.js_entry_unit', 'Entri')) ?>;
             }
 
             // Ambil Daftar Pembelajaran Mandiri
@@ -1677,9 +1652,9 @@ PEDOMAN PENALARAN & MENJAWAB:
                                         <span>${escapeHtml(item.question)}</span>
                                     </div>
                                     <div class="text-[11px] text-slate-300 leading-relaxed truncate">${escapeHtml(item.answer)}</div>
-                                    ${item.created_at ? `<div class="text-[9px] text-slate-500">Dipelajari: ${escapeHtml(item.created_at)}</div>` : ''}
+                                    ${item.created_at ? `<div class="text-[9px] text-slate-500"><?= htmlspecialchars(__t('admin.live_chat.js_learned_at', 'Dipelajari:'), ENT_QUOTES, 'UTF-8') ?> ${escapeHtml(item.created_at)}</div>` : ''}
                                 </div>
-                                <button type="button" data-question="${escapeHtml(item.question)}" onclick="deleteNlpLearned(this.getAttribute('data-question'))" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer" title="Hapus pengetahuan ini">
+                                <button type="button" data-question="${escapeHtml(item.question)}" onclick="deleteNlpLearned(this.getAttribute('data-question'))" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer" title="<?= htmlspecialchars(__t('admin.live_chat.js_delete_knowledge_title', 'Hapus pengetahuan ini'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-trash text-xs"></i>
                                 </button>
                             </div>
@@ -1687,13 +1662,17 @@ PEDOMAN PENALARAN & MENJAWAB:
                     });
                     container.innerHTML = html;
                 } else {
-                    container.innerHTML = '<div class="text-center py-4 text-slate-500 text-xs">Belum ada materi pengetahuan hasil pembelajaran mandiri.</div>';
+                    container.innerHTML = '<div class="text-center py-4 text-slate-500 text-xs">' + <?= json_encode(__t('admin.live_chat.js_no_learned', 'Belum ada materi pengetahuan hasil pembelajaran mandiri.')) ?> + '</div>';
                 }
             }
 
             // Muat juga daftar dokumen RAG
             if (typeof loadNlpRagDocs === 'function') {
                 loadNlpRagDocs();
+            }
+            // Muat antrean pertanyaan belum terjawab
+            if (typeof loadLearningQueue === 'function') {
+                loadLearningQueue();
             }
         } catch (e) {
             console.error('Load NLP stats error:', e);
@@ -1717,10 +1696,10 @@ PEDOMAN PENALARAN & MENJAWAB:
                                     <span class="truncate">${escapeHtml(doc.title)}</span>
                                 </div>
                                 <div class="text-[10px] text-slate-400">
-                                    ${Number(doc.total_words || 0)} kata &bull; ${Number(doc.chunk_count || 0)} potongan (chunks)${doc.created_at ? ' &bull; ' + escapeHtml(doc.created_at) : ''}
+                                    ${Number(doc.total_words || 0)} <?= htmlspecialchars(__t('admin.live_chat.js_words', 'kata'), ENT_QUOTES, 'UTF-8') ?> &bull; ${Number(doc.chunk_count || 0)} <?= htmlspecialchars(__t('admin.live_chat.js_chunks', 'potongan (chunks)'), ENT_QUOTES, 'UTF-8') ?>${doc.created_at ? ' &bull; ' + escapeHtml(doc.created_at) : ''}
                                 </div>
                             </div>
-                            <button type="button" data-doc-id="${escapeHtml(doc.id)}" data-doc-title="${escapeHtml(doc.title)}" onclick="deleteNlpRagDoc(this.getAttribute('data-doc-id'), this.getAttribute('data-doc-title'))" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer" title="Hapus dokumen RAG ini">
+                            <button type="button" data-doc-id="${escapeHtml(doc.id)}" data-doc-title="${escapeHtml(doc.title)}" onclick="deleteNlpRagDoc(this.getAttribute('data-doc-id'), this.getAttribute('data-doc-title'))" class="p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0 cursor-pointer" title="<?= htmlspecialchars(__t('admin.live_chat.js_delete_rag_title', 'Hapus dokumen RAG ini'), ENT_QUOTES, 'UTF-8') ?>">
                                 <i class="fa-solid fa-trash text-xs"></i>
                             </button>
                         </div>
@@ -1728,10 +1707,10 @@ PEDOMAN PENALARAN & MENJAWAB:
                 });
                 container.innerHTML = html;
             } else {
-                container.innerHTML = '<div class="text-center py-3 text-slate-500 text-xs">Belum ada dokumen referensi RAG yang diindeks.</div>';
+                container.innerHTML = '<div class="text-center py-3 text-slate-500 text-xs">' + <?= json_encode(__t('admin.live_chat.js_no_rag_docs', 'Belum ada dokumen referensi RAG yang diindeks.')) ?> + '</div>';
             }
         } catch (e) {
-            container.innerHTML = '<div class="text-center py-3 text-rose-400 text-xs">Gagal memuat daftar dokumen RAG.</div>';
+            container.innerHTML = '<div class="text-center py-3 text-rose-400 text-xs">' + <?= json_encode(__t('admin.live_chat.js_rag_load_failed', 'Gagal memuat daftar dokumen RAG.')) ?> + '</div>';
         }
     };
 
@@ -1750,12 +1729,12 @@ PEDOMAN PENALARAN & MENJAWAB:
         if (!title || (!content && !hasFile)) {
             alertBox.classList.remove('hidden');
             alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
-            alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> Judul dan isi dokumen (atau file teks) wajib diisi.';
+            alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + <?= json_encode(__t('admin.live_chat.js_rag_required', 'Judul dan isi dokumen (atau file teks) wajib diisi.')) ?>;
             return;
         }
 
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Mengindeks...';
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> ' + <?= json_encode(__t('admin.live_chat.js_indexing', 'Mengindeks...')) ?>;
         alertBox.classList.add('hidden');
 
         try {
@@ -1786,20 +1765,20 @@ PEDOMAN PENALARAN & MENJAWAB:
                 loadNlpRagDocs();
             } else {
                 alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
-                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + (data.message || 'Gagal mengindeks dokumen.');
+                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + (data.message || <?= json_encode(__t('admin.live_chat.js_index_failed', 'Gagal mengindeks dokumen.')) ?>);
             }
         } catch (err) {
             alertBox.classList.remove('hidden');
             alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
-            alertBox.innerHTML = 'Terjadi kesalahan koneksi server.';
+            alertBox.innerHTML = <?= json_encode(__t('admin.live_chat.js_server_conn_error', 'Terjadi kesalahan koneksi server.')) ?>;
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-xs"></i> <span>Indeks ke Document RAG</span>';
+            btn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.rag_submit', 'Indeks ke Document RAG')) ?></span>';
         }
     };
 
     window.deleteNlpRagDoc = async function(docId, docTitle) {
-        if (!confirm(`Hapus dokumen referensi RAG "${docTitle}"?`)) return;
+        if (!confirm(<?= json_encode(__tf('admin.live_chat.js_confirm_delete_rag', ['title' => '__T__'], 'Hapus dokumen referensi RAG ":title"?')) ?>.replace('__T__', docTitle))) return;
 
         try {
             const formData = new FormData();
@@ -1818,10 +1797,10 @@ PEDOMAN PENALARAN & MENJAWAB:
                 if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 loadNlpRagDocs();
             } else {
-                alert(data.message || 'Gagal menghapus dokumen RAG.');
+                alert(data.message || <?= json_encode(__t('admin.live_chat.js_rag_delete_failed', 'Gagal menghapus dokumen RAG.')) ?>);
             }
         } catch (e) {
-            alert('Gagal menghubungi server.');
+            alert(<?= json_encode(__t('admin.live_chat.js_contact_failed', 'Gagal menghubungi server.')) ?>);
         }
     };
 
@@ -1837,7 +1816,7 @@ PEDOMAN PENALARAN & MENJAWAB:
         if (!q || !a) return;
 
         btn.disabled = true;
-        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Melatih...';
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> ' + <?= json_encode(__t('admin.live_chat.js_training', 'Melatih...')) ?>;
         alertBox.classList.add('hidden');
 
         try {
@@ -1864,20 +1843,20 @@ PEDOMAN PENALARAN & MENJAWAB:
                 loadNlpStatsAndLearned();
             } else {
                 alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
-                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + (data.message || 'Gagal melatih AI.');
+                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + (data.message || <?= json_encode(__t('admin.live_chat.js_train_failed', 'Gagal melatih AI.')) ?>);
             }
         } catch (err) {
             alertBox.classList.remove('hidden');
             alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
-            alertBox.innerHTML = 'Terjadi kesalahan koneksi server.';
+            alertBox.innerHTML = <?= json_encode(__t('admin.live_chat.js_server_conn_error', 'Terjadi kesalahan koneksi server.')) ?>;
         } finally {
             btn.disabled = false;
-            btn.innerHTML = '<i class="fa-solid fa-plus text-xs"></i> <span>Ajarkan ke Otak AI</span>';
+            btn.innerHTML = '<i class="fa-solid fa-plus text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.train_submit', 'Ajarkan ke Otak AI')) ?></span>';
         }
     };
 
     window.deleteNlpLearned = async function(question) {
-        if (!confirm(`Hapus materi pengetahuan terpelajari untuk: "${question}"?`)) return;
+        if (!confirm(<?= json_encode(__tf('admin.live_chat.js_confirm_delete_learned', ['question' => '__Q__'], 'Hapus materi pengetahuan terpelajari untuk: ":question"?')) ?>.replace('__Q__', question))) return;
 
         try {
             const formData = new FormData();
@@ -1896,10 +1875,79 @@ PEDOMAN PENALARAN & MENJAWAB:
                 if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
                 loadNlpStatsAndLearned();
             } else {
-                alert(data.message || 'Gagal menghapus pengetahuan.');
+                alert(data.message || <?= json_encode(__t('admin.live_chat.js_learned_delete_failed', 'Gagal menghapus pengetahuan.')) ?>);
             }
         } catch (e) {
-            alert('Terjadi kesalahan koneksi saat menghapus.');
+            alert(<?= json_encode(__t('admin.live_chat.js_delete_conn_error', 'Terjadi kesalahan koneksi saat menghapus.')) ?>);
+        }
+    };
+
+    // Antrean pertanyaan yang belum dikenali AI (auto-learn, disetujui staf).
+    window.loadLearningQueue = async function() {
+        const container = document.getElementById('nlpLearningQueueContainer');
+        if (!container) return;
+        try {
+            const res = await fetch(`${API_URL}?action=admin_get_learning_queue`);
+            const data = await res.json();
+            if (!data.success || !Array.isArray(data.queue) || data.queue.length === 0) {
+                container.innerHTML = '<div class="text-center py-3 text-slate-500 text-xs">' + <?= json_encode(__t('admin.live_chat.js_queue_empty', 'Tidak ada pertanyaan menunggu tinjauan.')) ?> + '</div>';
+                return;
+            }
+            container.innerHTML = '';
+            data.queue.forEach(item => {
+                const card = document.createElement('div');
+                card.className = 'p-2.5 rounded-xl border border-white/10 bg-slate-950/70 space-y-2';
+                card.innerHTML = `
+                    <div class="flex items-start justify-between gap-2">
+                        <p class="text-xs font-semibold text-slate-200 leading-relaxed"></p>
+                        <span class="shrink-0 text-[9px] font-bold text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded px-1.5 py-0.5"></span>
+                    </div>
+                    <textarea rows="2" class="queue-answer w-full rounded-lg border border-white/10 bg-slate-900 px-2.5 py-1.5 text-[11px] text-white placeholder-slate-500 focus:border-amber-500 focus:outline-none" placeholder="<?= htmlspecialchars(__t('admin.live_chat.js_queue_answer_placeholder', 'Tulis jawaban resmi yang akan diajarkan ke AI...'), ENT_QUOTES, 'UTF-8') ?>"></textarea>
+                    <div class="flex justify-end gap-2">
+                        <button type="button" class="queue-dismiss rounded-lg border border-slate-500/30 px-2.5 py-1 text-[10px] font-bold text-slate-300 hover:bg-white/5"><?= htmlspecialchars(__t('admin.live_chat.js_queue_dismiss', 'Abaikan')) ?></button>
+                        <button type="button" class="queue-approve rounded-lg bg-amber-600 hover:bg-amber-500 px-2.5 py-1 text-[10px] font-bold text-white"><?= htmlspecialchars(__t('admin.live_chat.js_queue_approve', 'Setujui & Ajarkan')) ?></button>
+                    </div>`;
+                card.querySelector('p').textContent = item.question || '';
+                card.querySelector('span').textContent = (item.occurrences || 1) + 'x ' + <?= json_encode(__t('admin.live_chat.js_asked_times', 'ditanyakan')) ?>;
+                const answerInput = card.querySelector('.queue-answer');
+                answerInput.value = item.suggested_answer || '';
+                card.querySelector('.queue-dismiss').addEventListener('click', () => resolveLearningQueue(item.id, 'dismiss', ''));
+                card.querySelector('.queue-approve').addEventListener('click', () => resolveLearningQueue(item.id, 'approve', answerInput.value));
+                container.appendChild(card);
+            });
+        } catch (e) {
+            container.innerHTML = '<div class="text-center py-3 text-rose-400 text-xs">' + <?= json_encode(__t('admin.live_chat.js_queue_load_failed', 'Gagal memuat antrean.')) ?> + '</div>';
+        }
+    };
+
+    window.resolveLearningQueue = async function(queueId, decision, answer) {
+        if (decision === 'approve' && !String(answer || '').trim()) {
+            alert(<?= json_encode(__t('admin.live_chat.js_answer_required', 'Isi jawaban resmi terlebih dahulu.')) ?>);
+            return;
+        }
+        try {
+            const formData = new FormData();
+            formData.append('action', 'admin_resolve_learning_queue');
+            formData.append('queue_id', queueId);
+            formData.append('decision', decision);
+            formData.append('answer', String(answer || '').trim());
+            formData.append('csrf_token', CSRF_TOKEN);
+
+            const res = await fetch(API_URL, {
+                method: 'POST',
+                headers: { 'X-CSRF-Token': CSRF_TOKEN },
+                body: formData
+            });
+            const data = await res.json();
+            if (data.success) {
+                if (data.csrf_token) CSRF_TOKEN = data.csrf_token;
+                loadLearningQueue();
+                loadNlpStatsAndLearned();
+            } else {
+                alert(data.message || <?= json_encode(__t('admin.live_chat.js_queue_process_failed', 'Gagal memproses antrean.')) ?>);
+            }
+        } catch (e) {
+            alert(<?= json_encode(__t('admin.live_chat.js_queue_conn_error', 'Terjadi kesalahan koneksi saat memproses antrean.')) ?>);
         }
     };
 
@@ -1918,7 +1966,7 @@ PEDOMAN PENALARAN & MENJAWAB:
         alertBox.classList.add('hidden');
 
         saveBtn.disabled = true;
-        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> Menyimpan...';
+        saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin mr-1"></i> ' + <?= json_encode(__t('admin.live_chat.js_saving', 'Menyimpan...')) ?>;
 
         try {
             const formData = new FormData();
@@ -1926,7 +1974,6 @@ PEDOMAN PENALARAN & MENJAWAB:
             formData.append('csrf_token', CSRF_TOKEN);
             formData.append('livechat_ai_enabled', document.getElementById('aiSettingEnabled').checked ? '1' : '0');
             formData.append('livechat_ai_bot_name', document.getElementById('aiSettingBotName').value.trim());
-            formData.append('livechat_ai_provider', 'local');
             formData.append('livechat_ai_system_prompt', document.getElementById('aiSettingPrompt').value.trim());
 
             const res = await fetch(API_URL, {
@@ -1944,15 +1991,15 @@ PEDOMAN PENALARAN & MENJAWAB:
                 setTimeout(() => closeAiSettingsModal(), 1200);
             } else {
                 alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
-                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + (data.message || 'Gagal menyimpan.');
+                alertBox.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1.5"></i> ' + (data.message || <?= json_encode(__t('admin.live_chat.js_save_failed', 'Gagal menyimpan.')) ?>);
             }
         } catch (err) {
             alertBox.classList.remove('hidden');
             alertBox.className = 'text-xs p-3 rounded-xl bg-rose-500/15 border border-rose-500/30 text-rose-300';
-            alertBox.innerHTML = 'Terjadi kesalahan koneksi server.';
+            alertBox.innerHTML = <?= json_encode(__t('admin.live_chat.js_server_conn_error', 'Terjadi kesalahan koneksi server.')) ?>;
         } finally {
             saveBtn.disabled = false;
-            saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk text-xs"></i> <span>Simpan Konfigurasi</span>';
+            saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.save_config', 'Simpan Konfigurasi')) ?></span>';
         }
     };
 
@@ -1967,7 +2014,7 @@ PEDOMAN PENALARAN & MENJAWAB:
         testBtn.disabled = true;
         testBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i>';
         resultBox.classList.remove('hidden');
-        resultBox.innerHTML = '<div class="flex items-center gap-2 text-indigo-300"><i class="fa-solid fa-brain text-indigo-400 fa-bounce"></i> <span>Sentinel NLP sedang memproses tokenisasi, analisis afektif, dan pencocokan semantik...</span></div>';
+        resultBox.innerHTML = '<div class="flex items-center gap-2 text-indigo-300"><i class="fa-solid fa-brain text-indigo-400 fa-bounce"></i> <span>' + <?= json_encode(__t('admin.live_chat.js_processing', 'Sentinel NLP sedang memproses tokenisasi, analisis afektif, dan pencocokan semantik...')) ?> + '</span></div>';
 
         try {
             const formData = new FormData();
@@ -2003,7 +2050,7 @@ PEDOMAN PENALARAN & MENJAWAB:
                             <summary class="text-[11px] font-bold text-indigo-300 flex items-center justify-between hover:text-indigo-200 transition select-none">
                                 <span class="flex items-center gap-1.5">
                                     <i class="fa-solid fa-diagram-project text-xs"></i>
-                                    <span>Inspeksi Alur Berpikir (Chain of Thought & Trace)</span>
+                                    <span><?= htmlspecialchars(__t('admin.live_chat.js_thought_title', 'Inspeksi Alur Berpikir (Chain of Thought & Trace)')) ?></span>
                                 </span>
                                 <span class="text-[10px] text-slate-400 group-open:rotate-180 transition-transform">▼</span>
                             </summary>
@@ -2018,27 +2065,27 @@ PEDOMAN PENALARAN & MENJAWAB:
                             Intent: ${escapeHtml(intentStr)}
                         </span>
                         <span class="px-2 py-0.5 rounded-full font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
-                            Keyakinan: ${escapeHtml(confidencePct)}
+                            <?= htmlspecialchars(__t('admin.live_chat.js_confidence', 'Keyakinan:'), ENT_QUOTES, 'UTF-8') ?> ${escapeHtml(confidencePct)}
                         </span>
                         <span class="px-2 py-0.5 rounded-full font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                            Waktu: ${escapeHtml(timeMs)}
+                            <?= htmlspecialchars(__t('admin.live_chat.js_time', 'Waktu:'), ENT_QUOTES, 'UTF-8') ?> ${escapeHtml(timeMs)}
                         </span>
-                        ${isCrisis ? '<span class="px-2 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">🚨 Mode Krisis</span>' : ''}
+                        ${isCrisis ? '<span class="px-2 py-0.5 rounded-full font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">🚨 <?= htmlspecialchars(__t('admin.live_chat.js_crisis_mode', 'Mode Krisis')) ?></span>' : ''}
                     </div>
                     <div class="space-y-1">
-                        <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider">Hasil Tanggapan AI:</div>
+                        <div class="text-[10px] uppercase font-bold text-slate-400 tracking-wider"><?= htmlspecialchars(__t('admin.live_chat.js_ai_result', 'Hasil Tanggapan AI:')) ?></div>
                         <div class="text-slate-100 leading-relaxed">${formatted}</div>
                     </div>
                     ${thoughtBlock}
                 `;
             } else {
-                resultBox.innerHTML = `<span class="text-rose-400">${data.message || 'Gagal memproses simulasi.'}</span>`;
+                resultBox.innerHTML = `<span class="text-rose-400">${data.message || <?= json_encode(__t('admin.live_chat.js_test_process_failed', 'Gagal memproses pengujian.')) ?>}</span>`;
             }
         } catch (err) {
-            resultBox.innerHTML = '<span class="text-rose-400">Terjadi kesalahan koneksi pengujian.</span>';
+            resultBox.innerHTML = '<span class="text-rose-400"><?= htmlspecialchars(__t('admin.live_chat.js_test_conn_error', 'Terjadi kesalahan koneksi pengujian.')) ?></span>';
         } finally {
             testBtn.disabled = false;
-            testBtn.innerHTML = '<i class="fa-solid fa-play text-xs"></i> <span>Uji AI</span>';
+            testBtn.innerHTML = '<i class="fa-solid fa-play text-xs"></i> <span><?= htmlspecialchars(__t('admin.live_chat.bench_submit', 'Uji AI')) ?></span>';
         }
     };
 
@@ -2069,14 +2116,14 @@ PEDOMAN PENALARAN & MENJAWAB:
                 fetchChatMessages(selectedSessionId);
             }
         } catch (e) {
-            alert('Gagal mengubah mode AI sesi.');
+            alert(<?= json_encode(__t('admin.live_chat.js_ai_mode_failed', 'Gagal mengubah mode AI sesi.')) ?>);
         }
     };
 
     window.loadAiFeedbackEval = async function() {
         const container = document.getElementById('aiFeedbackListContainer');
         if (!container) return;
-        container.innerHTML = '<div class="p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> Memuat data evaluasi umpan balik...</div>';
+        container.innerHTML = '<div class="p-4 text-center text-xs text-slate-500"><i class="fa-solid fa-spinner fa-spin mr-1"></i> ' + <?= json_encode(__t('admin.live_chat.js_feedback_loading', 'Memuat data evaluasi umpan balik...')) ?> + '</div>';
 
         try {
             const res = await fetch(`${API_URL}?action=admin_get_feedback_eval`);
@@ -2091,13 +2138,13 @@ PEDOMAN PENALARAN & MENJAWAB:
 
                 const items = data.eval_items || [];
                 if (items.length === 0) {
-                    container.innerHTML = '<div class="p-6 text-center text-xs text-emerald-400 bg-emerald-500/5 rounded-2xl border border-emerald-500/20"><i class="fa-solid fa-circle-check text-lg mb-1"></i><p>Hebat! Belum ada respon bot yang dinilai kurang tepat oleh pengunjung.</p></div>';
+                    container.innerHTML = '<div class="p-6 text-center text-xs text-emerald-400 bg-emerald-500/5 rounded-2xl border border-emerald-500/20"><i class="fa-solid fa-circle-check text-lg mb-1"></i><p><?= htmlspecialchars(__t('admin.live_chat.js_feedback_empty', 'Hebat! Belum ada respon bot yang dinilai kurang tepat oleh pengunjung.')) ?></p></div>';
                     return;
                 }
 
                 let html = '';
                 items.forEach(it => {
-                    const qRaw = it.user_question || 'Pertanyaan tidak tercatat';
+                    const qRaw = it.user_question || <?= json_encode(__t('admin.live_chat.js_question_unknown', 'Pertanyaan tidak tercatat')) ?>;
                     const qText = escapeHtml(qRaw);
                     const bText = escapeHtml(it.bot_reply || '');
                     html += `
@@ -2105,16 +2152,16 @@ PEDOMAN PENALARAN & MENJAWAB:
                             <div class="flex items-start justify-between gap-2">
                                 <div class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
                                     <span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[9px] font-black uppercase">Kurang Tepat</span>
-                                    <span>Tanya: "${qText}"</span>
+                                    <span><?= htmlspecialchars(__t('admin.live_chat.js_ask_prefix', 'Tanya:'), ENT_QUOTES, 'UTF-8') ?> "${qText}"</span>
                                 </div>
                                 <span class="text-[10px] text-slate-500 shrink-0">${timeAgo(it.created_at)}</span>
                             </div>
                             <div class="text-[11px] text-slate-400 bg-white/5 p-2.5 rounded-xl border border-white/5 line-clamp-3">
-                                <strong>Respon Bot:</strong> ${bText}
+                                <strong><?= htmlspecialchars(__t('admin.live_chat.js_bot_response', 'Respon Bot:'), ENT_QUOTES, 'UTF-8') ?></strong> ${bText}
                             </div>
                             <div class="flex justify-end pt-1">
                                 <button type="button" data-question="${qText}" onclick="prefillNlpTeaching(this.getAttribute('data-question'))" class="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-500 text-white text-[10px] font-bold transition flex items-center gap-1 shadow cursor-pointer">
-                                    <i class="fa-solid fa-pen-to-square"></i> Ajarkan Jawaban yang Benar
+                                    <i class="fa-solid fa-pen-to-square"></i> <?= htmlspecialchars(__t('admin.live_chat.js_teach_correct', 'Ajarkan Jawaban yang Benar')) ?>
                                 </button>
                             </div>
                         </div>
@@ -2122,10 +2169,10 @@ PEDOMAN PENALARAN & MENJAWAB:
                 });
                 container.innerHTML = html;
             } else {
-                container.innerHTML = `<div class="text-xs text-rose-400 text-center py-4">${data.message || 'Gagal memuat feedback.'}</div>`;
+                container.innerHTML = `<div class="text-xs text-rose-400 text-center py-4">${data.message || <?= json_encode(__t('admin.live_chat.js_feedback_load_failed', 'Gagal memuat feedback.')) ?>}</div>`;
             }
         } catch(e) {
-            container.innerHTML = '<div class="text-xs text-rose-400 text-center py-4">Gagal memuat evaluasi.</div>';
+            container.innerHTML = '<div class="text-xs text-rose-400 text-center py-4"><?= htmlspecialchars(__t('admin.live_chat.js_eval_load_failed', 'Gagal memuat evaluasi.')) ?></div>';
         }
     };
 

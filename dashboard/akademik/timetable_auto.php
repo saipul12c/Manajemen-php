@@ -6,8 +6,9 @@
 require_once __DIR__ . '/../../config/database.php';
 requireLogin();
 requireRole(['administrator', 'staf', 'guru']);
+requireStaffCapability('academic.mass');
 
-$page_title = 'Auto-Scheduler Jadwal Pelajaran';
+$page_title = __t('akademik.timetable_auto.auto_scheduler_jadwal_pelajaran', 'Auto-Scheduler Jadwal Pelajaran');
 $message = '';
 $message_type = 'success';
 $generated_preview = [];
@@ -29,14 +30,14 @@ $slots = [
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['generate_schedule'])) {
     if (!validateCsrfToken()) {
-        $message = 'Token keamanan tidak valid. Silakan muat ulang halaman.';
+        $message = __t('akademik.common.token_keamanan_tidak_valid_silakan_muat', 'Token keamanan tidak valid. Silakan muat ulang halaman.');
         $message_type = 'error';
     } else {
     $classId = (int)($_POST['class_id'] ?? 0);
     $applyToDb = isset($_POST['apply_to_db']) && $_POST['apply_to_db'] === '1';
 
     if ($classId <= 0) {
-        $message = 'Silakan pilih kelas terlebih dahulu.';
+        $message = __t('akademik.timetable_auto.silakan_pilih_kelas_terlebih_dahulu', 'Silakan pilih kelas terlebih dahulu.');
         $message_type = 'error';
     } else {
         // Ambil slot yang sudah terpakai oleh guru lain di seluruh kelas (anti-bentrok guru)
@@ -92,9 +93,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['generate_schedule']))
 
         if ($applyToDb) {
             logActivity($pdo, 'AUTO_SCHEDULE', "Menjalankan Auto-Scheduler untuk class_id=$classId (" . count($generated_preview) . " sesi).");
-            $message = 'Jadwal anti-bentrok berhasil dibuat dan disimpan ke database (' . count($generated_preview) . ' sesi).';
+            $message = __t('akademik.timetable_auto.jadwal_anti_bentrok_berhasil_dibuat_dan', 'Jadwal anti-bentrok berhasil dibuat dan disimpan ke database (') . count($generated_preview) . ' sesi).';
         } else {
-            $message = 'Pratinjau jadwal anti-bentrok berhasil disusun (' . count($generated_preview) . ' sesi). Centang "Simpan ke Database" untuk menerapkan.';
+            $message = __t('akademik.timetable_auto.pratinjau_jadwal_anti_bentrok_berhasil', 'Pratinjau jadwal anti-bentrok berhasil disusun (') . count($generated_preview) . __t('akademik.timetable_auto.sesi_centang_simpan', ' sesi). Centang "Simpan ke Database" untuk menerapkan.');
         }
     }
     }
@@ -114,12 +115,12 @@ require_once __DIR__ . '/../includes/header.php';
         <div>
             <h1 class="text-xl font-extrabold text-white flex items-center gap-2.5">
                 <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i>
-                Auto-Scheduler Jadwal Pelajaran Anti-Bentrok
+                <?= htmlspecialchars(__t('akademik.timetable_auto.auto_scheduler_jadwal_pelajaran_anti', 'Auto-Scheduler Jadwal Pelajaran Anti-Bentrok')) ?>
             </h1>
-            <p class="text-xs text-slate-400 mt-1">Menyusun jadwal mingguan otomatis dengan validasi ketersediaan guru lintas rombel agar tidak terjadi jam mengajar ganda.</p>
+            <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('akademik.timetable_auto.menyusun_jadwal_mingguan_otomatis_dengan', 'Menyusun jadwal mingguan otomatis dengan validasi ketersediaan guru lintas rombel agar tidak terjadi jam mengajar ganda.')) ?></p>
         </div>
         <a href="timetable.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-200 transition">
-            <i class="fa-solid fa-arrow-left mr-1"></i> Kembali ke Jadwal
+            <i class="fa-solid fa-arrow-left mr-1"></i> <?= htmlspecialchars(__t('akademik.timetable_auto.kembali_ke_jadwal', 'Kembali ke Jadwal')) ?>
         </a>
     </div>
 
@@ -127,9 +128,9 @@ require_once __DIR__ . '/../includes/header.php';
         <form method="POST" class="flex flex-col sm:flex-row items-start sm:items-end gap-4">
             <?= csrfField() ?>
             <div class="w-full sm:w-64">
-                <label class="block text-xs font-semibold text-slate-300 mb-1.5">Pilih Kelas / Rombel</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1.5"><?= htmlspecialchars(__t('akademik.timetable_auto.pilih_kelas_rombel', 'Pilih Kelas / Rombel')) ?></label>
                 <select name="class_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-xs text-white focus:border-indigo-500 focus:outline-none">
-                    <option value="">-- Pilih Kelas --</option>
+                    <option value=""><?= htmlspecialchars(__t('akademik.common.pilih_kelas', '-- Pilih Kelas --')) ?></option>
                     <?php foreach ($classes as $c): ?>
                         <option value="<?= (int)$c['id'] ?>"><?= htmlspecialchars($c['name']) ?></option>
                     <?php endforeach; ?>
@@ -137,10 +138,10 @@ require_once __DIR__ . '/../includes/header.php';
             </div>
             <label class="inline-flex items-center gap-2 text-xs text-slate-300 cursor-pointer pb-2">
                 <input type="checkbox" name="apply_to_db" value="1" class="rounded border-white/20 bg-slate-950 text-indigo-600">
-                <span>Simpan langsung ke Database (timpa jadwal kelas ini)</span>
+                <span><?= htmlspecialchars(__t('akademik.timetable_auto.simpan_langsung_ke_database_timpa_jadwal', 'Simpan langsung ke Database (timpa jadwal kelas ini)')) ?></span>
             </label>
             <button type="submit" name="generate_schedule" value="1" class="rounded-xl bg-indigo-600 hover:bg-indigo-500 px-5 py-2.5 text-xs font-bold text-white transition cursor-pointer">
-                <i class="fa-solid fa-gears mr-1.5"></i> Generate Jadwal
+                <i class="fa-solid fa-gears mr-1.5"></i> <?= htmlspecialchars(__t('akademik.timetable_auto.generate_jadwal', 'Generate Jadwal')) ?>
             </button>
         </form>
     </div>
@@ -148,17 +149,17 @@ require_once __DIR__ . '/../includes/header.php';
     <?php if (!empty($generated_preview)): ?>
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 overflow-hidden">
         <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-white">Hasil Penyusunan Jadwal (<?= count($generated_preview) ?> Sesi)</h3>
+            <h3 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('akademik.timetable_auto.hasil_penyusunan_jadwal', 'Hasil Penyusunan Jadwal (')) ?><?= count($generated_preview) ?> <?= htmlspecialchars(__t('akademik.timetable_auto.sesi', 'Sesi)')) ?></h3>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-left text-xs">
                 <thead class="bg-slate-950/60 text-slate-400 uppercase text-[10px]">
                     <tr>
-                        <th class="px-4 py-3">Hari</th>
-                        <th class="px-4 py-3">Jam</th>
-                        <th class="px-4 py-3">Mata Pelajaran</th>
-                        <th class="px-4 py-3">Guru Pengampu</th>
-                        <th class="px-4 py-3">Ruang</th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('akademik.timetable_auto.hari', 'Hari')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('akademik.timetable_auto.jam', 'Jam')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('akademik.common.mata_pelajaran', 'Mata Pelajaran')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('akademik.common.guru_pengampu', 'Guru Pengampu')) ?></th>
+                        <th class="px-4 py-3"><?= htmlspecialchars(__t('akademik.timetable_auto.ruang', 'Ruang')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-200">

@@ -62,15 +62,15 @@ $output = fopen('php://output', 'w');
 fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
 // Baris Metadata Header
-fputcsv($output, ['REKAPITULASI NILAI UJIAN / LATIHAN SEKOLAH']);
-fputcsv($output, ['Judul Paket', $exam['title']]);
-fputcsv($output, ['Jenjang Pendidikan', getExamLevelLabel($exam['education_level'] ?? 'all')]);
-fputcsv($output, ['Target Kelas / Rombel', !empty($exam['class_name']) ? $exam['class_name'] : 'Semua Kelas (Terbuka)']);
-fputcsv($output, ['Mata Pelajaran', $exam['subject']]);
-fputcsv($output, ['Kategori', getExamCategoryLabel($exam['category'])]);
-fputcsv($output, ['Guru Pengampu', $exam['teacher_name']]);
-fputcsv($output, ['Standar KKM', $exam['passing_grade']]);
-fputcsv($output, ['Tanggal Ekspor', date('d/m/Y H:i:s') . ' WIB']);
+fputcsv($output, [__t('exam.export.rekapitulasi_nilai', 'REKAPITULASI NILAI UJIAN / LATIHAN SEKOLAH')]);
+fputcsv($output, [__t('exam.export.judul_paket', 'Judul Paket'), $exam['title']]);
+fputcsv($output, [__t('exam.export.jenjang_pendidikan', 'Jenjang Pendidikan'), getExamLevelLabel($exam['education_level'] ?? 'all')]);
+fputcsv($output, [__t('exam.export.target_kelas', 'Target Kelas / Rombel'), !empty($exam['class_name']) ? $exam['class_name'] : __t('exam.export.semua_kelas_terbuka', 'Semua Kelas (Terbuka)')]);
+fputcsv($output, [__t('exam.export.mata_pelajaran', 'Mata Pelajaran'), $exam['subject']]);
+fputcsv($output, [__t('exam.export.kategori', 'Kategori'), getExamCategoryLabel($exam['category'])]);
+fputcsv($output, [__t('exam.export.guru_pengampu', 'Guru Pengampu'), $exam['teacher_name']]);
+fputcsv($output, [__t('exam.export.standar_kkm', 'Standar KKM'), $exam['passing_grade']]);
+fputcsv($output, [__t('exam.export.tanggal_ekspor', 'Tanggal Ekspor'), date('d/m/Y H:i:s') . ' WIB']);
 fputcsv($output, []); // Baris Kosong
 
 // Ambil info apakah ada soal esai
@@ -81,20 +81,20 @@ $has_essay = ((int)$stmt_q_cnt->fetchColumn()) > 0;
 // Baris Judul Kolom Tabel
 $csv_headers = [
     'No',
-    'Nama Siswa',
-    'Email Siswa',
-    'Jawaban Benar (PG)',
-    'Total Soal',
-    'Nilai Akhir',
-    'Standar KKM',
-    'Status KKM',
-    'Nilai Awal (Sebelum Remedial)',
-    'Status Sesi',
+    __t('exam.export.nama_siswa', 'Nama Siswa'),
+    __t('exam.export.email_siswa', 'Email Siswa'),
+    __t('exam.export.jawaban_benar_pg', 'Jawaban Benar (PG)'),
+    __t('exam.export.total_soal', 'Total Soal'),
+    __t('exam.export.nilai_akhir', 'Nilai Akhir'),
+    __t('exam.export.standar_kkm', 'Standar KKM'),
+    __t('exam.export.status_kkm', 'Status KKM'),
+    __t('exam.export.nilai_awal', 'Nilai Awal (Sebelum Remedial)'),
+    __t('exam.export.status_sesi', 'Status Sesi'),
 ];
 if ($has_essay) {
-    $csv_headers[] = 'Status Koreksi Esai';
+    $csv_headers[] = __t('exam.export.status_koreksi_esai', 'Status Koreksi Esai');
 }
-$csv_headers[] = 'Waktu Pengumpulan';
+$csv_headers[] = __t('exam.export.waktu_pengumpulan', 'Waktu Pengumpulan');
 
 fputcsv($output, $csv_headers);
 
@@ -118,13 +118,13 @@ foreach ($submissions as $sub) {
         $sub['total_questions'],
         number_format($score_val, 1),
         $exam['passing_grade'],
-        $is_pass ? 'Lulus KKM' : 'Belum Tuntas (Perlu Remedial)',
+        $is_pass ? __t('exam.export.lulus_kkm', 'Lulus KKM') : __t('exam.export.belum_tuntas', 'Belum Tuntas (Perlu Remedial)'),
         $prev_score_str,
-        $is_remedial ? 'Hasil Remedial' : 'Ujian Pertama',
+        $is_remedial ? __t('exam.export.hasil_remedial', 'Hasil Remedial') : __t('exam.export.ujian_pertama', 'Ujian Pertama'),
     ];
 
     if ($has_essay) {
-        $row[] = (!empty($sub['essay_graded']) && (int)$sub['essay_graded'] === 1) ? 'Sudah Dikoreksi' : 'Menunggu Koreksi Guru';
+        $row[] = (!empty($sub['essay_graded']) && (int)$sub['essay_graded'] === 1) ? __t('exam.export.sudah_dikoreksi', 'Sudah Dikoreksi') : __t('exam.export.menunggu_koreksi', 'Menunggu Koreksi Guru');
     }
 
     $row[] = date('d/m/Y H:i', strtotime($sub['submitted_at']));

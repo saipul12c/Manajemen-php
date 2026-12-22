@@ -19,7 +19,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         exit;
     }
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('presensi.attendance.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
 
@@ -28,7 +28,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $notes = $_POST['notes'] ?? [];
 
     if (empty($attendance_date)) {
-        $message = "Tanggal presensi tidak valid.";
+        $message = __t('presensi.attendance.err_invalid_date', 'Tanggal presensi tidak valid.');
         $message_type = "error";
     } else {
         try {
@@ -134,7 +134,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
             // Commit transaksi database terlebih dahulu agar baris tabel tidak ter-lock
             $pdo->commit();
-            $message = "Presensi tanggal " . date('d M Y', strtotime($attendance_date)) . " berhasil disimpan!";
+            $message = __tf('presensi.attendance.msg_saved', ['date' => date('d M Y', strtotime($attendance_date))], 'Presensi tanggal :date berhasil disimpan!');
             $message_type = "success";
 
             // Eksekusi pengiriman WA di luar transaksi database
@@ -150,7 +150,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
         } catch (Exception $e) {
             $pdo->rollBack();
-            $message = "Gagal menyimpan presensi: " . $e->getMessage();
+            $message = __t('presensi.attendance.err_save', 'Gagal menyimpan presensi: ') . $e->getMessage();
             $message_type = "error";
         }
     }
@@ -297,15 +297,15 @@ if ($can_manage) {
     $attendance_rate = $total_days > 0 ? round(($hadir_days / $total_days) * 100, 1) : 100;
 }
 
-$page_title = "Presensi Siswa";
+$page_title = __t('presensi.attendance.title', 'Presensi Siswa');
 require_once __DIR__ . "/../includes/header.php";
 
 // Helper nama hari dalam bahasa Indonesia
 if (!function_exists('hariIndo')) {
     function hariIndo($dateStr) {
         $days = [
-            'Sunday' => 'Minggu', 'Monday' => 'Senin', 'Tuesday' => 'Selasa',
-            'Wednesday' => 'Rabu', 'Thursday' => 'Kamis', 'Friday' => 'Jumat', 'Saturday' => 'Sabtu'
+            'Sunday' => __t('date.day.sunday', 'Minggu'), 'Monday' => __t('date.day.monday', 'Senin'), 'Tuesday' => __t('date.day.tuesday', 'Selasa'),
+            'Wednesday' => __t('date.day.wednesday', 'Rabu'), 'Thursday' => __t('date.day.thursday', 'Kamis'), 'Friday' => __t('date.day.friday', 'Jumat'), 'Saturday' => __t('date.day.saturday', 'Sabtu')
         ];
         $dayEng = date('l', strtotime($dateStr));
         return $days[$dayEng] ?? $dayEng;
@@ -320,9 +320,9 @@ if (!function_exists('hariIndo')) {
                 <i class="fa-solid fa-calendar-check"></i>
             </span>
             <div>
-                <h1 class="text-2xl font-bold text-white tracking-tight">Presensi Siswa</h1>
+                <h1 class="text-2xl font-bold text-white tracking-tight"><?= htmlspecialchars(__t('presensi.attendance.title', 'Presensi Siswa')) ?></h1>
                 <p class="text-sm text-slate-400">
-                    <?= $can_manage ? "Pencatatan kehadiran harian dan rekapitulasi statistik kehadiran siswa" : "Pantau riwayat dan statistik kehadiran belajar di sekolah" ?>
+                    <?= $can_manage ? htmlspecialchars(__t('presensi.attendance.subtitle_staff', 'Pencatatan kehadiran harian dan rekapitulasi statistik kehadiran siswa')) : htmlspecialchars(__t('presensi.attendance.subtitle_student', 'Pantau riwayat dan statistik kehadiran belajar di sekolah')) ?>
                 </p>
             </div>
         </div>
@@ -332,11 +332,11 @@ if (!function_exists('hariIndo')) {
         <div class="flex items-center gap-2 bg-white/5 border border-white/10 p-1.5 rounded-2xl">
             <a href="attendance.php?tab=input&date=<?= htmlspecialchars($selected_date) ?>" 
                class="px-4 py-2 rounded-xl text-sm font-medium transition inline-flex items-center gap-2 <?= $active_tab === 'input' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white' ?>">
-                <i class="fa-solid fa-pen-to-square"></i> Input Presensi
+                <i class="fa-solid fa-pen-to-square"></i> <?= htmlspecialchars(__t('presensi.attendance.tab_input', 'Input Presensi')) ?>
             </a>
             <a href="attendance.php?tab=rekap&month=<?= $selected_month ?>&year=<?= $selected_year ?>" 
                class="px-4 py-2 rounded-xl text-sm font-medium transition inline-flex items-center gap-2 <?= $active_tab === 'rekap' ? 'bg-blue-600 text-white shadow-lg shadow-blue-600/30' : 'text-slate-400 hover:text-white' ?>">
-                <i class="fa-solid fa-chart-column"></i> Rekapitulasi
+                <i class="fa-solid fa-chart-column"></i> <?= htmlspecialchars(__t('presensi.attendance.tab_recap', 'Rekapitulasi')) ?>
             </a>
         </div>
     <?php endif; ?>
@@ -364,7 +364,7 @@ if (!function_exists('hariIndo')) {
             <form method="GET" action="attendance.php" class="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="tab" value="input">
                 <label for="date" class="text-sm font-semibold text-slate-300 flex items-center gap-2">
-                    <span>Pilih Tanggal:</span>
+                    <span><?= htmlspecialchars(__t('presensi.attendance.select_date', 'Pilih Tanggal:')) ?></span>
                 </label>
                 <input type="date" 
                        id="date"
@@ -373,10 +373,10 @@ if (!function_exists('hariIndo')) {
                        onchange="this.form.submit()"
                        class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
                 <select name="class_id" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
-                    <option value="0">-- Semua Rombel / Kelas --</option>
+                    <option value="0"><?= htmlspecialchars(__t('presensi.attendance.all_classes', '-- Semua Rombel / Kelas --')) ?></option>
                     <?php foreach ($all_classes as $cls): ?>
                         <option value="<?= $cls['id'] ?>" <?= $selected_class_id === (int)$cls['id'] ? 'selected' : '' ?>>
-                            Kelas <?= htmlspecialchars($cls['name']) ?>
+                            <?= htmlspecialchars(__t('presensi.attendance.class_prefix', 'Kelas')) ?> <?= htmlspecialchars($cls['name']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -389,12 +389,12 @@ if (!function_exists('hariIndo')) {
                 <button type="button" 
                         onclick="markAllStatus('hadir')"
                         class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-semibold text-emerald-300 transition hover:bg-emerald-500/20 shadow-sm inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-check-double"></i> Tandai Semua Hadir
+                    <i class="fa-solid fa-check-double"></i> <?= htmlspecialchars(__t('presensi.attendance.mark_all_present', 'Tandai Semua Hadir')) ?>
                 </button>
                 <button type="button" 
                         onclick="markAllStatus('izin')"
                         class="rounded-xl border border-blue-500/30 bg-blue-500/10 px-3.5 py-2 text-xs font-semibold text-blue-300 transition hover:bg-blue-500/20 shadow-sm inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-envelope"></i> Semua Izin
+                    <i class="fa-solid fa-envelope"></i> <?= htmlspecialchars(__t('presensi.attendance.mark_all_permit', 'Semua Izin')) ?>
                 </button>
             </div>
         </div>
@@ -411,10 +411,10 @@ if (!function_exists('hariIndo')) {
                 <table class="w-full text-left text-sm text-slate-300">
                     <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-slate-400">
                         <tr>
-                            <th class="px-6 py-4">No</th>
-                            <th class="px-6 py-4">Nama Siswa</th>
-                            <th class="px-6 py-4 text-center">Status Kehadiran</th>
-                            <th class="px-6 py-4">Keterangan / Catatan</th>
+                            <th class="px-6 py-4"><?= htmlspecialchars(__t('presensi.attendance.th_no', 'No')) ?></th>
+                            <th class="px-6 py-4"><?= htmlspecialchars(__t('presensi.attendance.th_student_name', 'Nama Siswa')) ?></th>
+                            <th class="px-6 py-4 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_attendance_status', 'Status Kehadiran')) ?></th>
+                            <th class="px-6 py-4"><?= htmlspecialchars(__t('presensi.attendance.th_notes', 'Keterangan / Catatan')) ?></th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-white/5">
@@ -422,7 +422,7 @@ if (!function_exists('hariIndo')) {
                             <tr>
                                 <td colspan="4" class="px-6 py-12 text-center text-slate-400">
                                     <span class="text-3xl block mb-2 text-slate-500"><i class="fa-solid fa-users"></i></span>
-                                    Belum ada data akun siswa yang terdaftar di sistem.
+                                    <?= htmlspecialchars(__t('presensi.attendance.empty_students', 'Belum ada data akun siswa yang terdaftar di sistem.')) ?>
                                 </td>
                             </tr>
                         <?php else: ?>
@@ -454,7 +454,7 @@ if (!function_exists('hariIndo')) {
                                                        value="hadir" 
                                                        class="radio-status radio-hadir accent-emerald-500" 
                                                        <?= $current_status === 'hadir' ? 'checked' : '' ?>>
-                                                <span>Hadir</span>
+                                                <span><?= htmlspecialchars(__t('presensi.attendance.status_present', 'Hadir')) ?></span>
                                             </label>
 
                                             <!-- Terlambat -->
@@ -464,7 +464,7 @@ if (!function_exists('hariIndo')) {
                                                        value="terlambat" 
                                                        class="radio-status radio-terlambat accent-orange-500" 
                                                        <?= $current_status === 'terlambat' ? 'checked' : '' ?>>
-                                                <span>Terlambat</span>
+                                                <span><?= htmlspecialchars(__t('presensi.attendance.status_late', 'Terlambat')) ?></span>
                                             </label>
 
                                             <!-- Sakit -->
@@ -474,7 +474,7 @@ if (!function_exists('hariIndo')) {
                                                        value="sakit" 
                                                        class="radio-status radio-sakit accent-amber-500" 
                                                        <?= $current_status === 'sakit' ? 'checked' : '' ?>>
-                                                <span>Sakit</span>
+                                                <span><?= htmlspecialchars(__t('presensi.attendance.status_sick', 'Sakit')) ?></span>
                                             </label>
 
                                             <!-- Izin -->
@@ -484,7 +484,7 @@ if (!function_exists('hariIndo')) {
                                                        value="izin" 
                                                        class="radio-status radio-izin accent-blue-500" 
                                                        <?= $current_status === 'izin' ? 'checked' : '' ?>>
-                                                <span>Izin</span>
+                                                <span><?= htmlspecialchars(__t('presensi.attendance.status_permit', 'Izin')) ?></span>
                                             </label>
 
                                             <!-- Alpa -->
@@ -494,7 +494,7 @@ if (!function_exists('hariIndo')) {
                                                        value="alpa" 
                                                        class="radio-status radio-alpa accent-rose-500" 
                                                        <?= $current_status === 'alpa' ? 'checked' : '' ?>>
-                                                <span>Alpa</span>
+                                                <span><?= htmlspecialchars(__t('presensi.attendance.status_absent', 'Alpa')) ?></span>
                                             </label>
                                         </div>
                                     </td>
@@ -502,7 +502,7 @@ if (!function_exists('hariIndo')) {
                                         <input type="text" 
                                                name="notes[<?= $stu['id'] ?>]" 
                                                value="<?= htmlspecialchars($current_notes) ?>" 
-                                               placeholder="Opsional (cth: Surat dokter / Acara keluarga)" 
+                                               placeholder="<?= htmlspecialchars(__t('presensi.attendance.notes_placeholder', 'Opsional (cth: Surat dokter / Acara keluarga)'), ENT_QUOTES, 'UTF-8') ?>" 
                                                class="w-full max-w-xs rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500">
                                     </td>
                                 </tr>
@@ -514,11 +514,11 @@ if (!function_exists('hariIndo')) {
 
             <div class="border-t border-white/10 bg-slate-950/50 p-4 sm:p-6 flex items-center justify-between">
                 <p class="text-xs text-slate-400">
-                    Total Siswa: <strong class="text-white"><?= count($students) ?></strong> anak
+                    <?= htmlspecialchars(__t('presensi.attendance.total_students', 'Total Siswa:')) ?> <strong class="text-white"><?= count($students) ?></strong> <?= htmlspecialchars(__t('presensi.attendance.students_unit', 'anak')) ?>
                 </p>
                 <button type="submit" 
                         class="rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition hover:from-blue-500 hover:to-indigo-500 inline-flex items-center gap-2">
-                    <i class="fa-solid fa-floppy-disk"></i> Simpan Presensi Hari Ini
+                    <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('presensi.attendance.save_today', 'Simpan Presensi Hari Ini')) ?>
                 </button>
             </div>
         </div>
@@ -534,15 +534,15 @@ if (!function_exists('hariIndo')) {
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <form method="GET" action="attendance.php" class="flex flex-wrap items-center gap-3">
                 <input type="hidden" name="tab" value="rekap">
-                <label class="text-sm font-semibold text-slate-300">Pilih Periode:</label>
+                <label class="text-sm font-semibold text-slate-300"><?= htmlspecialchars(__t('presensi.attendance.select_period', 'Pilih Periode:')) ?></label>
                 
                 <select name="class_id" 
                         onchange="this.form.submit()" 
                         class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
-                    <option value="0">-- Semua Rombel / Kelas --</option>
+                    <option value="0"><?= htmlspecialchars(__t('presensi.attendance.all_classes', '-- Semua Rombel / Kelas --')) ?></option>
                     <?php foreach ($all_classes as $cls): ?>
                         <option value="<?= $cls['id'] ?>" <?= $selected_class_id === (int)$cls['id'] ? 'selected' : '' ?>>
-                            Kelas <?= htmlspecialchars($cls['name']) ?>
+                            <?= htmlspecialchars(__t('presensi.attendance.class_prefix', 'Kelas')) ?> <?= htmlspecialchars($cls['name']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -552,9 +552,9 @@ if (!function_exists('hariIndo')) {
                         class="rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
                     <?php 
                     $months = [
-                        '01' => 'Januari', '02' => 'Februari', '03' => 'Maret', '04' => 'April',
-                        '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
-                        '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
+                        '01' => __t('date.month.january', 'Januari'), '02' => __t('date.month.february', 'Februari'), '03' => __t('date.month.march', 'Maret'), '04' => __t('date.month.april', 'April'),
+                        '05' => __t('date.month.may', 'Mei'), '06' => __t('date.month.june', 'Juni'), '07' => __t('date.month.july', 'Juli'), '08' => __t('date.month.august', 'Agustus'),
+                        '09' => __t('date.month.september', 'September'), '10' => __t('date.month.october', 'Oktober'), '11' => __t('date.month.november', 'November'), '12' => __t('date.month.december', 'Desember')
                     ];
                     foreach ($months as $k => $v): ?>
                         <option value="<?= $k ?>" <?= $selected_month === $k ? 'selected' : '' ?>><?= $v ?></option>
@@ -574,7 +574,7 @@ if (!function_exists('hariIndo')) {
                 <button type="button" 
                         onclick="window.print()" 
                         class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 transition inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-print"></i> Cetak Rekap
+                    <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('presensi.attendance.print_recap', 'Cetak Rekap')) ?>
                 </button>
             </div>
         </div>
@@ -586,21 +586,21 @@ if (!function_exists('hariIndo')) {
             <table class="w-full text-left text-sm text-slate-300">
                 <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-slate-400">
                     <tr>
-                        <th class="px-6 py-4">No</th>
-                        <th class="px-6 py-4">Nama Siswa</th>
-                        <th class="px-4 py-4 text-center">Hadir (H)</th>
-                        <th class="px-4 py-4 text-center">Terlambat (T)</th>
-                        <th class="px-4 py-4 text-center">Sakit (S)</th>
-                        <th class="px-4 py-4 text-center">Izin (I)</th>
-                        <th class="px-4 py-4 text-center">Alpa (A)</th>
-                        <th class="px-6 py-4 text-center">% Kehadiran</th>
+                        <th class="px-6 py-4"><?= htmlspecialchars(__t('presensi.attendance.th_no', 'No')) ?></th>
+                        <th class="px-6 py-4"><?= htmlspecialchars(__t('presensi.attendance.th_student_name', 'Nama Siswa')) ?></th>
+                        <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_present', 'Hadir (H)')) ?></th>
+                        <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_late', 'Terlambat (T)')) ?></th>
+                        <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_sick', 'Sakit (S)')) ?></th>
+                        <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_permit', 'Izin (I)')) ?></th>
+                        <th class="px-4 py-4 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_absent', 'Alpa (A)')) ?></th>
+                        <th class="px-6 py-4 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_percentage', '% Kehadiran')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
                     <?php if (empty($monthly_recap)): ?>
                         <tr>
                             <td colspan="8" class="px-6 py-12 text-center text-slate-400">
-                                Belum ada data presensi pada periode bulan ini.
+                                <?= htmlspecialchars(__t('presensi.attendance.empty_recap', 'Belum ada data presensi pada periode bulan ini.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -669,13 +669,13 @@ if (!function_exists('hariIndo')) {
                 <div class="flex items-center gap-3">
                     <span class="text-xl text-indigo-400"><i class="fa-solid fa-user-graduate"></i></span>
                     <div>
-                        <p class="text-xs font-bold text-indigo-400 uppercase tracking-wider">Memantau Presensi Anak</p>
-                        <p class="text-sm font-semibold text-white"><?= htmlspecialchars($linked_student['name']) ?> <span class="font-mono text-xs text-slate-400">(NISN: <?= htmlspecialchars($linked_student['nisn'] ?? '-') ?>)</span></p>
+                        <p class="text-xs font-bold text-indigo-400 uppercase tracking-wider"><?= htmlspecialchars(__t('presensi.attendance.monitoring_child', 'Memantau Presensi Anak')) ?></p>
+                        <p class="text-sm font-semibold text-white"><?= htmlspecialchars($linked_student['name']) ?> <span class="font-mono text-xs text-slate-400">(<?= htmlspecialchars(__t('presensi.attendance.nisn_label', 'NISN:')) ?> <?= htmlspecialchars($linked_student['nisn'] ?? '-') ?>)</span></p>
                     </div>
                 </div>
                 <?php if (count($parent_children) > 1): ?>
                     <form method="GET" class="inline-flex items-center gap-2">
-                        <span class="text-xs font-bold text-indigo-300">Ganti Data Anak:</span>
+                        <span class="text-xs font-bold text-indigo-300"><?= htmlspecialchars(__t('presensi.attendance.switch_child', 'Ganti Data Anak:')) ?></span>
                         <select name="student_id" onchange="this.form.submit()" class="rounded-xl border border-indigo-500/40 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none">
                             <?php foreach ($parent_children as $pk): ?>
                                 <option value="<?= $pk['id'] ?>" <?= ($target_student_id == $pk['id']) ? 'selected' : '' ?>>
@@ -690,8 +690,8 @@ if (!function_exists('hariIndo')) {
             <div class="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center gap-3 text-amber-200">
                 <span class="text-xl text-amber-400"><i class="fa-solid fa-triangle-exclamation"></i></span>
                 <div>
-                    <p class="text-xs font-bold text-amber-400 uppercase tracking-wider">Belum Ada Siswa Terhubung</p>
-                    <p class="text-sm">Akun orang tua ini belum terhubung dengan data siswa manapun. Silakan hubungi administrator sekolah.</p>
+                    <p class="text-xs font-bold text-amber-400 uppercase tracking-wider"><?= htmlspecialchars(__t('presensi.attendance.no_child_title', 'Belum Ada Siswa Terhubung')) ?></p>
+                    <p class="text-sm"><?= htmlspecialchars(__t('presensi.attendance.no_child_desc', 'Akun orang tua ini belum terhubung dengan data siswa manapun. Silakan hubungi administrator sekolah.')) ?></p>
                 </div>
             </div>
         <?php endif; ?>
@@ -701,11 +701,11 @@ if (!function_exists('hariIndo')) {
     <div class="grid grid-cols-2 lg:grid-cols-5 gap-4 mb-8">
         <!-- Persentase -->
         <div class="col-span-2 lg:col-span-1 rounded-3xl border border-white/10 bg-gradient-to-br from-blue-900/30 to-slate-900/40 p-5 shadow-xl backdrop-blur">
-            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2">Tingkat Kehadiran</p>
+            <p class="text-xs font-medium text-slate-400 uppercase tracking-wider mb-2"><?= htmlspecialchars(__t('presensi.attendance.attendance_rate', 'Tingkat Kehadiran')) ?></p>
             <div class="flex items-baseline gap-2">
                 <span class="text-3xl font-extrabold text-white tracking-tight"><?= $attendance_rate ?>%</span>
                 <span class="text-xs font-semibold <?= $attendance_rate >= 85 ? 'text-emerald-400' : ($attendance_rate >= 75 ? 'text-amber-400' : 'text-rose-400') ?>">
-                    <?= $attendance_rate >= 85 ? 'Sangat Baik' : ($attendance_rate >= 75 ? 'Cukup' : 'Perlu Perhatian') ?>
+                    <?= $attendance_rate >= 85 ? htmlspecialchars(__t('presensi.attendance.rate_excellent', 'Sangat Baik')) : ($attendance_rate >= 75 ? htmlspecialchars(__t('presensi.attendance.rate_good', 'Cukup')) : htmlspecialchars(__t('presensi.attendance.rate_warning', 'Perlu Perhatian'))) ?>
                 </span>
             </div>
             <div class="w-full bg-slate-800 rounded-full h-1.5 mt-3 overflow-hidden">
@@ -716,59 +716,59 @@ if (!function_exists('hariIndo')) {
         <!-- Hadir -->
         <div class="rounded-3xl border border-emerald-500/20 bg-slate-900/60 p-5 shadow-xl backdrop-blur">
             <div class="flex items-center justify-between">
-                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Hadir</p>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('presensi.attendance.status_present', 'Hadir')) ?></p>
                 <span class="text-emerald-400"><i class="fa-solid fa-circle-check"></i></span>
             </div>
             <p class="text-2xl font-bold text-emerald-300 mt-2"><?= $student_stats['hadir'] ?? 0 ?></p>
-            <p class="text-xs text-slate-500 mt-1">Hari belajar</p>
+            <p class="text-xs text-slate-500 mt-1"><?= htmlspecialchars(__t('presensi.attendance.present_desc', 'Hari belajar')) ?></p>
         </div>
 
         <!-- Sakit -->
         <div class="rounded-3xl border border-amber-500/20 bg-slate-900/60 p-5 shadow-xl backdrop-blur">
             <div class="flex items-center justify-between">
-                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Sakit</p>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('presensi.attendance.status_sick', 'Sakit')) ?></p>
                 <span class="text-amber-400"><i class="fa-solid fa-notes-medical"></i></span>
             </div>
             <p class="text-2xl font-bold text-amber-300 mt-2"><?= $student_stats['sakit'] ?? 0 ?></p>
-            <p class="text-xs text-slate-500 mt-1">Dengan surat</p>
+            <p class="text-xs text-slate-500 mt-1"><?= htmlspecialchars(__t('presensi.attendance.sick_desc', 'Dengan surat')) ?></p>
         </div>
 
         <!-- Izin -->
         <div class="rounded-3xl border border-blue-500/20 bg-slate-900/60 p-5 shadow-xl backdrop-blur">
             <div class="flex items-center justify-between">
-                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Izin</p>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('presensi.attendance.status_permit', 'Izin')) ?></p>
                 <span class="text-blue-400"><i class="fa-solid fa-envelope"></i></span>
             </div>
             <p class="text-2xl font-bold text-blue-300 mt-2"><?= $student_stats['izin'] ?? 0 ?></p>
-            <p class="text-xs text-slate-500 mt-1">Dispensasi</p>
+            <p class="text-xs text-slate-500 mt-1"><?= htmlspecialchars(__t('presensi.attendance.permit_desc', 'Dispensasi')) ?></p>
         </div>
 
         <!-- Alpa -->
         <div class="rounded-3xl border border-rose-500/20 bg-slate-900/60 p-5 shadow-xl backdrop-blur">
             <div class="flex items-center justify-between">
-                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider">Alpa</p>
+                <p class="text-xs font-medium text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('presensi.attendance.status_absent', 'Alpa')) ?></p>
                 <span class="text-rose-400"><i class="fa-solid fa-circle-xmark"></i></span>
             </div>
             <p class="text-2xl font-bold text-rose-300 mt-2"><?= $student_stats['alpa'] ?? 0 ?></p>
-            <p class="text-xs text-slate-500 mt-1">Tanpa keterangan</p>
+            <p class="text-xs text-slate-500 mt-1"><?= htmlspecialchars(__t('presensi.attendance.absent_desc', 'Tanpa keterangan')) ?></p>
         </div>
     </div>
 
     <!-- Riwayat Tabel Kehadiran -->
     <div class="overflow-hidden rounded-3xl border border-white/10 bg-slate-900/60 shadow-xl backdrop-blur">
         <div class="border-b border-white/10 px-6 py-4 flex items-center justify-between">
-            <h2 class="text-base font-semibold text-white">Riwayat Kehadiran Terakhir</h2>
-            <span class="text-xs text-slate-400">Menampilkan 60 catatan terbaru</span>
+            <h2 class="text-base font-semibold text-white"><?= htmlspecialchars(__t('presensi.attendance.history_title', 'Riwayat Kehadiran Terakhir')) ?></h2>
+            <span class="text-xs text-slate-400"><?= htmlspecialchars(__tf('presensi.attendance.history_showing', ['count' => 60], 'Menampilkan :count catatan terbaru')) ?></span>
         </div>
 
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm text-slate-300">
                 <thead class="border-b border-white/10 bg-white/5 text-xs uppercase tracking-wider text-slate-400">
                     <tr>
-                        <th class="px-6 py-3.5">Hari & Tanggal</th>
-                        <th class="px-6 py-3.5 text-center">Status</th>
-                        <th class="px-6 py-3.5">Keterangan / Catatan</th>
-                        <th class="px-6 py-3.5">Dicatat Oleh</th>
+                        <th class="px-6 py-3.5"><?= htmlspecialchars(__t('presensi.attendance.th_day_date', 'Hari & Tanggal')) ?></th>
+                        <th class="px-6 py-3.5 text-center"><?= htmlspecialchars(__t('presensi.attendance.th_status', 'Status')) ?></th>
+                        <th class="px-6 py-3.5"><?= htmlspecialchars(__t('presensi.attendance.th_notes', 'Keterangan / Catatan')) ?></th>
+                        <th class="px-6 py-3.5"><?= htmlspecialchars(__t('presensi.attendance.th_recorded_by', 'Dicatat Oleh')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5">
@@ -776,7 +776,7 @@ if (!function_exists('hariIndo')) {
                         <tr>
                             <td colspan="4" class="px-6 py-12 text-center text-slate-400">
                                 <span class="text-3xl block mb-2 text-slate-500"><i class="fa-solid fa-clipboard-list"></i></span>
-                                Belum ada riwayat catatan presensi untuk akun Anda.
+                                <?= htmlspecialchars(__t('presensi.attendance.empty_history', 'Belum ada riwayat catatan presensi untuk akun Anda.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -795,7 +795,7 @@ if (!function_exists('hariIndo')) {
                                     <?= htmlspecialchars($his['notes'] ?: '-') ?>
                                 </td>
                                 <td class="px-6 py-4 text-xs text-slate-400">
-                                    <?= htmlspecialchars($his['recorded_by_name'] ?? 'Biro Akademik') ?>
+                                    <?= htmlspecialchars($his['recorded_by_name'] ?? __t('presensi.attendance.academic_bureau', 'Biro Akademik')) ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

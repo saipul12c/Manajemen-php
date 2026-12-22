@@ -28,11 +28,11 @@ if (!empty($token)) {
 $school_info = getSchoolSettings($pdo);
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="<?= getCurrentLang() ?>" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Keaslian Kartu PPDB - <?= $student ? htmlspecialchars($student['registration_no']) : 'Validasi Dokumen' ?></title>
+    <title><?= htmlspecialchars(__t('ppdb.verify.title', 'Verifikasi Keaslian Kartu PPDB')) ?> - <?= $student ? htmlspecialchars($student['registration_no']) : __t('ppdb.verify.doc_fallback', 'Validasi Dokumen') ?></title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -74,7 +74,7 @@ $school_info = getSchoolSettings($pdo);
                     <i class="fa-solid fa-graduation-cap"></i>
                 </div>
                 <div class="text-left">
-                    <span class="text-lg font-black tracking-tight text-white block">PPDB Online Terpadu</span>
+                    <span class="text-lg font-black tracking-tight text-white block"><?= htmlspecialchars(__t('ppdb.verify.brand', 'PPDB Online Terpadu')) ?></span>
                     <span class="text-xs text-emerald-400 font-semibold"><?= htmlspecialchars($school_info['school_name'] ?? 'SMA / SMK Terpadu') ?></span>
                 </div>
             </a>
@@ -91,52 +91,52 @@ $school_info = getSchoolSettings($pdo);
                     </span>
                     <div>
                         <span class="inline-block rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300 mb-1">
-                            DOKUMEN ASLI TERVALIDASI
+                            <?= htmlspecialchars(__t('ppdb.verify.valid_badge', 'DOKUMEN ASLI TERVALIDASI')) ?>
                         </span>
-                        <h2 class="text-lg font-black text-white">Kartu Tanda Pendaftaran Resmi</h2>
+                        <h2 class="text-lg font-black text-white"><?= htmlspecialchars(__t('ppdb.verify.card_title', 'Kartu Tanda Pendaftaran Resmi')) ?></h2>
                     </div>
                 </div>
 
                 <div class="space-y-4 text-xs">
                     <div class="flex justify-between items-center bg-slate-950/60 p-3.5 rounded-2xl border border-white/5">
-                        <span class="text-slate-400">Nomor Registrasi:</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('ppdb.check.reg_label', 'Nomor Registrasi:')) ?></span>
                         <span class="font-mono font-black text-emerald-400 text-sm select-all"><?= htmlspecialchars($student['registration_no']) ?></span>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         <div class="bg-slate-950/60 p-3 rounded-xl border border-white/5">
-                            <span class="text-slate-400 block mb-0.5">Nama Calon Siswa:</span>
+                            <span class="text-slate-400 block mb-0.5"><?= htmlspecialchars(__t('ppdb.verify.name_label', 'Nama Calon Siswa:')) ?></span>
                             <strong class="text-white text-sm block"><?= htmlspecialchars($student['full_name']) ?></strong>
                         </div>
                         <div class="bg-slate-950/60 p-3 rounded-xl border border-white/5">
-                            <span class="text-slate-400 block mb-0.5">NISN:</span>
+                            <span class="text-slate-400 block mb-0.5"><?= htmlspecialchars(__t('ppdb.verify.nisn', 'NISN:')) ?></span>
                             <strong class="text-white text-sm font-mono block"><?= htmlspecialchars($student['nisn']) ?></strong>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         <div class="bg-slate-950/60 p-3 rounded-xl border border-white/5">
-                            <span class="text-slate-400 block mb-0.5">Jalur Masuk:</span>
+                            <span class="text-slate-400 block mb-0.5"><?= htmlspecialchars(__t('ppdb.summary.track_label', 'Jalur Masuk:')) ?></span>
                             <span class="inline-flex items-center gap-1 font-semibold text-emerald-400">
                                 <i class="fa-solid <?= getPpdbTrackIcon($student['track_type'] ?? 'reguler') ?>"></i>
                                 <?= htmlspecialchars(getPpdbTrackLabel($student['track_type'] ?? 'reguler')) ?>
                             </span>
                         </div>
                         <div class="bg-slate-950/60 p-3 rounded-xl border border-white/5">
-                            <span class="text-slate-400 block mb-0.5">Peminatan / Jurusan:</span>
+                            <span class="text-slate-400 block mb-0.5"><?= htmlspecialchars(__t('ppdb.verify.major', 'Peminatan / Jurusan:')) ?></span>
                             <strong class="text-white block"><?= htmlspecialchars($student['chosen_major']) ?></strong>
                         </div>
                     </div>
 
                     <div class="grid grid-cols-2 gap-3">
                         <div class="bg-slate-950/60 p-3 rounded-xl border border-white/5">
-                            <span class="text-slate-400 block mb-0.5">Status Seleksi:</span>
+                            <span class="text-slate-400 block mb-0.5"><?= htmlspecialchars(__t('ppdb.verify.status', 'Status Seleksi:')) ?></span>
                             <span class="inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold <?= getPpdbStatusBadge($student['status']) ?>">
                                 ● <?= htmlspecialchars(getPpdbStatusLabel($student['status'])) ?>
                             </span>
                         </div>
                         <div class="bg-slate-950/60 p-3 rounded-xl border border-white/5">
-                            <span class="text-slate-400 block mb-0.5">Status Berkas:</span>
+                            <span class="text-slate-400 block mb-0.5"><?= htmlspecialchars(__t('ppdb.verify.doc_status', 'Status Berkas:')) ?></span>
                             <span class="inline-flex items-center rounded-lg border px-2 py-0.5 text-[11px] font-bold <?= getPpdbDocStatusBadge($student['document_status'] ?? 'lengkap') ?>">
                                 <?= htmlspecialchars(getPpdbDocStatusLabel($student['document_status'] ?? 'lengkap')) ?>
                             </span>
@@ -144,18 +144,18 @@ $school_info = getSchoolSettings($pdo);
                     </div>
 
                     <div class="bg-slate-950/60 p-3 rounded-xl border border-white/5 flex items-center justify-between text-slate-400">
-                        <span>Waktu Pendaftaran:</span>
-                        <span class="text-white font-mono"><?= date('d F Y - H:i', strtotime($student['created_at'])) ?> WIB</span>
+                        <span><?= htmlspecialchars(__t('ppdb.verify.registered_at', 'Waktu Pendaftaran:')) ?></span>
+                        <span class="text-white font-mono"><?= htmlspecialchars(formatI18nDate($student['created_at'], 'medium')) ?> - <?= date('H:i', strtotime($student['created_at'])) ?> WIB</span>
                     </div>
                 </div>
 
                 <div class="mt-6 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
                     <span class="text-[11px] text-slate-500">
-                        <i class="fa-solid fa-lock text-emerald-400 mr-1"></i> Terenkripsi SHA-256 Digital Signature
+                        <i class="fa-solid fa-lock text-emerald-400 mr-1"></i> <?= htmlspecialchars(__t('ppdb.verify.encrypted', 'Terenkripsi SHA-256 Digital Signature')) ?>
                     </span>
                     <a href="ppdb_card.php?reg=<?= urlencode($student['registration_no']) ?>&token=<?= urlencode($student['qr_token'] ?? '') ?>" target="_blank"
                        class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-bold text-white shadow-md shadow-emerald-600/20 transition">
-                        <i class="fa-solid fa-print"></i> Cetak Kartu Fisik
+                        <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('ppdb.verify.print_card', 'Cetak Kartu Fisik')) ?>
                     </a>
                 </div>
             </div>
@@ -166,13 +166,13 @@ $school_info = getSchoolSettings($pdo);
                 <div class="flex h-16 w-16 items-center justify-center rounded-2xl bg-rose-500/20 text-3xl text-rose-400 mx-auto mb-4 border border-rose-500/30">
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
-                <h3 class="text-xl font-bold text-white">Data Verifikasi Tidak Ditemukan</h3>
+                <h3 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('ppdb.verify.not_found_title', 'Data Verifikasi Tidak Ditemukan')) ?></h3>
                 <p class="text-xs text-slate-400 mt-2 max-w-sm mx-auto leading-relaxed">
-                    Token QR Code atau Nomor Registrasi yang Anda pindai tidak terdaftar di sistem PPDB resmi kami. Pastikan dokumen berasal dari portal resmi sekolah.
+                    <?= htmlspecialchars(__t('ppdb.verify.not_found_desc', 'Token QR Code atau Nomor Registrasi yang Anda pindai tidak terdaftar di sistem PPDB resmi kami. Pastikan dokumen berasal dari portal resmi sekolah.')) ?>
                 </p>
                 <div class="mt-6">
                     <a href="ppdb.php?tab=cek" class="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 px-5 py-2.5 text-xs font-semibold text-slate-200 transition">
-                        <i class="fa-solid fa-magnifying-glass"></i> Cek Manual di Portal PPDB
+                        <i class="fa-solid fa-magnifying-glass"></i> <?= htmlspecialchars(__t('ppdb.verify.check_manual', 'Cek Manual di Portal PPDB')) ?>
                     </a>
                 </div>
             </div>
@@ -181,7 +181,7 @@ $school_info = getSchoolSettings($pdo);
     </div>
 
     <footer class="text-center text-xs text-slate-600 py-4">
-        <p>© 2026 Panitia PPDB Online. Sistem Validasi Terintegrasi.</p>
+        <p>© 2026 <?= htmlspecialchars(__t('ppdb.verify.footer', 'Panitia PPDB Online. Sistem Validasi Terintegrasi.')) ?></p>
     </footer>
 
 </body>

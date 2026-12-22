@@ -7,9 +7,10 @@ require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
 requireRole(['administrator', 'staf']);
+requireStaffCapability('academic.mass');
 
 $school_info = getSchoolSettings($pdo);
-$page_title  = "Laporan Keadaan Siswa Bulanan (Form 1)";
+$page_title  = __t('admin.student_monthly_report.page_title', 'Laporan Keadaan Siswa Bulanan (Form 1)');
 
 // Nama bulan Indonesia
 $bulan_indo = [
@@ -118,7 +119,7 @@ foreach ($classes as $c) {
         'class_id'       => $cid,
         'class_name'     => $c['name'],
         'grade_level'    => $c['grade_level'],
-        'homeroom_name'  => $c['homeroom_name'] ?: 'Belum ditentukan',
+        'homeroom_name'  => $c['homeroom_name'] ?: __t('admin.student_monthly_report.homeroom_unset', 'Belum ditentukan'),
         'capacity'       => 36,
         'awal_l'         => $awal_l,
         'awal_p'         => $awal_p,
@@ -147,16 +148,16 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
     $out = fopen('php://output', 'w');
     fprintf($out, chr(0xEF).chr(0xBB).chr(0xBF)); // BOM UTF-8
 
-    fputcsv($out, ['LAPORAN KEADAAN SISWA BULANAN (FORM 1 KESISWAAN)']);
+    fputcsv($out, [__t('admin.student_monthly_report.csv_title', 'LAPORAN KEADAAN SISWA BULANAN (FORM 1 KESISWAAN)')]);
     fputcsv($out, [$school_info['school_name']]);
-    fputcsv($out, ['Bulan / Tahun', "$nama_bulan_ini $selected_year"]);
+    fputcsv($out, [__t('admin.student_monthly_report.csv_month_year', 'Bulan / Tahun'), "$nama_bulan_ini $selected_year"]);
     fputcsv($out, []);
     fputcsv($out, [
-        'No', 'Kelas / Rombel', 'Wali Kelas', 'Daya Tampung',
-        'Awal (L)', 'Awal (P)', 'Awal (Total)',
-        'Masuk (L)', 'Masuk (P)', 'Masuk (Total)',
-        'Keluar (L)', 'Keluar (P)', 'Keluar (Total)',
-        'Akhir (L)', 'Akhir (P)', 'Akhir (Total)'
+        'No', __t('admin.student_monthly_report.csv_class', 'Kelas / Rombel'), __t('admin.student_monthly_report.csv_homeroom', 'Wali Kelas'), __t('admin.student_monthly_report.csv_capacity', 'Daya Tampung'),
+        __t('admin.student_monthly_report.csv_initial_m', 'Awal (L)'), __t('admin.student_monthly_report.csv_initial_f', 'Awal (P)'), __t('admin.student_monthly_report.csv_initial_total', 'Awal (Total)'),
+        __t('admin.student_monthly_report.csv_in_m', 'Masuk (L)'), __t('admin.student_monthly_report.csv_in_f', 'Masuk (P)'), __t('admin.student_monthly_report.csv_in_total', 'Masuk (Total)'),
+        __t('admin.student_monthly_report.csv_out_m', 'Keluar (L)'), __t('admin.student_monthly_report.csv_out_f', 'Keluar (P)'), __t('admin.student_monthly_report.csv_out_total', 'Keluar (Total)'),
+        __t('admin.student_monthly_report.csv_final_m', 'Akhir (L)'), __t('admin.student_monthly_report.csv_final_f', 'Akhir (P)'), __t('admin.student_monthly_report.csv_final_total', 'Akhir (Total)')
     ]);
 
     $no = 1;
@@ -170,7 +171,7 @@ if (isset($_GET['export']) && $_GET['export'] === 'csv') {
         ]);
     }
     fputcsv($out, [
-        'JUMLAH TOTAL', '', '', '',
+        __t('admin.student_monthly_report.csv_total', 'JUMLAH TOTAL'), '', '', '',
         $total_awal_l, $total_awal_p, $total_awal_jml,
         $total_masuk_l, $total_masuk_p, $total_masuk_jml,
         $total_keluar_l, $total_keluar_p, $total_keluar_jml,
@@ -186,23 +187,23 @@ require_once __DIR__ . "/../includes/header.php";
 <div class="mb-6 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2.5">
-            <span class="text-indigo-400"><i class="fa-solid fa-chart-pie"></i></span> Laporan Keadaan Siswa Bulanan (Form 1)
+            <span class="text-indigo-400"><i class="fa-solid fa-chart-pie"></i></span> <?= htmlspecialchars(__t('admin.student_monthly_report.title', 'Laporan Keadaan Siswa Bulanan (Form 1)')) ?>
         </h1>
         <p class="mt-1 text-sm text-slate-400">
-            Format resmi laporan kesiswaan bulanan ke Dinas Pendidikan: rekapitulasi siswa awal, mutasi masuk, mutasi keluar, dan keadaan akhir bulan.
+            <?= htmlspecialchars(__t('admin.student_monthly_report.subtitle', 'Format resmi laporan kesiswaan bulanan ke Dinas Pendidikan: rekapitulasi siswa awal, mutasi masuk, mutasi keluar, dan keadaan akhir bulan.')) ?>
         </p>
     </div>
 
     <div class="flex items-center gap-2 flex-wrap">
         <a href="student_monthly_report.php?export=csv&month=<?= $selected_month ?>&year=<?= $selected_year ?>" 
            class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 hover:bg-indigo-500/20 px-3.5 py-2.5 text-xs font-semibold text-indigo-300 transition flex items-center gap-2">
-            <i class="fa-solid fa-file-excel"></i> Unduh CSV Form 1
+            <i class="fa-solid fa-file-excel"></i> <?= htmlspecialchars(__t('admin.student_monthly_report.download_csv', 'Unduh CSV Form 1')) ?>
         </a>
         <button onclick="window.print()" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition flex items-center gap-2 cursor-pointer">
-            <i class="fa-solid fa-print"></i> Cetak Dokumen Dinas
+            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('admin.student_monthly_report.print_document', 'Cetak Dokumen Dinas')) ?>
         </button>
         <a href="classes.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition flex items-center gap-2">
-            <i class="fa-solid fa-chalkboard-user"></i> Data Rombel
+            <i class="fa-solid fa-chalkboard-user"></i> <?= htmlspecialchars(__t('admin.student_monthly_report.class_data', 'Data Rombel')) ?>
         </a>
     </div>
 </div>
@@ -211,7 +212,7 @@ require_once __DIR__ . "/../includes/header.php";
 <div class="mb-6 rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-lg backdrop-blur no-print">
     <form method="GET" class="flex flex-col sm:flex-row items-center justify-between gap-3">
         <div class="flex items-center gap-3 w-full sm:w-auto">
-            <span class="text-xs font-semibold uppercase text-slate-300 shrink-0">Periode Pelaporan:</span>
+            <span class="text-xs font-semibold uppercase text-slate-300 shrink-0"><?= htmlspecialchars(__t('admin.student_monthly_report.report_period', 'Periode Pelaporan:')) ?></span>
             <select name="month" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-indigo-500">
                 <?php foreach ($bulan_indo as $num => $nama_b): ?>
                     <option value="<?= $num ?>" <?= $selected_month === $num ? 'selected' : '' ?>><?= $nama_b ?></option>
@@ -223,12 +224,12 @@ require_once __DIR__ . "/../includes/header.php";
                 <?php endfor; ?>
             </select>
             <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-2 text-sm font-semibold text-slate-200 transition flex items-center gap-1.5 cursor-pointer">
-                <i class="fa-solid fa-rotate-right text-xs"></i> Tampilkan
+                <i class="fa-solid fa-rotate-right text-xs"></i> <?= htmlspecialchars(__t('admin.student_monthly_report.show', 'Tampilkan')) ?>
             </button>
         </div>
 
         <div class="text-xs text-slate-400 font-mono">
-            Periode: <?= $nama_bulan_ini ?> <?= $selected_year ?> | Total Siswa Aktif: <strong class="text-emerald-400"><?= number_format($total_akhir_jml) ?></strong>
+            <?= htmlspecialchars(__t('admin.student_monthly_report.period', 'Periode:')) ?> <?= $nama_bulan_ini ?> <?= $selected_year ?> | <?= htmlspecialchars(__t('admin.student_monthly_report.total_active', 'Total Siswa Aktif:')) ?> <strong class="text-emerald-400"><?= number_format($total_akhir_jml) ?></strong>
         </div>
     </form>
 </div>
@@ -236,22 +237,22 @@ require_once __DIR__ . "/../includes/header.php";
 <!-- KARTU RINGKASAN REKAPITULASI KESISWAAN -->
 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6 no-print">
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur shadow-lg">
-        <span class="text-xs font-medium text-slate-400">Keadaan Awal Bulan</span>
+        <span class="text-xs font-medium text-slate-400"><?= htmlspecialchars(__t('admin.student_monthly_report.initial_state', 'Keadaan Awal Bulan')) ?></span>
         <p class="text-2xl font-black text-white mt-1"><?= number_format($total_awal_jml) ?></p>
         <span class="text-[11px] text-slate-500 font-mono">L: <?= $total_awal_l ?> | P: <?= $total_awal_p ?></span>
     </div>
     <div class="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-4 backdrop-blur shadow-lg">
-        <span class="text-xs font-medium text-emerald-400">Mutasi Masuk</span>
+        <span class="text-xs font-medium text-emerald-400"><?= htmlspecialchars(__t('admin.student_monthly_report.mutation_in', 'Mutasi Masuk')) ?></span>
         <p class="text-2xl font-black text-emerald-300 mt-1">+<?= number_format($total_masuk_jml) ?></p>
         <span class="text-[11px] text-emerald-500/80 font-mono">L: <?= $total_masuk_l ?> | P: <?= $total_masuk_p ?></span>
     </div>
     <div class="rounded-2xl border border-rose-500/20 bg-rose-950/20 p-4 backdrop-blur shadow-lg">
-        <span class="text-xs font-medium text-rose-400">Mutasi Keluar</span>
+        <span class="text-xs font-medium text-rose-400"><?= htmlspecialchars(__t('admin.student_monthly_report.mutation_out', 'Mutasi Keluar')) ?></span>
         <p class="text-2xl font-black text-rose-300 mt-1">-<?= number_format($total_keluar_jml) ?></p>
         <span class="text-[11px] text-rose-500/80 font-mono">L: <?= $total_keluar_l ?> | P: <?= $total_keluar_p ?></span>
     </div>
     <div class="rounded-2xl border border-blue-500/20 bg-blue-950/20 p-4 backdrop-blur shadow-lg">
-        <span class="text-xs font-medium text-blue-400">Keadaan Akhir Bulan</span>
+        <span class="text-xs font-medium text-blue-400"><?= htmlspecialchars(__t('admin.student_monthly_report.final_state', 'Keadaan Akhir Bulan')) ?></span>
         <p class="text-2xl font-black text-blue-300 mt-1"><?= number_format($total_akhir_jml) ?></p>
         <span class="text-[11px] text-blue-500/80 font-mono">L: <?= $total_akhir_l ?> | P: <?= $total_akhir_p ?></span>
     </div>
@@ -260,17 +261,17 @@ require_once __DIR__ . "/../includes/header.php";
 <!-- KOP CETAK LAPORAN RESMI (PRINT ONLY) -->
 <div class="hidden print:block pb-3 mb-4 border-b-4 border-slate-900 font-serif" style="border-bottom-style: double;">
     <div class="text-center font-sans">
-        <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600">PEMERINTAH DAERAH PROVINSI / KABUPATEN</h3>
-        <h4 class="text-xs font-bold uppercase tracking-widest text-slate-700">DINAS PENDIDIKAN DAN KEBUDAYAAN</h4>
+        <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600"><?= htmlspecialchars(__t('admin.student_monthly_report.kop_government', 'PEMERINTAH DAERAH PROVINSI / KABUPATEN')) ?></h3>
+        <h4 class="text-xs font-bold uppercase tracking-widest text-slate-700"><?= htmlspecialchars(__t('admin.student_monthly_report.kop_education', 'DINAS PENDIDIKAN DAN KEBUDAYAAN')) ?></h4>
         <h1 class="text-2xl font-black uppercase tracking-tight text-slate-950 mt-0.5">
             <?= htmlspecialchars($school_info['school_name']) ?>
         </h1>
         <p class="text-xs text-slate-600">
-            <?= htmlspecialchars($school_info['school_address']) ?> | Telp: <?= htmlspecialchars($school_info['school_phone']) ?> | Email: <?= htmlspecialchars($school_info['school_email']) ?>
+            <?= htmlspecialchars($school_info['school_address']) ?> | <?= htmlspecialchars(__t('admin.student_monthly_report.phone', 'Telp:')) ?> <?= htmlspecialchars($school_info['school_phone']) ?> | Email: <?= htmlspecialchars($school_info['school_email']) ?>
         </p>
         <div class="mt-2 pt-1 border-t border-slate-300">
-            <h2 class="text-sm font-black uppercase text-slate-900">LAPORAN KEADAAN SISWA BULANAN (FORMULIR 1 KESISWAAN)</h2>
-            <p class="text-xs text-slate-600 font-mono">Bulan: <?= $nama_bulan_ini ?> <?= $selected_year ?> | Tahun Ajaran: <?= htmlspecialchars($school_info['academic_year']) ?></p>
+            <h2 class="text-sm font-black uppercase text-slate-900"><?= htmlspecialchars(__t('admin.student_monthly_report.print_title', 'LAPORAN KEADAAN SISWA BULANAN (FORMULIR 1 KESISWAAN)')) ?></h2>
+            <p class="text-xs text-slate-600 font-mono"><?= htmlspecialchars(__t('admin.student_monthly_report.month', 'Bulan:')) ?> <?= $nama_bulan_ini ?> <?= $selected_year ?> | <?= htmlspecialchars(__t('admin.student_monthly_report.academic_year', 'Tahun Ajaran:')) ?> <?= htmlspecialchars($school_info['academic_year']) ?></p>
         </div>
     </div>
 </div>
@@ -282,24 +283,24 @@ require_once __DIR__ . "/../includes/header.php";
             <thead class="border-b border-white/10 bg-white/5 uppercase tracking-wider text-slate-400 print:bg-slate-100 print:text-slate-900 print:border-slate-800">
                 <tr>
                     <th rowspan="2" class="p-2.5 text-center border-r border-white/10 print:border-slate-400 w-10">No</th>
-                    <th rowspan="2" class="p-2.5 border-r border-white/10 print:border-slate-400">Rombel / Kelas</th>
-                    <th rowspan="2" class="p-2.5 border-r border-white/10 print:border-slate-400">Wali Kelas</th>
-                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-white/5 print:bg-slate-200">Keadaan Awal Bulan</th>
-                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-emerald-500/10 print:bg-emerald-50">Mutasi Masuk</th>
-                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-rose-500/10 print:bg-rose-50">Mutasi Keluar</th>
-                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-blue-500/10 print:bg-blue-50">Keadaan Akhir Bulan</th>
-                    <th rowspan="2" class="p-2.5 text-center w-16">Daya Tampung</th>
+                    <th rowspan="2" class="p-2.5 border-r border-white/10 print:border-slate-400"><?= htmlspecialchars(__t('admin.student_monthly_report.th_class', 'Rombel / Kelas')) ?></th>
+                    <th rowspan="2" class="p-2.5 border-r border-white/10 print:border-slate-400"><?= htmlspecialchars(__t('admin.student_monthly_report.th_homeroom', 'Wali Kelas')) ?></th>
+                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-white/5 print:bg-slate-200"><?= htmlspecialchars(__t('admin.student_monthly_report.initial_state', 'Keadaan Awal Bulan')) ?></th>
+                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-emerald-500/10 print:bg-emerald-50"><?= htmlspecialchars(__t('admin.student_monthly_report.mutation_in', 'Mutasi Masuk')) ?></th>
+                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-rose-500/10 print:bg-rose-50"><?= htmlspecialchars(__t('admin.student_monthly_report.mutation_out', 'Mutasi Keluar')) ?></th>
+                    <th colspan="3" class="p-2 text-center border-r border-white/10 print:border-slate-400 bg-blue-500/10 print:bg-blue-50"><?= htmlspecialchars(__t('admin.student_monthly_report.final_state', 'Keadaan Akhir Bulan')) ?></th>
+                    <th rowspan="2" class="p-2.5 text-center w-16"><?= htmlspecialchars(__t('admin.student_monthly_report.th_capacity', 'Daya Tampung')) ?></th>
                 </tr>
                 <tr class="text-[10px] text-center border-t border-white/10 print:border-slate-400">
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8">L</th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8">P</th>
-                    <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-10 font-bold">Jml</th>
+                    <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-10 font-bold"><?= htmlspecialchars(__t('admin.student_monthly_report.th_total_short', 'Jml')) ?></th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8">L</th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8">P</th>
-                    <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-10 font-bold">Jml</th>
+                    <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-10 font-bold"><?= htmlspecialchars(__t('admin.student_monthly_report.th_total_short', 'Jml')) ?></th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8">L</th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8">P</th>
-                    <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-10 font-bold">Jml</th>
+                    <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-10 font-bold"><?= htmlspecialchars(__t('admin.student_monthly_report.th_total_short', 'Jml')) ?></th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8 font-bold">L</th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-8 font-bold">P</th>
                     <th class="p-1.5 border-r border-white/10 print:border-slate-400 w-12 font-bold text-blue-400 print:text-blue-900">Total</th>
@@ -309,7 +310,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <?php if (empty($report_data)): ?>
                     <tr>
                         <td colspan="16" class="p-8 text-center text-slate-400 italic font-sans">
-                            Belum ada data rombel kelas terdaftar pada tahun ajaran aktif.
+                            <?= htmlspecialchars(__t('admin.student_monthly_report.empty', 'Belum ada data rombel kelas terdaftar pada tahun ajaran aktif.')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -346,7 +347,7 @@ require_once __DIR__ . "/../includes/header.php";
             </tbody>
             <tfoot class="bg-white/10 print:bg-slate-200 border-t-2 border-white/20 print:border-slate-800 font-mono font-bold text-white print:text-slate-900">
                 <tr>
-                    <td colspan="3" class="p-2.5 text-center font-sans uppercase tracking-wider">TOTAL KESELURUHAN SEKOLAH</td>
+                    <td colspan="3" class="p-2.5 text-center font-sans uppercase tracking-wider"><?= htmlspecialchars(__t('admin.student_monthly_report.grand_total', 'TOTAL KESELURUHAN SEKOLAH')) ?></td>
                     <td class="p-2.5 text-center"><?= $total_awal_l ?></td>
                     <td class="p-2.5 text-center"><?= $total_awal_p ?></td>
                     <td class="p-2.5 text-center text-amber-400 print:text-slate-900"><?= $total_awal_jml ?></td>
@@ -373,17 +374,17 @@ require_once __DIR__ . "/../includes/header.php";
 <!-- PENGESAHAN DOKUMEN FORMULIR 1 KESISWAAN (PRINT ONLY) -->
 <div class="hidden print:grid grid-cols-2 gap-8 pt-6 mt-8 border-t border-slate-400 text-xs text-slate-900">
     <div>
-        <p>Pengelola Administrasi Kesiswaan,</p>
-        <p class="font-bold mt-1">Staf Tata Usaha Urusan Kesiswaan</p>
+        <p><?= htmlspecialchars(__t('admin.student_monthly_report.sign_admin', 'Pengelola Administrasi Kesiswaan,')) ?></p>
+        <p class="font-bold mt-1"><?= htmlspecialchars(__t('admin.student_monthly_report.sign_admin_role', 'Staf Tata Usaha Urusan Kesiswaan')) ?></p>
         <div class="h-16"></div>
-        <p class="font-bold underline"><?= htmlspecialchars($_SESSION['user_name'] ?? 'Staf Tata Usaha') ?></p>
-        <p class="text-[10px] font-mono">NIP / ID: <?= htmlspecialchars($_SESSION['user_nisn'] ?? 'TU-KESISWAAN') ?></p>
+        <p class="font-bold underline"><?= htmlspecialchars($_SESSION['user_name'] ?? __t('admin.student_monthly_report.staff_fallback', 'Staf Tata Usaha')) ?></p>
+        <p class="text-[10px] font-mono"><?= htmlspecialchars(__t('admin.student_monthly_report.nip_id', 'NIP / ID:')) ?> <?= htmlspecialchars($_SESSION['user_nisn'] ?? 'TU-KESISWAAN') ?></p>
     </div>
     <div class="text-right">
         <p>Jakarta, <?= date('t', strtotime($start_month_date)) ?> <?= $nama_bulan_ini ?> <?= $selected_year ?></p>
-        <p class="font-bold mt-1">Mengetahui, Kepala Sekolah</p>
+        <p class="font-bold mt-1"><?= htmlspecialchars(__t('admin.student_monthly_report.sign_principal', 'Mengetahui, Kepala Sekolah')) ?></p>
         <div class="h-16"></div>
-        <p class="font-bold underline"><?= htmlspecialchars($school_info['headmaster_name'] ?? 'Kepala Sekolah') ?></p>
+        <p class="font-bold underline"><?= htmlspecialchars($school_info['headmaster_name'] ?? __t('admin.student_monthly_report.principal_fallback', 'Kepala Sekolah')) ?></p>
         <p class="text-[10px] font-mono">NIP: <?= htmlspecialchars($school_info['headmaster_nip'] ?? '-') ?></p>
     </div>
 </div>

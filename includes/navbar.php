@@ -5,6 +5,11 @@
  */
 declare(strict_types=1);
 
+// Pastikan helper i18n tersedia meskipun halaman tidak memuat config/database.php.
+if (!function_exists('__t')) {
+    require_once __DIR__ . '/../config/i18n.php';
+}
+
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
@@ -25,9 +30,10 @@ $is_logged_in = isset($_SESSION['user_id']);
 $user_role = $_SESSION['user_role'] ?? '';
 $user_name = $_SESSION['user_name'] ?? '';
 $is_db_online = !function_exists('isDbConnected') || isDbConnected();
+$current_lang = function_exists('getCurrentLang') ? getCurrentLang() : 'id';
 
 // Deteksi status aktif untuk dropdown
-$is_service_active = in_array($nav_active, ['layanan', 'perpustakaan', 'ppdb', 'apps', 'verify'], true);
+$is_service_active = in_array($nav_active, ['layanan', 'perpustakaan', 'ppdb', 'apps', 'verify', 'mitra_kantin', 'kantin'], true);
 $is_help_active    = in_array($nav_active, ['bantuan', 'faq', 'kontak'], true);
 
 // Logo sekolah
@@ -90,7 +96,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                 <span class="text-xs sm:text-sm md:text-base font-bold tracking-tight text-white group-hover:text-blue-400 transition leading-tight truncate max-w-[140px] sm:max-w-[200px] lg:max-w-[180px] xl:max-w-[260px]">
                     <?= htmlspecialchars($school_name) ?>
                 </span>
-                <span class="text-[9px] sm:text-[10px] text-slate-400 font-medium tracking-wide">Portal Sistem Terpadu</span>
+                <span class="text-[9px] sm:text-[10px] text-slate-400 font-medium tracking-wide"><?= htmlspecialchars(__t('pub.brand_tagline')) ?></span>
             </div>
         </a>
 
@@ -99,19 +105,19 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
             <!-- 1. Beranda -->
             <a href="<?= $base_path ?>index.php" 
                class="px-3 py-1.5 rounded-full transition-all duration-200 <?= $nav_active === 'beranda' ? 'text-white bg-blue-600/30 border border-blue-500/40 shadow-sm font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/10' ?>">
-                Beranda
+                <?= htmlspecialchars(__t('pub.home')) ?>
             </a>
 
             <!-- 2. Informasi -->
             <a href="<?= $base_path ?>informasi.php" 
                class="px-3 py-1.5 rounded-full transition-all duration-200 <?= $nav_active === 'informasi' ? 'text-white bg-sky-600/30 border border-sky-500/40 shadow-sm font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/10' ?>">
-                Informasi
+                <?= htmlspecialchars(__t('pub.info')) ?>
             </a>
 
             <!-- 3. Berita -->
             <a href="<?= $base_path ?>berita.php" 
                class="px-3 py-1.5 rounded-full transition-all duration-200 <?= $nav_active === 'berita' ? 'text-white bg-blue-600/30 border border-blue-500/40 shadow-sm font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/10' ?>">
-                Berita
+                <?= htmlspecialchars(__t('pub.news')) ?>
             </a>
 
             <!-- 4. Dropdown Layanan Sekolah -->
@@ -119,7 +125,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                 <button type="button" 
                         class="px-3 py-1.5 rounded-full transition-all duration-200 flex items-center gap-1.5 cursor-pointer <?= $is_service_active ? 'text-white bg-cyan-600/30 border border-cyan-500/40 shadow-sm font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/10' ?>"
                         aria-expanded="false">
-                    <span>Layanan</span>
+                    <span><?= htmlspecialchars(__t('pub.services')) ?></span>
                     <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 group-hover:rotate-180 transition-transform duration-200"></i>
                 </button>
 
@@ -135,10 +141,34 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                             </span>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between gap-1">
-                                    <span class="text-xs font-bold text-white">PPDB Online</span>
-                                    <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Buka</span>
+                                    <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('pub.ppdb')) ?></span>
+                                    <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"><?= htmlspecialchars(__t('pub.ppdb_open')) ?></span>
                                 </div>
-                                <p class="text-[11px] text-slate-400 truncate">Penerimaan peserta didik baru</p>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.ppdb_desc')) ?></p>
+                            </div>
+                        </a>
+
+                        <!-- Kantin Sekolah (Katalog Produk) -->
+                        <a href="<?= $base_path ?>kantin.php" 
+                           class="flex items-start gap-3 rounded-xl p-2.5 transition <?= $nav_active === 'kantin' ? 'bg-emerald-500/15 border border-emerald-500/30' : 'hover:bg-white/5' ?>">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-400">
+                                <i class="fa-solid fa-utensils text-xs"></i>
+                            </span>
+                            <div class="flex-1 min-w-0">
+                                <span class="text-xs font-bold text-white block"><?= htmlspecialchars(__t('pub.canteen_catalog')) ?></span>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.canteen_catalog_desc')) ?></p>
+                            </div>
+                        </a>
+
+                        <!-- Kemitraan Kantin -->
+                        <a href="<?= $base_path ?>mitra_kantin.php" 
+                           class="flex items-start gap-3 rounded-xl p-2.5 transition <?= $nav_active === 'mitra_kantin' ? 'bg-amber-500/15 border border-amber-500/30' : 'hover:bg-white/5' ?>">
+                            <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/20 text-amber-400">
+                                <i class="fa-solid fa-store text-xs"></i>
+                            </span>
+                            <div class="flex-1 min-w-0">
+                                <span class="text-xs font-bold text-white block"><?= htmlspecialchars(__t('pub.canteen_partner')) ?></span>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.canteen_partner_desc')) ?></p>
                             </div>
                         </a>
 
@@ -149,8 +179,8 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                                 <i class="fa-solid fa-book-bookmark text-xs"></i>
                             </span>
                             <div class="flex-1 min-w-0">
-                                <span class="text-xs font-bold text-white block">Perpustakaan Digital</span>
-                                <p class="text-[11px] text-slate-400 truncate">Katalog buku fisik & e-book</p>
+                                <span class="text-xs font-bold text-white block"><?= htmlspecialchars(__t('pub.library')) ?></span>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.library_desc')) ?></p>
                             </div>
                         </a>
 
@@ -162,10 +192,10 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                             </span>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between gap-1">
-                                    <span class="text-xs font-bold text-white">Verifikasi Dokumen</span>
+                                    <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('pub.verify')) ?></span>
                                     <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">TTE</span>
                                 </div>
-                                <p class="text-[11px] text-slate-400 truncate">Cek keaslian ijazah & surat</p>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.verify_desc')) ?></p>
                             </div>
                         </a>
 
@@ -176,8 +206,8 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                                 <i class="fa-solid fa-mobile-screen-button text-xs"></i>
                             </span>
                             <div class="flex-1 min-w-0">
-                                <span class="text-xs font-bold text-white block">Aplikasi Sekolah</span>
-                                <p class="text-[11px] text-slate-400 truncate">Aplikasi mobile & portal siswa</p>
+                                <span class="text-xs font-bold text-white block"><?= htmlspecialchars(__t('pub.apps')) ?></span>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.apps_desc')) ?></p>
                             </div>
                         </a>
 
@@ -188,7 +218,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
             <!-- 5. Tentang Kami -->
             <a href="<?= $base_path ?>about.php" 
                class="px-3 py-1.5 rounded-full transition-all duration-200 <?= $nav_active === 'about' ? 'text-white bg-indigo-600/30 border border-indigo-500/40 shadow-sm font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/10' ?>">
-                Tentang
+                <?= htmlspecialchars(__t('pub.about')) ?>
             </a>
 
             <!-- 6. Dropdown Bantuan & Kontak (Ramping & Terpadu) -->
@@ -196,7 +226,7 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                 <button type="button" 
                         class="px-3 py-1.5 rounded-full transition-all duration-200 flex items-center gap-1.5 cursor-pointer <?= $is_help_active ? 'text-white bg-amber-600/30 border border-amber-500/40 shadow-sm font-semibold' : 'text-slate-300 hover:text-white hover:bg-white/10' ?>"
                         aria-expanded="false">
-                    <span>Bantuan</span>
+                    <span><?= htmlspecialchars(__t('pub.help')) ?></span>
                     <i class="fa-solid fa-chevron-down text-[9px] text-slate-400 group-hover:rotate-180 transition-transform duration-200"></i>
                 </button>
 
@@ -211,8 +241,8 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                                 <i class="fa-solid fa-circle-question text-xs"></i>
                             </span>
                             <div class="flex-1 min-w-0">
-                                <span class="text-xs font-bold text-white block">Tanya Jawab (FAQ)</span>
-                                <p class="text-[11px] text-slate-400 truncate">Pusat bantuan & panduan sistem</p>
+                                <span class="text-xs font-bold text-white block"><?= htmlspecialchars(__t('pub.faq')) ?></span>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.faq_desc')) ?></p>
                             </div>
                         </a>
 
@@ -223,8 +253,8 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                                 <i class="fa-solid fa-envelope text-xs"></i>
                             </span>
                             <div class="flex-1 min-w-0">
-                                <span class="text-xs font-bold text-white block">Kontak Sekolah</span>
-                                <p class="text-[11px] text-slate-400 truncate">Alamat kantor, telepon & PTSP</p>
+                                <span class="text-xs font-bold text-white block"><?= htmlspecialchars(__t('pub.contact')) ?></span>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.contact_desc')) ?></p>
                             </div>
                         </a>
 
@@ -238,29 +268,29 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                             </span>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between gap-1">
-                                    <span class="text-xs font-bold text-white">Live Chat 24/7</span>
+                                    <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('pub.livechat')) ?></span>
                                     <span class="text-[9px] font-bold text-emerald-400 flex items-center gap-1">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Online
+                                        <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span> <?= htmlspecialchars(__t('pub.online')) ?>
                                     </span>
                                 </div>
-                                <p class="text-[11px] text-slate-400 truncate">Hubungi operator / Sentinel AI</p>
+                                <p class="text-[11px] text-slate-400 truncate"><?= htmlspecialchars(__t('pub.livechat_operator')) ?></p>
                             </div>
                         </button>
                         <?php else: ?>
                         <button type="button" disabled
                                 class="w-full text-left flex items-start gap-3 rounded-xl p-2.5 opacity-50 cursor-not-allowed"
-                                title="Live Chat dinonaktifkan saat database terputus">
+                                title="<?= htmlspecialchars(__t('pub.livechat_offline_title')) ?>">
                             <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-700/40 text-slate-400">
                                 <i class="fa-solid fa-headset text-xs"></i>
                             </span>
                             <div class="flex-1 min-w-0">
                                 <div class="flex items-center justify-between gap-1">
-                                    <span class="text-xs font-bold text-slate-300">Live Chat 24/7</span>
+                                    <span class="text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('pub.livechat')) ?></span>
                                     <span class="text-[9px] font-bold text-amber-400 flex items-center gap-1">
-                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> Nonaktif
+                                        <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> <?= htmlspecialchars(__t('pub.inactive')) ?>
                                     </span>
                                 </div>
-                                <p class="text-[11px] text-slate-500 truncate">Menunggu koneksi database</p>
+                                <p class="text-[11px] text-slate-500 truncate"><?= htmlspecialchars(__t('pub.livechat_waiting_db')) ?></p>
                             </div>
                         </button>
                         <?php endif; ?>
@@ -277,51 +307,57 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
             <button type="button" 
                     onclick="if(window.openSchoolLiveChat) window.openSchoolLiveChat();" 
                     class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl text-teal-300 hover:text-white bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/25 transition duration-200 cursor-pointer shadow-sm"
-                    title="Buka Live Chat Layanan Sekolah">
+                    title="<?= htmlspecialchars(__t('pub.livechat_open_title')) ?>">
                 <span class="relative flex h-2 w-2">
                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
                     <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
                 </span>
                 <i class="fa-solid fa-headset text-xs"></i>
-                <span class="hidden xl:inline">Live Chat</span>
+                <span class="hidden xl:inline"><?= htmlspecialchars(__t('pub.livechat')) ?></span>
             </button>
             <?php else: ?>
             <button type="button" disabled
                     class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-xl text-slate-400 bg-slate-800/60 border border-white/10 opacity-60 cursor-not-allowed"
-                    title="Live Chat dinonaktifkan sementara (Database terputus)">
+                    title="<?= htmlspecialchars(__t('pub.livechat_disabled_title')) ?>">
                 <span class="h-2 w-2 rounded-full bg-amber-400"></span>
                 <i class="fa-solid fa-headset text-xs"></i>
-                <span class="hidden xl:inline">Offline</span>
+                <span class="hidden xl:inline"><?= htmlspecialchars(__t('pub.offline')) ?></span>
             </button>
             <?php endif; ?>
 
             <?php if (!$is_db_online): ?>
                 <span class="inline-flex items-center gap-2 rounded-xl bg-slate-800/80 border border-amber-500/30 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-amber-300 opacity-75 cursor-not-allowed"
-                      title="Portal login dan dashboard dinonaktifkan sementara karena database terputus">
+                      title="<?= htmlspecialchars(__t('pub.portal_login_disabled_title')) ?>">
                     <i class="fa-solid fa-database text-xs"></i>
-                    <span>Portal Nonaktif</span>
+                    <span><?= htmlspecialchars(__t('pub.portal_inactive')) ?></span>
                 </span>
             <?php elseif ($is_logged_in): ?>
                 <a href="<?= $base_path ?>dashboard/index.php" 
                    class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 px-3.5 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-blue-600/20 transition group">
                     <i class="fa-solid fa-gauge-high text-xs"></i>
-                    <span>Dashboard</span>
+                    <span><?= htmlspecialchars(__t('pub.dashboard')) ?></span>
                     <span class="hidden xl:inline-flex text-[9px] uppercase font-bold px-1.5 py-0.5 rounded-md bg-white/20 text-white leading-none">
-                        <?= htmlspecialchars($user_role) ?>
+                        <?= htmlspecialchars(__t('role.' . $user_role, ucfirst($user_role))) ?>
                     </span>
                 </a>
             <?php else: ?>
                 <a href="<?= $base_path ?>auth/login.php" 
                    class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-600 to-blue-500 hover:from-blue-500 hover:to-indigo-500 px-4 sm:px-5 py-2 text-xs sm:text-sm font-bold text-white shadow-lg shadow-blue-600/25 transition duration-200 group">
                     <i class="fa-solid fa-right-to-bracket text-xs transition-transform group-hover:translate-x-0.5"></i>
-                    <span>Masuk</span>
+                    <span><?= htmlspecialchars(__t('pub.login')) ?></span>
                 </a>
             <?php endif; ?>
+
+            <!-- Language Switcher (ID/EN) -->
+            <div class="hidden sm:flex items-center rounded-xl border border-white/10 bg-white/5 p-0.5 text-[10px] font-bold" role="group" aria-label="<?= htmlspecialchars(__t('lang.switch')) ?>">
+                <a href="<?= htmlspecialchars(langSwitchUrl('id')) ?>" hreflang="id" class="px-2 py-1 rounded-lg transition <?= $current_lang === 'id' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>" title="<?= htmlspecialchars(__t('lang.indonesian')) ?>">ID</a>
+                <a href="<?= htmlspecialchars(langSwitchUrl('en')) ?>" hreflang="en" class="px-2 py-1 rounded-lg transition <?= $current_lang === 'en' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>" title="<?= htmlspecialchars(__t('lang.english')) ?>">EN</a>
+            </div>
 
             <!-- Mobile Hamburger Toggle Button -->
             <button id="btnUnifiedMobileMenu" type="button" 
                     class="lg:hidden flex h-10 w-10 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer" 
-                    aria-label="Buka Menu Navigasi"
+                    aria-label="<?= htmlspecialchars(__t('pub.mobile_menu_aria')) ?>"
                     aria-expanded="false">
                 <i id="iconUnifiedMobileMenu" class="fa-solid fa-bars text-base"></i>
             </button>
@@ -332,82 +368,90 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
     <div id="unifiedMobileMenu" class="hidden lg:hidden border-t border-white/10 bg-slate-950/95 px-4 sm:px-6 py-4 space-y-4 backdrop-blur-xl max-h-[85vh] overflow-y-auto">
         <!-- 1. Grup Navigasi Utama -->
         <div class="space-y-1">
-            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Navigasi Utama</p>
+            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('pub.mobile_main_nav')) ?></p>
             <a href="<?= $base_path ?>index.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'beranda' ? 'text-blue-400 bg-blue-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-house w-4 text-center text-slate-400"></i> Beranda
+                <i class="fa-solid fa-house w-4 text-center text-slate-400"></i> <?= htmlspecialchars(__t('pub.home')) ?>
             </a>
             <a href="<?= $base_path ?>informasi.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'informasi' ? 'text-sky-400 bg-sky-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-bullhorn w-4 text-center text-sky-400"></i> Papan Informasi
+                <i class="fa-solid fa-bullhorn w-4 text-center text-sky-400"></i> <?= htmlspecialchars(__t('pub.mobile_info_board')) ?>
             </a>
             <a href="<?= $base_path ?>berita.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'berita' ? 'text-blue-400 bg-blue-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-newspaper w-4 text-center text-blue-400"></i> Berita Sekolah
+                <i class="fa-solid fa-newspaper w-4 text-center text-blue-400"></i> <?= htmlspecialchars(__t('pub.mobile_news')) ?>
             </a>
             <a href="<?= $base_path ?>about.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'about' ? 'text-indigo-400 bg-indigo-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-circle-info w-4 text-center text-indigo-400"></i> Tentang Kami
+                <i class="fa-solid fa-circle-info w-4 text-center text-indigo-400"></i> <?= htmlspecialchars(__t('pub.mobile_about')) ?>
             </a>
         </div>
 
         <!-- 2. Grup Layanan & Fasilitas Sekolah -->
         <div class="space-y-1 pt-2 border-t border-white/5">
-            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Layanan & Fasilitas</p>
+            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('pub.mobile_services')) ?></p>
             <a href="<?= $base_path ?>ppdb/ppdb.php" 
                class="flex items-center justify-between px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'ppdb' ? 'text-emerald-400 bg-emerald-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
                 <span class="flex items-center gap-3">
-                    <i class="fa-solid fa-user-plus w-4 text-center text-emerald-400"></i> PPDB Online
+                    <i class="fa-solid fa-user-plus w-4 text-center text-emerald-400"></i> <?= htmlspecialchars(__t('pub.ppdb')) ?>
                 </span>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Buka</span>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"><?= htmlspecialchars(__t('pub.ppdb_open')) ?></span>
+            </a>
+            <a href="<?= $base_path ?>kantin.php" 
+               class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'kantin' ? 'text-emerald-400 bg-emerald-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
+                <i class="fa-solid fa-utensils w-4 text-center text-emerald-400"></i> <?= htmlspecialchars(__t('pub.canteen_catalog')) ?>
+            </a>
+            <a href="<?= $base_path ?>mitra_kantin.php" 
+               class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'mitra_kantin' ? 'text-amber-400 bg-amber-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
+                <i class="fa-solid fa-store w-4 text-center text-amber-400"></i> <?= htmlspecialchars(__t('pub.canteen_partner')) ?>
             </a>
             <a href="<?= $base_path ?>perpustakaan.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'perpustakaan' ? 'text-cyan-400 bg-cyan-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-book-bookmark w-4 text-center text-cyan-400"></i> Perpustakaan Digital
+                <i class="fa-solid fa-book-bookmark w-4 text-center text-cyan-400"></i> <?= htmlspecialchars(__t('pub.library')) ?>
             </a>
             <a href="<?= $base_path ?>verify_document.php" 
                class="flex items-center justify-between px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'verify' ? 'text-blue-400 bg-blue-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
                 <span class="flex items-center gap-3">
-                    <i class="fa-solid fa-qrcode w-4 text-center text-blue-400"></i> Verifikasi Dokumen TTE
+                    <i class="fa-solid fa-qrcode w-4 text-center text-blue-400"></i> <?= htmlspecialchars(__t('pub.mobile_verify')) ?>
                 </span>
-                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30">Resmi</span>
+                <span class="text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded-full bg-blue-500/20 text-blue-300 border border-blue-500/30"><?= htmlspecialchars(__t('pub.mobile_verify_official')) ?></span>
             </a>
             <a href="<?= $base_path ?>apps.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'apps' ? 'text-teal-400 bg-teal-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-mobile-screen-button w-4 text-center text-teal-400"></i> Unduh Aplikasi Sekolah
+                <i class="fa-solid fa-mobile-screen-button w-4 text-center text-teal-400"></i> <?= htmlspecialchars(__t('pub.mobile_apps')) ?>
             </a>
         </div>
 
         <!-- 3. Pusat Bantuan & Kontak -->
         <div class="space-y-1 pt-2 border-t border-white/5">
-            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Pusat Bantuan</p>
+            <p class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('pub.mobile_help')) ?></p>
             <a href="<?= $base_path ?>faq.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'faq' ? 'text-teal-400 bg-teal-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-circle-question w-4 text-center text-teal-400"></i> Tanya Jawab (FAQ)
+                <i class="fa-solid fa-circle-question w-4 text-center text-teal-400"></i> <?= htmlspecialchars(__t('pub.mobile_faq')) ?>
             </a>
             <a href="<?= $base_path ?>kontak.php" 
                class="flex items-center gap-3 px-3 py-2 text-sm font-medium rounded-xl transition <?= $nav_active === 'kontak' ? 'text-amber-400 bg-amber-600/10 font-bold' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
-                <i class="fa-solid fa-envelope w-4 text-center text-amber-400"></i> Kontak Sekolah & PTSP
+                <i class="fa-solid fa-envelope w-4 text-center text-amber-400"></i> <?= htmlspecialchars(__t('pub.mobile_contact')) ?>
             </a>
             <?php if ($is_db_online): ?>
             <button type="button" 
                     onclick="if(window.openSchoolLiveChat) { window.openSchoolLiveChat(); document.getElementById('unifiedMobileMenu').classList.add('hidden'); }" 
                     class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-xl text-teal-300 hover:text-white bg-teal-500/10 hover:bg-teal-500/20 border border-teal-500/20 transition cursor-pointer">
                 <span class="flex items-center gap-3">
-                    <i class="fa-solid fa-headset w-4 text-center text-teal-400"></i> Live Chat Layanan
+                    <i class="fa-solid fa-headset w-4 text-center text-teal-400"></i> <?= htmlspecialchars(__t('pub.mobile_livechat')) ?>
                 </span>
                 <span class="text-[10px] font-bold text-emerald-400 flex items-center gap-1">
-                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Online
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span> <?= htmlspecialchars(__t('pub.online')) ?>
                 </span>
             </button>
             <?php else: ?>
             <button type="button" disabled
                     class="w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-xl text-slate-400 bg-slate-800/60 border border-white/10 opacity-60 cursor-not-allowed">
                 <span class="flex items-center gap-3">
-                    <i class="fa-solid fa-headset w-4 text-center text-slate-500"></i> Live Chat Layanan
+                    <i class="fa-solid fa-headset w-4 text-center text-slate-500"></i> <?= htmlspecialchars(__t('pub.mobile_livechat')) ?>
                 </span>
                 <span class="text-[10px] font-bold text-amber-400 flex items-center gap-1">
-                    <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> Nonaktif
+                    <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span> <?= htmlspecialchars(__t('pub.inactive')) ?>
                 </span>
             </button>
             <?php endif; ?>
@@ -417,19 +461,30 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
         <div class="pt-3 border-t border-white/10">
             <?php if (!$is_db_online): ?>
                 <div class="flex items-center justify-center gap-2 rounded-xl bg-slate-800/80 border border-amber-500/30 py-3 text-sm font-bold text-amber-300 opacity-75 cursor-not-allowed">
-                    <i class="fa-solid fa-database"></i> Portal Login Nonaktif (Database Terputus)
+                    <i class="fa-solid fa-database"></i> <?= htmlspecialchars(__t('pub.mobile_portal_disabled')) ?>
                 </div>
             <?php elseif ($is_logged_in): ?>
                 <a href="<?= $base_path ?>dashboard/index.php" 
                    class="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/25">
-                    <i class="fa-solid fa-gauge-high"></i> Ke Dashboard (<?= htmlspecialchars(ucfirst($user_role)) ?>)
+                    <i class="fa-solid fa-gauge-high"></i> <?= htmlspecialchars(__t('pub.mobile_dashboard')) ?> (<?= htmlspecialchars(__t('role.' . $user_role, ucfirst($user_role))) ?>)
                 </a>
             <?php else: ?>
                 <a href="<?= $base_path ?>auth/login.php" 
                    class="flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 py-3 text-sm font-bold text-white shadow-lg shadow-blue-500/25">
-                    <i class="fa-solid fa-right-to-bracket"></i> Masuk ke Akun Portal
+                    <i class="fa-solid fa-right-to-bracket"></i> <?= htmlspecialchars(__t('pub.mobile_login')) ?>
                 </a>
             <?php endif; ?>
+        </div>
+
+        <!-- 5. Pemilih Bahasa -->
+        <div class="flex items-center justify-between pt-3 border-t border-white/10">
+            <span class="flex items-center gap-2 text-xs font-medium text-slate-400">
+                <i class="fa-solid fa-language text-blue-400"></i> <?= htmlspecialchars(__t('lang.switch')) ?>
+            </span>
+            <div class="flex items-center rounded-xl border border-white/10 bg-white/5 p-0.5 text-[10px] font-bold" role="group" aria-label="<?= htmlspecialchars(__t('lang.switch')) ?>">
+                <a href="<?= htmlspecialchars(langSwitchUrl('id')) ?>" hreflang="id" class="px-3 py-1.5 rounded-lg transition <?= $current_lang === 'id' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>">ID · <?= htmlspecialchars(__t('lang.indonesian')) ?></a>
+                <a href="<?= htmlspecialchars(langSwitchUrl('en')) ?>" hreflang="en" class="px-3 py-1.5 rounded-lg transition <?= $current_lang === 'en' ? 'bg-blue-600 text-white' : 'text-slate-400 hover:text-white' ?>">EN · <?= htmlspecialchars(__t('lang.english')) ?></a>
+            </div>
         </div>
     </div>
 </header>
@@ -442,8 +497,8 @@ $logo_exists = !empty($clean_logo) && (strpos($clean_logo, 'http') === 0 || strp
                 <i class="fa-solid fa-triangle-exclamation"></i>
             </span>
             <span>
-                <strong class="font-bold text-amber-300">Mode Offline (Database Terputus):</strong>
-                Halaman website tetap dapat diakses, namun seluruh fitur yang terkait database (Login, PPDB, Pencarian Katalog, Pengiriman Pesan, &amp; Live Chat) otomatis dinonaktifkan sementara.
+                <strong class="font-bold text-amber-300"><?= htmlspecialchars(__t('pub.offline_title')) ?></strong>
+                <?= htmlspecialchars(__t('pub.offline_desc')) ?>
             </span>
         </div>
     </div>

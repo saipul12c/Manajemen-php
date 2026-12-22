@@ -4,9 +4,6 @@
 -- Versi: 2.0 Enterprise Production Ready
 -- =============================================================================
 
-CREATE DATABASE IF NOT EXISTS `website_login` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE `website_login`;
-
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- -----------------------------------------------------------------------------
@@ -44,7 +41,7 @@ CREATE TABLE `users` (
     `two_factor_secret` VARCHAR(64) DEFAULT NULL,
     `two_factor_enabled` TINYINT(1) NOT NULL DEFAULT 0,
     `two_factor_confirmed_at` DATETIME DEFAULT NULL,
-    `role` ENUM('administrator', 'staf', 'guru', 'orang_tua', 'siswa') NOT NULL DEFAULT 'siswa',
+    `role` ENUM('administrator', 'staf', 'guru', 'orang_tua', 'siswa', 'mitra_kantin') NOT NULL DEFAULT 'siswa',
     `status` ENUM('aktif', 'skorsing', 'dikeluarkan', 'mutasi', 'lulus') NOT NULL DEFAULT 'aktif',
     `status_reason` TEXT DEFAULT NULL,
     `status_updated_at` DATETIME DEFAULT NULL,
@@ -89,6 +86,7 @@ CREATE TABLE `gtk_profiles` (
     `rank_group` VARCHAR(30) DEFAULT 'Penata Muda (III/a)',
     `position` VARCHAR(100) DEFAULT 'Guru Mata Pelajaran',
     `staff_department` VARCHAR(100) DEFAULT 'Tata Usaha Umum',
+    `staff_level` VARCHAR(30) DEFAULT NULL,
     `tmt_rank` DATE DEFAULT NULL,
     `tmt_position` DATE DEFAULT NULL,
     `tmt_kgb` DATE DEFAULT NULL,
@@ -424,6 +422,24 @@ CREATE TABLE `student_attendance` (
     CONSTRAINT `fk_attendance_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+DROP TABLE IF EXISTS `attendance_scan_events`;
+CREATE TABLE `attendance_scan_events` (
+    `id` BIGINT AUTO_INCREMENT PRIMARY KEY,
+    `request_id` CHAR(36) NOT NULL,
+    `recorded_by` INT NOT NULL,
+    `student_id` INT NOT NULL,
+    `attend_mode` ENUM('masuk', 'pulang') NOT NULL,
+    `is_late` TINYINT(1) NOT NULL DEFAULT 0,
+    `scan_time` DATETIME NOT NULL,
+    `status_message` VARCHAR(100) NOT NULL,
+    `client_scanned_at` VARCHAR(32) DEFAULT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY `uk_attendance_scan_request` (`recorded_by`, `request_id`),
+    KEY `idx_attendance_scan_created` (`created_at`),
+    CONSTRAINT `fk_attendance_scan_recorder` FOREIGN KEY (`recorded_by`) REFERENCES `users` (`id`) ON DELETE CASCADE,
+    CONSTRAINT `fk_attendance_scan_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 INSERT INTO `student_attendance` (`student_id`, `date`, `status`, `notes`, `recorded_by`) VALUES
 (5, CURRENT_DATE(), 'hadir', 'Tepat waktu dan berpakaian rapi', 3),
 (5, DATE_SUB(CURRENT_DATE(), INTERVAL 1 DAY), 'hadir', 'Hadir tepat waktu', 3),
@@ -469,6 +485,9 @@ CREATE TABLE `staff_leaves` (
     `approved_by` INT DEFAULT NULL,
     `approved_at` DATETIME DEFAULT NULL,
     `rejection_notes` TEXT DEFAULT NULL,
+    `letter_number` VARCHAR(150) DEFAULT NULL,
+    `previous_letter_number` VARCHAR(150) DEFAULT NULL,
+    `letter_number_updated_at` DATETIME DEFAULT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX (`user_id`),
     INDEX (`status`),
@@ -538,6 +557,9 @@ CREATE TABLE `student_mutations` (
     `mutation_date` DATE NOT NULL,
     `reason` TEXT NOT NULL,
     `dinas_validation_no` VARCHAR(100) DEFAULT NULL,
+    `previous_letter_number` VARCHAR(150) DEFAULT NULL,
+    `previous_letter_no` VARCHAR(150) DEFAULT NULL,
+    `letter_number_updated_at` DATETIME DEFAULT NULL,
     `status` ENUM('diajukan', 'disetujui', 'selesai', 'dibatalkan') NOT NULL DEFAULT 'disetujui',
     `processed_by` INT NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -621,8 +643,28 @@ INSERT INTO `student_report_notes` (`student_id`, `academic_year`, `semester`, `
 (5, '2026/2027', 'Ganjil', 'Ahmad menunjukkan ketekunan belajar dan dedikasi sains yang sangat memuaskan. Pertahankan konsistensi berdiskusi.', 'Pramuka (A - Sangat Aktif), Klub Robotika & Coding (A - Ketua Tim)', 3),
 (6, '2026/2027', 'Ganjil', 'Rian memiliki kemampuan bernalar kritis yang menonjol dan berani mengemukakan argumen logis di kelas.', 'Pramuka (A), English Debate Club (A)', 3);
 
+DROP TABLE IF EXISTS `student_report_finalizations`;
+CREATE TABLE `student_report_finalizations` (
+    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `student_id` INT NOT NULL,
+    `academic_year` VARCHAR(50) NOT NULL,
+    `semester` VARCHAR(20) NOT NULL,
+    `status` ENUM('draft', 'final', 'locked') NOT NULL DEFAULT 'draft',
+    `snapshot_json` LONGTEXT DEFAULT NULL,
+    `average_score` DECIMAL(5,2) DEFAULT NULL,
+    `finalized_by` INT DEFAULT NULL,
+    `finalized_at` DATETIME DEFAULT NULL,
+    `approved_by` INT DEFAULT NULL,
+    `approved_at` DATETIME DEFAULT NULL,
+    `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    `updated_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    UNIQUE KEY `uk_report_finalization` (`student_id`, `academic_year`, `semester`),
+    KEY `idx_report_final_status` (`status`),
+    CONSTRAINT `fk_report_final_student` FOREIGN KEY (`student_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- -----------------------------------------------------------------------------
--- 13. TABEL KEUANGAN, SPP & BUKU KAS (payment_types, student_bills, bill_payments, financial_expenses, school_expenses)
+-- 13. TABEL KEUANGAN, SPP & BUKU KAS (payment_types, student_bills, bill_payments, financial_expenses)
 -- -----------------------------------------------------------------------------
 DROP TABLE IF EXISTS `payment_types`;
 CREATE TABLE `payment_types` (
@@ -707,23 +749,6 @@ INSERT INTO `financial_expenses` (`expense_no`, `category`, `title`, `expense_da
 ('EXP-2026/09/001', 'ATK & Operasional Kantor', 'Belanja Kertas HVS F4/A4, Tinta Printer & Map Arsip TU', DATE_SUB(CURRENT_DATE(), INTERVAL 6 DAY), 680000.00, 'Toko Alat Tulis Grama Mandiri', 'Kebutuhan administrasi arsip dan formulir penilaian siswa.', 2),
 ('EXP-2026/09/002', 'Listrik & Internet', 'Pembayaran Tagihan Listrik PLN Pasca Bayar & Wi-Fi Fiber Gedung Sekolah', DATE_SUB(CURRENT_DATE(), INTERVAL 4 DAY), 1950000.00, 'PT PLN (Persero) & Telkom', 'Tagihan operasional periode pemakaian bulan berjalan.', 2),
 ('EXP-2026/09/003', 'Konsumsi & Rapat', 'Konsumsi Rapat Pleno Dewan Guru & Staf Tata Usaha', DATE_SUB(CURRENT_DATE(), INTERVAL 2 DAY), 450000.00, 'Katering Berkah Bersama', 'Snack dan konsumsi 30 guru & tenaga kependidikan.', 2);
-
--- Kompatibilitas modul sarpras / maintenance
-DROP TABLE IF EXISTS `school_expenses`;
-CREATE TABLE `school_expenses` (
-    `id` INT AUTO_INCREMENT PRIMARY KEY,
-    `expense_code` VARCHAR(50) NOT NULL UNIQUE,
-    `category` VARCHAR(100) NOT NULL DEFAULT 'Pemeliharaan Gedung & Sarpras',
-    `description` TEXT NOT NULL,
-    `amount` DECIMAL(12,2) NOT NULL DEFAULT 0.00,
-    `expense_date` DATE NOT NULL,
-    `paid_to` VARCHAR(150) DEFAULT 'Teknisi',
-    `recorded_by` INT NOT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-INSERT INTO `school_expenses` (`expense_code`, `category`, `description`, `amount`, `expense_date`, `paid_to`, `recorded_by`) VALUES
-('BKU-SAR-202609-01', 'Pemeliharaan Gedung & Sarpras', 'Perbaikan penggantian kabel HDMI & pembersihan filter Proyektor Lab', 250000.00, CURRENT_DATE(), 'CV Multimedia Service', 2);
 
 -- -----------------------------------------------------------------------------
 -- 14. TABEL PERPUSTAKAAN (library_books, library_loans, library_visitors, library_reservations, library_reviews, library_stock_opname, library_opname_items)
@@ -926,6 +951,10 @@ CREATE TABLE `mail_archives` (
     `description` TEXT DEFAULT NULL,
     `disposition_instruction` TEXT DEFAULT NULL,
     `disposition_target` VARCHAR(150) DEFAULT NULL,
+    `disposition_target_id` INT DEFAULT NULL,
+    `disposition_due_date` DATE DEFAULT NULL,
+    `previous_reference_no` VARCHAR(150) DEFAULT NULL,
+    `letter_number_updated_at` DATETIME DEFAULT NULL,
     `attachment_file` VARCHAR(255) DEFAULT NULL,
     `source_request_id` INT DEFAULT NULL,
     `recorded_by` INT NOT NULL,
@@ -982,6 +1011,8 @@ CREATE TABLE `official_travel_orders` (
     `other_cost` DECIMAL(12,2) DEFAULT 0.00,
     `total_cost` DECIMAL(12,2) DEFAULT 250000.00,
     `notes` TEXT NULL,
+    `previous_sppd_number` VARCHAR(150) DEFAULT NULL,
+    `letter_number_updated_at` DATETIME DEFAULT NULL,
     `status` ENUM('draft', 'disetujui', 'selesai', 'dibatalkan') DEFAULT 'disetujui',
     `created_by` INT NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -1004,7 +1035,12 @@ CREATE TABLE `service_requests` (
     `target_date` DATE DEFAULT NULL,
     `notes` TEXT DEFAULT NULL,
     `attachment_url` VARCHAR(255) DEFAULT NULL,
-    `status` ENUM('menunggu', 'diproses', 'selesai', 'ditolak') NOT NULL DEFAULT 'menunggu',
+    `recipient_name` VARCHAR(200) DEFAULT NULL,
+    `recipient_organization` VARCHAR(200) DEFAULT NULL,
+    `recipient_address` TEXT DEFAULT NULL,
+    `document_data_json` LONGTEXT DEFAULT NULL,
+    `rejection_notes` TEXT DEFAULT NULL,
+    `status` ENUM('menunggu', 'diproses', 'selesai', 'ditolak', 'dibatalkan') NOT NULL DEFAULT 'menunggu',
     `processed_by` INT DEFAULT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -1452,6 +1488,7 @@ CREATE TABLE `p5_projects` (
     `theme` VARCHAR(100) NOT NULL,
     `description` TEXT NOT NULL,
     `academic_year` VARCHAR(30) NOT NULL DEFAULT '2026/2027',
+    `semester` VARCHAR(20) DEFAULT NULL,
     `phase` VARCHAR(20) NOT NULL DEFAULT 'Fase E',
     `target_class_ids` VARCHAR(255) DEFAULT NULL,
     `coordinator_teacher_id` INT NOT NULL,
@@ -1535,7 +1572,7 @@ CREATE TABLE `extracurriculars` (
     `id` INT AUTO_INCREMENT PRIMARY KEY,
     `name` VARCHAR(100) NOT NULL,
     `code` VARCHAR(30) UNIQUE NOT NULL,
-    `category` VARCHAR(50) NOT NULL DEFAULT 'Pilihan',
+    `category` VARCHAR(50) NOT NULL DEFAULT 'pilihan',
     `description` TEXT DEFAULT NULL,
     `leader_instructor_id` INT DEFAULT NULL,
     `schedule_day` ENUM('Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu') NOT NULL DEFAULT 'Jumat',
@@ -1549,12 +1586,12 @@ CREATE TABLE `extracurriculars` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `extracurriculars` (`id`, `name`, `code`, `category`, `description`, `leader_instructor_id`, `schedule_day`, `schedule_time`, `location`, `logo_icon`) VALUES
-(1, 'Pramuka (Gugus Depan Inti)', 'EKS-PRA', 'Wajib', 'Pendidikan kepanduan untuk pembentukan karakter, kedisiplinan, dan ketahanan di alam terbuka.', 3, 'Jumat', '14:00 - 16:00', 'Lapangan Utama & Aula Terbuka', 'fa-campground'),
-(2, 'Paskibra (Pasukan Pengibar Bendera)', 'EKS-PAS', 'Pilihan', 'Pembinaan baris-berbaris presisi, ketahanan fisik, dan formasi upacara kenegaraan.', 3, 'Sabtu', '07:30 - 10:00', 'Lapangan Upacara', 'fa-flag'),
-(3, 'PMR & Kesehatan Remaja', 'EKS-PMR', 'Pilihan', 'Pelatihan pertolongan pertama pada kecelakaan (PPPK), donor darah, dan mitigasi kesehatan.', 3, 'Kamis', '15:30 - 17:00', 'Ruang UKS & Lab Biologi', 'fa-kit-medical'),
-(4, 'Futsal & Sepak Bola', 'EKS-FUT', 'Pilihan', 'Pengembangan teknik dasar futsal modern, strategi permainan tim, dan kompetisi pelajar.', 3, 'Selasa', '16:00 - 18:00', 'Lapangan Olahraga Indoor', 'fa-futbol'),
-(5, 'Klub IT, Robotika & Coding', 'EKS-ROB', 'Pilihan', 'Eksplorasi pemrograman web, algoritma kompetitif, IoT mikrokontroler, dan robotik sains.', 1, 'Rabu', '15:30 - 17:00', 'Lab Komputer 1', 'fa-laptop-code'),
-(6, 'English Debate & Speech Club', 'EKS-ENG', 'Pilihan', 'Asah kemampuan berargumen Bahasa Inggris standar parlemen Asia/British dan public speaking.', 3, 'Senin', '15:30 - 17:00', 'Ruang Multimedia Bahasa', 'fa-comments');
+(1, 'Pramuka (Gugus Depan Inti)', 'EKS-PRA', 'wajib', 'Pendidikan kepanduan untuk pembentukan karakter, kedisiplinan, dan ketahanan di alam terbuka.', 3, 'Jumat', '14:00 - 16:00', 'Lapangan Utama & Aula Terbuka', 'fa-campground'),
+(2, 'Paskibra (Pasukan Pengibar Bendera)', 'EKS-PAS', 'pilihan', 'Pembinaan baris-berbaris presisi, ketahanan fisik, dan formasi upacara kenegaraan.', 3, 'Sabtu', '07:30 - 10:00', 'Lapangan Upacara', 'fa-flag'),
+(3, 'PMR & Kesehatan Remaja', 'EKS-PMR', 'pilihan', 'Pelatihan pertolongan pertama pada kecelakaan (PPPK), donor darah, dan mitigasi kesehatan.', 3, 'Kamis', '15:30 - 17:00', 'Ruang UKS & Lab Biologi', 'fa-kit-medical'),
+(4, 'Futsal & Sepak Bola', 'EKS-FUT', 'pilihan', 'Pengembangan teknik dasar futsal modern, strategi permainan tim, dan kompetisi pelajar.', 3, 'Selasa', '16:00 - 18:00', 'Lapangan Olahraga Indoor', 'fa-futbol'),
+(5, 'Klub IT, Robotika & Coding', 'EKS-ROB', 'pilihan', 'Eksplorasi pemrograman web, algoritma kompetitif, IoT mikrokontroler, dan robotik sains.', 1, 'Rabu', '15:30 - 17:00', 'Lab Komputer 1', 'fa-laptop-code'),
+(6, 'English Debate & Speech Club', 'EKS-ENG', 'pilihan', 'Asah kemampuan berargumen Bahasa Inggris standar parlemen Asia/British dan public speaking.', 3, 'Senin', '15:30 - 17:00', 'Ruang Multimedia Bahasa', 'fa-comments');
 
 DROP TABLE IF EXISTS `extracurricular_members`;
 CREATE TABLE `extracurricular_members` (
@@ -1568,7 +1605,8 @@ CREATE TABLE `extracurricular_members` (
     `joined_at` DATE NOT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY `uk_ekskul_student` (`extracurricular_id`, `student_id`)
+    UNIQUE KEY `uk_ekskul_student` (`extracurricular_id`, `student_id`),
+    KEY `idx_ekskul_members_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `extracurricular_members` (`extracurricular_id`, `student_id`, `role`, `status`, `grade_predicate`, `grade_notes`, `joined_at`) VALUES
@@ -1586,7 +1624,8 @@ CREATE TABLE `extracurricular_activities` (
     `description` TEXT DEFAULT NULL,
     `documentation_photo` VARCHAR(255) DEFAULT NULL,
     `instructor_id` INT NOT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY `idx_ekskul_activities_ekskul` (`extracurricular_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `extracurricular_activities` (`extracurricular_id`, `activity_date`, `activity_title`, `description`, `instructor_id`) VALUES
@@ -1601,7 +1640,8 @@ CREATE TABLE `extracurricular_attendance` (
     `status` ENUM('hadir', 'izin', 'sakit', 'alpa') NOT NULL DEFAULT 'hadir',
     `notes` VARCHAR(255) DEFAULT NULL,
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    UNIQUE KEY `uk_act_student_att` (`activity_id`, `student_id`)
+    UNIQUE KEY `uk_act_student_att` (`activity_id`, `student_id`),
+    KEY `idx_ekskul_attendance_student` (`student_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `extracurricular_attendance` (`activity_id`, `student_id`, `status`, `notes`) VALUES
@@ -1620,7 +1660,11 @@ CREATE TABLE `extracurricular_achievements` (
     `certificate_doc` VARCHAR(255) DEFAULT NULL,
     `description` TEXT DEFAULT NULL,
     `verified_by` INT DEFAULT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+    `verification_status` ENUM('menunggu', 'terverifikasi', 'ditolak') NOT NULL DEFAULT 'terverifikasi',
+    `verification_notes` TEXT DEFAULT NULL,
+    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    KEY `idx_ekskul_achievements_student` (`student_id`),
+    KEY `idx_ekskul_achievements_status` (`verification_status`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `extracurricular_achievements` (`extracurricular_id`, `student_id`, `competition_name`, `level`, `rank_achieved`, `achievement_date`, `description`, `verified_by`) VALUES
@@ -1754,7 +1798,7 @@ CREATE TABLE `sentinel_nlp_knowledge` (
     `category` VARCHAR(100) NOT NULL DEFAULT 'pembelajaran_mandiri',
     `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY `uk_snk_question` (`question`(250))
+    UNIQUE KEY `uk_snk_question` (`question`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `sentinel_nlp_knowledge` (`question`, `answer`, `category`) VALUES
@@ -1813,10 +1857,9 @@ CREATE TABLE `external_apis` (
 INSERT INTO `external_apis` 
 (`api_code`, `name`, `category`, `provider`, `endpoint_url`, `api_key`, `api_secret`, `auth_type`, `auth_header_name`, `http_method`, `custom_headers`, `payload_template`, `is_active`, `environment`, `timeout_seconds`, `description`)
 VALUES
-('wa_gateway', 'WhatsApp Notification Gateway', 'whatsapp', 'Fonnte (Official/Demo)', 'https://api.fonnte.com/send', 'fonnte_demo_token_2026', '', 'header', 'Authorization', 'POST', '{"Accept":"application/json"}', '{\n  "target": "{target_phone}",\n  "message": "{message_text}"\n}', 1, 'production', 10, 'Layanan API pengiriman pesan WhatsApp otomatis untuk notifikasi presensi, tagihan SPP, dan pengumuman sekolah.'),
-('payment_gateway', 'Payment Gateway & Virtual Account (Midtrans)', 'payment', 'Midtrans Snap & Core API', 'https://app.sandbox.midtrans.com/snap/v1/transactions', 'SB-Mid-server-demo-token-2026', 'SB-Mid-client-demo-token-2026', 'basic', 'Authorization', 'POST', '{"Accept":"application/json","Content-Type":"application/json"}', '{\n  "transaction_details": {\n    "order_id": "BILL-EXAMPLE-001",\n    "gross_amount": 350000\n  }\n}', 1, 'sandbox', 15, 'Integrasi gateway pembayaran online instan untuk tagihan SPP siswa (QRIS, VA BCA, Mandiri, BNI, BRI).'),
-('ai_service', 'AI Assistant & Auto-Grading (Gemini / OpenAI)', 'ai', 'Google Gemini AI', 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent', 'AIzaSyDemoKeyExample2026', '', 'query', 'key', 'POST', '{"Content-Type":"application/json"}', '{\n  "contents": [\n    {\n      "parts": [\n        {"text": "Analisis dan beri penilaian ringkas untuk jawaban esai ini..."}\n      ]\n    }\n  ]\n}', 1, 'production', 20, 'Kecerdasan Buatan (LLM) untuk asisten penyusunan materi KBM, bank soal otomatis, dan evaluasi esai siswa CBT.'),
-('email_service', 'Layanan Email Transaksional & SMTP API', 'mail', 'SendGrid / Resend API', 'https://api.sendgrid.com/v3/mail/send', 'SG.demo_sendgrid_token_example', '', 'bearer', 'Authorization', 'POST', '{"Content-Type":"application/json"}', '{\n  "personalizations": [\n    {"to": [{"email": "{recipient_email}"}]}\n  ],\n  "from": {"email": "noreply@binabangsa.sch.id"},\n  "subject": "{subject}",\n  "content": [{"type": "text/plain", "value": "{body}"}]\n}', 1, 'production', 10, 'Pengiriman surat elektronik otomatis untuk kuitansi pembayaran SPP, kartu ujian siswa, dan verifikasi PPDB.'),
+('wa_gateway', 'WhatsApp Notification Gateway', 'whatsapp', 'Fonnte', 'https://api.fonnte.com/send', '', '', 'header', 'Authorization', 'POST', '{"Accept":"application/json"}', '{\n  "target": "{target_phone}",\n  "message": "{message_text}"\n}', 1, 'production', 10, 'Layanan API pengiriman pesan WhatsApp otomatis untuk notifikasi presensi, tagihan SPP, dan pengumuman sekolah.'),
+('payment_gateway', 'Payment Gateway & Virtual Account (Midtrans)', 'payment', 'Midtrans Snap & Core API', 'https://app.midtrans.com/snap/v1/transactions', '', '', 'basic', 'Authorization', 'POST', '{"Accept":"application/json","Content-Type":"application/json"}', '{\n  "transaction_details": {\n    "order_id": "BILL-EXAMPLE-001",\n    "gross_amount": 350000\n  }\n}', 1, 'production', 15, 'Integrasi gateway pembayaran online instan untuk tagihan SPP siswa (QRIS, VA BCA, Mandiri, BNI, BRI).'),
+('email_service', 'Layanan Email Transaksional & SMTP API', 'mail', 'SendGrid / Resend API', 'https://api.sendgrid.com/v3/mail/send', '', '', 'bearer', 'Authorization', 'POST', '{"Content-Type":"application/json"}', '{\n  "personalizations": [\n    {"to": [{"email": "{recipient_email}"}]}\n  ],\n  "from": {"email": "noreply@binabangsa.sch.id"},\n  "subject": "{subject}",\n  "content": [{"type": "text/plain", "value": "{body}"}]\n}', 1, 'production', 10, 'Pengiriman surat elektronik otomatis untuk kuitansi pembayaran SPP, kartu ujian siswa, dan verifikasi PPDB.'),
 ('maps_geocoding', 'Peta Lokasi & Geocoding Geofencing', 'maps', 'Nominatim OpenStreetMap', 'https://nominatim.openstreetmap.org/search', '', '', 'none', 'Authorization', 'GET', '{"User-Agent":"ManajemenPHP-SchoolSystem/1.0"}', '{}', 1, 'production', 10, 'Verifikasi koordinat GPS latitude/longitude sekolah dan validasi radius geofencing presensi mandiri guru.'),
 ('weather_api', 'Prakiraan Cuaca Terbuka (BMKG / Open-Meteo)', 'weather', 'Open-Meteo Weather API', 'https://api.open-meteo.com/v1/forecast?latitude=-6.2088&longitude=106.8456&current_weather=true', '', '', 'none', '', 'GET', '{"Accept":"application/json"}', '{}', 1, 'production', 8, 'Data cuaca dan prakiraan suhu lingkungan sekolah secara langsung untuk monitoring kegiatan upacara dan olahraga luar ruangan.');
 
@@ -1828,15 +1871,15 @@ CREATE TABLE `wa_notification_logs` (
     `message` TEXT NOT NULL,
     `category` ENUM('presensi', 'keuangan', 'pengumuman', 'akademik', 'sistem') NOT NULL DEFAULT 'sistem',
     `status` ENUM('terkirim', 'pending', 'gagal') NOT NULL DEFAULT 'terkirim',
-    `gateway_provider` VARCHAR(50) NOT NULL DEFAULT 'Fonnte (Simulated)',
+    `gateway_provider` VARCHAR(50) NOT NULL DEFAULT 'Fonnte',
     `response_payload` TEXT DEFAULT NULL,
     `sent_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT INTO `wa_notification_logs` (`recipient_phone`, `recipient_name`, `message`, `category`, `status`, `gateway_provider`) VALUES
-('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Bpk/Ibu Hendra Wijaya, ananda Ahmad Fauzi hari ini tercatat HADIR tepat waktu di SMA Bina Bangsa. Terima kasih.', 'presensi', 'terkirim', 'Fonnte (Simulated)'),
-('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Wali Murid Ahmad Fauzi, tagihan SPP Bulan September 2026 sebesar Rp 350.000 telah LUNAS terverifikasi otomatis via Virtual Account BCA. Kuitansi resmi dapat diunduh pada portal.', 'keuangan', 'terkirim', 'Fonnte (Simulated)'),
-('081298765432', 'Ibu Siti Rahmawati', 'Pemberitahuan: Jadwal Sumatif Tengah Semester (STS) Gasal akan diselenggarakan mulai Senin pekan depan. Harap mendampingi belajar ananda di rumah.', 'pengumuman', 'terkirim', 'Fonnte (Simulated)');
+('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Bpk/Ibu Hendra Wijaya, ananda Ahmad Fauzi hari ini tercatat HADIR tepat waktu di SMA Bina Bangsa. Terima kasih.', 'presensi', 'terkirim', 'Fonnte'),
+('081234567890', 'Bpk. Hendra Wijaya', 'Yth. Wali Murid Ahmad Fauzi, tagihan SPP Bulan September 2026 sebesar Rp 350.000 telah LUNAS terverifikasi otomatis via Virtual Account BCA. Kuitansi resmi dapat diunduh pada portal.', 'keuangan', 'terkirim', 'Fonnte'),
+('081298765432', 'Ibu Siti Rahmawati', 'Pemberitahuan: Jadwal Sumatif Tengah Semester (STS) Gasal akan diselenggarakan mulai Senin pekan depan. Harap mendampingi belajar ananda di rumah.', 'pengumuman', 'terkirim', 'Fonnte');
 
 -- -----------------------------------------------------------------------------
 -- 26. TABEL KEAMANAN & SISTEM (calendar_events, school_settings, password_resets, login_rate_limits, audit_logs)
@@ -1939,8 +1982,8 @@ INSERT INTO `school_settings` (`setting_key`, `setting_value`) VALUES
 ('ppdb_available_majors', 'MIPA (Matematika & IPA)\nIPS (Ilmu Pengetahuan Sosial)\nBahasa & Budaya\nTeknologi Informasi & Jaringan'),
 ('hero_title', 'Pusat Informasi & Administrasi Digital'),
 ('hero_description', 'Platform cerdas operasional sekolah yang mengintegrasikan Papan Pengumuman Resmi, Katalog Perpustakaan & E-Book, PPDB Online, hingga portal akademik terpadu untuk 5 role pengguna.'),
-('wa_gateway_provider', 'Fonnte (Simulated)'),
-('wa_gateway_token', 'fonnte_demo_token_2026'),
+('wa_gateway_provider', 'Fonnte'),
+('wa_gateway_token', ''),
 ('wa_gateway_enabled', '1'),
 ('wa_sender_number', '081234567890'),
 ('school_latitude', '-6.208800'),

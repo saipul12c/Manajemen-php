@@ -14,10 +14,7 @@ if (!in_array($_SESSION['user_role'] ?? 'siswa', ['staf', 'administrator', 'guru
 $school_info = getSchoolSettings($pdo);
 
 // Nama bulan Indonesia
-$bulan_indo = [
-    1 => 'Januari', 2 => 'Februari', 3 => 'Maret', 4 => 'April', 5 => 'Mei', 6 => 'Juni',
-    7 => 'Juli', 8 => 'Agustus', 9 => 'September', 10 => 'Oktober', 11 => 'November', 12 => 'Desember'
-];
+$bulan_indo = i18nMonthNames();
 
 function formatTglIndo(?string $date_str, array $bulan_indo): string {
     if (!$date_str || $date_str === '0000-00-00') return '-';
@@ -63,7 +60,7 @@ $today_formatted = formatTglIndo(date('Y-m-d'), $bulan_indo);
 $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $selected_room), 0, 6)) . "/" . date('Y');
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -84,11 +81,11 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
     <!-- Action Bar (No Print) -->
     <div class="no-print w-full max-w-5xl mb-6 flex items-center justify-between">
         <a href="inventory.php?room=<?= urlencode($selected_room) ?>" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 transition">
-            <i class="fa-solid fa-arrow-left"></i> Kembali ke Inventaris
+            <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('sarpras.kir_print.back', 'Kembali ke Inventaris')) ?>
         </a>
         <div class="flex items-center gap-2">
             <button onclick="window.print()" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-teal-500/25 transition inline-flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-print"></i> Cetak Kartu Inventaris Ruangan (KIR)
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('sarpras.kir_print.print', 'Cetak Kartu Inventaris Ruangan (KIR)')) ?>
             </button>
         </div>
     </div>
@@ -100,15 +97,15 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
         <div class="relative pb-3 mb-4 border-b-4 border-slate-900" style="border-bottom-style: double;">
             <div class="flex items-center justify-center gap-5">
                 <?php if (!empty($school_info['school_logo']) && (strpos($school_info['school_logo'], 'uploads/') !== false || strpos($school_info['school_logo'], 'http') !== false || file_exists(__DIR__ . '/../../' . $school_info['school_logo']))): ?>
-                    <img src="<?= htmlspecialchars(resolveAssetUrl($school_info['school_logo'], '../../')) ?>" alt="Logo Sekolah" class="h-16 w-16 object-contain shrink-0">
+                    <img src="<?= htmlspecialchars(resolveAssetUrl($school_info['school_logo'], '../../')) ?>" alt="<?= htmlspecialchars(__t('sarpras.kir_print.school_logo', 'Logo Sekolah'), ENT_QUOTES, 'UTF-8') ?>" class="h-16 w-16 object-contain shrink-0">
                 <?php else: ?>
                     <div class="h-16 w-16 flex items-center justify-center rounded-2xl border-2 border-slate-800 bg-slate-50 text-slate-800 shrink-0">
                         <i class="fa-solid fa-graduation-cap text-2xl"></i>
                     </div>
                 <?php endif; ?>
                 <div class="text-center font-sans">
-                    <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-600">PEMERINTAH DAERAH PROVINSI / KABUPATEN</h3>
-                    <h4 class="text-[11px] font-bold uppercase tracking-widest text-slate-700">DINAS PENDIDIKAN DAN KEBUDAYAAN</h4>
+                    <h3 class="text-[11px] font-bold uppercase tracking-widest text-slate-600"><?= htmlspecialchars(__t('sarpras.kir_print.gov_header', 'PEMERINTAH DAERAH PROVINSI / KABUPATEN')) ?></h3>
+                    <h4 class="text-[11px] font-bold uppercase tracking-widest text-slate-700"><?= htmlspecialchars(__t('sarpras.kir_print.edu_office', 'DINAS PENDIDIKAN DAN KEBUDAYAAN')) ?></h4>
                     <h1 class="text-xl sm:text-2xl font-black uppercase tracking-tight text-slate-950 mt-0.5">
                         <?= htmlspecialchars($school_info['school_name']) ?>
                     </h1>
@@ -122,10 +119,10 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
         <!-- JUDUL DOKUMEN KIR -->
         <div class="text-center my-3">
             <h2 class="text-base font-black uppercase tracking-wider text-slate-900 underline decoration-2">
-                KARTU INVENTARIS RUANGAN (KIR) / DAFTAR INVENTARIS RUANG (DIR)
+                <?= htmlspecialchars(__t('sarpras.kir_print.doc_title', 'KARTU INVENTARIS RUANGAN (KIR) / DAFTAR INVENTARIS RUANG (DIR)')) ?>
             </h2>
             <p class="text-xs text-slate-600 font-mono mt-0.5">
-                Nomor Register: <?= $room_code ?> | Tahun Ajaran: <?= htmlspecialchars($school_info['academic_year']) ?>
+                <?= htmlspecialchars(__t('sarpras.kir_print.register_no', 'Nomor Register')) ?>: <?= $room_code ?> | <?= htmlspecialchars(__t('sarpras.kir_print.academic_year', 'Tahun Ajaran')) ?>: <?= htmlspecialchars($school_info['academic_year']) ?>
             </p>
         </div>
 
@@ -133,31 +130,31 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
         <div class="grid grid-cols-2 gap-4 my-3 text-xs bg-slate-50 p-3 rounded-xl border border-slate-200">
             <div class="space-y-1">
                 <div class="grid grid-cols-3">
-                    <span class="text-slate-600 font-medium">Satuan Pendidikan</span>
+                    <span class="text-slate-600 font-medium"><?= htmlspecialchars(__t('sarpras.kir_print.edu_unit', 'Satuan Pendidikan')) ?></span>
                     <span class="col-span-2 font-bold text-slate-900">: <?= htmlspecialchars($school_info['school_name']) ?></span>
                 </div>
                 <div class="grid grid-cols-3">
-                    <span class="text-slate-600 font-medium">Nama Ruangan</span>
+                    <span class="text-slate-600 font-medium"><?= htmlspecialchars(__t('sarpras.kir_print.room_name', 'Nama Ruangan')) ?></span>
                     <span class="col-span-2 font-bold text-slate-900">: <?= htmlspecialchars($selected_room) ?></span>
                 </div>
                 <div class="grid grid-cols-3">
-                    <span class="text-slate-600 font-medium">Penanggung Jawab</span>
-                    <span class="col-span-2 font-semibold text-slate-900">: Wali Kelas / Koordinator Ruangan</span>
+                    <span class="text-slate-600 font-medium"><?= htmlspecialchars(__t('sarpras.kir_print.person_in_charge', 'Penanggung Jawab')) ?></span>
+                    <span class="col-span-2 font-semibold text-slate-900">: <?= htmlspecialchars(__t('sarpras.kir_print.room_coordinator', 'Wali Kelas / Koordinator Ruangan')) ?></span>
                 </div>
             </div>
             <div class="space-y-1">
                 <div class="grid grid-cols-3">
-                    <span class="text-slate-600 font-medium">Total Item Barang</span>
-                    <span class="col-span-2 font-mono font-bold text-slate-900">: <?= count($items) ?> Jenis (<?= number_format($total_qty) ?> Unit Fisik)</span>
+                    <span class="text-slate-600 font-medium"><?= htmlspecialchars(__t('sarpras.kir_print.total_items', 'Total Item Barang')) ?></span>
+                    <span class="col-span-2 font-mono font-bold text-slate-900">: <?= count($items) ?> <?= htmlspecialchars(__t('sarpras.kir_print.kinds', 'Jenis')) ?> (<?= number_format($total_qty) ?> <?= htmlspecialchars(__t('sarpras.kir_print.physical_units', 'Unit Fisik')) ?>)</span>
                 </div>
                 <div class="grid grid-cols-3">
-                    <span class="text-slate-600 font-medium">Rincian Kondisi</span>
+                    <span class="text-slate-600 font-medium"><?= htmlspecialchars(__t('sarpras.kir_print.condition_detail', 'Rincian Kondisi')) ?></span>
                     <span class="col-span-2 text-slate-800 font-mono">
-                        : Baik: <strong><?= $good_qty ?></strong> | Rusak Ringan: <strong><?= $damaged_lt_qty ?></strong> | Rusak Berat: <strong><?= $damaged_hv_qty ?></strong>
+                        : <?= htmlspecialchars(__t('sarpras.kir_print.good', 'Baik')) ?>: <strong><?= $good_qty ?></strong> | <?= htmlspecialchars(__t('sarpras.kir_print.light_damage', 'Rusak Ringan')) ?>: <strong><?= $damaged_lt_qty ?></strong> | <?= htmlspecialchars(__t('sarpras.kir_print.heavy_damage', 'Rusak Berat')) ?>: <strong><?= $damaged_hv_qty ?></strong>
                     </span>
                 </div>
                 <div class="grid grid-cols-3">
-                    <span class="text-slate-600 font-medium">Estimasi Nilai Aset</span>
+                    <span class="text-slate-600 font-medium"><?= htmlspecialchars(__t('sarpras.kir_print.asset_value', 'Estimasi Nilai Aset')) ?></span>
                     <span class="col-span-2 font-mono font-bold text-emerald-800">: Rp <?= number_format($total_value, 0, ',', '.') ?></span>
                 </div>
             </div>
@@ -168,22 +165,22 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
             <table class="w-full border-collapse">
                 <thead>
                     <tr class="bg-slate-100 text-slate-900 border-b border-slate-900 text-center font-bold">
-                        <th class="p-2 border-r border-slate-900 w-10">No</th>
-                        <th class="p-2 border-r border-slate-900 w-28">Kode Barang</th>
-                        <th class="p-2 border-r border-slate-900">Nama / Jenis Barang</th>
-                        <th class="p-2 border-r border-slate-900 w-36">Kategori / Merk / Tipe</th>
-                        <th class="p-2 border-r border-slate-900 w-20">Tahun Beli</th>
-                        <th class="p-2 border-r border-slate-900 w-16">Jumlah</th>
-                        <th class="p-2 border-r border-slate-900 w-24">Kondisi Fisik</th>
-                        <th class="p-2 border-r border-slate-900 w-28">Harga Satuan</th>
-                        <th class="p-2 w-32">Keterangan</th>
+                        <th class="p-2 border-r border-slate-900 w-10"><?= htmlspecialchars(__t('sarpras.kir_print.th_no', 'No')) ?></th>
+                        <th class="p-2 border-r border-slate-900 w-28"><?= htmlspecialchars(__t('sarpras.kir_print.th_code', 'Kode Barang')) ?></th>
+                        <th class="p-2 border-r border-slate-900"><?= htmlspecialchars(__t('sarpras.kir_print.th_name', 'Nama / Jenis Barang')) ?></th>
+                        <th class="p-2 border-r border-slate-900 w-36"><?= htmlspecialchars(__t('sarpras.kir_print.th_category', 'Kategori / Merk / Tipe')) ?></th>
+                        <th class="p-2 border-r border-slate-900 w-20"><?= htmlspecialchars(__t('sarpras.kir_print.th_year', 'Tahun Beli')) ?></th>
+                        <th class="p-2 border-r border-slate-900 w-16"><?= htmlspecialchars(__t('sarpras.kir_print.th_qty', 'Jumlah')) ?></th>
+                        <th class="p-2 border-r border-slate-900 w-24"><?= htmlspecialchars(__t('sarpras.kir_print.th_condition', 'Kondisi Fisik')) ?></th>
+                        <th class="p-2 border-r border-slate-900 w-28"><?= htmlspecialchars(__t('sarpras.kir_print.th_price', 'Harga Satuan')) ?></th>
+                        <th class="p-2 w-32"><?= htmlspecialchars(__t('sarpras.kir_print.th_notes', 'Keterangan')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-300">
                     <?php if (empty($items)): ?>
                         <tr>
                             <td colspan="9" class="p-6 text-center text-slate-500 italic">
-                                Belum ada data aset barang yang tercatat pada ruangan ini.
+                                <?= htmlspecialchars(__t('sarpras.kir_print.empty', 'Belum ada data aset barang yang tercatat pada ruangan ini.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -204,18 +201,18 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
                                 <td class="p-2 text-center border-r border-slate-300 font-mono font-bold text-slate-900"><?= number_format($it['quantity']) ?> <?= htmlspecialchars($it['unit'] ?: 'Unit') ?></td>
                                 <td class="p-2 text-center border-r border-slate-300">
                                     <?php if ($it['condition_status'] === 'baik'): ?>
-                                        <span class="font-bold text-emerald-800">BAIK (B)</span>
+                                        <span class="font-bold text-emerald-800"><?= htmlspecialchars(__t('sarpras.kir_print.badge_good', 'BAIK (B)')) ?></span>
                                     <?php elseif ($it['condition_status'] === 'rusak_ringan'): ?>
-                                        <span class="font-bold text-amber-800">RUSAK RINGAN</span>
+                                        <span class="font-bold text-amber-800"><?= htmlspecialchars(__t('sarpras.kir_print.badge_light', 'RUSAK RINGAN')) ?></span>
                                     <?php else: ?>
-                                        <span class="font-bold text-rose-800">RUSAK BERAT</span>
+                                        <span class="font-bold text-rose-800"><?= htmlspecialchars(__t('sarpras.kir_print.badge_heavy', 'RUSAK BERAT')) ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="p-2 text-right border-r border-slate-300 font-mono">
                                     Rp <?= number_format($it['purchase_cost'], 0, ',', '.') ?>
                                 </td>
                                 <td class="p-2 text-slate-600 text-[10px] leading-snug">
-                                    <?= htmlspecialchars($it['notes'] ?: 'Aset Operasional Sekolah') ?>
+                                    <?= htmlspecialchars($it['notes'] ?: __t('sarpras.kir_print.default_notes', 'Aset Operasional Sekolah')) ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -227,11 +224,11 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
         <!-- PENGESAHAN DOKUMEN KIR -->
         <div class="grid grid-cols-3 gap-6 pt-4 mt-6 border-t border-slate-300 text-xs text-center">
             <div class="space-y-1">
-                <p class="text-slate-600">Penanggung Jawab Ruangan,</p>
-                <p class="font-bold text-slate-900">Wali Kelas / Kepala Laboratorium</p>
+                <p class="text-slate-600"><?= htmlspecialchars(__t('sarpras.kir_print.sign_pic', 'Penanggung Jawab Ruangan,')) ?></p>
+                <p class="font-bold text-slate-900"><?= htmlspecialchars(__t('sarpras.kir_print.sign_pic_role', 'Wali Kelas / Kepala Laboratorium')) ?></p>
                 <div class="h-16 flex items-center justify-center">
                     <span class="text-[10px] font-mono text-slate-400 border border-dashed border-slate-300 px-3 py-1 rounded">
-                        Tanda Tangan Pengampu
+                        <?= htmlspecialchars(__t('sarpras.kir_print.sign_pic_placeholder', 'Tanda Tangan Pengampu')) ?>
                     </span>
                 </div>
                 <p class="font-bold text-slate-900 underline">( .................................................... )</p>
@@ -240,7 +237,7 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
 
             <div class="space-y-1">
                 <p class="text-slate-600">Jakarta, <?= $today_formatted ?></p>
-                <p class="font-bold text-slate-900">Mengetahui, Kepala Sekolah</p>
+                <p class="font-bold text-slate-900"><?= htmlspecialchars(__t('sarpras.kir_print.sign_headmaster', 'Mengetahui, Kepala Sekolah')) ?></p>
                 <div class="h-16 flex justify-center items-center">
                     <?= renderOfficialSignatureHtml($pdo, 'headmaster', [
                         'doc_type' => 'KIR_RUANGAN',
@@ -252,14 +249,14 @@ $room_code = "KIR/" . strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $sele
             </div>
 
             <div class="space-y-1">
-                <p class="text-slate-600">Pengelola Inventaris & Sarpras,</p>
-                <p class="font-bold text-slate-900">Staf Tata Usaha Urusan Sarpras</p>
+                <p class="text-slate-600"><?= htmlspecialchars(__t('sarpras.kir_print.sign_manager', 'Pengelola Inventaris & Sarpras,')) ?></p>
+                <p class="font-bold text-slate-900"><?= htmlspecialchars(__t('sarpras.kir_print.sign_manager_role', 'Staf Tata Usaha Urusan Sarpras')) ?></p>
                 <div class="h-16 flex items-center justify-center">
                     <span class="text-[10px] font-mono text-slate-400 border border-dashed border-slate-300 px-3 py-1 rounded">
-                        Tanda Tangan Staf Sarpras
+                        <?= htmlspecialchars(__t('sarpras.kir_print.sign_manager_placeholder', 'Tanda Tangan Staf Sarpras')) ?>
                     </span>
                 </div>
-                <p class="font-bold text-slate-900 underline"><?= htmlspecialchars($_SESSION['user_name'] ?? 'Staf Tata Usaha') ?></p>
+                <p class="font-bold text-slate-900 underline"><?= htmlspecialchars($_SESSION['user_name'] ?? __t('sarpras.kir_print.staff_fallback', 'Staf Tata Usaha')) ?></p>
                 <p class="text-[10px] text-slate-500 font-mono">NIP / ID: <?= htmlspecialchars($_SESSION['user_nisn'] ?? 'SARPRAS-TU') ?></p>
             </div>
         </div>

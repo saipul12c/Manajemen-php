@@ -7,6 +7,8 @@
 header('Content-Type: application/json; charset=utf-8');
 
 require_once __DIR__ . "/../config/database.php";
+require_once __DIR__ . "/../config/mail_helper.php";
+require_once __DIR__ . "/../config/telegram_helper.php";
 
 // Rate limiting: Batasi maksimal 60 request per menit per IP untuk mencegah serangan flooding / DoS
 if (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'payment_webhook', 60, 60)) {
@@ -36,12 +38,23 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !is_array($data) || empty($data)) {
 $received_signature = $_SERVER['HTTP_X_CALLBACK_SIGNATURE'] ?? $_SERVER['HTTP_X_MIDTRANS_SIGNATURE'] ?? ($data['signature_key'] ?? $data['signature'] ?? '');
 $webhook_secret = trim(getSetting($pdo, 'payment_gateway_secret', ''));
 
-// Prioritas/Fallback: Periksa dari konfigurasi tabel external_apis (api_code = 'payment_gateway')
-if (empty($webhook_secret)) {
+// Prioritas/Fallback: Periksa dari konfigurasi tabel external_apis (api_code = 'payment_gateway').
+// Signature Midtrans SHA512 memakai Server Key: gunakan api_secret bila terisi
+// non-demo, selain itu api_key (Server Key) dari konfigurasi yang sama.
+if (empty($webhook_secret) || stripos($webhook_secret, 'demo') !== false || stripos($webhook_secret, 'example') !== false) {
     try {
-        $stmt_pg = $pdo->prepare("SELECT api_secret FROM external_apis WHERE api_code = 'payment_gateway' AND is_active = 1 LIMIT 1");
+        $stmt_pg = $pdo->prepare("SELECT api_secret, api_key FROM external_apis WHERE api_code = 'payment_gateway' AND is_active = 1 LIMIT 1");
         $stmt_pg->execute();
-        $webhook_secret = trim((string)$stmt_pg->fetchColumn());
+        $pg_row = $stmt_pg->fetch(PDO::FETCH_ASSOC);
+        if ($pg_row) {
+            $candidate = trim((string)($pg_row['api_secret'] ?? ''));
+            if ($candidate === '' || stripos($candidate, 'demo') !== false || stripos($candidate, 'example') !== false || stripos($candidate, 'client') !== false) {
+                $candidate = trim((string)($pg_row['api_key'] ?? ''));
+            }
+            if ($candidate !== '' && stripos($candidate, 'demo') === false && stripos($candidate, 'example') === false) {
+                $webhook_secret = $candidate;
+            }
+        }
     } catch (Exception $e) {}
 }
 
@@ -80,6 +93,86 @@ if (!hash_equals($expected_signature, $received_signature)) {
         'status' => 'error',
         'message' => 'Signature webhook tidak valid. Permintaan ditolak demi keamanan.'
     ], JSON_UNESCAPED_UNICODE);
+    exit;
+}
+
+// 1b. Pembayaran biaya pendaftaran PPDB (order_id = PPDB-<id pendaftaran>-<timestamp>)
+// Tidak terkait tabel student_bills, jadi ditangani sebelum ekstraksi tagihan.
+$raw_order_id = (string)($data['order_id'] ?? '');
+if (str_starts_with(strtoupper($raw_order_id), 'PPDB-')) {
+    $ppdb_status = strtolower(trim((string)($data['transaction_status'] ?? 'settlement')));
+    if (!in_array($ppdb_status, ['settlement', 'capture', 'paid', 'success'], true)) {
+        echo json_encode(['status' => 'ok', 'message' => 'Status pembayaran PPDB belum final: ' . $ppdb_status]);
+        exit;
+    }
+    $ppdb_parts = explode('-', $raw_order_id);
+    $ppdb_id = (int)($ppdb_parts[1] ?? 0);
+    $stmt_ppdb_pay = $pdo->prepare("SELECT id, registration_no, full_name FROM ppdb_registrations WHERE id = ? LIMIT 1");
+    $stmt_ppdb_pay->execute([$ppdb_id]);
+    $ppdb_pay = $stmt_ppdb_pay->fetch(PDO::FETCH_ASSOC);
+    if (!$ppdb_pay) {
+        http_response_code(404);
+        echo json_encode(['status' => 'error', 'message' => 'Pendaftaran PPDB untuk order_id ini tidak ditemukan.']);
+        exit;
+    }
+    $ppdb_paid = (float)($data['gross_amount'] ?? 0);
+    if ($ppdb_paid <= 0) {
+        http_response_code(422);
+        echo json_encode(['status' => 'error', 'message' => 'Nominal pembayaran PPDB tidak valid.']);
+        exit;
+    }
+    try {
+        $pdo->prepare("UPDATE ppdb_registrations SET registration_fee_paid = 1, notes = CONCAT(COALESCE(notes, ''), ' | Biaya pendaftaran LUNAS via gateway (Rp ', ?, ')') WHERE id = ?")
+            ->execute([number_format($ppdb_paid, 0, ',', '.'), $ppdb_id]);
+        logActivity($pdo, 'PPDB_FEE_PAID', "Biaya pendaftaran PPDB {$ppdb_pay['registration_no']} lunas via gateway (Rp {$ppdb_paid})");
+    } catch (Throwable $e_ppdb_fee) {
+        error_log('PPDB fee update failed: ' . $e_ppdb_fee->getMessage());
+    }
+    echo json_encode(['status' => 'success', 'message' => 'Biaya pendaftaran PPDB tercatat lunas.', 'data' => ['registration_no' => $ppdb_pay['registration_no']]]);
+    exit;
+}
+
+// 1c. Top up saldo tabungan siswa (order_id = TOPUP-<id top up>-<timestamp>)
+if (str_starts_with(strtoupper($raw_order_id), 'TOPUP-')) {
+    $topup_status = strtolower(trim((string)($data['transaction_status'] ?? 'settlement')));
+    if (!in_array($topup_status, ['settlement', 'capture', 'paid', 'success'], true)) {
+        echo json_encode(['status' => 'ok', 'message' => 'Status pembayaran top up belum final: ' . $topup_status]);
+        exit;
+    }
+
+    $topup_parts = explode('-', $raw_order_id);
+    $topup_id = (int)($topup_parts[1] ?? 0);
+    require_once __DIR__ . '/../config/kantin_helper.php';
+
+    $topup_paid = (float)($data['gross_amount'] ?? 0);
+    $topup_channel = trim((string)($data['payment_type'] ?? ($data['payment_channel'] ?? 'QRIS')));
+    $topup_result = kantinCreditTopup($pdo, $topup_id, $raw_order_id, $topup_paid, $topup_channel);
+
+    if (!$topup_result['ok']) {
+        http_response_code(422);
+        echo json_encode(['status' => 'error', 'message' => $topup_result['message']], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+
+    try {
+        if (function_exists('sendUserNotification')) {
+            sendUserNotification($pdo, [$topup_result['student_id']], 'kantin', 'Top up saldo berhasil', 'Saldo tabungan Anda bertambah ' . formatRupiah($topup_result['amount']) . '.', 'keuangan/savings.php');
+            $stmt_parents = $pdo->prepare("SELECT parent_id FROM parent_students WHERE student_id = ?");
+            $stmt_parents->execute([$topup_result['student_id']]);
+            $parent_ids = array_map('intval', $stmt_parents->fetchAll(PDO::FETCH_COLUMN));
+            if ($parent_ids) {
+                sendUserNotification($pdo, $parent_ids, 'kantin', 'Top up saldo anak', 'Saldo tabungan anak bertambah ' . formatRupiah($topup_result['amount']) . '.', 'keuangan/savings.php');
+            }
+        }
+    } catch (Throwable $e_topup_notify) {
+        error_log('Topup notification failed: ' . $e_topup_notify->getMessage());
+    }
+
+    echo json_encode([
+        'status' => 'success',
+        'message' => $topup_result['message'],
+        'data' => ['topup_id' => $topup_id, 'already_paid' => $topup_result['already']],
+    ]);
     exit;
 }
 
@@ -142,14 +235,20 @@ $va_num  = trim($data['va_number'] ?? '');
 $trx_status = strtolower(trim($data['transaction_status'] ?? 'settlement'));
 
 if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
-    // Validasi nominal pembayaran jika dikirimkan oleh Payment Gateway
+    // Validasi nominal pembayaran jika dikirimkan oleh Payment Gateway.
+    // Bandingkan terhadap SISA tagihan (tagihan penuh dikurangi pembayaran
+    // 'diterima' yang sudah ada, mis. termin cicilan) karena checkout online
+    // menagihkan sisa tersebut, bukan nominal penuh.
     if (isset($data['gross_amount']) || isset($data['amount']) || isset($data['total_amount'])) {
         $paid_amount = (float)($data['gross_amount'] ?? $data['amount'] ?? $data['total_amount'] ?? 0);
-        if ($paid_amount < (float)$bill['amount']) {
+        $stmt_paid_so_far = $pdo->prepare("SELECT COALESCE(SUM(amount_paid), 0) FROM bill_payments WHERE bill_id = ? AND status = 'diterima'");
+        $stmt_paid_so_far->execute([$bill_id]);
+        $remaining_due = (float)$bill['amount'] - (float)$stmt_paid_so_far->fetchColumn();
+        if ($remaining_due > 0 && $paid_amount < $remaining_due) {
             http_response_code(422);
             echo json_encode([
                 'status' => 'error',
-                'message' => 'Nominal pembayaran dari gateway lebih kecil dari total tagihan.'
+                'message' => 'Nominal pembayaran dari gateway lebih kecil dari sisa tagihan.'
             ], JSON_UNESCAPED_UNICODE);
             exit;
         }
@@ -171,12 +270,14 @@ if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
         ");
         $stmt_upd->execute([$channel, $trx_id, $va_num ?: null, $channel, $trx_id, $bill_id]);
 
-        // B. Catat ke tabel bill_payments agar otomatis tersinkron ke Buku Kas Umum & Kuitansi
-        $stmt_check_pay = $pdo->prepare("SELECT id FROM bill_payments WHERE bill_id = ? AND status = 'diterima' LIMIT 1");
+        // B. Catat ke tabel bill_payments agar otomatis tersinkron ke Buku Kas Umum & Kuitansi.
+        // Catat hanya sisa tagihan setelah pembayaran 'diterima' yang sudah ada
+        // (mis. termin cicilan) agar total kuitansi sama dengan nominal tagihan.
+        $stmt_check_pay = $pdo->prepare("SELECT COALESCE(SUM(amount_paid), 0) FROM bill_payments WHERE bill_id = ? AND status = 'diterima'");
         $stmt_check_pay->execute([$bill_id]);
-        $existing_pay_id = $stmt_check_pay->fetchColumn();
+        $remainingAmount = round((float)$bill['amount'] - (float)$stmt_check_pay->fetchColumn(), 2);
 
-        if (!$existing_pay_id) {
+        if ($remainingAmount > 0) {
             $raw_channel_lower = strtolower($channel);
             if (strpos($raw_channel_lower, 'qris') !== false || strpos($raw_channel_lower, 'gopay') !== false || strpos($raw_channel_lower, 'ovo') !== false || strpos($raw_channel_lower, 'shopee') !== false) {
                 $pay_method = 'qris';
@@ -192,7 +293,7 @@ if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
                 VALUES (?, ?, ?, ?, CURRENT_DATE(), 'diterima', ?, NULL, CURRENT_TIMESTAMP())
             ");
             $pay_notes = "Pelunasan otomatis via Payment Gateway $channel (Trx ID: $trx_id)";
-            $stmt_ins_pay->execute([$bill_id, $bill['student_id'], $bill['amount'], $pay_method, $pay_notes]);
+            $stmt_ins_pay->execute([$bill_id, $bill['student_id'], $remainingAmount, $pay_method, $pay_notes]);
         }
 
         // C. SINKRONISASI OTOMATIS BIAYA MASUK / DAFTAR ULANG PPDB
@@ -215,12 +316,25 @@ if (in_array($trx_status, ['settlement', 'paid', 'success', 'capture'], true)) {
 
         $pdo->commit();
 
+        queueStudentFamilyPushNotification(
+            $pdo,
+            (int)$bill['student_id'],
+            'Pembayaran diterima',
+            'Pembayaran tagihan "' . $bill['title'] . '" telah berhasil dan berstatus lunas.',
+            'keuangan/payments.php'
+        );
+
         broadcastExternalEvent($pdo, 'payment.settled', [
             'bill_id' => $bill_id,
             'trx_id' => $trx_id,
             'channel' => $channel,
             'amount' => (float)$bill['amount'],
         ]);
+        sendBillPaymentEmail($pdo, $bill_id, (float)$remainingAmount, $channel);
+        try {
+            sendTelegramMessage($pdo, "💰 Pembayaran gateway masuk: tagihan #{$bill_id} ({$bill['title']}) via {$channel}, Rp " . number_format((float)$remainingAmount, 0, ',', '.') . ".");
+        } catch (Throwable $e_tg) {
+        }
     } catch (Exception $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();

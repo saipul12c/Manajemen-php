@@ -14,13 +14,24 @@
                 "halo sentinel",
                 "hey",
                 "hello",
-                "hi"
+                "hi",
+                "good morning",
+                "good afternoon",
+                "good evening",
+                "hello bot",
+                "hello sentinel"
             ],
             "responses": [
                 "Halo! Senang bisa berbincang dengan Anda. Ada yang bisa saya bantu hari ini?",
                 "Hai! Saya Sentinel AI siap membantu Anda dalam komputasi, sains, koding, dan percakapan cerdas.",
                 "Halo! Semoga hari Anda produktif dan menyenangkan. Apa yang ingin Anda diskusikan?",
                 "Wa'alaikumsalam! Halo, ada yang bisa saya bantu?"
+            ],
+            "responses_en": [
+                "Hello! It is a pleasure to talk with you. Is there anything I can help you with today?",
+                "Hi! I am Sentinel AI, ready to help you with computation, science, coding, and smart conversation.",
+                "Hello! I hope your day is productive and pleasant. What would you like to discuss?",
+                "Wa'alaikumsalam! Hello, how can I help you?"
             ]
         },
         {
@@ -33,12 +44,21 @@
                 "siapa penciptamu",
                 "ceritakan tentang dirimu",
                 "apa nama sistem ini",
-                "apakah kamu ai"
+                "apakah kamu ai",
+                "who are you",
+                "what is your name",
+                "tell me about yourself",
+                "are you an ai"
             ],
             "responses": [
                 "Saya adalah **Sentinel AI**, sistem kecerdasan buatan cerdas yang dibangun menggunakan arsitektur pemrosesan bahasa alami (NLP), penalaran logis, dan jaringan syaraf tiruan.",
                 "Nama saya **Sentinel AI**. Saya dirancang untuk memproses teks, melakukan komputasi matematika, membantu pemrograman, dan menyimpan memori secara dinamis.",
                 "Saya adalah asisten AI Anda! Arsitektur saya memadukan algoritma TF-IDF, Cosine Similarity, Jaringan Syaraf Tiruan (MLP), dan Pohon Keputusan (Decision Tree) di PHP."
+            ],
+            "responses_en": [
+                "I am **Sentinel AI**, an intelligent artificial intelligence system built on natural language processing (NLP), logical reasoning, and neural network architectures.",
+                "My name is **Sentinel AI**. I am designed to process text, perform mathematical computation, assist with programming, and store memory dynamically.",
+                "I am your AI assistant! My architecture combines TF-IDF, Cosine Similarity, Neural Networks (MLP), and Decision Trees in PHP."
             ]
         },
         {
@@ -49,10 +69,17 @@
                 "kamu bisa apa",
                 "kemampuan kamu apa",
                 "bisa bantu apa",
-                "apa keahlianmu"
+                "apa keahlianmu",
+                "what can you do",
+                "what are your features",
+                "what are you capable of",
+                "how can you help"
             ],
             "responses": [
                 "Saya memiliki berbagai kemampuan kecerdasan buatan modern:\n\n1. 💬 **NLP & Dialog Cerdas:** Percakapan kontekstual dengan analisis sentimen dan memori multi-turn.\n2. 🧮 **Penalaran Matematika & Waktu:** Menyelesaikan aritmatika, akar, pangkat, persentase, geometri, dan pembacaan kalender.\n3. 💻 **Asisten Pemrograman:** Membuat, mengulas, dan menjelaskan kode (PHP, JS, Python, HTML\/CSS, SQL).\n4. 📚 **Ensiklopedia Sains & Sejarah:** Menjawab konsep sains, biologi, fisika, sejarah, geografi, dan teknologi.\n5. 🧠 **Jaringan Syaraf Tiruan (Neural Network):** Pelatihan dan inferensi MLP dengan backpropagation.\n6. 🌳 **Pohon Keputusan (Decision Tree):** Klasifikasi prediktif berbasis entropi Shannon dan Gain ID3.\n7. 💡 **Self-Learning (Pembelajaran Mandiri):** Mempelajari fakta baru dan mengingat preferensi obrolan pengguna."
+            ],
+            "responses_en": [
+                "I have a range of modern AI capabilities:\n\n1. 💬 **NLP & Smart Dialogue:** Contextual conversation with sentiment analysis and multi-turn memory.\n2. 🧮 **Math & Time Reasoning:** Arithmetic, roots, powers, percentages, geometry, and calendar reading.\n3. 💻 **Programming Assistant:** Creates, reviews, and explains code (PHP, JS, Python, HTML\\\/CSS, SQL).\n4. 📚 **Science & History Encyclopedia:** Answers science, biology, physics, history, geography, and technology concepts.\n5. 🧠 **Neural Network:** MLP training and inference with backpropagation.\n6. 🌳 **Decision Tree:** Predictive classification based on Shannon entropy and ID3 Gain.\n7. 💡 **Self-Learning:** Learns new facts and remembers user chat preferences."
             ]
         },
         {
@@ -62,11 +89,18 @@
                 "apa kabar",
                 "gimana kabarmu",
                 "kabarmu baik",
-                "sehat"
+                "sehat",
+                "how are you",
+                "how is it going",
+                "are you okay"
             ],
             "responses": [
                 "Kabar saya sangat baik, terima kasih! Semua algoritma dan modul memori saya beroperasi optimal. Bagaimana dengan kabar Anda sendiri?",
                 "Saya dalam kondisi 100% prima dan siap membantu! Semoga hari Anda berjalan lancar."
+            ],
+            "responses_en": [
+                "I am doing great, thank you! All my algorithms and memory modules are operating optimally. How about you?",
+                "I am in 100% prime condition and ready to help! I hope your day goes smoothly."
             ]
         },
         {
@@ -78,12 +112,19 @@
                 "thank you",
                 "terimakasih banyak",
                 "makasih ya",
-                "mantap makasih"
+                "mantap makasih",
+                "thanks a lot",
+                "thank you so much"
             ],
             "responses": [
                 "Sama-sama! Senang sekali bisa membantu Anda 😊. Jangan ragu bertanya lagi jika ada hal lain.",
                 "Kembali kasih! Sukses selalu untuk aktivitas dan proyek Anda.",
                 "Dengan senang hati! Saya selalu siap mendampingi Anda kapan saja."
+            ],
+            "responses_en": [
+                "You are welcome! I am glad I could help 😊. Feel free to ask again if there is anything else.",
+                "You are welcome! Wishing you success in your activities and projects.",
+                "My pleasure! I am always ready to assist you anytime."
             ]
         },
         {
@@ -94,12 +135,20 @@
                 "sampai jumpa",
                 "bye",
                 "sampai nanti",
-                "selamat malam bot"
+                "selamat malam bot",
+                "goodbye",
+                "see you",
+                "bye bye"
             ],
             "responses": [
                 "Sampai jumpa lagi! Semoga hari Anda senantiasa menyenangkan dan produktif.",
                 "Selamat tinggal! Senang bisa berdiskusi dengan Anda. Sampai bertemu di sesi obrolan berikutnya!",
                 "Sampai jumpa! Sentinel AI akan selalu ada di sini saat Anda membutuhkan bantuan."
+            ],
+            "responses_en": [
+                "See you again! May your day stay pleasant and productive.",
+                "Goodbye! It was a pleasure talking with you. See you in the next chat session!",
+                "See you! Sentinel AI will always be here when you need help."
             ]
         },
         {
@@ -110,10 +159,16 @@
                 "help",
                 "bantuan",
                 "panduan",
-                "cara memakai"
+                "cara memakai",
+                "help me",
+                "how to use",
+                "guide me"
             ],
             "responses": [
                 "Tentu! Anda bisa:\n- Mengetik pertanyaan sains, sejarah, atau konsep umum.\n- Menghitung matematika (misal: *hitung 25 * 4 + 100* atau *diskon 20% dari 500000*).\n- Meminta contoh kode (misal: *buatkan koneksi PDO MySQL* atau *perulangan di PHP*).\n- Menanyakan keputusan cuaca Decision Tree atau prediksi XOR Neural Network.\n- Mengajari saya pengetahuan baru jika ada hal yang belum saya ketahui."
+            ],
+            "responses_en": [
+                "Sure! You can:\n- Ask science, history, or general concept questions.\n- Calculate math (e.g. *calculate 25 * 4 + 100* or *discount 20% of 500000*).\n- Request code examples (e.g. *create a MySQL PDO connection* or *loop in PHP*).\n- Ask for a weather Decision Tree decision or a Neural Network XOR prediction.\n- Teach me new knowledge if there is something I do not know yet."
             ]
         },
         {
@@ -124,13 +179,23 @@
                 "lawak dong",
                 "berikan lelucon",
                 "candaan",
-                "joke programmer"
+                "joke programmer",
+                "tell me a joke",
+                "make a joke",
+                "funny story",
+                "programmer joke"
             ],
             "responses": [
                 "Mengapa programmer suka memakai kacamata hitam? Karena mereka tidak suka melihat C#! Hehehe.",
                 "Ada 10 jenis orang di dunia: mereka yang paham bilangan biner, dan mereka yang tidak.",
                 "Mengapa bug komputer tidak pernah tidur? Karena mereka terus mencari celah di kode Anda!",
                 "Seorang programmer pergi ke pasar. Istrinya berkata: 'Beli 1 botol susu, dan jika ada telur, beli 10.' Programmer tersebut pulang membawa 10 botol susu karena di pasar ada telur! 😄"
+            ],
+            "responses_en": [
+                "Why do programmers like to wear dark glasses? Because they do not like seeing C#! Hehehe.",
+                "There are 10 kinds of people in the world: those who understand binary, and those who do not.",
+                "Why do computer bugs never sleep? Because they keep looking for loopholes in your code!",
+                "A programmer goes to the market. His wife says: \"Buy 1 bottle of milk, and if there are eggs, buy 10.\" The programmer comes home with 10 bottles of milk because the market had eggs! 😄"
             ]
         },
         {
@@ -139,10 +204,16 @@
                 "tips belajar coding",
                 "tips jadi programmer",
                 "cara belajar pemrograman",
-                "belajar koding cepat"
+                "belajar koding cepat",
+                "coding tips",
+                "how to learn programming",
+                "learn coding fast"
             ],
             "responses": [
                 "Berikut tips terbaik untuk belajar pemrograman:\n\n1. **Pahami Fondasi Logika & Algoritma:** Pelajari variabel, percabangan (`if-else`), perulangan (`loops`), dan struktur data.\n2. **Koding Langsung (Hands-on):** Jangan hanya membaca buku\/tutorial, langsung ketik kodenya di IDE dan jalankan!\n3. **Bangun Proyek Nyata:** Buat aplikasi sederhana seperti Todo List, kalkulator, atau sistem AI seperti Sentinel ini.\n4. **Terbiasa Membaca Error:** Jangan panik saat melihat pesan error; pesan error adalah petunjuk terbaik untuk memperbaiki bug.\n5. **Konsisten 30-60 Menit Setiap Hari:** Keteraturan harian jauh lebih efektif dibanding maraton 10 jam dalam satu malam."
+            ],
+            "responses_en": [
+                "Here are the best tips for learning programming:\n\n1. **Understand Logic & Algorithm Foundations:** Learn variables, branching (`if-else`), loops, and data structures.\n2. **Hands-on Coding:** Do not just read books\\\/tutorials; type the code in an IDE and run it!\n3. **Build Real Projects:** Create simple apps like a Todo List, calculator, or an AI system like Sentinel.\n4. **Get Used to Reading Errors:** Do not panic at error messages; they are the best hints for fixing bugs.\n5. **Stay Consistent 30-60 Minutes a Day:** Daily consistency is far more effective than a 10-hour marathon in one night."
             ]
         },
         {
@@ -151,10 +222,16 @@
                 "tips menjaga kesehatan",
                 "cara hidup sehat",
                 "tips sehat",
-                "pola hidup sehat"
+                "pola hidup sehat",
+                "health tips",
+                "healthy lifestyle",
+                "how to stay healthy"
             ],
             "responses": [
                 "Berikut 5 pilar utama pola hidup sehat:\n\n1. 💧 **Cukupi Kebutuhan Cairan:** Minum setidaknya 2 liter (8 gelas) air putih setiap hari.\n2. 🥗 **Nutrisi Seimbang:** Konsumsi serat dari sayur, buah, protein berkualitas, dan kurangi gula olahan.\n3. 🏃‍♂️ **Aktivitas Fisik Teratur:** Luangkan minimal 30 menit jalan santai atau olahraga kardio 3-5 kali seminggu.\n4. 😴 **Tidur Berkualitas:** Istirahat selama 7–8 jam setiap malam untuk regenerasi sel tubuh dan fungsi otak optimal.\n5. 🧘 **Kelola Stres:** Luangkan waktu untuk hobi, meditasi, atau istirahat dari layar gawai secara teratur."
+            ],
+            "responses_en": [
+                "Here are the 5 main pillars of a healthy lifestyle:\n\n1. 💧 **Stay Hydrated:** Drink at least 2 liters (8 glasses) of water every day.\n2. 🥗 **Balanced Nutrition:** Eat fiber from vegetables and fruit, quality protein, and reduce processed sugar.\n3. 🏃‍♂️ **Regular Physical Activity:** Spend at least 30 minutes walking or doing cardio 3-5 times a week.\n4. 😴 **Quality Sleep:** Rest 7–8 hours every night for cell regeneration and optimal brain function.\n5. 🧘 **Manage Stress:** Make time for hobbies, meditation, or regular breaks from screens."
             ]
         },
         {
@@ -169,11 +246,19 @@
                 "kuota pendaftaran siswa baru",
                 "berkas persyaratan masuk sekolah",
                 "dokumen pendaftaran ppdb",
-                "formulir penerimaan siswa baru"
+                "formulir penerimaan siswa baru",
+                "ppdb info",
+                "new student registration",
+                "how to register for school",
+                "when is ppdb open"
             ],
             "responses": [
                 "Pendaftaran Peserta Didik Baru (PPDB) dapat diakses secara mandiri melalui menu **PPDB Online** di website sekolah ini. Tersedia 4 jalur seleksi: **Reguler \/ Tes**, **Zonasi Domisili**, **Prestasi**, dan **Afirmasi (KIP)**. Berkas yang diperlukan meliputi scan Kartu Keluarga, Akta Kelahiran, dan Ijazah\/SKL.",
                 "Untuk pendaftaran siswa baru (PPDB): Kunjungi menu **PPDB Online**, isi formulir biodata lengkap, unggah scan dokumen persyaratan, lalu cetak Kartu Pendaftaran ber-barcode resmi untuk mengikuti tahapan seleksi."
+            ],
+            "responses_en": [
+                "New Student Admission (PPDB) can be accessed independently through the **PPDB Online** menu on this school website. There are 4 selection tracks: **Regular \\\/ Test**, **Domicile Zoning**, **Achievement**, and **Affirmation (KIP)**. Required documents include scans of the Family Card, Birth Certificate, and Diploma\\\/SKL.",
+                "To register as a new student (PPDB): open the **PPDB Online** menu, fill in your complete personal data, upload scans of the required documents, then print the official barcoded Registration Card to follow the selection stages."
             ]
         },
         {
@@ -188,11 +273,19 @@
                 "metode bayar uang sekolah",
                 "apakah bisa transfer spp",
                 "cek tagihan keuangan",
-                "kuitansi spp"
+                "kuitansi spp",
+                "tuition fee",
+                "how to pay tuition",
+                "payment methods",
+                "school fees"
             ],
             "responses": [
                 "Informasi Keuangan & SPP: Rincian tagihan semester berjalan, Virtual Account (BCA, Mandiri, BRI, BNI), dan kode QRIS dapat dilihat langsung pada menu **Keuangan** di Dashboard Portal siswa\/orang tua. Anda juga dapat membayar tunai di loket Tata Usaha pada jam kerja.",
                 "Pembayaran SPP dan uang sekolah dapat dilakukan melalui transfer Virtual Account, QRIS Nasional, maupun loket kasir sekolah. Setelah membayar, kuitansi resmi berstempel digital dan QR verifikasi dapat langsung diunduh."
+            ],
+            "responses_en": [
+                "Finance & Tuition Information: Current semester bills, Virtual Account (BCA, Mandiri, BRI, BNI), and QRIS codes can be viewed in the **Finance** menu of the student\\\/parent Portal Dashboard. You can also pay in cash at the Administration desk during office hours.",
+                "Tuition and school fees can be paid via Virtual Account transfer, National QRIS, or the school cashier desk. After payment, the official receipt with a digital stamp and verification QR can be downloaded immediately."
             ]
         },
         {
@@ -205,11 +298,18 @@
                 "apakah hari sabtu buka",
                 "hari kerja sekolah",
                 "jam berapa pelayanan tu",
-                "layanan kantor buka jam berapa"
+                "layanan kantor buka jam berapa",
+                "office hours",
+                "when is the office open",
+                "what time does school open"
             ],
             "responses": [
                 "Pelayanan kantor Tata Usaha (TU) sekolah buka setiap hari kerja **Senin s.d. Jumat pukul 07.30 – 15.30 WIB**. Hari Sabtu, Minggu, dan Hari Libur Nasional kantor tutup.",
                 "Jam kerja operasional sekolah: Senin hingga Jumat pukul 07.30 – 15.30 WIB. Kegiatan belajar mengajar (KBM) siswa berlangsung pukul 07.00 – 15.00 WIB."
+            ],
+            "responses_en": [
+                "The school Administration (TU) office is open on working days **Monday to Friday, 07.30 – 15.30 WIB**. The office is closed on Saturday, Sunday, and national holidays.",
+                "School operating hours: Monday to Friday, 07.30 – 15.30 WIB. Student teaching and learning activities run from 07.00 to 15.00 WIB."
             ]
         },
         {
@@ -222,11 +322,19 @@
                 "kontak sekolah",
                 "peta lokasi sekolah",
                 "siapa nama kepala sekolah",
-                "hubungi pihak sekolah"
+                "hubungi pihak sekolah",
+                "school address",
+                "where is the school",
+                "school phone number",
+                "contact the school"
             ],
             "responses": [
                 "Informasi Kontak & Lokasi Resmi Sekolah: Silakan periksa halaman **Kontak & Pusat Bantuan** pada website kami untuk peta Google Maps terintegrasi, alamat kampus lengkap, nomor telepon hotline, dan email resmi dinas.",
                 "Alamat dan kontak sekolah tercantum lengkap pada bagian footer situs serta halaman Tentang Kami. Anda dapat menghubungi layanan telepon sekolah pada jam kerja untuk informasi lebih lanjut."
+            ],
+            "responses_en": [
+                "Official School Contact & Location: Please check the **Contact & Help Center** page on our website for the integrated Google Maps, full campus address, hotline phone number, and official email.",
+                "The school address and contact details are fully listed in the site footer and on the About Us page. You can call the school phone line during office hours for more information."
             ]
         },
         {
@@ -238,11 +346,19 @@
                 "apakah ada wifi",
                 "sarana prasarana sekolah",
                 "fasilitas laboratorium",
-                "sarana ibadah sekolah"
+                "sarana ibadah sekolah",
+                "what facilities are available",
+                "is there a computer lab",
+                "school facilities",
+                "is there wifi"
             ],
             "responses": [
                 "Sekolah kami dilengkapi sarana dan prasarana modern: Laboratorium Komputer & Multimedia, Perpustakaan Digital, Laboratorium IPA & Bahasa, Lapangan Olahraga Multifungsi (Futsal, Basket, Voli), Masjid Sekolah, Ruang UKS, Kantin Sehat Higienis, serta jaringan Wi-Fi civitas berkecepatan tinggi.",
                 "Fasilitas utama sekolah meliputi ruang kelas ber-AC, laboratorium sains & komputer terkini, perpustakaan dengan e-reader digital, lapangan olahraga serbaguna, dan sarana ibadah yang nyaman."
+            ],
+            "responses_en": [
+                "Our school is equipped with modern facilities: Computer & Multimedia Lab, Digital Library, Science & Language Labs, Multi-purpose Sports Field (Futsal, Basketball, Volleyball), School Mosque, UKS Room, Hygienic Healthy Canteen, and high-speed Wi-Fi for the school community.",
+                "The main school facilities include air-conditioned classrooms, up-to-date science & computer labs, a library with digital e-readers, a multi-purpose sports field, and comfortable prayer facilities."
             ]
         },
         {
@@ -254,11 +370,19 @@
                 "ekskul robotik dan coding",
                 "pilihan ekskul siswa",
                 "klub bakat minat",
-                "jadwal latihan ekskul"
+                "jadwal latihan ekskul",
+                "what extracurriculars are there",
+                "is there a scout club",
+                "robotics club",
+                "student clubs"
             ],
             "responses": [
                 "Pilihan ekstrakurikuler sekolah mencakup: Pramuka (Wajib), Paskibra, PMR \/ KSPAN, Klub Futsal & Sepakbola, Bola Basket, Klub Robotik & IT Coding, Seni Tari & Musik Tradisional, serta Rohis\/Rokris. Pendaftaran dan jadwal latihan dapat diakses pada menu Ekstrakurikuler.",
                 "Ekstrakurikuler di sekolah kami dirancang untuk mengasah bakat dan karakter siswa, mulai dari bidang kepemimpinan (Pramuka\/Paskibra), olahraga (Futsal\/Basket), hingga teknologi (Robotika & Pemrograman)."
+            ],
+            "responses_en": [
+                "Extracurricular options include: Scouts (mandatory), Flag Squad, PMR \\\/ KSPAN, Futsal & Football Club, Basketball, Robotics & IT Coding Club, Traditional Dance & Music, and Rohis\\\/Rokris. Registration and practice schedules are available in the Extracurricular menu.",
+                "Extracurriculars are designed to develop students' talents and character, from leadership (Scouts\\\/Flag Squad) and sports (Futsal\\\/Basketball) to technology (Robotics & Programming)."
             ]
         },
         {
@@ -270,11 +394,19 @@
                 "katalog buku perpustakaan",
                 "jam buka perpustakaan",
                 "e-book perpustakaan",
-                "booking buku perpustakaan"
+                "booking buku perpustakaan",
+                "library services",
+                "is there a digital book",
+                "how to borrow a book",
+                "library opening hours"
             ],
             "responses": [
                 "Perpustakaan digital sekolah menyediakan katalog buku fisik dan koleksi E-Book PDF yang dapat dibaca langsung di browser. Siswa dan guru juga dapat mereservasi \/ booking buku mandiri melalui menu **Perpustakaan**.",
                 "Ruang baca perpustakaan buka setiap hari kerja pukul 07.30 – 15.30 WIB. Civitas sekolah dapat mencari koleksi buku Kurikulum Merdeka, fiksi, karya ilmiah, dan majalah edukasi."
+            ],
+            "responses_en": [
+                "The digital library provides a catalog of physical books and a PDF E-Book collection readable directly in the browser. Students and teachers can also reserve \/ book books independently through the **Library** menu.",
+                "The library reading room is open on working days from 07.30 to 15.30 WIB. The school community can browse Kurikulum Merdeka textbooks, fiction, scientific works, and educational magazines."
             ]
         },
         {
@@ -286,11 +418,19 @@
                 "bantuan login siswa",
                 "bagaimana cara masuk portal",
                 "ganti password",
-                "akun terblokir"
+                "akun terblokir",
+                "forgot password",
+                "cannot login",
+                "reset my password",
+                "account locked"
             ],
             "responses": [
                 "Bantuan Akun & Login: Siswa dapat login menggunakan NISN\/Email terdaftar. Jika lupa kata sandi, gunakan fitur 'Lupa Kata Sandi' pada halaman login atau hubungi bagian Tata Usaha sekolah untuk permohonan reset password.",
                 "Untuk kendala akses akun portal: Pastikan NISN\/NIP dan kata sandi sudah benar. Layanan pemulihan mandiri tersedia via tautan Lupa Sandi ber-token aman yang dikirimkan ke kontak WhatsApp\/Email Anda."
+            ],
+            "responses_en": [
+                "Account & Login Help: Students can log in with their registered NISN\\\/Email. If you forgot your password, use the 'Forgot Password' feature on the login page or contact the school Administration for a password reset request.",
+                "For portal account access issues: make sure your NISN\\\/NIP and password are correct. Self-service recovery is available via the Forgot Password link with a secure token sent to your WhatsApp\\\/Email contact."
             ]
         },
         {
@@ -301,11 +441,19 @@
                 "kapan libur sekolah",
                 "jadwal kegiatan sekolah",
                 "agenda sekolah terdekat",
-                "sistem ujian cbt"
+                "sistem ujian cbt",
+                "exam schedule",
+                "academic calendar",
+                "when is the school holiday",
+                "cbt exam system"
             ],
             "responses": [
                 "Kalender akademik, jadwal asesmen sumatif\/ujian CBT, dan hari libur sekolah dapat dilihat secara real-time pada menu **Kalender Akademik** di dashboard masing-masing.",
                 "Ujian sekolah menggunakan sistem CBT terintegrasi dengan pengamanan proctoring layar penuh. Jadwal pelaksanaan dan kartu peserta ujian dapat diakses melalui menu Modul Ujian."
+            ],
+            "responses_en": [
+                "The academic calendar, summative assessment\\\/CBT exam schedules, and school holidays can be viewed in real time in the **Academic Calendar** menu of each dashboard.",
+                "School exams use an integrated CBT system with full-screen proctoring security. Exam schedules and participant cards are available in the Exam Module menu."
             ]
         }
     ],

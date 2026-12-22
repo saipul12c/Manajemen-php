@@ -16,7 +16,7 @@ if (!in_array($user_role, ['administrator', 'staf', 'guru'], true)) {
 
 $is_staff = in_array($user_role, ['administrator', 'staf'], true);
 $school_info = getSchoolSettings($pdo);
-$page_title  = "Barang Habis Pakai & ATK Sarpras";
+$page_title  = __t('sarpras.consumables.title', 'Barang Habis Pakai & ATK Sarpras');
 
 // 1. Auto-create tabel inventory_consumables & logs
 $pdo->exec("
@@ -56,7 +56,7 @@ $message_type = "";
 // 2. POST Actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_staff) {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('sarpras.consumables.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $action = $_POST['action'] ?? '';
@@ -73,7 +73,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_staff) {
             $price       = (float)($_POST['unit_price'] ?? 0);
 
             if (empty($item_name)) {
-                $message = "Nama barang ATK wajib diisi.";
+                $message = __t('sarpras.consumables.err_name_required', 'Nama barang ATK wajib diisi.');
                 $message_type = "error";
             } else {
                 if (empty($item_code)) {
@@ -99,10 +99,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_staff) {
                     }
 
                     logActivity($pdo, 'ADD_CONSUMABLE', "Menambahkan master ATK $item_name ($item_code)");
-                    $message = "Barang habis pakai ($item_name) berhasil ditambahkan!";
+                    $message = __tf('sarpras.consumables.msg_added', ['name' => $item_name], 'Barang habis pakai (:name) berhasil ditambahkan!');
                     $message_type = "success";
                 } catch (PDOException $e) {
-                    $message = "Kode barang sudah pernah digunakan, gunakan kode lain.";
+                    $message = __t('sarpras.consumables.err_duplicate_code', 'Kode barang sudah pernah digunakan, gunakan kode lain.');
                     $message_type = "error";
                 }
             }
@@ -128,7 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_staff) {
                 ")->execute([$item_id, $quantity, $source, $log_date, $user_id]);
 
                 logActivity($pdo, 'STOCK_IN_CONSUMABLE', "Restock {$quantity} {$it['item_name']}");
-                $message = "Stok masuk berhasil dicatat (+{$quantity} unit)!";
+                $message = __tf('sarpras.consumables.msg_stock_in', ['qty' => $quantity], 'Stok masuk berhasil dicatat (+:qty unit)!');
                 $message_type = "success";
             }
         }
@@ -147,10 +147,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_staff) {
             $it = $stmt_chk->fetch();
 
             if (!$it) {
-                $message = "Barang tidak ditemukan.";
+                $message = __t('sarpras.consumables.err_item_not_found', 'Barang tidak ditemukan.');
                 $message_type = "error";
             } elseif ($quantity > $it['current_stock']) {
-                $message = "Stok tidak mencukupi! Sisa stok fisik hanya {$it['current_stock']}.";
+                $message = __tf('sarpras.consumables.err_insufficient', ['stock' => $it['current_stock']], 'Stok tidak mencukupi! Sisa stok fisik hanya :stock.');
                 $message_type = "error";
             } else {
                 $pdo->prepare("UPDATE inventory_consumables SET current_stock = current_stock - ? WHERE id = ?")->execute([$quantity, $item_id]);
@@ -161,7 +161,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $is_staff) {
                 ")->execute([$item_id, $quantity, $recipient, $unit_dest, $purpose, $log_date, $user_id]);
 
                 logActivity($pdo, 'STOCK_OUT_CONSUMABLE', "Pengeluaran {$quantity} {$it['item_name']} untuk $recipient ($unit_dest)");
-                $message = "Pengeluaran ATK ({$it['item_name']}) sebanyak {$quantity} unit berhasil dicatat!";
+                $message = __tf('sarpras.consumables.msg_stock_out', ['name' => $it['item_name'], 'qty' => $quantity], 'Pengeluaran ATK (:name) sebanyak :qty unit berhasil dicatat!');
                 $message_type = "success";
             }
         }
@@ -232,31 +232,31 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-400 mb-1">
-                <span>Sarana Prasarana & Tata Usaha</span>
+                <span><?= htmlspecialchars(__t('sarpras.consumables.breadcrumb_unit', 'Sarana Prasarana & Tata Usaha')) ?></span>
                 <span>•</span>
-                <span>Barang Habis Pakai</span>
+                <span><?= htmlspecialchars(__t('sarpras.consumables.breadcrumb', 'Barang Habis Pakai')) ?></span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/30">
                     <i class="fa-solid fa-stapler text-lg"></i>
                 </span>
-                Barang Habis Pakai & ATK
+                <?= htmlspecialchars(__t('sarpras.consumables.heading', 'Barang Habis Pakai & ATK')) ?>
             </h1>
             <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                Inventarisasi alat tulis kantor, kertas, tinta printer, bahan laboratorium, dan kartu stok distribusi unit kerja.
+                <?= htmlspecialchars(__t('sarpras.consumables.subtitle', 'Inventarisasi alat tulis kantor, kertas, tinta printer, bahan laboratorium, dan kartu stok distribusi unit kerja.')) ?>
             </p>
         </div>
 
         <?php if ($is_staff): ?>
             <div class="flex items-center gap-2 flex-wrap">
                 <button onclick="document.getElementById('modalAddConsumable').classList.remove('hidden')" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 transition flex items-center gap-2 cursor-pointer">
-                    <i class="fa-solid fa-plus"></i> Tambah Master ATK
+                    <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('sarpras.consumables.add_master', 'Tambah Master ATK')) ?>
                 </button>
                 <button onclick="document.getElementById('modalStockOut').classList.remove('hidden')" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition flex items-center gap-2 cursor-pointer">
-                    <i class="fa-solid fa-dolly"></i> Keluarkan ATK
+                    <i class="fa-solid fa-dolly"></i> <?= htmlspecialchars(__t('sarpras.consumables.issue_atk', 'Keluarkan ATK')) ?>
                 </button>
                 <a href="inventory.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5">
-                    <i class="fa-solid fa-boxes-stacked text-amber-400"></i> Aset Tetap Sarpras
+                    <i class="fa-solid fa-boxes-stacked text-amber-400"></i> <?= htmlspecialchars(__t('sarpras.consumables.fixed_assets', 'Aset Tetap Sarpras')) ?>
                 </a>
             </div>
         <?php endif; ?>
@@ -265,24 +265,24 @@ require_once __DIR__ . "/../includes/header.php";
     <!-- KPI Stats Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4">
-            <span class="text-[10px] uppercase font-bold text-slate-400">Total Jenis Barang ATK</span>
-            <div class="text-2xl font-black text-white mt-1"><?= $stat_total_items ?> Item</div>
-            <span class="text-[10px] text-slate-400">Tersedia dalam katalog master</span>
+            <span class="text-[10px] uppercase font-bold text-slate-400"><?= htmlspecialchars(__t('sarpras.consumables.kpi_total', 'Total Jenis Barang ATK')) ?></span>
+            <div class="text-2xl font-black text-white mt-1"><?= $stat_total_items ?> <?= htmlspecialchars(__t('sarpras.consumables.unit_items', 'Item')) ?></div>
+            <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('sarpras.consumables.kpi_total_hint', 'Tersedia dalam katalog master')) ?></span>
         </div>
 
         <a href="consumables.php?low_stock=1" class="rounded-2xl border <?= $stat_low_stock > 0 ? 'border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/15' : 'border-white/10 bg-slate-900/60' ?> p-4 transition group">
             <div class="flex items-center justify-between">
-                <span class="text-[10px] uppercase font-bold text-rose-400">Peringatan Stok Menipis</span>
+                <span class="text-[10px] uppercase font-bold text-rose-400"><?= htmlspecialchars(__t('sarpras.consumables.kpi_low', 'Peringatan Stok Menipis')) ?></span>
                 <i class="fa-solid fa-triangle-exclamation text-rose-400 <?= $stat_low_stock > 0 ? 'animate-bounce' : '' ?>"></i>
             </div>
-            <div class="text-2xl font-black text-rose-300 mt-1"><?= $stat_low_stock ?> Barang</div>
-            <span class="text-[10px] text-slate-400 group-hover:text-rose-300">Stok berada di bawah batas minimum</span>
+            <div class="text-2xl font-black text-rose-300 mt-1"><?= $stat_low_stock ?> <?= htmlspecialchars(__t('sarpras.consumables.unit_goods', 'Barang')) ?></div>
+            <span class="text-[10px] text-slate-400 group-hover:text-rose-300"><?= htmlspecialchars(__t('sarpras.consumables.kpi_low_hint', 'Stok berada di bawah batas minimum')) ?></span>
         </a>
 
         <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-            <span class="text-[10px] uppercase font-bold text-emerald-300">Pengeluaran Bulan Ini</span>
-            <div class="text-2xl font-black text-white mt-1"><?= number_format($stat_out_month) ?> Item</div>
-            <span class="text-[10px] text-slate-400">Didistribusikan ke unit kerja</span>
+            <span class="text-[10px] uppercase font-bold text-emerald-300"><?= htmlspecialchars(__t('sarpras.consumables.kpi_out', 'Pengeluaran Bulan Ini')) ?></span>
+            <div class="text-2xl font-black text-white mt-1"><?= number_format($stat_out_month) ?> <?= htmlspecialchars(__t('sarpras.consumables.unit_items', 'Item')) ?></div>
+            <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('sarpras.consumables.kpi_out_hint', 'Didistribusikan ke unit kerja')) ?></span>
         </div>
     </div>
 
@@ -291,9 +291,9 @@ require_once __DIR__ . "/../includes/header.php";
         <form method="GET" class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 flex-wrap">
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Kategori Barang</label>
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.category_label', 'Kategori Barang')) ?></label>
                     <select name="category" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-amber-500">
-                        <option value="">Semua Kategori</option>
+                        <option value=""><?= htmlspecialchars(__t('sarpras.consumables.all_categories', 'Semua Kategori')) ?></option>
                         <option value="Kertas & Map" <?= $filter_cat === 'Kertas & Map' ? 'selected' : '' ?>>Kertas & Map</option>
                         <option value="Tinta & Toner" <?= $filter_cat === 'Tinta & Toner' ? 'selected' : '' ?>>Tinta & Toner</option>
                         <option value="Alat Tulis" <?= $filter_cat === 'Alat Tulis' ? 'selected' : '' ?>>Alat Tulis (Pen, Spidol, dll)</option>
@@ -304,20 +304,20 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
 
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Cari Nama / Kode</label>
-                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Nama barang atau kode..." class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-amber-500 w-52">
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.search_label', 'Cari Nama / Kode')) ?></label>
+                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="<?= htmlspecialchars(__t('sarpras.consumables.search_placeholder', 'Nama barang atau kode...'), ENT_QUOTES, 'UTF-8') ?>" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-amber-500 w-52">
                 </div>
 
                 <div class="self-end">
-                    <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-1.5 text-xs font-bold text-white transition">Filter</button>
+                    <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-1.5 text-xs font-bold text-white transition"><?= htmlspecialchars(__t('sarpras.consumables.filter', 'Filter')) ?></button>
                     <?php if ($filter_cat !== '' || $filter_low || $search !== ''): ?>
-                        <a href="consumables.php" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-400 hover:text-white">Reset</a>
+                        <a href="consumables.php" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-400 hover:text-white"><?= htmlspecialchars(__t('sarpras.consumables.reset', 'Reset')) ?></a>
                     <?php endif; ?>
                 </div>
             </div>
 
             <div class="text-xs text-slate-400 self-end">
-                Menampilkan <strong class="text-white"><?= count($consumables) ?></strong> master barang habis pakai
+                <?= htmlspecialchars(__t('sarpras.consumables.showing', 'Menampilkan')) ?> <strong class="text-white"><?= count($consumables) ?></strong> <?= htmlspecialchars(__t('sarpras.consumables.master_records', 'master barang habis pakai')) ?>
             </div>
         </form>
     </div>
@@ -328,13 +328,13 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-xs text-left">
                 <thead class="bg-slate-950 text-slate-400 uppercase tracking-wider font-semibold border-b border-white/10">
                     <tr>
-                        <th class="py-3 px-4">Kode & Nama Barang</th>
-                        <th class="py-3 px-4">Kategori</th>
-                        <th class="py-3 px-4 text-center">Stok Fisik</th>
-                        <th class="py-3 px-4 text-center">Min. Stok</th>
-                        <th class="py-3 px-4">Lokasi Simpan</th>
-                        <th class="py-3 px-4 text-center">Status</th>
-                        <?php if ($is_staff): ?><th class="py-3 px-4 text-right">Aksi Cepat</th><?php endif; ?>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('sarpras.consumables.th_code_name', 'Kode & Nama Barang')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('sarpras.consumables.th_category', 'Kategori')) ?></th>
+                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('sarpras.consumables.th_stock', 'Stok Fisik')) ?></th>
+                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('sarpras.consumables.th_min_stock', 'Min. Stok')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('sarpras.consumables.th_location', 'Lokasi Simpan')) ?></th>
+                        <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('sarpras.consumables.th_status', 'Status')) ?></th>
+                        <?php if ($is_staff): ?><th class="py-3 px-4 text-right"><?= htmlspecialchars(__t('sarpras.consumables.th_action', 'Aksi Cepat')) ?></th><?php endif; ?>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-300">
@@ -342,7 +342,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <tr>
                             <td colspan="7" class="py-10 text-center text-slate-500">
                                 <i class="fa-solid fa-box-open text-3xl mb-2 block"></i>
-                                Belum ada barang ATK yang sesuai kriteria pencarian.
+                                <?= htmlspecialchars(__t('sarpras.consumables.empty', 'Belum ada barang ATK yang sesuai kriteria pencarian.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -372,21 +372,21 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3 px-4 text-center">
                                     <?php if ($is_low): ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-rose-500/15 border border-rose-500/30 px-2 py-0.5 text-[10px] font-bold text-rose-300 animate-pulse">
-                                            <i class="fa-solid fa-triangle-exclamation"></i> Menipis
+                                            <i class="fa-solid fa-triangle-exclamation"></i> <?= htmlspecialchars(__t('sarpras.consumables.badge_low', 'Menipis')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                                            <i class="fa-solid fa-check"></i> Aman
+                                            <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('sarpras.consumables.badge_safe', 'Aman')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
                                 <?php if ($is_staff): ?>
                                     <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                                        <button onclick="openStockInModal(<?= $c['id'] ?>, '<?= htmlspecialchars(addslashes($c['item_name'])) ?>', '<?= htmlspecialchars($c['unit']) ?>')" class="rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2 py-1 text-[11px] font-bold text-emerald-300 transition cursor-pointer" title="Catat Restock / Barang Masuk">
-                                            <i class="fa-solid fa-arrow-down"></i> Restock
+                                        <button onclick="openStockInModal(<?= $c['id'] ?>, '<?= htmlspecialchars(addslashes($c['item_name'])) ?>', '<?= htmlspecialchars($c['unit']) ?>')" class="rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 px-2 py-1 text-[11px] font-bold text-emerald-300 transition cursor-pointer" title="<?= htmlspecialchars(__t('sarpras.consumables.restock_title', 'Catat Restock / Barang Masuk'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-arrow-down"></i> <?= htmlspecialchars(__t('sarpras.consumables.restock', 'Restock')) ?>
                                         </button>
-                                        <button onclick="openStockOutModal(<?= $c['id'] ?>, '<?= htmlspecialchars(addslashes($c['item_name'])) ?>', <?= $c['current_stock'] ?>, '<?= htmlspecialchars($c['unit']) ?>')" class="rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2 py-1 text-[11px] font-bold text-blue-300 transition cursor-pointer" title="Keluarkan Barang">
-                                            <i class="fa-solid fa-arrow-up"></i> Distribusi
+                                        <button onclick="openStockOutModal(<?= $c['id'] ?>, '<?= htmlspecialchars(addslashes($c['item_name'])) ?>', <?= $c['current_stock'] ?>, '<?= htmlspecialchars($c['unit']) ?>')" class="rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 px-2 py-1 text-[11px] font-bold text-blue-300 transition cursor-pointer" title="<?= htmlspecialchars(__t('sarpras.consumables.issue_title', 'Keluarkan Barang'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-arrow-up"></i> <?= htmlspecialchars(__t('sarpras.consumables.distribution', 'Distribusi')) ?>
                                         </button>
                                     </td>
                                 <?php endif; ?>
@@ -401,33 +401,33 @@ require_once __DIR__ . "/../includes/header.php";
     <!-- Riwayat Transaksi ATK Terakhir -->
     <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 space-y-4">
         <h3 class="text-sm font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> Riwayat Sirkulasi Barang Habis Pakai Terbaru
+            <i class="fa-solid fa-clock-rotate-left text-amber-400"></i> <?= htmlspecialchars(__t('sarpras.consumables.history_title', 'Riwayat Sirkulasi Barang Habis Pakai Terbaru')) ?>
         </h3>
         <div class="overflow-x-auto">
             <table class="w-full text-xs text-left">
                 <thead class="bg-slate-950 text-slate-400 uppercase tracking-wider font-semibold border-b border-white/10">
                     <tr>
-                        <th class="py-2.5 px-3">Tanggal</th>
-                        <th class="py-2.5 px-3">Jenis</th>
-                        <th class="py-2.5 px-3">Nama Barang</th>
-                        <th class="py-2.5 px-3 text-center">Jumlah</th>
-                        <th class="py-2.5 px-3">Penerima / Sumber</th>
-                        <th class="py-2.5 px-3">Unit Kerja / Keperluan</th>
-                        <th class="py-2.5 px-3">Petugas TU</th>
+                        <th class="py-2.5 px-3"><?= htmlspecialchars(__t('sarpras.consumables.th_date', 'Tanggal')) ?></th>
+                        <th class="py-2.5 px-3"><?= htmlspecialchars(__t('sarpras.consumables.th_type', 'Jenis')) ?></th>
+                        <th class="py-2.5 px-3"><?= htmlspecialchars(__t('sarpras.consumables.th_item_name', 'Nama Barang')) ?></th>
+                        <th class="py-2.5 px-3 text-center"><?= htmlspecialchars(__t('sarpras.consumables.th_qty', 'Jumlah')) ?></th>
+                        <th class="py-2.5 px-3"><?= htmlspecialchars(__t('sarpras.consumables.th_recipient', 'Penerima / Sumber')) ?></th>
+                        <th class="py-2.5 px-3"><?= htmlspecialchars(__t('sarpras.consumables.th_unit_purpose', 'Unit Kerja / Keperluan')) ?></th>
+                        <th class="py-2.5 px-3"><?= htmlspecialchars(__t('sarpras.consumables.th_officer', 'Petugas TU')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-300">
                     <?php if (empty($recent_logs)): ?>
-                        <tr><td colspan="7" class="py-4 text-center text-slate-500">Belum ada riwayat transaksi barang.</td></tr>
+                        <tr><td colspan="7" class="py-4 text-center text-slate-500"><?= htmlspecialchars(__t('sarpras.consumables.history_empty', 'Belum ada riwayat transaksi barang.')) ?></td></tr>
                     <?php else: ?>
                         <?php foreach ($recent_logs as $lg): ?>
                             <tr class="hover:bg-white/5 transition">
                                 <td class="py-2 px-3 font-mono text-[11px]"><?= date('d/m/Y', strtotime($lg['log_date'])) ?></td>
                                 <td class="py-2 px-3">
                                     <?php if ($lg['type'] === 'masuk'): ?>
-                                        <span class="inline-flex items-center gap-1 text-emerald-400 font-bold"><i class="fa-solid fa-circle-arrow-down text-[10px]"></i> Masuk</span>
+                                        <span class="inline-flex items-center gap-1 text-emerald-400 font-bold"><i class="fa-solid fa-circle-arrow-down text-[10px]"></i> <?= htmlspecialchars(__t('sarpras.consumables.log_in', 'Masuk')) ?></span>
                                     <?php else: ?>
-                                        <span class="inline-flex items-center gap-1 text-blue-400 font-bold"><i class="fa-solid fa-circle-arrow-up text-[10px]"></i> Keluar</span>
+                                        <span class="inline-flex items-center gap-1 text-blue-400 font-bold"><i class="fa-solid fa-circle-arrow-up text-[10px]"></i> <?= htmlspecialchars(__t('sarpras.consumables.log_out', 'Keluar')) ?></span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-2 px-3 font-semibold text-white"><?= htmlspecialchars($lg['item_name']) ?></td>
@@ -451,7 +451,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-white/10">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-plus text-amber-400"></i> Tambah Master Barang Habis Pakai / ATK
+                <i class="fa-solid fa-plus text-amber-400"></i> <?= htmlspecialchars(__t('sarpras.consumables.modal_add_title', 'Tambah Master Barang Habis Pakai / ATK')) ?>
             </h3>
             <button onclick="document.getElementById('modalAddConsumable').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -462,11 +462,11 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kode Barang</label>
-                    <input type="text" name="item_code" placeholder="Auto-generate jika kosong" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_code', 'Kode Barang')) ?></label>
+                    <input type="text" name="item_code" placeholder="<?= htmlspecialchars(__t('sarpras.consumables.ph_code', 'Auto-generate jika kosong'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori Barang</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.category_label', 'Kategori Barang')) ?></label>
                     <select name="category" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                         <option value="Kertas & Map">Kertas & Map</option>
                         <option value="Tinta & Toner">Tinta & Toner</option>
@@ -479,42 +479,42 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Barang *</label>
-                <input type="text" name="item_name" required placeholder="Contoh: Kertas HVS A4 80gr Sinar Dunia / Spidol Snowman Boardmarker" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_name', 'Nama Barang *')) ?></label>
+                <input type="text" name="item_name" required placeholder="<?= htmlspecialchars(__t('sarpras.consumables.ph_name', 'Contoh: Kertas HVS A4 80gr Sinar Dunia / Spidol Snowman Boardmarker'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
             </div>
 
             <div class="grid grid-cols-3 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Satuan</label>
-                    <input type="text" name="unit" value="Rim" placeholder="Rim, Box, Pcs, Botol" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_unit', 'Satuan')) ?></label>
+                    <input type="text" name="unit" value="Rim" placeholder="<?= htmlspecialchars(__t('sarpras.consumables.ph_unit', 'Rim, Box, Pcs, Botol'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Stok Awal</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_initial_stock', 'Stok Awal')) ?></label>
                     <input type="number" name="initial_stock" value="10" min="0" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Min. Stok Alert</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_min_stock', 'Min. Stok Alert')) ?></label>
                     <input type="number" name="min_stock" value="3" min="1" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Lokasi Penyimpanan</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_storage', 'Lokasi Penyimpanan')) ?></label>
                     <input type="text" name="storage_location" value="Lemari ATK Ruang TU" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Estimasi Harga Satuan (Rp)</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_price', 'Estimasi Harga Satuan (Rp)')) ?></label>
                     <input type="number" name="unit_price" value="55000" step="1000" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500 font-mono">
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalAddConsumable').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('sarpras.consumables.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-amber-600 px-5 py-2 text-xs font-bold text-slate-950 shadow-lg shadow-amber-500/20 hover:bg-amber-500 cursor-pointer">
-                    Simpan Master ATK
+                    <?= htmlspecialchars(__t('sarpras.consumables.save_master', 'Simpan Master ATK')) ?>
                 </button>
             </div>
         </form>
@@ -525,10 +525,10 @@ require_once __DIR__ . "/../includes/header.php";
 <div id="modalStockIn" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur p-4 hidden">
     <div class="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-arrow-down text-emerald-400"></i> Catat Restock / Barang Masuk
+            <i class="fa-solid fa-arrow-down text-emerald-400"></i> <?= htmlspecialchars(__t('sarpras.consumables.restock_title', 'Catat Restock / Barang Masuk')) ?>
         </h3>
         <p class="text-xs text-slate-300">
-            Barang: <strong id="in_item_name" class="text-white"></strong>
+            <?= htmlspecialchars(__t('sarpras.consumables.item_label', 'Barang')) ?>: <strong id="in_item_name" class="text-white"></strong>
         </p>
 
         <form method="POST" class="space-y-3.5">
@@ -538,26 +538,26 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Jumlah Masuk *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_qty_in', 'Jumlah Masuk *')) ?></label>
                     <input type="number" name="quantity" required min="1" value="5" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Masuk</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_date_in', 'Tanggal Masuk')) ?></label>
                     <input type="date" name="log_date" value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Sumber Pengadaan / Toko</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_source', 'Sumber Pengadaan / Toko')) ?></label>
                 <input type="text" name="source" value="Belanja Operasional BOS" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalStockIn').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('sarpras.consumables.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-500 cursor-pointer">
-                    Simpan Stok Masuk
+                    <?= htmlspecialchars(__t('sarpras.consumables.save_stock_in', 'Simpan Stok Masuk')) ?>
                 </button>
             </div>
         </form>
@@ -568,7 +568,7 @@ require_once __DIR__ . "/../includes/header.php";
 <div id="modalStockOut" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur p-4 hidden">
     <div class="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <h3 class="text-base font-bold text-white flex items-center gap-2">
-            <i class="fa-solid fa-arrow-up text-blue-400"></i> Formulir Pengeluaran / Distribusi ATK
+            <i class="fa-solid fa-arrow-up text-blue-400"></i> <?= htmlspecialchars(__t('sarpras.consumables.modal_out_title', 'Formulir Pengeluaran / Distribusi ATK')) ?>
         </h3>
 
         <form method="POST" class="space-y-3.5">
@@ -576,11 +576,11 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="stock_out">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Barang yang Dikeluarkan *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_select_item', 'Pilih Barang yang Dikeluarkan *')) ?></label>
                 <select name="item_id" id="out_item_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                     <?php foreach ($consumables as $cs): ?>
                         <option value="<?= $cs['id'] ?>">
-                            <?= htmlspecialchars($cs['item_name']) ?> (Sisa: <?= $cs['current_stock'] ?> <?= htmlspecialchars($cs['unit']) ?>)
+                            <?= htmlspecialchars($cs['item_name']) ?> (<?= htmlspecialchars(__t('sarpras.consumables.remaining', 'Sisa')) ?>: <?= $cs['current_stock'] ?> <?= htmlspecialchars($cs['unit']) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -588,22 +588,22 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Jumlah Diambil *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_qty_out', 'Jumlah Diambil *')) ?></label>
                     <input type="number" name="quantity" required min="1" value="1" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500 font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Keluar</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_date_out', 'Tanggal Keluar')) ?></label>
                     <input type="date" name="log_date" value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Pengambil *</label>
-                    <input type="text" name="recipient_name" required placeholder="Nama guru / staf" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_recipient', 'Nama Pengambil *')) ?></label>
+                    <input type="text" name="recipient_name" required placeholder="<?= htmlspecialchars(__t('sarpras.consumables.ph_recipient', 'Nama guru / staf'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Unit Kerja / Ruangan</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_unit_room', 'Unit Kerja / Ruangan')) ?></label>
                     <select name="recipient_unit" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                         <option value="Ruang Guru">Ruang Guru</option>
                         <option value="Ruang Tata Usaha">Ruang Tata Usaha</option>
@@ -617,16 +617,16 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Keperluan / Catatan</label>
-                <input type="text" name="purpose" placeholder="Contoh: Penggandaan soal asesmen / administrasi raport" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('sarpras.consumables.form_purpose', 'Keperluan / Catatan')) ?></label>
+                <input type="text" name="purpose" placeholder="<?= htmlspecialchars(__t('sarpras.consumables.ph_purpose', 'Contoh: Penggandaan soal asesmen / administrasi raport'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalStockOut').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('sarpras.consumables.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-blue-500/20 hover:bg-blue-500 cursor-pointer">
-                    Catat Pengeluaran
+                    <?= htmlspecialchars(__t('sarpras.consumables.save_stock_out', 'Catat Pengeluaran')) ?>
                 </button>
             </div>
         </form>

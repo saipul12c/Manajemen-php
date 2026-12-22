@@ -7,6 +7,7 @@ require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
 requireRole(['staf', 'administrator']);
+requireStaffCapability('finance.bookkeeping');
 
 $school_info = getSchoolSettings($pdo);
 
@@ -20,6 +21,9 @@ $months = [
     '05' => 'Mei', '06' => 'Juni', '07' => 'Juli', '08' => 'Agustus',
     '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
 ];
+
+// Nama bulan untuk tampilan; $months di atas tetap dipakai untuk pencocokan data.
+$month_labels = i18nMonthNames();
 
 $month_name_str = !empty($filter_month) ? ($months[$filter_month] ?? $filter_month) : "Semua_Bulan";
 
@@ -89,29 +93,29 @@ $output = fopen('php://output', 'w');
 fprintf($output, chr(0xEF).chr(0xBB).chr(0xBF));
 
 // Metadata Dokumen
-fputcsv($output, ['LAPORAN KEUANGAN & REKAPITULASI TAGIHAN SPP SISWA']);
-fputcsv($output, ['Nama Lembaga', $school_info['school_name'] ?? 'SMA Bina Bangsa Nusantara']);
-fputcsv($output, ['Periode Filter', ($months[$filter_month] ?? 'Semua Bulan') . ' ' . $filter_year]);
-fputcsv($output, ['Filter Status', !empty($filter_status) ? ucfirst(str_replace('_', ' ', $filter_status)) : 'Semua Status']);
-fputcsv($output, ['Filter Kelas', $filter_class > 0 ? "ID Kelas {$filter_class}" : 'Semua Kelas']);
-fputcsv($output, ['Tanggal Unduh', date('d/m/Y H:i:s') . ' WIB']);
-fputcsv($output, ['Petugas / Bendahara', $_SESSION['user_name'] ?? 'Staf']);
+fputcsv($output, [__t('keuangan.export.report_title', 'LAPORAN KEUANGAN & REKAPITULASI TAGIHAN SPP SISWA')]);
+fputcsv($output, [__t('keuangan.export.institution_name', 'Nama Lembaga'), $school_info['school_name'] ?? 'SMA Bina Bangsa Nusantara']);
+fputcsv($output, [__t('keuangan.export.period_filter', 'Periode Filter'), ($month_labels[(int)$filter_month] ?? __t('keuangan.export.all_months', 'Semua Bulan')) . ' ' . $filter_year]);
+fputcsv($output, [__t('keuangan.export.status_filter', 'Filter Status'), !empty($filter_status) ? ucfirst(str_replace('_', ' ', $filter_status)) : __t('keuangan.export.all_status', 'Semua Status')]);
+fputcsv($output, [__t('keuangan.export.class_filter', 'Filter Kelas'), $filter_class > 0 ? __tf('keuangan.export.class_id', ['id' => $filter_class], 'ID Kelas :id') : __t('keuangan.export.all_classes', 'Semua Kelas')]);
+fputcsv($output, [__t('keuangan.export.download_date', 'Tanggal Unduh'), date('d/m/Y H:i:s') . ' WIB']);
+fputcsv($output, [__t('keuangan.export.officer', 'Petugas / Bendahara'), $_SESSION['user_name'] ?? __t('keuangan.export.default_staff', 'Staf')]);
 fputcsv($output, []); // Baris Kosong
 
 // Baris Judul Kolom
 fputcsv($output, [
-    'No',
-    'Nama Lengkap Siswa',
+    __t('keuangan.export.col_no', 'No'),
+    __t('keuangan.export.col_student', 'Nama Lengkap Siswa'),
     'NISN',
-    'Kelas / Rombel',
-    'Judul Tagihan',
-    'Periode Tagihan',
-    'Nominal Tagihan (Rp)',
-    'Jatuh Tempo',
-    'Status Pembayaran',
-    'Metode Pembayaran',
-    'Tanggal Bayar',
-    'Petugas Verifikasi'
+    __t('keuangan.export.col_class', 'Kelas / Rombel'),
+    __t('keuangan.export.col_bill_title', 'Judul Tagihan'),
+    __t('keuangan.export.col_period', 'Periode Tagihan'),
+    __t('keuangan.export.col_bill_amount', 'Nominal Tagihan (Rp)'),
+    __t('keuangan.export.col_due_date', 'Jatuh Tempo'),
+    __t('keuangan.export.col_status', 'Status Pembayaran'),
+    __t('keuangan.export.col_method', 'Metode Pembayaran'),
+    __t('keuangan.export.col_paid_date', 'Tanggal Bayar'),
+    __t('keuangan.export.col_verifier', 'Petugas Verifikasi')
 ]);
 
 $no = 1;
@@ -125,20 +129,20 @@ foreach ($bills as $b) {
 
     if ($b['status'] === 'lunas') {
         $tot_collected += $amt;
-        $status_label = 'Lunas';
+        $status_label = __t('keuangan.export.status_paid', 'Lunas');
     } elseif ($b['status'] === 'menunggu_verifikasi') {
         $tot_pending += $amt;
-        $status_label = 'Menunggu Verifikasi';
+        $status_label = __t('keuangan.export.status_pending', 'Menunggu Verifikasi');
     } else {
         $tot_pending += $amt;
-        $status_label = 'Belum Lunas';
+        $status_label = __t('keuangan.export.status_unpaid', 'Belum Lunas');
     }
 
     fputcsv($output, array_map('sanitizeCsvCell', [
         $no++,
         $b['student_name'],
         "'" . ($b['nisn'] ?: '-'),
-        $b['class_name'] ?? 'Reguler',
+        $b['class_name'] ?? __t('keuangan.export.class_regular', 'Reguler'),
         $b['title'],
         $b['month_period'] ?: '-',
         $amt,
@@ -154,11 +158,11 @@ foreach ($bills as $b) {
 fputcsv($output, []);
 $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
 
-fputcsv($output, ['RINGKASAN REKAPITULASI KEUANGAN']);
-fputcsv($output, ['Total Tagihan Diterbitkan', 'Rp ' . number_format($tot_billed, 0, ',', '.')]);
-fputcsv($output, ['Total Kas Masuk Terverifikasi', 'Rp ' . number_format($tot_collected, 0, ',', '.')]);
-fputcsv($output, ['Total Piutang / Belum Lunas', 'Rp ' . number_format($tot_pending, 0, ',', '.')]);
-fputcsv($output, ['Rasio Kolektibilitas Kas', number_format($rate, 1) . '%']);
+fputcsv($output, [__t('keuangan.export.summary_title', 'RINGKASAN REKAPITULASI KEUANGAN')]);
+fputcsv($output, [__t('keuangan.export.summary_billed', 'Total Tagihan Diterbitkan'), 'Rp ' . number_format($tot_billed, 0, ',', '.')]);
+fputcsv($output, [__t('keuangan.export.summary_collected', 'Total Kas Masuk Terverifikasi'), 'Rp ' . number_format($tot_collected, 0, ',', '.')]);
+fputcsv($output, [__t('keuangan.export.summary_pending', 'Total Piutang / Belum Lunas'), 'Rp ' . number_format($tot_pending, 0, ',', '.')]);
+fputcsv($output, [__t('keuangan.export.summary_rate', 'Rasio Kolektibilitas Kas'), number_format($rate, 1) . '%']);
 
 fclose($output);
 exit;

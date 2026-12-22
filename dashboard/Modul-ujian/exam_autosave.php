@@ -8,13 +8,23 @@ require_once __DIR__ . "/../../config/database.php";
 
 if (!isset($_SESSION['user_id'])) {
     http_response_code(401);
-    echo json_encode(['status' => 'error', 'message' => 'Sesi login telah kedaluwarsa.']);
+    echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.sesi_login_telah_kedaluwarsa', 'Sesi login telah kedaluwarsa.')]);
     exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-    echo json_encode(['status' => 'error', 'message' => 'Metode HTTP tidak diizinkan.']);
+    echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.metode_http_tidak_diizinkan', 'Metode HTTP tidak diizinkan.')]);
+    exit;
+}
+
+if (!isDbConnected() || $pdo instanceof OfflinePDO) {
+    http_response_code(503);
+    echo json_encode([
+        'status' => 'db_offline',
+        'db_offline' => true,
+        'message' => __t('exam.autosave.database_sekolah_tidak_tersedia_fitur', 'Database sekolah tidak tersedia. Fitur ujian dinonaktifkan sementara.')
+    ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
     exit;
 }
 
@@ -28,7 +38,7 @@ $data = json_decode($raw_input, true) ?: $_POST;
 $csrf_token = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($data['csrf_token'] ?? '');
 if (!validateCsrfToken($csrf_token, false)) {
     http_response_code(403);
-    echo json_encode(['status' => 'error', 'message' => 'Token keamanan CSRF tidak valid.']);
+    echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.token_keamanan_csrf_tidak_valid', 'Token keamanan CSRF tidak valid.')]);
     exit;
 }
 
@@ -36,7 +46,7 @@ $action = $data['action'] ?? '';
 $exam_id = (int) ($data['exam_id'] ?? 0);
 
 if ($exam_id <= 0) {
-    echo json_encode(['status' => 'error', 'message' => 'Parameter ID ujian tidak valid.']);
+    echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.parameter_id_ujian_tidak_valid', 'Parameter ID ujian tidak valid.')]);
     exit;
 }
 
@@ -46,7 +56,7 @@ $stmt_e->execute([$exam_id]);
 $exam = $stmt_e->fetch();
 
 if (!$exam) {
-    echo json_encode(['status' => 'error', 'message' => 'Paket ujian tidak ditemukan.']);
+    echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.paket_ujian_tidak_ditemukan', 'Paket ujian tidak ditemukan.')]);
     exit;
 }
 
@@ -60,7 +70,7 @@ if ($action === 'save_progress' || $action === 'heartbeat') {
     $sess = $stmt_sess->fetch();
 
     if (!$sess) {
-        echo json_encode(['status' => 'error', 'message' => 'Sesi pengerjaan belum dimulai secara resmi.']);
+        echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.sesi_pengerjaan_belum_dimulai_secara_resmi', 'Sesi pengerjaan belum dimulai secara resmi.')]);
         exit;
     }
 
@@ -81,7 +91,7 @@ if ($action === 'save_progress' || $action === 'heartbeat') {
             'status' => 'time_expired',
             'session_status' => 'force_submitted',
             'remaining_seconds' => 0,
-            'message' => 'Waktu pengerjaan ujian telah berakhir di server.'
+            'message' => __t('exam.autosave.waktu_pengerjaan_ujian_telah_berakhir_di', 'Waktu pengerjaan ujian telah berakhir di server.')
         ]);
         exit;
     }
@@ -92,7 +102,7 @@ if ($action === 'save_progress' || $action === 'heartbeat') {
             'status' => 'session_terminated',
             'session_status' => $sess['status'],
             'remaining_seconds' => $remaining_seconds,
-            'message' => 'Sesi ujian Anda telah berstatus ' . $sess['status']
+            'message' => __t('exam.autosave.sesi_ujian_anda_telah_berstatus', 'Sesi ujian Anda telah berstatus') . $sess['status']
         ]);
         exit;
     }
@@ -169,14 +179,14 @@ if ($action === 'save_progress' || $action === 'heartbeat') {
 if ($can_manage && $action === 'proctor_control') {
     if (function_exists('isExamProctor') && !isExamProctor($pdo, $exam_id, $user_id)) {
         http_response_code(403);
-        echo json_encode(['status' => 'error', 'message' => 'Anda tidak memiliki otoritas pengawas untuk ujian ini.']);
+        echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.anda_tidak_memiliki_otoritas_pengawas', 'Anda tidak memiliki otoritas pengawas untuk ujian ini.')]);
         exit;
     }
     $target_student_id = (int) ($data['student_id'] ?? 0);
     $subaction = $data['subaction'] ?? '';
 
     if ($target_student_id <= 0) {
-        echo json_encode(['status' => 'error', 'message' => 'Target siswa tidak valid.']);
+        echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.target_siswa_tidak_valid', 'Target siswa tidak valid.')]);
         exit;
     }
 
@@ -185,7 +195,7 @@ if ($can_manage && $action === 'proctor_control') {
     $sess = $stmt_sess->fetch();
 
     if (!$sess) {
-        echo json_encode(['status' => 'error', 'message' => 'Sesi siswa ini belum tercatat.']);
+        echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.sesi_siswa_ini_belum_tercatat', 'Sesi siswa ini belum tercatat.')]);
         exit;
     }
 
@@ -198,7 +208,7 @@ if ($can_manage && $action === 'proctor_control') {
         $pdo->prepare("UPDATE exam_submissions SET is_locked = 0, violation_count = 0 WHERE exam_id = ? AND student_id = ?")
             ->execute([$exam_id, $target_student_id]);
 
-        echo json_encode(['status' => 'success', 'message' => 'Sesi ujian siswa berhasil dibuka kuncinya (Unlocked).']);
+        echo json_encode(['status' => 'success', 'message' => __t('exam.autosave.sesi_ujian_siswa_berhasil_dibuka_kuncinya', 'Sesi ujian siswa berhasil dibuka kuncinya (Unlocked).')]);
         exit;
     } elseif ($subaction === 'reset_session') {
         // Reset waktu sesi / izinkan login ulang jika PC siswa mati/hang
@@ -221,18 +231,18 @@ if ($can_manage && $action === 'proctor_control') {
         $pdo->prepare("DELETE FROM exam_submissions WHERE exam_id = ? AND student_id = ?")
             ->execute([$exam_id, $target_student_id]);
 
-        echo json_encode(['status' => 'success', 'message' => 'Sesi pengerjaan siswa berhasil direset. Siswa dapat melanjutkan pengerjaan.']);
+        echo json_encode(['status' => 'success', 'message' => __t('exam.autosave.sesi_pengerjaan_siswa_berhasil_direset', 'Sesi pengerjaan siswa berhasil direset. Siswa dapat melanjutkan pengerjaan.')]);
         exit;
     } elseif ($subaction === 'force_submit') {
         // Pengawas memaksa pengumpulan jawaban siswa saat ini
         $stmt_f = $pdo->prepare("UPDATE exam_student_sessions SET status = 'force_submitted', last_heartbeat = NOW() WHERE id = ?");
         $stmt_f->execute([$sess['id']]);
 
-        echo json_encode(['status' => 'success', 'message' => 'Ujian siswa berhasil dipaksa kumpulkan oleh Pengawas.']);
+        echo json_encode(['status' => 'success', 'message' => __t('exam.autosave.ujian_siswa_berhasil_dipaksa_kumpulkan', 'Ujian siswa berhasil dipaksa kumpulkan oleh Pengawas.')]);
         exit;
     }
 }
 
-echo json_encode(['status' => 'error', 'message' => 'Aksi tidak dikenali.']);
+echo json_encode(['status' => 'error', 'message' => __t('exam.autosave.aksi_tidak_dikenali', 'Aksi tidak dikenali.')]);
 exit;
 

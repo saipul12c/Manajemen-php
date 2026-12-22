@@ -5,6 +5,11 @@
  */
 declare(strict_types=1);
 
+// Pastikan helper i18n tersedia meskipun halaman tidak memuat config/database.php.
+if (!function_exists('__t')) {
+    require_once __DIR__ . '/../config/i18n.php';
+}
+
 $base_path = $base_path ?? '';
 
 if (!isset($school_info) && isset($pdo)) {
@@ -36,26 +41,26 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
                 </a>
 
                 <p class="text-xs text-slate-400 max-w-md leading-relaxed">
-                    Sistem informasi akademik dan tata kelola sekolah terpadu berbasis hak akses (Administrator, Staf TU, Guru, Siswa, dan Orang Tua). Mendorong digitalisasi pendidikan yang aman, transparan, dan berkesinambungan.
+                    <?= htmlspecialchars(__t('footer.description')) ?>
                 </p>
 
                 <div class="flex items-center gap-3 pt-1">
                     <?php if (!function_exists('isDbConnected') || isDbConnected()): ?>
                     <span class="inline-flex items-center gap-2 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-400">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-                        Semua Layanan Sistem Berjalan Normal
+                        <?= htmlspecialchars(__t('footer.all_services_ok')) ?>
                     </span>
                     <?php else: ?>
                     <span class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-semibold text-amber-300">
                         <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
-                        Mode Offline — Fitur Database Dinonaktifkan
+                        <?= htmlspecialchars(__t('footer.offline')) ?>
                     </span>
                     <?php endif; ?>
                 </div>
 
                 <?php if (!empty($school_info['social_instagram']) || !empty($school_info['social_youtube']) || !empty($school_info['social_facebook']) || !empty($school_info['social_tiktok'])): ?>
                 <div class="flex items-center gap-2.5 pt-2">
-                    <span class="text-[11px] text-slate-500 font-medium">Ikuti Kami:</span>
+                    <span class="text-[11px] text-slate-500 font-medium"><?= htmlspecialchars(__t('footer.follow')) ?></span>
                     <?php if (!empty($school_info['social_instagram'])): ?>
                     <a href="<?= htmlspecialchars($school_info['social_instagram']) ?>" target="_blank" title="Instagram Resmi" class="flex h-7 w-7 items-center justify-center rounded-lg bg-white/5 border border-white/10 text-rose-400 hover:bg-rose-500/20 hover:border-rose-500/30 transition text-xs">
                         <i class="fa-brands fa-instagram"></i>
@@ -83,47 +88,57 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
             <!-- Kolom 3: Tautan Cepat Navigasi -->
             <div>
                 <h4 class="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-blue-500 pl-2">
-                    Tautan Cepat
+                    <?= htmlspecialchars(__t('footer.quick_links')) ?>
                 </h4>
                 <ul class="space-y-2.5 text-xs">
                     <li>
                         <a href="<?= $base_path ?>index.php" class="hover:text-blue-400 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> Beranda Utama
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.home')) ?>
                         </a>
                     </li>
                     <li>
                         <a href="<?= $base_path ?>informasi.php" class="hover:text-sky-400 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> Papan Informasi
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.info_board')) ?>
                         </a>
                     </li>
                     <li>
                         <a href="<?= $base_path ?>about.php" class="hover:text-indigo-400 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> Profil & Tentang Kami
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.profile')) ?>
                         </a>
                     </li>
                     <li>
                         <a href="<?= $base_path ?>perpustakaan.php" class="hover:text-cyan-400 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> Perpustakaan Digital
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.library')) ?>
                         </a>
                     </li>
                     <li>
                         <a href="<?= $base_path ?>ppdb/ppdb.php" class="hover:text-emerald-400 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> Portal PPDB Online
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.ppdb')) ?>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= $base_path ?>kantin.php" class="hover:text-emerald-400 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.canteen_catalog')) ?>
+                        </a>
+                    </li>
+                    <li>
+                        <a href="<?= $base_path ?>mitra_kantin.php" class="hover:text-amber-400 transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.canteen')) ?>
                         </a>
                     </li>
                     <li>
                         <a href="<?= $base_path ?>kontak.php" class="hover:text-amber-400 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> Kontak Bantuan
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.contact_link')) ?>
                         </a>
                     </li>
                     <li>
                         <a href="<?= $base_path ?>faq.php" class="hover:text-teal-400 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> Pertanyaan Umum (FAQ)
+                            <i class="fa-solid fa-angle-right text-[10px] text-slate-500"></i> <?= htmlspecialchars(__t('footer.faq')) ?>
                         </a>
                     </li>
                     <li>
                         <a href="<?= $base_path ?>apps.php" class="text-teal-400 hover:text-teal-300 font-semibold transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-mobile-screen-button text-[10px] text-teal-400"></i> Unduh Aplikasi Sekolah
+                            <i class="fa-solid fa-mobile-screen-button text-[10px] text-teal-400"></i> <?= htmlspecialchars(__t('footer.apps')) ?>
                         </a>
                     </li>
                 </ul>
@@ -132,7 +147,7 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
             <!-- Kolom 4: Kontak & Alamat Sekolah -->
             <div>
                 <h4 class="text-white font-bold text-xs uppercase tracking-wider mb-4 border-l-2 border-emerald-500 pl-2">
-                    Kontak Sekolah
+                    <?= htmlspecialchars(__t('footer.contact')) ?>
                 </h4>
                 <ul class="space-y-3 text-xs text-slate-400">
                     <li class="flex items-start gap-2.5">
@@ -151,12 +166,12 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
                         <?php if (!function_exists('isDbConnected') || isDbConnected()): ?>
                         <a href="<?= $base_path ?>auth/login.php" class="inline-flex items-center gap-1.5 text-blue-400 hover:text-blue-300 font-semibold transition">
                             <i class="fa-solid fa-lock text-[10px]"></i>
-                            <span>Portal Login Civitas</span>
+                            <span><?= htmlspecialchars(__t('footer.civitas_login')) ?></span>
                         </a>
                         <?php else: ?>
-                        <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold cursor-not-allowed" title="Dinonaktifkan sementara karena koneksi database terputus">
+                        <span class="inline-flex items-center gap-1.5 text-slate-500 font-semibold cursor-not-allowed" title="<?= htmlspecialchars(__t('footer.civitas_login_disabled_title')) ?>">
                             <i class="fa-solid fa-lock text-[10px]"></i>
-                            <span>Portal Login Civitas (Nonaktif)</span>
+                            <span><?= htmlspecialchars(__t('footer.civitas_login_disabled')) ?></span>
                         </span>
                         <?php endif; ?>
                     </li>
@@ -167,9 +182,9 @@ $school_email   = $school_info['school_email'] ?? 'info@sekolah.sch.id';
 
         <!-- Copyright Bottom Bar -->
         <div class="mt-12 pt-6 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px] text-slate-500">
-            <p>&copy; <?= date('Y') ?> <?= htmlspecialchars($school_name) ?>. Seluruh hak cipta dilindungi.</p>
+            <p>&copy; <?= date('Y') ?> <?= htmlspecialchars($school_name) ?>. <?= htmlspecialchars(__t('footer.copyright')) ?></p>
             <p class="flex items-center gap-1">
-                <span>Ekosistem Manajemen Sekolah Terpadu</span>
+                <span><?= htmlspecialchars(__t('footer.ecosystem')) ?></span>
             </p>
         </div>
     </div>

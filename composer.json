@@ -1,0 +1,13 @@
+{
+    "name": "saipul12c/manajemen-php",
+    "description": "School management information system built with PHP.",
+    "license": "MIT",
+    "require": {
+        "minishlink/web-push": "^9.0"
+    },
+    "config": {
+        "platform": {
+            "php": "8.1.0"
+        }
+    }
+}

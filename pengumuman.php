@@ -77,25 +77,25 @@ try {
 $ticker_items = [];
 if (!empty($urgent_announcements)) {
     foreach ($urgent_announcements as $ua) {
-        $ticker_items[] = '🚨 PENTING: ' . htmlspecialchars($ua['title']) . ' — ' . htmlspecialchars(mb_strimwidth(strip_tags($ua['content']), 0, 140, '...'));
+        $ticker_items[] = __t('signage.ticker_urgent') . ' ' . htmlspecialchars($ua['title']) . ' — ' . htmlspecialchars(mb_strimwidth(strip_tags($ua['content']), 0, 140, '...'));
     }
 }
 if (!empty($upcoming_events)) {
     foreach ($upcoming_events as $ev) {
-        $ticker_items[] = '📅 AGENDA: ' . htmlspecialchars($ev['title']) . ' (' . date('d M Y', strtotime($ev['event_date'])) . ($ev['location'] ? ' di ' . htmlspecialchars($ev['location']) : '') . ')';
+        $ticker_items[] = __t('signage.ticker_agenda') . ' ' . htmlspecialchars($ev['title']) . ' (' . formatI18nDate($ev['event_date'], 'medium') . ($ev['location'] ? ' ' . __t('signage.ticker_at') . ' ' . htmlspecialchars($ev['location']) : '') . ')';
     }
 }
-$ticker_items[] = '🏛️ ' . htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') . ' — Sistem Informasi & Manajemen Akademik Terpadu';
+$ticker_items[] = '🏛️ ' . htmlspecialchars(__tf('signage.ticker_system', ['school' => $school_info['school_name'] ?? 'Manajemen-PHP']));
 if (!empty($school_info['school_address'])) {
     $ticker_items[] = '📍 ' . htmlspecialchars($school_info['school_address']);
 }
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark select-none">
+<html lang="<?= getCurrentLang() ?>" class="dark select-none">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Mading Digital & TV Signage Sekolah - <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?></title>
+    <title><?= htmlspecialchars(__t('signage.meta_title')) ?> - <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?></title>
     
     <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -190,13 +190,13 @@ if (!empty($school_info['school_address'])) {
                     </h1>
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-400 uppercase tracking-wider">
                         <span class="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-ping"></span>
-                        LIVE SIGNAGE
+                        <?= htmlspecialchars(__t('signage.live_badge')) ?>
                     </span>
                 </div>
                 <p class="text-xs text-slate-400 flex items-center gap-2 mt-0.5">
-                    <span>Papan Informasi & Pengumuman Resmi Sekolah</span>
+                    <span><?= htmlspecialchars(__t('signage.board_title')) ?></span>
                     <span class="text-slate-600">•</span>
-                    <span class="text-slate-400 font-medium truncate max-w-sm"><?= htmlspecialchars($school_info['school_address'] ?? 'Pusat Informasi Digital') ?></span>
+                    <span class="text-slate-400 font-medium truncate max-w-sm"><?= htmlspecialchars($school_info['school_address'] ?? __t('signage.address_fallback')) ?></span>
                 </p>
             </div>
         </div>
@@ -205,8 +205,8 @@ if (!empty($school_info['school_address'])) {
         <div class="flex items-center gap-4">
             <!-- Tanggal & Hari Bahasa Indonesia -->
             <div class="hidden md:flex flex-col text-right">
-                <span class="text-xs font-bold text-slate-200" id="liveDateText">Memuat tanggal...</span>
-                <span class="text-[10px] text-slate-400 uppercase font-mono tracking-wider">Zona Waktu Indonesia</span>
+                <span class="text-xs font-bold text-slate-200" id="liveDateText"><?= htmlspecialchars(__t('signage.loading_date')) ?></span>
+                <span class="text-[10px] text-slate-400 uppercase font-mono tracking-wider"><?= htmlspecialchars(__t('signage.timezone')) ?></span>
             </div>
 
             <!-- Jam Digital dengan Detik -->
@@ -221,22 +221,22 @@ if (!empty($school_info['school_address'])) {
             <!-- Toolbar Kontrol Layar (Fullscreen, Pause, Switch to Web) -->
             <div class="flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-2xl p-1">
                 <!-- Tombol Play / Pause Slideshow -->
-                <button type="button" id="togglePlayBtn" title="Jeda / Lanjutkan Slideshow (Spasi)"
+                <button type="button" id="togglePlayBtn" title="<?= htmlspecialchars(__t('signage.pause_title')) ?>"
                         class="h-8 w-8 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
                     <i class="fa-solid fa-pause text-xs" id="playIcon"></i>
                 </button>
 
                 <!-- Tombol Fullscreen Layar Penuh -->
-                <button type="button" id="toggleFullscreenBtn" title="Layar Penuh TV (F11 / F)"
+                <button type="button" id="toggleFullscreenBtn" title="<?= htmlspecialchars(__t('signage.fullscreen_title')) ?>"
                         class="h-8 w-8 rounded-xl flex items-center justify-center text-slate-300 hover:text-white hover:bg-white/10 transition cursor-pointer">
                     <i class="fa-solid fa-expand text-xs" id="fsIcon"></i>
                 </button>
 
                 <!-- Tombol Buka Mode Web Biasa -->
-                <a href="informasi.php" title="Buka Mode Halaman Web Publik"
+                <a href="informasi.php" title="<?= htmlspecialchars(__t('signage.web_mode_title')) ?>"
                    class="h-8 px-2.5 rounded-xl flex items-center gap-1.5 text-xs text-slate-400 hover:text-white hover:bg-white/10 transition">
                     <i class="fa-solid fa-globe text-xs"></i>
-                    <span class="hidden lg:inline text-[11px] font-semibold">Mode Web</span>
+                    <span class="hidden lg:inline text-[11px] font-semibold"><?= htmlspecialchars(__t('signage.web_mode')) ?></span>
                 </a>
             </div>
         </div>
@@ -260,9 +260,9 @@ if (!empty($school_info['school_address'])) {
                         <div class="h-20 w-20 rounded-3xl bg-white/5 border border-white/10 flex items-center justify-center text-4xl text-slate-500 mb-4">
                             <i class="fa-solid fa-bullhorn"></i>
                         </div>
-                        <h2 class="text-2xl font-bold text-white">Belum Ada Pengumuman Aktif</h2>
+                        <h2 class="text-2xl font-bold text-white"><?= htmlspecialchars(__t('signage.empty_title')) ?></h2>
                         <p class="text-sm text-slate-400 mt-2 max-w-md">
-                            Seluruh pengumuman kedinasan dan edaran penting sekolah akan disiarkan secara otomatis pada papan digital ini.
+                            <?= htmlspecialchars(__t('signage.empty_desc')) ?>
                         </p>
                     </div>
                 <?php else: ?>
@@ -270,19 +270,19 @@ if (!empty($school_info['school_address'])) {
                         // Kategori Badge Styling
                         $cat = $ann['category'] ?? 'umum';
                         $cat_badge = 'bg-sky-500/20 text-sky-300 border-sky-500/30';
-                        $cat_label = 'PENGUMUMAN UMUM';
+                        $cat_label = __t('signage.cat_umum');
                         if ($cat === 'darurat') {
                             $cat_badge = 'bg-rose-500/25 text-rose-300 border-rose-500/40 animate-pulse';
-                            $cat_label = '🚨 PENGUMUMAN DARURAT';
+                            $cat_label = __t('signage.cat_darurat');
                         } elseif ($cat === 'penting' || $ann['is_pinned']) {
                             $cat_badge = 'bg-amber-500/25 text-amber-300 border-amber-500/40';
-                            $cat_label = 'â­ PENGUMUMAN PENTING';
+                            $cat_label = __t('signage.cat_penting');
                         } elseif ($cat === 'akademik') {
                             $cat_badge = 'bg-blue-500/20 text-blue-300 border-blue-500/30';
-                            $cat_label = '📚 AKADEMIK & UJIAN';
+                            $cat_label = __t('signage.cat_akademik');
                         } elseif ($cat === 'kegiatan') {
                             $cat_badge = 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30';
-                            $cat_label = '🎪 KEGIATAN SISWA';
+                            $cat_label = __t('signage.cat_kegiatan');
                         }
                     ?>
                         <div class="slide-pane <?= $idx === 0 ? 'active-slide' : 'hidden-slide' ?> h-full flex flex-col justify-between"
@@ -296,18 +296,18 @@ if (!empty($school_info['school_address'])) {
                                     </span>
                                     <span class="text-xs text-slate-400">
                                         <i class="fa-solid fa-users mr-1 opacity-70"></i>
-                                        Untuk: <strong class="text-slate-200 uppercase"><?= htmlspecialchars($ann['target_role'] ?? 'Semua') ?></strong>
+                                        <?= htmlspecialchars(__t('signage.for')) ?> <strong class="text-slate-200 uppercase"><?= htmlspecialchars(__t('announcement.target.' . ($ann['target_role'] ?? 'semua'), __t('signage.target_fallback'))) ?></strong>
                                     </span>
                                     <span class="text-slate-600">•</span>
                                     <span class="text-xs text-slate-400">
                                         <i class="fa-regular fa-calendar mr-1 opacity-70"></i>
-                                        <?= date('d F Y, H:i', strtotime($ann['created_at'])) ?> WIB
+                                        <?= htmlspecialchars(formatI18nDate($ann['created_at'])) ?>, <?= date('H:i', strtotime($ann['created_at'])) ?> WIB
                                     </span>
                                 </div>
 
                                 <div class="flex items-center gap-2">
                                     <span class="font-mono text-xs font-bold text-sky-400 bg-sky-500/10 border border-sky-500/20 px-3 py-1 rounded-full">
-                                        Slide <?= $idx + 1 ?> / <?= count($announcements) ?>
+                                        <?= htmlspecialchars(__tf('signage.slide', ['current' => $idx + 1, 'total' => count($announcements)])) ?>
                                     </span>
                                 </div>
                             </div>
@@ -331,12 +331,12 @@ if (!empty($school_info['school_address'])) {
                                                 <i class="fa-solid fa-paperclip"></i>
                                             </div>
                                             <div>
-                                                <strong class="text-xs sm:text-sm text-white block truncate max-w-xs">Berkas Lampiran Resmi</strong>
+                                                <strong class="text-xs sm:text-sm text-white block truncate max-w-xs"><?= htmlspecialchars(__t('signage.attachment_title')) ?></strong>
                                                 <span class="text-[11px] text-slate-400 font-mono"><?= htmlspecialchars(basename($ann['attachment_url'])) ?></span>
                                             </div>
                                         </div>
                                         <span class="text-xs text-emerald-400 font-semibold flex items-center gap-1">
-                                            <i class="fa-solid fa-circle-check"></i> Tersedia di Portal
+                                            <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars(__t('signage.attachment_available')) ?>
                                         </span>
                                     </div>
                                 <?php endif; ?>
@@ -348,7 +348,7 @@ if (!empty($school_info['school_address'])) {
                                     <span class="h-7 w-7 rounded-lg bg-white/10 flex items-center justify-center text-slate-300 font-bold">
                                         <i class="fa-solid fa-signature"></i>
                                     </span>
-                                    <span>Diterbitkan oleh: <strong class="text-slate-200"><?= htmlspecialchars($ann['author_name'] ?? 'Sekretariat Sekolah') ?></strong> (<?= htmlspecialchars(ucfirst($ann['author_role'] ?? 'Administrator')) ?>)</span>
+                                    <span><?= htmlspecialchars(__t('signage.published_by')) ?> <strong class="text-slate-200"><?= htmlspecialchars($ann['author_name'] ?? __t('signage.author_fallback')) ?></strong> (<?= htmlspecialchars(__t('role.' . ($ann['author_role'] ?? 'administrator'), ucfirst($ann['author_role'] ?? 'administrator'))) ?>)</span>
                                 </div>
                                 <span class="text-[11px] text-slate-500 font-mono">ID: ANN-<?= str_pad((string)$ann['id'], 4, '0', STR_PAD_LEFT) ?></span>
                             </div>
@@ -361,7 +361,7 @@ if (!empty($school_info['school_address'])) {
             <!-- Slide Progress Timer Bar & Navigasi Cepat -->
             <div class="pt-4 mt-2 border-t border-white/10 flex items-center justify-between gap-4">
                 <!-- Tombol Prev -->
-                <button type="button" id="btnPrevSlide" title="Pengumuman Sebelumnya"
+                <button type="button" id="btnPrevSlide" title="<?= htmlspecialchars(__t('signage.prev_title')) ?>"
                         class="h-9 w-9 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition cursor-pointer">
                     <i class="fa-solid fa-chevron-left text-xs"></i>
                 </button>
@@ -372,7 +372,7 @@ if (!empty($school_info['school_address'])) {
                 </div>
 
                 <!-- Tombol Next -->
-                <button type="button" id="btnNextSlide" title="Pengumuman Berikutnya"
+                <button type="button" id="btnNextSlide" title="<?= htmlspecialchars(__t('signage.next_title')) ?>"
                         class="h-9 w-9 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition cursor-pointer">
                     <i class="fa-solid fa-chevron-right text-xs"></i>
                 </button>
@@ -393,23 +393,23 @@ if (!empty($school_info['school_address'])) {
                                 <i class="fa-solid fa-calendar-days"></i>
                             </span>
                             <h3 class="text-xs sm:text-sm font-bold text-white uppercase tracking-wider">
-                                Agenda Kegiatan Terdekat
+                                <?= htmlspecialchars(__t('signage.agenda_title')) ?>
                             </h3>
                         </div>
-                        <span class="text-[10px] text-slate-400 font-mono">SEKOLAH</span>
+                        <span class="text-[10px] text-slate-400 font-mono"><?= htmlspecialchars(__t('signage.school')) ?></span>
                     </div>
 
                     <?php if (empty($upcoming_events)): ?>
                         <div class="py-6 text-center text-xs text-slate-500">
                             <i class="fa-regular fa-calendar-xmark text-xl mb-1.5 block"></i>
-                            Belum ada jadwal kegiatan mendatang yang diagendakan.
+                            <?= htmlspecialchars(__t('signage.agenda_empty')) ?>
                         </div>
                     <?php else: ?>
                         <div class="space-y-2.5">
                             <?php foreach ($upcoming_events as $ev): 
                                 $evDate = strtotime($ev['event_date']);
                                 $dayNum = date('d', $evDate);
-                                $monthName = date('M', $evDate);
+                                $monthName = mb_substr(i18nMonthNames()[(int) date('n', $evDate)], 0, 3);
                             ?>
                                 <div class="rounded-2xl border border-white/5 bg-slate-950/60 p-2.5 flex items-center gap-3">
                                     <!-- Date Badge Box -->
@@ -435,7 +435,7 @@ if (!empty($school_info['school_address'])) {
                 </div>
 
                 <div class="pt-2 border-t border-white/5 text-[10px] text-slate-500 flex items-center justify-between">
-                    <span>Diperbarui otomatis dari kalender akademik</span>
+                    <span><?= htmlspecialchars(__t('signage.agenda_auto')) ?></span>
                     <i class="fa-solid fa-circle-check text-emerald-400"></i>
                 </div>
             </div>
@@ -448,10 +448,10 @@ if (!empty($school_info['school_address'])) {
                             <i class="fa-solid fa-newspaper"></i>
                         </span>
                         <h3 class="text-xs font-bold text-white uppercase tracking-wider">
-                            Kabar Terkini Sekolah
+                            <?= htmlspecialchars(__t('signage.news_title')) ?>
                         </h3>
                     </div>
-                    <span class="text-[10px] text-sky-400 font-mono">BERITA</span>
+                    <span class="text-[10px] text-sky-400 font-mono"><?= htmlspecialchars(__t('signage.news_badge')) ?></span>
                 </div>
 
                 <?php if (!empty($latest_news)): ?>
@@ -465,11 +465,11 @@ if (!empty($school_info['school_address'])) {
                         </p>
                     </div>
                 <?php else: ?>
-                    <p class="text-xs text-slate-500 my-auto text-center">Belum ada liputan berita terbaru.</p>
+                    <p class="text-xs text-slate-500 my-auto text-center"><?= htmlspecialchars(__t('signage.news_empty')) ?></p>
                 <?php endif; ?>
 
                 <div class="pt-2 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-400">
-                    <span>Akses Berita Lengkap: <strong class="text-white">berita.php</strong></span>
+                    <span><?= htmlspecialchars(__t('signage.news_access')) ?> <strong class="text-white">berita.php</strong></span>
                     <i class="fa-solid fa-arrow-up-right-from-square text-[9px] opacity-70"></i>
                 </div>
             </div>
@@ -485,7 +485,7 @@ if (!empty($school_info['school_address'])) {
         <!-- Ticker Badge Label -->
         <div class="flex items-center gap-2 bg-gradient-to-r from-rose-600 to-amber-600 px-5 h-full text-xs font-extrabold text-white uppercase tracking-wider shrink-0 z-10 shadow-lg">
             <i class="fa-solid fa-bolt text-yellow-300 animate-bounce"></i>
-            <span>WARTA KILAT</span>
+            <span><?= htmlspecialchars(__t('signage.ticker_badge')) ?></span>
         </div>
 
         <!-- Marquee Track Running Text -->
@@ -503,7 +503,7 @@ if (!empty($school_info['school_address'])) {
         <!-- Network / Sync Status Indicator -->
         <div class="hidden sm:flex items-center gap-2 px-4 h-full bg-slate-900/80 border-l border-white/10 shrink-0 text-[11px] text-slate-400 font-mono">
             <span class="h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
-            <span id="syncText">SYNC OK</span>
+            <span id="syncText"><?= htmlspecialchars(__t('signage.sync_ok')) ?></span>
         </div>
     </footer>
 
@@ -517,11 +517,8 @@ if (!empty($school_info['school_address'])) {
         // -------------------------------------------------------------
         const liveClockText = document.getElementById('liveClockText');
         const liveDateText = document.getElementById('liveDateText');
-        const days = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-        const months = [
-            'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
-            'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
-        ];
+        const days = <?= json_encode(array_values(i18nDayNames()), JSON_UNESCAPED_UNICODE) ?>;
+        const months = <?= json_encode(array_values(i18nMonthNames()), JSON_UNESCAPED_UNICODE) ?>;
 
         function updateClock() {
             const now = new Date();

@@ -30,6 +30,8 @@ Peran **Staf** (*Tata Usaha & Administrasi Sekolah*) bertindak sebagai motor pen
 | | Verifikasi PPDB Online | `dashboard/admin/ppdb.php` | Verifikasi berkas 4 jalur seleksi, scoring otomatis, & aktivasi 1-klik akun siswa diterima. |
 | **Layanan Tamu** | Kotak Masuk Pesan Tamu | `dashboard/admin/contact_messages.php` | Menjawab tiket aduan / pertanyaan masyarakat dari formulir kontak web sekolah (`TKT-`). |
 | | Live Chat Masuk (AI) | `dashboard/admin/live_chat.php` | Monitor obrolan tamu real-time, pengambilalihan obrolan (*human takeover*), & quick reply. |
+| **Kantin & Kemitraan** | Verifikasi Mitra Kantin | `dashboard/kantin/partners.php` | Meninjau pengajuan/banding mitra, menyetujui akun mitra, & menerbitkan surat izin kemitraan. |
+| | Operasional Kantin | `dashboard/kantin/index.php` | Kasir POS kantin, tutup shift, & rekap penjualan harian. |
 | **Persuratan** | Permohonan Surat Siswa | `dashboard/surat/requests.php` | Verifikasi surat keterangan aktif, izin sakit medis, sinkronisasi absensi, & cetak surat. |
 | | Penerbitan SPT Dinas | `dashboard/surat/request_print.php` | Cetak Surat Perintah Tugas (SPT GTK) dinas luar/diklat guru berstempel dinas & QR TTE. |
 | | Agenda Surat & Disposisi| `dashboard/surat/archives.php` | Catat agenda surat masuk/keluar (`AG-IN`/`AG-OUT`), upload arsip scan, & disposisi KS. |
@@ -52,17 +54,22 @@ Peran **Staf** (*Tata Usaha & Administrasi Sekolah*) bertindak sebagai motor pen
 1. **Memproses Permohonan Surat Siswa & Wali Murid (`requests.php`):**
    - Buka menu `Layanan Persuratan`.
    - Tinjau daftar antrean permohonan yang berstatus **Menunggu**.
-   - Periksa rincian: Siswa pemohon, jenis surat (Surat Keterangan Aktif, Surat Keterangan Berkelakuan Baik / SKBB, SKL Sementara, Rekomendasi Beasiswa, Surat Keterangan Izin Sakit).
-   - Apabila terdapat lampiran medis surat dokter, klik tautan dokumen untuk memeriksa keabsahan berkas yang terlindungi engine upload aman.
+   - Periksa rincian pemohon, jenis dokumen, catatan, dan lampiran. Untuk permohonan SKTM, verifikasi bukti pendukung sebelum menyelesaikan permohonan.
+   - Untuk pernyataan penghasilan, cocokkan data yang dimasukkan wali dengan bukti pendukung. Dokumen keluaran adalah pernyataan pemohon, bukan pengesahan penghasilan oleh sekolah.
+   - Untuk keterangan alamat, cocokkan alamat dengan data sekolah; jangan memperlakukannya sebagai surat domisili pemerintah daerah.
    - Klik **"Setujui"** atau **"Tolak"** (disertai alasan).
    - **Otomatisasi Sinkronisasi Absensi Guru:** Begitu staf TU menyetujui surat izin sakit atau permohonan dispensasi, sistem secara otomatis memperbarui status absensi siswa di tabel `student_attendance` menjadi **Sakit** atau **Izin** pada tanggal terkait!
-2. **Menerbitkan Surat Perintah Tugas (SPT GTK) Dinas Luar:**
-   - Klik tombol **"Terbitkan Surat Baru"**.
-   - Pilih jenis: **Surat Perintah Tugas (SPT / SPPD Guru & Tenaga Kependidikan)**.
+2. **Menerbitkan surat resmi atau dokumen katalog:**
+   - Klik **"Terbitkan Surat Baru"** atau pilih **"Terbitkan"** pada katalog surat.
+   - Pilih salah satu dari 23 format, tentukan subjek dokumen, isi catatan, lalu lengkapi data khusus yang diminta.
+   - Untuk surat edaran atau kerja sama/kunjungan, pilih penerima eksternal dan isi nama/instansi serta alamat tujuan.
+   - Untuk SKTM, lampiran bukti pendukung wajib ada. Tinjau isi dokumen dan kewenangan penandatangan sebelum mencetak.
+3. **Menerbitkan Surat Perintah Tugas (SPT GTK) / dokumen kepegawaian:**
+   - Pilih jenis: **Surat Perintah Tugas (SPT) Guru/Pegawai** atau gunakan modul SPPD/cuti yang sesuai.
    - Masukkan nomor surat dinas, dasar penugasan, nama pejabat pemberi tugas (Kepala Sekolah), daftar nama guru/staf yang ditugaskan, tanggal pelaksanaan, lokasi tujuan, dan beban mata anggaran.
    - Klik **"Simpan & Terbitkan"**.
-   - Buka berkas cetak via `request_print.php`: Dokumen siap dicetak pada kertas A4 standar dengan kop dinas resmi, logo institusi, stempel basah berpadu natural (`mix-blend-mode: multiply`), tanda tangan Kepala Sekolah berpelindung anti-scraping, dan QR Code verifikasi dokumen.
-3. **Pencatatan Buku Agenda Surat Masuk & Disposisi Kepala Sekolah (`archives.php`):**
+   - Tinjau hasil cetak melalui `request_print.php`; format cetak tidak menggantikan pemeriksaan dan tanda tangan pejabat berwenang.
+4. **Pencatatan Buku Agenda Surat Masuk & Disposisi Kepala Sekolah (`archives.php`):**
    - **Surat Masuk:** Catat nomor agenda otomatis (`AG-IN/YYYY/MM/NNN`), instansi pengirim (Dinas Pendidikan, Kementerian, Yayasan, Puskesmas, dll.), tanggal surat, perihal, dan unggah scan berkas fisik (PDF/JPG).
    - **Lembar Disposisi Digital:** Masukkan instruksi disposisi Kepala Sekolah (misal: *Harap segera ditindaklanjuti bidang kurikulum sebelum tanggal 20*), pilih personil penerima disposisi, dan tetapkan batas waktu.
    - **Surat Keluar:** Catat nomor urut agenda dinas (`AG-OUT/YYYY/MM/NNN`), instansi tujuan, perihal edaran, dan unggah arsip tembusan scan.

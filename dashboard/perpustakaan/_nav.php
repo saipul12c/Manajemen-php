@@ -5,6 +5,11 @@
  */
 declare(strict_types=1);
 
+// Pastikan helper i18n tersedia meskipun komponen ini dipakai tanpa config/database.php.
+if (!function_exists('__t')) {
+    require_once __DIR__ . '/../../config/i18n.php';
+}
+
 $cur_file = basename($_SERVER['PHP_SELF']);
 $user_role = $_SESSION['user_role'] ?? 'siswa';
 $is_staff  = in_array($user_role, ['administrator', 'staf'], true);
@@ -12,65 +17,65 @@ $is_staff  = in_array($user_role, ['administrator', 'staf'], true);
 $nav_items = [
     [
         'file' => 'books.php',
-        'label' => 'Katalog & E-Book',
+        'label' => __t('perpus.nav.books', 'Katalog & E-Book'),
         'icon'  => 'fa-solid fa-book-open-reader',
-        'desc'  => 'Daftar koleksi & modul',
+        'desc'  => __t('perpus.nav.books_desc', 'Daftar koleksi & modul'),
         'roles' => ['all'],
     ],
     [
         'file' => 'loans.php',
-        'label' => 'Sirkulasi Pinjaman',
+        'label' => __t('perpus.nav.loans', 'Sirkulasi Pinjaman'),
         'icon'  => 'fa-solid fa-arrows-rotate',
-        'desc'  => 'Peminjaman & denda',
+        'desc'  => __t('perpus.nav.loans_desc', 'Peminjaman & denda'),
         'roles' => ['all'],
     ],
     [
         'file' => 'reservations.php',
-        'label' => 'Booking & Reservasi',
+        'label' => __t('perpus.nav.reservations', 'Booking & Reservasi'),
         'icon'  => 'fa-solid fa-bookmark',
-        'desc'  => 'Antrean & pemesanan',
+        'desc'  => __t('perpus.nav.reservations_desc', 'Antrean & pemesanan'),
         'roles' => ['all'],
     ],
     [
         'file' => 'scan.php',
-        'label' => 'Scan Cepat',
+        'label' => __t('perpus.nav.scan', 'Scan Cepat'),
         'icon'  => 'fa-solid fa-barcode',
-        'desc'  => 'Kasir sirkulasi QR',
+        'desc'  => __t('perpus.nav.scan_desc', 'Kasir sirkulasi QR'),
         'roles' => ['staf', 'administrator'],
     ],
     [
         'file' => 'stock_opname.php',
-        'label' => 'Stock Opname',
+        'label' => __t('perpus.nav.stock', 'Stock Opname'),
         'icon'  => 'fa-solid fa-boxes-stacked',
-        'desc'  => 'Inventarisasi fisik',
+        'desc'  => __t('perpus.nav.stock_desc', 'Inventarisasi fisik'),
         'roles' => ['staf', 'administrator'],
     ],
     [
         'file' => 'member_card.php',
-        'label' => 'Kartu Anggota',
+        'label' => __t('perpus.nav.member_card', 'Kartu Anggota'),
         'icon'  => 'fa-solid fa-id-card',
-        'desc'  => 'Kartu digital & QR',
+        'desc'  => __t('perpus.nav.member_card_desc', 'Kartu digital & QR'),
         'roles' => ['all'],
     ],
     [
         'file' => 'visitors.php',
-        'label' => 'Buku Tamu',
+        'label' => __t('perpus.nav.visitors', 'Buku Tamu'),
         'icon'  => 'fa-solid fa-clipboard-user',
-        'desc'  => 'Presensi pengunjung',
+        'desc'  => __t('perpus.nav.visitors_desc', 'Presensi pengunjung'),
         'roles' => ['all'],
     ],
     [
         'file' => 'print_labels.php',
-        'label' => 'Cetak Label',
+        'label' => __t('perpus.nav.print_labels', 'Cetak Label'),
         'icon'  => 'fa-solid fa-tags',
-        'desc'  => 'Barcode & nomor panggil',
+        'desc'  => __t('perpus.nav.print_labels_desc', 'Barcode & nomor panggil'),
         'roles' => ['staf', 'administrator'],
     ],
     [
         'file' => 'clearance.php',
-        'label' => 'Bebas Pustaka',
+        'label' => __t('perpus.nav.clearance', 'Bebas Pustaka'),
         'icon'  => 'fa-solid fa-file-circle-check',
-        'desc'  => 'Surat bebas tanggungan',
+        'desc'  => __t('perpus.nav.clearance_desc', 'Surat bebas tanggungan'),
         'roles' => ['all'],
     ],
 ];
@@ -104,9 +109,9 @@ $nav_items = [
         <!-- Link Cepat ke Katalog Publik Terbuka (OPAC) -->
         <a href="../../perpustakaan.php" target="_blank" 
            class="ml-auto rounded-xl border border-teal-500/30 bg-teal-500/10 hover:bg-teal-500/20 px-3 py-1.5 text-xs font-semibold text-teal-300 transition flex items-center gap-1.5 whitespace-nowrap shadow-sm"
-           title="Buka Katalog Terbuka Online (Tanpa Login)">
+           title="<?= htmlspecialchars(__t('perpus.nav.opac_title', 'Buka Katalog Terbuka Online (Tanpa Login)'), ENT_QUOTES, 'UTF-8') ?>">
             <i class="fa-solid fa-globe text-teal-400"></i>
-            <span>Katalog Publik (OPAC)</span>
+            <span><?= htmlspecialchars(__t('perpus.nav.opac', 'Katalog Publik (OPAC)')) ?></span>
             <i class="fa-solid fa-arrow-up-right-from-square text-[9px] text-teal-400/70"></i>
         </a>
     </div>

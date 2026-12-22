@@ -22,7 +22,17 @@ if ($bill_id > 0) {
         FROM student_bills b
         JOIN users u ON b.student_id = u.id
         LEFT JOIN classes c ON u.class_id = c.id
-        LEFT JOIN bill_payments p ON p.bill_id = b.id AND p.status = 'diterima'
+        LEFT JOIN (
+            SELECT bill_id,
+                   SUM(amount_paid) AS amount_paid,
+                   GROUP_CONCAT(DISTINCT REPLACE(payment_method, '_', ' ') ORDER BY REPLACE(payment_method, '_', ' ') SEPARATOR ', ') AS payment_method,
+                   MAX(payment_date) AS payment_date,
+                   MAX(verified_at) AS verified_at,
+                   CAST(SUBSTRING_INDEX(GROUP_CONCAT(verified_by ORDER BY id DESC SEPARATOR ','), ',', 1) AS UNSIGNED) AS verified_by
+            FROM bill_payments
+            WHERE status = 'diterima'
+            GROUP BY bill_id
+        ) p ON p.bill_id = b.id
         LEFT JOIN users vf ON p.verified_by = vf.id
         WHERE b.id = ?
     ");
@@ -30,30 +40,30 @@ if ($bill_id > 0) {
     $bill = $stmt->fetch();
 
     if (!$bill) {
-        $error_reason = "Nomor tagihan/kuitansi tidak terdaftar dalam pangkalan data resmi sekolah.";
+        $error_reason = __t('keuangan.receipt_verify.err_not_registered', 'Nomor tagihan/kuitansi tidak terdaftar dalam pangkalan data resmi sekolah.');
     } elseif ($bill['status'] !== 'lunas') {
-        $error_reason = "Tagihan terkait belum dinyatakan LUNAS atau masih dalam proses verifikasi loket/gateway.";
+        $error_reason = __t('keuangan.receipt_verify.err_not_paid', 'Tagihan terkait belum dinyatakan LUNAS atau masih dalam proses verifikasi loket/gateway.');
     } else {
         $expected_token = generateDocumentHmac("RECEIPT|{$bill['id']}|{$bill['student_id']}|{$bill['amount']}", 32);
         if (empty($token) || !hash_equals($expected_token, strtoupper($token))) {
-            $error_reason = "Token tanda tangan digital kuitansi tidak valid atau tidak disertakan. Dokumen berpotensi telah dimodifikasi.";
+            $error_reason = __t('keuangan.receipt_verify.err_token', 'Token tanda tangan digital kuitansi tidak valid atau tidak disertakan. Dokumen berpotensi telah dimodifikasi.');
         } else {
             $is_verified = true;
         }
     }
 } else {
-    $error_reason = "Parameter verifikasi kuitansi tidak lengkap atau tidak valid.";
+    $error_reason = __t('keuangan.receipt_verify.err_params', 'Parameter verifikasi kuitansi tidak lengkap atau tidak valid.');
 }
 
 $school = getSchoolSettings($pdo);
 $receipt_no = $bill ? ("KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? 'now')) . "/" . str_pad((string)$bill['id'], 5, '0', STR_PAD_LEFT)) : '-';
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="<?= getCurrentLang() ?>" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Verifikasi Keaslian Kuitansi - <?= htmlspecialchars($receipt_no) ?></title>
+    <title><?= htmlspecialchars(__t('keuangan.receipt_verify.page_title', 'Verifikasi Keaslian Kuitansi')) ?> - <?= htmlspecialchars($receipt_no) ?></title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -73,8 +83,8 @@ $receipt_no = $bill ? ("KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? '
                     <i class="fa-solid fa-graduation-cap"></i>
                 </div>
                 <div class="text-left">
-                    <span class="text-lg font-black tracking-tight text-white block">Portal Verifikasi Dokumen</span>
-                    <span class="text-xs text-blue-400 font-semibold"><?= htmlspecialchars($school['school_name'] ?? 'Sistem Manajemen Sekolah') ?></span>
+                    <span class="text-lg font-black tracking-tight text-white block"><?= htmlspecialchars(__t('keuangan.receipt_verify.portal_title', 'Portal Verifikasi Dokumen')) ?></span>
+                    <span class="text-xs text-blue-400 font-semibold"><?= htmlspecialchars($school['school_name'] ?? __t('keuangan.receipt_verify.school_fallback', 'Sistem Manajemen Sekolah')) ?></span>
                 </div>
             </a>
         </div>
@@ -89,48 +99,48 @@ $receipt_no = $bill ? ("KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? '
                         <i class="fa-solid fa-circle-check"></i>
                     </div>
                     <span class="inline-block rounded-full bg-emerald-500/20 border border-emerald-500/30 px-3 py-1 text-xs font-bold text-emerald-300 uppercase tracking-widest mb-2">
-                        Dokumen Sah & Terverifikasi
+                        <?= htmlspecialchars(__t('keuangan.receipt_verify.verified_badge', 'Dokumen Sah & Terverifikasi')) ?>
                     </span>
-                    <h1 class="text-2xl font-black text-white">Kuitansi Pembayaran Asli</h1>
+                    <h1 class="text-2xl font-black text-white"><?= htmlspecialchars(__t('keuangan.receipt_verify.valid_title', 'Kuitansi Pembayaran Asli')) ?></h1>
                     <p class="text-xs text-slate-400 mt-1">
-                        Nomor Bukti: <span class="font-mono text-emerald-400 font-bold"><?= htmlspecialchars($receipt_no) ?></span>
+                        <?= htmlspecialchars(__t('keuangan.receipt_verify.proof_no', 'Nomor Bukti:')) ?> <span class="font-mono text-emerald-400 font-bold"><?= htmlspecialchars($receipt_no) ?></span>
                     </p>
                 </div>
 
                 <div class="mt-6 space-y-4 text-xs sm:text-sm">
                     <div class="grid grid-cols-3 gap-2 py-2 border-b border-white/5">
-                        <span class="text-slate-400">Nama Siswa</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('keuangan.receipt_verify.student_name', 'Nama Siswa')) ?></span>
                         <span class="col-span-2 font-bold text-white"><?= htmlspecialchars($bill['student_name']) ?></span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 py-2 border-b border-white/5">
-                        <span class="text-slate-400">NISN / Kelas</span>
-                        <span class="col-span-2 font-mono text-slate-200"><?= htmlspecialchars($bill['nisn'] ?: '-') ?> (Kelas <?= htmlspecialchars($bill['class_name'] ?: 'Umum') ?>)</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('keuangan.receipt_verify.nisn_class', 'NISN / Kelas')) ?></span>
+                        <span class="col-span-2 font-mono text-slate-200"><?= htmlspecialchars($bill['nisn'] ?: '-') ?> (<?= htmlspecialchars(__t('keuangan.receipt_verify.class_label', 'Kelas')) ?> <?= htmlspecialchars($bill['class_name'] ?: __t('keuangan.receipt_verify.general', 'Umum')) ?>)</span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 py-2 border-b border-white/5">
-                        <span class="text-slate-400">Untuk Pembayaran</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('keuangan.receipt_verify.for_payment', 'Untuk Pembayaran')) ?></span>
                         <span class="col-span-2 font-semibold text-slate-200"><?= htmlspecialchars($bill['title']) ?> (<?= htmlspecialchars($bill['month_period'] ?: '-') ?>)</span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 py-2 border-b border-white/5">
-                        <span class="text-slate-400">Nominal Lunas</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('keuangan.receipt_verify.amount_paid', 'Nominal Lunas')) ?></span>
                         <span class="col-span-2 font-black text-emerald-400 text-base">
                             <?= formatRupiah($bill['amount']) ?>
                         </span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 py-2 border-b border-white/5">
-                        <span class="text-slate-400">Metode & Tanggal</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('keuangan.receipt_verify.method_date', 'Metode & Tanggal')) ?></span>
                         <span class="col-span-2 text-slate-300 capitalize">
-                            <?= str_replace('_', ' ', $bill['payment_method'] ?? 'Tunai') ?> &bull; <?= date('d F Y', strtotime($bill['payment_date'] ?? $bill['paid_at'] ?? 'now')) ?>
+                            <?= str_replace('_', ' ', $bill['payment_method'] ?? __t('keuangan.receipt_verify.cash', 'Tunai')) ?> &bull; <?= date('d F Y', strtotime($bill['payment_date'] ?? $bill['paid_at'] ?? 'now')) ?>
                         </span>
                     </div>
 
                     <div class="grid grid-cols-3 gap-2 py-2">
-                        <span class="text-slate-400">Petugas / Verifikator</span>
+                        <span class="text-slate-400"><?= htmlspecialchars(__t('keuangan.receipt_verify.officer', 'Petugas / Verifikator')) ?></span>
                         <span class="col-span-2 text-slate-300">
-                            <?= htmlspecialchars($bill['verifier_name'] ?: 'Sistem Loket Otomatis TU') ?>
+                            <?= htmlspecialchars($bill['verifier_name'] ?: __t('keuangan.receipt_verify.auto_system', 'Sistem Loket Otomatis TU')) ?>
                         </span>
                     </div>
                 </div>
@@ -138,7 +148,7 @@ $receipt_no = $bill ? ("KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? '
                 <div class="mt-6 pt-4 border-t border-white/10 text-center">
                     <p class="text-[11px] text-slate-400 flex items-center justify-center gap-1.5">
                         <i class="fa-solid fa-shield-halved text-emerald-400"></i>
-                        Data ini tercatat secara kriptografis dalam Sistem Basis Data Resmi Sekolah.
+                        <?= htmlspecialchars(__t('keuangan.receipt_verify.crypto_note', 'Data ini tercatat secara kriptografis dalam Sistem Basis Data Resmi Sekolah.')) ?>
                     </p>
                 </div>
             </div>
@@ -150,14 +160,14 @@ $receipt_no = $bill ? ("KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? '
                     <i class="fa-solid fa-triangle-exclamation"></i>
                 </div>
                 <span class="inline-block rounded-full bg-rose-500/20 border border-rose-500/30 px-3 py-1 text-xs font-bold text-rose-300 uppercase tracking-widest mb-2">
-                    Verifikasi Gagal
+                    <?= htmlspecialchars(__t('keuangan.receipt_verify.failed_badge', 'Verifikasi Gagal')) ?>
                 </span>
-                <h1 class="text-2xl font-black text-white">Kuitansi Tidak Sah</h1>
+                <h1 class="text-2xl font-black text-white"><?= htmlspecialchars(__t('keuangan.receipt_verify.invalid_title', 'Kuitansi Tidak Sah')) ?></h1>
                 <p class="text-xs text-rose-300/80 mt-2 max-w-md mx-auto leading-relaxed">
                     <?= htmlspecialchars($error_reason) ?>
                 </p>
                 <div class="mt-6 pt-4 border-t border-white/10 text-[11px] text-slate-500">
-                    Jika Anda merasa ini adalah kesalahan, harap hubungi Bendahara Tata Usaha sekolah dengan membawa bukti transfer fisik.
+                    <?= htmlspecialchars(__t('keuangan.receipt_verify.contact_note', 'Jika Anda merasa ini adalah kesalahan, harap hubungi Bendahara Tata Usaha sekolah dengan membawa bukti transfer fisik.')) ?>
                 </div>
             </div>
         <?php endif; ?>
@@ -165,11 +175,11 @@ $receipt_no = $bill ? ("KWT/" . date('Y/m', strtotime($bill['payment_date'] ?? '
         <!-- Footer -->
         <div class="mt-8 text-center text-xs text-slate-400 flex flex-col sm:flex-row items-center justify-center gap-3">
             <a href="../../index.php" class="hover:text-white transition inline-flex items-center gap-1">
-                <i class="fa-solid fa-house"></i> Halaman Utama
+                <i class="fa-solid fa-house"></i> <?= htmlspecialchars(__t('keuangan.receipt_verify.home', 'Halaman Utama')) ?>
             </a>
             <span class="hidden sm:inline">&bull;</span>
             <a href="../keuangan/payments.php" class="hover:text-white transition inline-flex items-center gap-1">
-                <i class="fa-solid fa-wallet"></i> Portal Pembayaran
+                <i class="fa-solid fa-wallet"></i> <?= htmlspecialchars(__t('keuangan.receipt_verify.payment_portal', 'Portal Pembayaran')) ?>
             </a>
         </div>
     </div>

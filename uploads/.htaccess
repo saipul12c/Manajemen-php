@@ -31,8 +31,8 @@ SetHandler default-handler
     </IfModule>
 </FilesMatch>
 
-# 2. Izinkan file aset gambar, dokumen, dan media untuk diakses publik
-<FilesMatch "(?i)\.(jpg|jpeg|png|gif|webp|svg|pdf|doc|docx|xls|xlsx|ppt|pptx|zip|mp3|mp4|wav|ogg)$">
+# 2. Izinkan file aset gambar, dokumen, media, dan installer APK untuk diakses publik
+<FilesMatch "(?i)\.(jpg|jpeg|png|gif|webp|svg|pdf|doc|docx|xls|xlsx|ppt|pptx|zip|mp3|mp4|wav|ogg|apk)$">
     <IfModule mod_authz_core.c>
         Require all granted
     </IfModule>
@@ -50,4 +50,12 @@ SetHandler default-handler
         Header set Content-Security-Policy "sandbox"
         Header set Content-Disposition "attachment"
     </FilesMatch>
+    <FilesMatch "(?i)\.apk$">
+        Header set Content-Type "application/vnd.android.package-archive"
+        Header set Content-Disposition "attachment"
+    </FilesMatch>
+</IfModule>
+
+<IfModule mod_mime.c>
+    AddType application/vnd.android.package-archive .apk
 </IfModule>

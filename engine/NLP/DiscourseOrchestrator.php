@@ -200,6 +200,7 @@ class DiscourseOrchestrator
         $sessionId = $context['session_id'] ?? 'default_session';
         $history = $context['history'] ?? [];
         $memory = $chatbot->getMemory($sessionId);
+        $lang = $context['reply_lang'] ?? detectTextLanguage($userInput) ?? getCurrentLang();
 
         $clauses = self::segmentClauses($userInput);
 
@@ -287,7 +288,7 @@ class DiscourseOrchestrator
                 $res = null;
 
                 if (MathSolver::isMathQuery($text)) {
-                    $res = MathSolver::solve($text);
+                    $res = MathSolver::solve($text, $lang);
                     // Tangkap hasil numerik untuk working memory
                     if ($res !== null && isset($res['reply'])) {
                         if (preg_match('/(?:Hasil Akhir.*?:\s*\*\*|mathbf\{)([\d\.,]+)(?:\*\*|\})/ui', $res['reply'], $ansM)) {
@@ -303,7 +304,7 @@ class DiscourseOrchestrator
                 } elseif (LogicPuzzleSolver::isLogicQuery($text)) {
                     $res = LogicPuzzleSolver::solve($text);
                 } else {
-                    $res = MathSolver::solve($text);
+                    $res = MathSolver::solve($text, $lang);
                 }
 
                 if ($res !== null) {
@@ -329,7 +330,7 @@ class DiscourseOrchestrator
                 $qReply = null;
 
                 // 3a. Cek memori sesi (termasuk fakta dan graf entitas EAV yang baru diserap di Fase 1!)
-                $memRes = $memory->checkMemoryQuery($text, $history);
+                $memRes = $memory->checkMemoryQuery($text, $history, $lang);
                 if ($memRes !== null) {
                     $qReply = $memRes['reply'];
                 }
@@ -378,15 +379,18 @@ class DiscourseOrchestrator
                     $matchResult = $chatbot->getMatcher()->match($text);
                     if ($matchResult && $matchResult['score'] >= 0.30) {
                         $responses = $matchResult['metadata']['responses'] ?? [];
-                        $raw = !empty($responses) ? $responses[array_rand($responses)] : 'Saya memahami maksud pertanyaan Anda.';
+                        if ($lang === 'en' && !empty($matchResult['metadata']['responses_en'])) {
+                            $responses = $matchResult['metadata']['responses_en'];
+                        }
+                        $raw = !empty($responses) ? $responses[array_rand($responses)] : __tLang('ai.engine.discourse.ack', $lang);
                         $tag = $matchResult['metadata']['tag'] ?? 'general';
-                        $qReply = TextGenerator::synthesizeDynamicResponse($tag, $raw, $text, $memory->getProfile());
+                        $qReply = TextGenerator::synthesizeDynamicResponse($tag, $raw, $text, $memory->getProfile(), $lang);
                     }
                 }
 
                 // Fallback jika belum ditemukan
                 if ($qReply === null) {
-                    $qReply = "Terkait pertanyaan tersebut (*\"{$text}\"*), saya telah mencatat konteksnya untuk dipelajari lebih lanjut.";
+                    $qReply = __tfLang('ai.engine.discourse.fallback', ['query' => $text], $lang);
                 }
 
                 $questionResults[] = [
@@ -412,9 +416,9 @@ class DiscourseOrchestrator
         // 4a. Sambutan / Konfirmasi Informasi
         $profile = $memory->getProfile();
         if ($newUserName) {
-            $replyParts[] = "Senang berkenalan dengan Anda, **{$newUserName}**! 😊 Saya telah menyimpan profil Anda di sesi percakapan ini.";
+            $replyParts[] = __tfLang('ai.engine.discourse.intro', ['name' => $newUserName], $lang);
         } elseif (!empty($absorbedFacts)) {
-            $replyParts[] = "Baik, saya telah mencatat informasi yang Anda berikan ke dalam memori sesi obrolan kita 📝.";
+            $replyParts[] = __tLang('ai.engine.discourse.facts_saved', $lang);
         }
 
         // 4b. Bagian Hasil Instruksi
@@ -422,7 +426,7 @@ class DiscourseOrchestrator
             if ($isCasual && count($instructionResults) === 1) {
                 $replyParts[] = $instructionResults[0]['reply'];
             } else {
-                $replyParts[] = "### ⚡ Hasil Instruksi & Komputasi:";
+                $replyParts[] = __tLang('ai.engine.discourse.instructions_heading', $lang);
                 foreach ($instructionResults as $idx => $ir) {
                     $num = count($instructionResults) > 1 ? ($idx + 1) . ". " : "";
                     $replyParts[] = "{$num}" . $ir['reply'];
@@ -435,7 +439,7 @@ class DiscourseOrchestrator
             if ($isCasual && count($questionResults) === 1 && empty($instructionResults)) {
                 $replyParts[] = $questionResults[0]['reply'];
             } else {
-                $replyParts[] = "### 💡 Jawaban Pertanyaan:";
+                $replyParts[] = __tLang('ai.engine.discourse.questions_heading', $lang);
                 foreach ($questionResults as $idx => $qr) {
                     $num = count($questionResults) > 1 ? ($idx + 1) . ". " : "";
                     $replyParts[] = "{$num}" . $qr['reply'];
@@ -444,11 +448,11 @@ class DiscourseOrchestrator
         }
 
         // 4d. Kebijaksanaan Algoritmik: Penutup interaktif adaptif (hanya muncul saat mode eksploratif/kolaboratif)
-        $sentimentAnalysis = $chatbot->analyzeSentiment($userInput);
+        $sentimentAnalysis = $chatbot->analyzeSentiment($userInput, $lang);
         $persona = PersonaEngine::determinePersona($sentimentAnalysis, $userInput, $memory->getEmotionalTrend());
 
         if (PersonaEngine::shouldIncludeFollowUpPrompt($persona, $userInput, $context)) {
-            $replyParts[] = "💡 *Ada sudut pandang atau skenario lanjutan yang ingin kita eksplorasi bersama?*";
+            $replyParts[] = __tLang('ai.engine.discourse.follow_up', $lang);
         }
 
         $finalReply = implode("\n\n", $replyParts);

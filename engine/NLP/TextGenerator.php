@@ -332,24 +332,26 @@ class TextGenerator
      * Synthesizer Generatif Dinamis: Merangkai variasi bahasa secara adaptif
      * Menghilangkan sifat kaku template tunggal dengan menghasilkan puluhan variasi alami
      */
-    public static function synthesizeDynamicResponse(string $intentTag, string $baseReply, string $userInput, ?array $profile = null): string
+    public static function synthesizeDynamicResponse(string $intentTag, string $baseReply, string $userInput, ?array $profile = null, ?string $lang = null): string
     {
+        $lang = $lang ?? detectTextLanguage($userInput) ?? getCurrentLang();
+
         // Variasi pembuka alami
         $openers = [
-            "Tentu!",
-            "Senang bisa membantu Anda.",
-            "Terkait pertanyaan Anda,",
-            "Berdasarkan informasi yang saya miliki,",
-            "Mengenai hal tersebut,",
-            "Berikut penjelasannya:"
+            \__tLang('ai.engine.textgen.opener.sure', $lang),
+            \__tLang('ai.engine.textgen.opener.glad', $lang),
+            \__tLang('ai.engine.textgen.opener.about', $lang),
+            \__tLang('ai.engine.textgen.opener.based', $lang),
+            \__tLang('ai.engine.textgen.opener.regarding', $lang),
+            \__tLang('ai.engine.textgen.opener.following', $lang),
         ];
 
         // Variasi penutup interaktif
         $closers = [
-            "\n\n💡 *Apakah penjelasan ini sudah cukup jelas bagi Anda?*",
-            "\n\n💬 *Ada aspek lain yang ingin kita diskusikan lebih lanjut?*",
-            "\n\n✨ *Semoga informasi ini bermanfaat untuk Anda!*",
-            "\n\n🤝 *Silakan beri tahu saya jika ada bagian yang butuh pendalaman.*",
+            \__tLang('ai.engine.textgen.closer.clarity', $lang),
+            \__tLang('ai.engine.textgen.closer.discuss', $lang),
+            \__tLang('ai.engine.textgen.closer.useful', $lang),
+            \__tLang('ai.engine.textgen.closer.deepen', $lang),
             ""
         ];
 
@@ -358,8 +360,8 @@ class TextGenerator
         $opener = $openers[array_rand($openers)];
         $closer = $closers[array_rand($closers)];
 
-        if ($userName && !str_contains($baseReply, $userName) && !str_contains($baseReply, "Halo")) {
-            $opener = "Tentu, **{$userName}**! " . $opener;
+        if ($userName && !str_contains($baseReply, $userName) && !str_contains($baseReply, "Halo") && !str_contains($baseReply, "Hello")) {
+            $opener = \__tfLang('ai.engine.textgen.opener.named', ['name' => $userName], $lang) . ' ' . $opener;
         }
 
         // Jika baseReply sudah berformat Markdown kaya dengan header, tambahkan penutup variatif saja

@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . "/../../config/database.php";
+require_once __DIR__ . "/../../config/local_ai_helper.php";
 
 requireLogin();
 
@@ -24,7 +25,7 @@ $message_type = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'save_batch_assessment') {
     if (!validateCsrfToken()) {
-        $message = "Sesi token keamanan kedaluwarsa. Silakan muat ulang halaman.";
+        $message = __t('akademik.p5_assessment.sesi_token_keamanan_kedaluwarsa_silakan', 'Sesi token keamanan kedaluwarsa. Silakan muat ulang halaman.');
         $message_type = "error";
     } else {
         $post_proj_id = (int)($_POST['project_id'] ?? 0);
@@ -33,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $notes = $_POST['notes'] ?? []; // [student_id => 'teks catatan']
 
         if ($post_proj_id <= 0 || $post_class_id <= 0) {
-            $message = "Projek dan rombongan belajar (kelas) wajib dipilih.";
+            $message = __t('akademik.p5_assessment.projek_dan_rombongan_belajar_kelas_wajib', 'Projek dan rombongan belajar (kelas) wajib dipilih.');
             $message_type = "error";
         } else {
             try {
@@ -88,11 +89,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                 $pdo->commit();
                 logActivity($pdo, 'P5_ASSESSMENT_SAVED', "Menyimpan $saved_count butir asesmen Projek ID $post_proj_id untuk Kelas ID $post_class_id");
-                $message = "Berhasil menyimpan penilaian rubrik dimensi dan catatan fasilitator Projek P5!";
+                $message = __t('akademik.p5_assessment.berhasil_menyimpan_penilaian_rubrik', 'Berhasil menyimpan penilaian rubrik dimensi dan catatan fasilitator Projek P5!');
                 $message_type = "success";
             } catch (Exception $e) {
                 $pdo->rollBack();
-                $message = "Gagal menyimpan asesmen: " . $e->getMessage();
+                $message = __t('akademik.p5_assessment.gagal_menyimpan_asesmen', 'Gagal menyimpan asesmen: ') . $e->getMessage();
                 $message_type = "error";
             }
         }
@@ -184,6 +185,26 @@ if ($selected_class_id > 0) {
     }
 }
 
+// Saran catatan naratif per siswa dari kombinasi predikat rubrik (lokal, tanpa API).
+$suggested_notes = [];
+if (!empty($students)) {
+    $predicateRank = ['BB' => 1, 'MB' => 2, 'BSH' => 3, 'SB' => 4];
+    foreach ($students as $stu) {
+        $sid = (int)$stu['id'];
+        $dimensionPredicates = [];
+        foreach ($project_dimensions as $dm) {
+            $did = (int)$dm['id'];
+            $code = $existing_assessments[$sid][$did] ?? 'BSH';
+            $dimensionName = (string)$dm['dimension'];
+            if (!isset($dimensionPredicates[$dimensionName])
+                || ($predicateRank[$code] ?? 0) < ($predicateRank[$dimensionPredicates[$dimensionName]] ?? 0)) {
+                $dimensionPredicates[$dimensionName] = $code;
+            }
+        }
+        $suggested_notes[$sid] = localAiP5Note($dimensionPredicates, (string)($active_project['theme'] ?? ''));
+    }
+}
+
 // Statistik kelengkapan asesmen
 $total_students = count($students);
 $assessed_students = 0;
@@ -198,7 +219,7 @@ if ($total_students > 0 && !empty($project_dimensions)) {
 }
 $completion_pct = $total_students > 0 ? round(($assessed_students / $total_students) * 100) : 0;
 
-$page_title = "Penilaian Projek P5 (Kurikulum Merdeka)";
+$page_title = __t('akademik.p5_assessment.penilaian_projek_p5_kurikulum_merdeka', 'Penilaian Projek P5 (Kurikulum Merdeka)');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -207,30 +228,30 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <div class="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                <a href="../index.php" class="hover:text-blue-400">Dashboard</a>
+                <a href="../index.php" class="hover:text-blue-400"><?= htmlspecialchars(__t('pub.dashboard', 'Dashboard')) ?></a>
                 <span>/</span>
-                <a href="p5_projects.php" class="hover:text-blue-400">Projek P5</a>
+                <a href="p5_projects.php" class="hover:text-blue-400"><?= htmlspecialchars(__t('akademik.p5_assessment.projek_p5', 'Projek P5')) ?></a>
                 <span>/</span>
-                <span class="text-slate-200">Input Penilaian Rubrik</span>
+                <span class="text-slate-200"><?= htmlspecialchars(__t('akademik.p5_assessment.input_penilaian_rubrik', 'Input Penilaian Rubrik')) ?></span>
             </div>
             <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
                 <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-purple-500/20 text-purple-400 ring-1 ring-purple-500/30">
                     <i class="fa-solid fa-clipboard-check text-lg"></i>
                 </span>
-                Penilaian Rubrik Dimensi Projek P5
+                <?= htmlspecialchars(__t('akademik.p5_assessment.penilaian_rubrik_dimensi_projek_p5', 'Penilaian Rubrik Dimensi Projek P5')) ?>
             </h1>
             <p class="text-xs text-slate-400 mt-1">
-                Penilaian otentik capaian Profil Pelajar Pancasila berdasarkan rubrik standar BSKAP Kemendikbudristek.
+                <?= htmlspecialchars(__t('akademik.p5_assessment.penilaian_otentik_capaian_profil_pelajar', 'Penilaian otentik capaian Profil Pelajar Pancasila berdasarkan rubrik standar BSKAP Kemendikbudristek.')) ?>
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
             <a href="p5_projects.php" class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-slate-900/80 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 hover:text-white transition">
-                <i class="fa-solid fa-list-check"></i> Kelola Projek
+                <i class="fa-solid fa-list-check"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.kelola_projek', 'Kelola Projek')) ?>
             </a>
             <?php if ($selected_class_id > 0 && $selected_project_id > 0): ?>
                 <a href="p5_report.php?project_id=<?= $selected_project_id ?>&class_id=<?= $selected_class_id ?>" target="_blank" class="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3.5 py-2 text-xs font-bold text-blue-400 transition">
-                    <i class="fa-solid fa-print"></i> Cetak Rapor Kelas Ini
+                    <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.cetak_rapor_kelas_ini', 'Cetak Rapor Kelas Ini')) ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -252,10 +273,10 @@ require_once __DIR__ . "/../includes/header.php";
         <form method="GET" action="p5_assessment.php" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
             <!-- Pilih Projek -->
             <div class="md:col-span-6 space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Pilih Projek P5:</label>
+                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('akademik.p5_assessment.pilih_projek_p5', 'Pilih Projek P5:')) ?></label>
                 <select name="project_id" onchange="this.form.submit()" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                     <?php if (empty($projects)): ?>
-                        <option value="">Belum ada projek dibuat</option>
+                        <option value=""><?= htmlspecialchars(__t('akademik.p5_assessment.belum_ada_projek_dibuat', 'Belum ada projek dibuat')) ?></option>
                     <?php else: ?>
                         <?php foreach ($projects as $pr): ?>
                             <option value="<?= $pr['id'] ?>" <?= ($selected_project_id === (int)$pr['id']) ? 'selected' : '' ?>>
@@ -268,14 +289,14 @@ require_once __DIR__ . "/../includes/header.php";
 
             <!-- Pilih Kelas / Rombel -->
             <div class="md:col-span-4 space-y-1">
-                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Rombongan Belajar (Kelas):</label>
+                <label class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('akademik.p5_assessment.rombongan_belajar_kelas', 'Rombongan Belajar (Kelas):')) ?></label>
                 <select name="class_id" onchange="this.form.submit()" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-xs text-white focus:outline-none focus:border-blue-500">
                     <?php if (empty($classes)): ?>
-                        <option value="">Belum ada rombel</option>
+                        <option value=""><?= htmlspecialchars(__t('akademik.p5_assessment.belum_ada_rombel', 'Belum ada rombel')) ?></option>
                     <?php else: ?>
                         <?php foreach ($classes as $cl): ?>
                             <option value="<?= $cl['id'] ?>" <?= ($selected_class_id === (int)$cl['id']) ? 'selected' : '' ?>>
-                                Kelas <?= htmlspecialchars($cl['name']) ?>
+                                <?= htmlspecialchars(__t('akademik.common.kelas', 'Kelas')) ?> <?= htmlspecialchars($cl['name']) ?>
                             </option>
                         <?php endforeach; ?>
                     <?php endif; ?>
@@ -285,7 +306,7 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Tombol Muat -->
             <div class="md:col-span-2">
                 <button type="submit" class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition cursor-pointer">
-                    <i class="fa-solid fa-arrows-rotate"></i> Muat Data
+                    <i class="fa-solid fa-arrows-rotate"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.muat_data', 'Muat Data')) ?>
                 </button>
             </div>
         </form>
@@ -294,21 +315,21 @@ require_once __DIR__ . "/../includes/header.php";
     <?php if (!$active_project): ?>
         <div class="rounded-3xl border border-amber-500/30 bg-amber-500/10 p-8 text-center">
             <i class="fa-solid fa-triangle-exclamation text-3xl text-amber-400 mb-2"></i>
-            <h3 class="text-base font-bold text-white">Belum Ada Projek P5 yang Aktif</h3>
-            <p class="text-xs text-slate-400 mt-1">Silakan tambahkan projek penguatan profil pelajar pancasila terlebih dahulu di modul kelola projek.</p>
+            <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('akademik.p5_assessment.belum_ada_projek_p5_yang_aktif', 'Belum Ada Projek P5 yang Aktif')) ?></h3>
+            <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('akademik.p5_assessment.silakan_tambahkan_projek_penguatan_profil', 'Silakan tambahkan projek penguatan profil pelajar pancasila terlebih dahulu di modul kelola projek.')) ?></p>
             <a href="p5_projects.php" class="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500">
-                <i class="fa-solid fa-plus"></i> Buat Projek P5 Sekarang
+                <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.buat_projek_p5_sekarang', 'Buat Projek P5 Sekarang')) ?>
             </a>
         </div>
     <?php elseif (empty($project_dimensions)): ?>
         <div class="rounded-3xl border border-rose-500/30 bg-rose-500/10 p-8 text-center">
             <i class="fa-solid fa-shapes text-3xl text-rose-400 mb-2"></i>
-            <h3 class="text-base font-bold text-white">Dimensi Rubrik Belum Dikonfigurasi</h3>
+            <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('akademik.p5_assessment.dimensi_rubrik_belum_dikonfigurasi', 'Dimensi Rubrik Belum Dikonfigurasi')) ?></h3>
             <p class="text-xs text-slate-400 mt-1 max-w-lg mx-auto">
-                Projek "<strong><?= htmlspecialchars($active_project['title']) ?></strong>" belum memiliki daftar dimensi rubrik capaian profil pelajar pancasila. Tambahkan dimensi terlebih dahulu agar guru dapat memberikan penilaian.
+                <?= htmlspecialchars(__t('akademik.p5_assessment.projek', 'Projek')) ?> "<strong><?= htmlspecialchars($active_project['title']) ?></strong>"<?= htmlspecialchars(__t('akademik.p5_assessment.belum_memiliki_dimensi', ' belum memiliki daftar dimensi rubrik capaian profil pelajar pancasila. Tambahkan dimensi terlebih dahulu agar guru dapat memberikan penilaian.')) ?>
             </p>
             <a href="p5_projects.php" class="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-4 py-2 text-xs font-bold text-white hover:bg-rose-500">
-                <i class="fa-solid fa-sliders"></i> Atur Dimensi di Projek P5
+                <i class="fa-solid fa-sliders"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.atur_dimensi_di_projek_p5', 'Atur Dimensi di Projek P5')) ?>
             </a>
         </div>
     <?php else: ?>
@@ -325,10 +346,10 @@ require_once __DIR__ . "/../includes/header.php";
                         <?= htmlspecialchars($active_project['phase']) ?>
                     </span>
                     <span class="rounded-lg bg-blue-500/20 text-blue-400 border border-blue-500/30 px-2 py-0.5 text-[11px] font-bold">
-                        T.A. <?= htmlspecialchars($active_project['academic_year']) ?>
+                        <?= htmlspecialchars(__t('akademik.p5_assessment.t_a', 'T.A.')) ?> <?= htmlspecialchars($active_project['academic_year']) ?>
                     </span>
                     <span class="text-xs text-slate-400 ml-auto">
-                        Koordinator: <strong class="text-white"><?= htmlspecialchars($active_project['coordinator_name'] ?: 'Fasilitator') ?></strong>
+                        <?= htmlspecialchars(__t('akademik.common.koordinator', 'Koordinator:')) ?> <strong class="text-white"><?= htmlspecialchars($active_project['coordinator_name'] ?: 'Fasilitator') ?></strong>
                     </span>
                 </div>
                 <h2 class="text-base font-bold text-white mb-1.5">
@@ -341,13 +362,13 @@ require_once __DIR__ . "/../includes/header.php";
                 <!-- Dimensi yang dinilai -->
                 <div class="mt-4 pt-3 border-t border-white/10">
                     <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block mb-2">
-                        <?= count($project_dimensions) ?> Butir Dimensi & Sub-Elemen Rubrik:
+                        <?= count($project_dimensions) ?> <?= htmlspecialchars(__t('akademik.p5_assessment.butir_dimensi_sub_elemen_rubrik', 'Butir Dimensi & Sub-Elemen Rubrik:')) ?>
                     </span>
                     <div class="flex flex-wrap gap-1.5">
                         <?php foreach ($project_dimensions as $idx => $dm): ?>
                             <span class="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-slate-300">
                                 <span class="h-1.5 w-1.5 rounded-full bg-cyan-400"></span>
-                                <strong>D<?= $idx + 1 ?>:</strong> <?= htmlspecialchars($dm['sub_element']) ?>
+                                <strong><?= htmlspecialchars(__t('akademik.common.d', 'D')) ?><?= $idx + 1 ?>:</strong> <?= htmlspecialchars($dm['sub_element']) ?>
                             </span>
                         <?php endforeach; ?>
                     </div>
@@ -358,33 +379,33 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="lg:col-span-4 rounded-2xl border border-white/10 bg-slate-900/80 p-5 backdrop-blur flex flex-col justify-between">
                 <div>
                     <div class="flex items-center justify-between mb-2">
-                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Status Penilaian Rombel</span>
-                        <span class="text-xs font-bold text-blue-400"><?= $completion_pct ?>% Selesai</span>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('akademik.p5_assessment.status_penilaian_rombel', 'Status Penilaian Rombel')) ?></span>
+                        <span class="text-xs font-bold text-blue-400"><?= $completion_pct ?><?= htmlspecialchars(__t('akademik.p5_assessment.selesai', '% Selesai')) ?></span>
                     </div>
                     <div class="h-3 w-full rounded-full bg-slate-800 overflow-hidden p-0.5 ring-1 ring-white/10">
                         <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-emerald-400 transition-all duration-500" style="width: <?= $completion_pct ?>%"></div>
                     </div>
                     <div class="mt-3 flex items-center justify-between text-xs text-slate-300">
-                        <span>Siswa Dinilai Lengkap:</span>
-                        <strong class="text-emerald-400"><?= $assessed_students ?> / <?= $total_students ?> Siswa</strong>
+                        <span><?= htmlspecialchars(__t('akademik.p5_assessment.siswa_dinilai_lengkap', 'Siswa Dinilai Lengkap:')) ?></span>
+                        <strong class="text-emerald-400"><?= $assessed_students ?> / <?= $total_students ?> <?= htmlspecialchars(__t('role.siswa', 'Siswa')) ?></strong>
                     </div>
                 </div>
 
                 <!-- Panduan Rubrik Predikat BSKAP -->
                 <div class="mt-4 pt-3 border-t border-white/10">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">Standar Predikat Rubrik BSKAP:</span>
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5"><?= htmlspecialchars(__t('akademik.p5_assessment.standar_predikat_rubrik_bskap', 'Standar Predikat Rubrik BSKAP:')) ?></span>
                     <div class="grid grid-cols-2 gap-1.5 text-[10px]">
                         <div class="flex items-center gap-1.5 rounded-md bg-rose-500/10 border border-rose-500/20 px-2 py-1 text-rose-300">
-                            <strong>BB</strong> : Belum Berkembang
+                            <strong><?= htmlspecialchars(__t('akademik.common.bb', 'BB')) ?></strong> <?= htmlspecialchars(__t('akademik.p5_assessment.belum_berkembang', ': Belum Berkembang')) ?>
                         </div>
                         <div class="flex items-center gap-1.5 rounded-md bg-amber-500/10 border border-amber-500/20 px-2 py-1 text-amber-300">
-                            <strong>MB</strong> : Mulai Berkembang
+                            <strong><?= htmlspecialchars(__t('akademik.common.mb', 'MB')) ?></strong> <?= htmlspecialchars(__t('akademik.p5_assessment.mulai_berkembang', ': Mulai Berkembang')) ?>
                         </div>
                         <div class="flex items-center gap-1.5 rounded-md bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 text-emerald-300">
-                            <strong>BSH</strong> : Berkembang Sesuai Harapan
+                            <strong><?= htmlspecialchars(__t('akademik.common.bsh', 'BSH')) ?></strong> <?= htmlspecialchars(__t('akademik.p5_assessment.berkembang_sesuai_harapan', ': Berkembang Sesuai Harapan')) ?>
                         </div>
                         <div class="flex items-center gap-1.5 rounded-md bg-cyan-500/10 border border-cyan-500/20 px-2 py-1 text-cyan-300">
-                            <strong>SB</strong> : Sangat Berkembang
+                            <strong><?= htmlspecialchars(__t('akademik.common.sb', 'SB')) ?></strong> <?= htmlspecialchars(__t('akademik.p5_assessment.sangat_berkembang', ': Sangat Berkembang')) ?>
                         </div>
                     </div>
                 </div>
@@ -402,25 +423,25 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="sticky top-2 z-20 rounded-2xl border border-white/15 bg-slate-900/95 p-3.5 shadow-2xl backdrop-blur flex flex-wrap items-center justify-between gap-3">
                 <div class="flex flex-wrap items-center gap-2">
                     <span class="text-xs font-bold text-white flex items-center gap-1.5">
-                        <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> Aksi Cepat:
+                        <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.aksi_cepat', 'Aksi Cepat:')) ?>
                     </span>
                     <button type="button" onclick="setAllPredicates('BSH')" class="inline-flex items-center gap-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-bold text-emerald-300 transition cursor-pointer">
-                        <i class="fa-solid fa-check-double"></i> Set Semua "BSH" (Standar Fase)
+                        <i class="fa-solid fa-check-double"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.set_semua_bsh', 'Set Semua "BSH" (Standar Fase)')) ?>
                     </button>
                     <button type="button" onclick="setAllPredicates('SB')" class="inline-flex items-center gap-1 rounded-lg border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 px-2.5 py-1 text-[11px] font-bold text-cyan-300 transition cursor-pointer">
-                        <i class="fa-solid fa-star"></i> Set Semua "SB"
+                        <i class="fa-solid fa-star"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.set_semua_sb', 'Set Semua "SB"')) ?>
                     </button>
                     <button type="button" onclick="autoGenerateNotes()" class="inline-flex items-center gap-1 rounded-lg border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-2.5 py-1 text-[11px] font-bold text-purple-300 transition cursor-pointer">
-                        <i class="fa-solid fa-comment-dots"></i> Rekomendasi Catatan Otomatis
+                        <i class="fa-solid fa-comment-dots"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.rekomendasi_catatan_otomatis', 'Rekomendasi Catatan Otomatis')) ?>
                     </button>
                 </div>
 
                 <div class="flex items-center gap-2">
                     <button type="reset" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs text-slate-300 transition cursor-pointer">
-                        Reset
+                        <?= htmlspecialchars(__t('berita.reset', 'Reset')) ?>
                     </button>
                     <button type="submit" class="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-500/25 transition cursor-pointer">
-                        <i class="fa-solid fa-floppy-disk"></i> Simpan Penilaian P5
+                        <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.simpan_penilaian_p5', 'Simpan Penilaian P5')) ?>
                     </button>
                 </div>
             </div>
@@ -429,8 +450,8 @@ require_once __DIR__ . "/../includes/header.php";
             <?php if (empty($students)): ?>
                 <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-8 text-center">
                     <i class="fa-solid fa-users-slash text-3xl text-slate-500 mb-2"></i>
-                    <h3 class="text-sm font-bold text-white">Tidak Ada Siswa di Kelas Ini</h3>
-                    <p class="text-xs text-slate-400 mt-1">Silakan pilih rombongan belajar lain atau tambahkan siswa ke kelas ini.</p>
+                    <h3 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('akademik.p5_assessment.tidak_ada_siswa_di_kelas_ini', 'Tidak Ada Siswa di Kelas Ini')) ?></h3>
+                    <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('akademik.p5_assessment.silakan_pilih_rombongan_belajar_lain_atau', 'Silakan pilih rombongan belajar lain atau tambahkan siswa ke kelas ini.')) ?></p>
                 </div>
             <?php else: ?>
                 <div class="space-y-4">
@@ -449,16 +470,16 @@ require_once __DIR__ . "/../includes/header.php";
                                         <h3 class="text-sm font-bold text-white flex items-center gap-2">
                                             <?= htmlspecialchars($stu['name']) ?>
                                             <span class="text-[10px] font-mono font-normal text-slate-400 px-1.5 py-0.5 rounded bg-white/5">
-                                                NISN: <?= htmlspecialchars($stu['nisn'] ?: '-') ?>
+                                                <?= htmlspecialchars(__t('akademik.common.nisn', 'NISN:')) ?> <?= htmlspecialchars($stu['nisn'] ?: '-') ?>
                                             </span>
                                         </h3>
-                                        <span class="text-[11px] text-slate-400">Username: @<?= htmlspecialchars($stu['username']) ?></span>
+                                        <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('akademik.p5_assessment.username', 'Username: @')) ?><?= htmlspecialchars($stu['username']) ?></span>
                                     </div>
                                 </div>
 
                                 <div class="flex items-center gap-2">
                                     <a href="p5_report.php?student_id=<?= $sid ?>&project_id=<?= $selected_project_id ?>" target="_blank" class="inline-flex items-center gap-1 rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3 py-1.5 text-[11px] font-bold text-blue-400 transition">
-                                        <i class="fa-solid fa-file-invoice"></i> Lihat / Cetak Rapor P5
+                                        <i class="fa-solid fa-file-invoice"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.lihat_cetak_rapor_p5', 'Lihat / Cetak Rapor P5')) ?>
                                     </a>
                                 </div>
                             </div>
@@ -466,7 +487,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <!-- Matriks Penilaian Butir Dimensi Rubrik -->
                             <div class="mt-4 space-y-3">
                                 <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">
-                                    Capaian Rubrik per Dimensi:
+                                    <?= htmlspecialchars(__t('akademik.p5_assessment.capaian_rubrik_per_dimensi', 'Capaian Rubrik per Dimensi:')) ?>
                                 </span>
 
                                 <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
@@ -478,7 +499,7 @@ require_once __DIR__ . "/../includes/header.php";
                                             <div>
                                                 <div class="flex items-center justify-between text-[11px] font-bold text-slate-300">
                                                     <span class="text-cyan-400"><?= htmlspecialchars($dm['dimension']) ?></span>
-                                                    <span class="text-[10px] text-slate-400">Elemen: <?= htmlspecialchars($dm['element']) ?></span>
+                                                    <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('akademik.common.elemen', 'Elemen:')) ?> <?= htmlspecialchars($dm['element']) ?></span>
                                                 </div>
                                                 <p class="text-xs font-semibold text-white mt-0.5">
                                                     <?= htmlspecialchars($dm['sub_element']) ?>
@@ -494,10 +515,10 @@ require_once __DIR__ . "/../includes/header.php";
                                             <div class="grid grid-cols-4 gap-1.5 pt-1">
                                                 <?php 
                                                 $p_options = [
-                                                    'BB'  => ['label' => 'BB', 'name' => 'Belum Berkembang', 'active_cls' => 'bg-rose-500 text-white shadow-rose-500/30'],
+                                                    'BB'  => ['label' => 'BB', 'name' => __t('akademik.p5_assessment.belum_berkembang', 'Belum Berkembang'), 'active_cls' => 'bg-rose-500 text-white shadow-rose-500/30'],
                                                     'MB'  => ['label' => 'MB', 'name' => 'Mulai Berkembang', 'active_cls' => 'bg-amber-500 text-slate-950 font-black shadow-amber-500/30'],
                                                     'BSH' => ['label' => 'BSH', 'name' => 'Sesuai Harapan', 'active_cls' => 'bg-emerald-500 text-white shadow-emerald-500/30'],
-                                                    'SB'  => ['label' => 'SB', 'name' => 'Sangat Berkembang', 'active_cls' => 'bg-cyan-500 text-slate-950 font-black shadow-cyan-500/30']
+                                                    'SB'  => ['label' => 'SB', 'name' => __t('akademik.p5_assessment.sangat_berkembang', 'Sangat Berkembang'), 'active_cls' => 'bg-cyan-500 text-slate-950 font-black shadow-cyan-500/30']
                                                 ];
                                                 foreach ($p_options as $p_code => $p_cfg): 
                                                     $is_checked = ($active_pred === $p_code);
@@ -526,14 +547,20 @@ require_once __DIR__ . "/../includes/header.php";
                             <div class="mt-4 pt-3 border-t border-white/10 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <label for="note_<?= $sid ?>" class="text-[11px] font-bold uppercase tracking-wider text-slate-400 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-comment-pen text-blue-400"></i> Catatan Proses Fasilitator Projek:
+                                        <i class="fa-solid fa-comment-pen text-blue-400"></i> <?= htmlspecialchars(__t('akademik.common.catatan_proses_fasilitator_projek', 'Catatan Proses Fasilitator Projek:')) ?>
                                     </label>
-                                    <span class="text-[10px] text-slate-400 italic">Muncul di lembar Rapor P5 resmi</span>
+                                    <span class="flex items-center gap-2">
+                                        <button type="button" onclick="applySuggestedNote(<?= $sid ?>)" class="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/10 hover:bg-cyan-500/20 px-2 py-0.5 text-[10px] font-bold text-cyan-300 transition cursor-pointer" title="<?= htmlspecialchars(__t('akademik.p5_assessment.isi_catatan_dari_kombinasi_predikat', 'Isi catatan dari kombinasi predikat rubrik siswa ini'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-wand-magic-sparkles"></i> <?= htmlspecialchars(__t('akademik.common.saran_lokal', 'Saran Lokal')) ?>
+                                        </button>
+                                        <span class="text-[10px] text-slate-400 italic"><?= htmlspecialchars(__t('akademik.p5_assessment.muncul_di_lembar_rapor_p5_resmi', 'Muncul di lembar Rapor P5 resmi')) ?></span>
+                                    </span>
                                 </div>
                                 <textarea id="note_<?= $sid ?>" 
                                           name="notes[<?= $sid ?>]" 
                                           rows="2" 
-                                          placeholder="Tuliskan perkembangan karakter, keterlibatan, kemandirian kerja, dan kolaborasi ananda selama mengikuti projek ini..." 
+                                          data-suggestion="<?= htmlspecialchars($suggested_notes[$sid] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                          placeholder="<?= htmlspecialchars(__t('akademik.p5_assessment.tuliskan_perkembangan_karakter', 'Tuliskan perkembangan karakter, keterlibatan, kemandirian kerja, dan kolaborasi ananda selama mengikuti projek ini...'), ENT_QUOTES, 'UTF-8') ?>" 
                                           class="w-full rounded-xl border border-white/10 bg-slate-950/80 p-3 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500/50 student-note"><?= htmlspecialchars($cur_note) ?></textarea>
                             </div>
                         </div>
@@ -543,10 +570,10 @@ require_once __DIR__ . "/../includes/header.php";
                 <!-- Bottom Sticky Submit Bar -->
                 <div class="sticky bottom-4 z-20 rounded-2xl border border-white/20 bg-slate-900/95 p-4 shadow-2xl backdrop-blur flex items-center justify-between">
                     <span class="text-xs text-slate-300">
-                        Total <strong><?= $total_students ?></strong> siswa pada rombel ini siap dinilai.
+                        <?= htmlspecialchars(__t('akademik.common.total', 'Total')) ?> <strong><?= $total_students ?></strong> <?= htmlspecialchars(__t('akademik.p5_assessment.siswa_pada_rombel_ini_siap_dinilai', 'siswa pada rombel ini siap dinilai.')) ?>
                     </span>
                     <button type="submit" class="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-6 py-2.5 text-xs font-bold text-white shadow-xl shadow-emerald-500/30 transition cursor-pointer">
-                        <i class="fa-solid fa-floppy-disk"></i> Simpan Semua Penilaian Rombel
+                        <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('akademik.p5_assessment.simpan_semua_penilaian_rombel', 'Simpan Semua Penilaian Rombel')) ?>
                     </button>
                 </div>
             <?php endif; ?>
@@ -568,18 +595,29 @@ function setAllPredicates(code) {
 function autoGenerateNotes() {
     const studentCards = document.querySelectorAll('.student-card');
     const positiveTemplates = [
-        "Menunjukkan antusiasme tinggi selama tahapan projek, sangat aktif bergotong royong, dan mampu memberikan solusi inovatif dalam penyelesaian tugas kelompok.",
-        "Sangat mandiri dan konsisten dalam merencanakan serta mengeksekusi ide projek. Berani mengemukakan penalaran kritis dan menghargai pandangan rekan sekelompok.",
-        "Menunjukkan perkembangan karakter yang sangat positif, memiliki empati tinggi terhadap lingkungan sosial, serta terampil mengomunikasikan hasil projek secara percaya diri.",
-        "Konsisten menjaga etos kerja dan kedisiplinan tim. Mampu mengintegrasikan nilai-nilai Profil Pelajar Pancasila dengan sangat baik sepanjang rangkaian projek."
+        <?= json_encode(__t('akademik.p5_assessment.menunjukkan_antusiasme_tinggi_selama', 'Menunjukkan antusiasme tinggi selama tahapan projek, sangat aktif bergotong royong, dan mampu memberikan solusi inovatif dalam penyelesaian tugas kelompok.')) ?>,
+        <?= json_encode(__t('akademik.p5_assessment.sangat_mandiri_dan_konsisten_dalam', 'Sangat mandiri dan konsisten dalam merencanakan serta mengeksekusi ide projek. Berani mengemukakan penalaran kritis dan menghargai pandangan rekan sekelompok.')) ?>,
+        <?= json_encode(__t('akademik.p5_assessment.menunjukkan_perkembangan_karakter_yang', 'Menunjukkan perkembangan karakter yang sangat positif, memiliki empati tinggi terhadap lingkungan sosial, serta terampil mengomunikasikan hasil projek secara percaya diri.')) ?>,
+        <?= json_encode(__t('akademik.p5_assessment.konsisten_menjaga_etos_kerja_dan', 'Konsisten menjaga etos kerja dan kedisiplinan tim. Mampu mengintegrasikan nilai-nilai Profil Pelajar Pancasila dengan sangat baik sepanjang rangkaian projek.')) ?>
     ];
 
     studentCards.forEach((card, idx) => {
         const textarea = card.querySelector('.student-note');
         if (textarea && textarea.value.trim() === '') {
-            textarea.value = positiveTemplates[idx % positiveTemplates.length];
+            const suggestion = (textarea.dataset.suggestion || '').trim();
+            textarea.value = suggestion !== '' ? suggestion : positiveTemplates[idx % positiveTemplates.length];
         }
     });
+}
+
+// Isi satu catatan siswa dari saran lokal berbasis predikat rubriknya.
+function applySuggestedNote(studentId) {
+    const card = document.getElementById('student-card-' + studentId);
+    const textarea = card ? card.querySelector('.student-note') : null;
+    if (textarea) {
+        textarea.value = textarea.dataset.suggestion || '';
+        textarea.focus();
+    }
 }
 </script>
 

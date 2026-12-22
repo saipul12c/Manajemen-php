@@ -7,6 +7,7 @@ require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
 requireRole(['staf', 'administrator']);
+requireStaffCapability('finance.bookkeeping');
 
 $school_info = getSchoolSettings($pdo);
 
@@ -21,15 +22,18 @@ $months = [
     '09' => 'September', '10' => 'Oktober', '11' => 'November', '12' => 'Desember'
 ];
 
-$month_name_str = !empty($filter_month) ? ($months[$filter_month] ?? $filter_month) : "Seluruh Bulan";
+// Nama bulan untuk tampilan; $months di atas tetap dipakai untuk pencocokan data.
+$month_labels = i18nMonthNames();
 
-$class_name_filter = "Seluruh Kelas";
+$month_name_str = !empty($filter_month) ? ($month_labels[(int)$filter_month] ?? $filter_month) : __t('keuangan.print.all_months', 'Seluruh Bulan');
+
+$class_name_filter = __t('keuangan.print.all_classes', 'Seluruh Kelas');
 if ($filter_class > 0) {
     $stmt_c = $pdo->prepare("SELECT name FROM classes WHERE id = ?");
     $stmt_c->execute([$filter_class]);
     $c_row = $stmt_c->fetch();
     if ($c_row) {
-        $class_name_filter = "Kelas " . $c_row['name'];
+        $class_name_filter = __t('keuangan.print.class_prefix', 'Kelas') . ' ' . $c_row['name'];
     }
 }
 
@@ -101,11 +105,11 @@ foreach ($bills as $b) {
 $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Laporan Keuangan <?= htmlspecialchars($month_name_str . ' ' . $filter_year) ?> - <?= htmlspecialchars($school_info['school_name']) ?></title>
+    <title><?= htmlspecialchars(__t('keuangan.print.page_title', 'Laporan Keuangan')) ?> <?= htmlspecialchars($month_name_str . ' ' . $filter_year) ?> - <?= htmlspecialchars($school_info['school_name']) ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <style>
         @page {
@@ -271,17 +275,17 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
     <div class="toolbar">
         <div style="display: flex; align-items: center; gap: 8px;">
             <a href="financial_report.php" class="btn-back">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Laporan
+                <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('keuangan.print.back', 'Kembali ke Laporan')) ?>
             </a>
             <span style="opacity: 0.6;">|</span>
-            <span>Dokumen Rekapitulasi Keuangan Kas Sekolah</span>
+            <span><?= htmlspecialchars(__t('keuangan.print.toolbar_sub', 'Dokumen Rekapitulasi Keuangan Kas Sekolah')) ?></span>
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
             <a href="financial_export.php?month=<?= urlencode($filter_month) ?>&year=<?= urlencode($filter_year) ?>&class_id=<?= $filter_class ?>&status=<?= urlencode($filter_status) ?>" class="btn-excel">
-                <i class="fa-solid fa-file-arrow-down"></i> Unduh Excel (.csv)
+                <i class="fa-solid fa-file-arrow-down"></i> <?= htmlspecialchars(__t('keuangan.print.download_excel', 'Unduh Excel (.csv)')) ?>
             </a>
             <button onclick="window.print()" class="btn-print">
-                <i class="fa-solid fa-print"></i> Cetak / Simpan PDF
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('keuangan.print.print_pdf', 'Cetak / Simpan PDF')) ?>
             </button>
         </div>
     </div>
@@ -301,32 +305,32 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
                 <?php endif; ?>
             </div>
             <div class="kop-text">
-                <h2>PEMERINTAH DAERAH PROVINSI / DINAS PENDIDIKAN</h2>
+                <h2><?= htmlspecialchars(__t('keuangan.print.gov_header', 'PEMERINTAH DAERAH PROVINSI / DINAS PENDIDIKAN')) ?></h2>
                 <h1><?= htmlspecialchars($school_info['school_name'] ?? 'SMA BINA BANGSA NUSANTARA') ?></h1>
-                <p><?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan Nasional No. 45') ?> | Telp: <?= htmlspecialchars($school_info['school_phone'] ?? '-') ?></p>
-                <p>Website: <?= htmlspecialchars($school_info['school_website'] ?? 'https://sekolah.sch.id') ?> | Email: <?= htmlspecialchars($school_info['school_email'] ?? 'info@sekolah.sch.id') ?></p>
+                <p><?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan Nasional No. 45') ?> | <?= htmlspecialchars(__t('keuangan.print.phone', 'Telp:')) ?> <?= htmlspecialchars($school_info['school_phone'] ?? '-') ?></p>
+                <p><?= htmlspecialchars(__t('keuangan.print.website', 'Website:')) ?> <?= htmlspecialchars($school_info['school_website'] ?? 'https://sekolah.sch.id') ?> | <?= htmlspecialchars(__t('keuangan.print.email', 'Email:')) ?> <?= htmlspecialchars($school_info['school_email'] ?? 'info@sekolah.sch.id') ?></p>
             </div>
         </div>
 
         <!-- Judul -->
         <div class="doc-title">
-            <h3>LAPORAN REKAPITULASI PENERIMAAN KAS & TAGIHAN SISWA</h3>
-            <p>Periode: <?= htmlspecialchars($month_name_str . ' ' . $filter_year) ?></p>
+            <h3><?= htmlspecialchars(__t('keuangan.print.doc_title', 'LAPORAN REKAPITULASI PENERIMAAN KAS & TAGIHAN SISWA')) ?></h3>
+            <p><?= htmlspecialchars(__tf('keuangan.print.period', ['period' => $month_name_str . ' ' . $filter_year], 'Periode: :period')) ?></p>
         </div>
 
         <!-- Metadata -->
         <table class="meta-table">
             <tr>
-                <td style="width: 15%;">Tahun Ajaran</td>
+                <td style="width: 15%;"><?= htmlspecialchars(__t('keuangan.print.academic_year', 'Tahun Ajaran')) ?></td>
                 <td style="width: 35%;">: <strong><?= htmlspecialchars($school_info['academic_year'] ?? '2026/2027 Ganjil') ?></strong></td>
-                <td style="width: 15%;">Rombel / Kelas</td>
+                <td style="width: 15%;"><?= htmlspecialchars(__t('keuangan.print.class_group', 'Rombel / Kelas')) ?></td>
                 <td style="width: 35%;">: <strong><?= htmlspecialchars($class_name_filter) ?></strong></td>
             </tr>
             <tr>
-                <td>Tanggal Cetak</td>
-                <td>: <?= date('d F Y') ?></td>
-                <td>Filter Status</td>
-                <td>: <strong><?= !empty($filter_status) ? ucfirst(str_replace('_', ' ', $filter_status)) : 'Semua Transaksi' ?></strong></td>
+                <td><?= htmlspecialchars(__t('keuangan.print.print_date', 'Tanggal Cetak')) ?></td>
+                <td>: <?= date('j') . ' ' . htmlspecialchars($month_labels[(int)date('n')]) . ' ' . date('Y') ?></td>
+                <td><?= htmlspecialchars(__t('keuangan.print.status_filter', 'Filter Status')) ?></td>
+                <td>: <strong><?= !empty($filter_status) ? ucfirst(str_replace('_', ' ', $filter_status)) : htmlspecialchars(__t('keuangan.print.all_transactions', 'Semua Transaksi')) ?></strong></td>
             </tr>
         </table>
 
@@ -334,19 +338,19 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
         <table class="finance-table">
             <thead>
                 <tr>
-                    <th style="width: 5%;">No</th>
-                    <th style="width: 25%;">Nama Siswa</th>
-                    <th style="width: 12%;">Kelas</th>
-                    <th style="width: 26%;">Uraian Tagihan</th>
-                    <th style="width: 16%;">Nominal (Rp)</th>
-                    <th style="width: 16%;">Status</th>
+                    <th style="width: 5%;"><?= htmlspecialchars(__t('keuangan.print.th_no', 'No')) ?></th>
+                    <th style="width: 25%;"><?= htmlspecialchars(__t('keuangan.print.th_student', 'Nama Siswa')) ?></th>
+                    <th style="width: 12%;"><?= htmlspecialchars(__t('keuangan.print.th_class', 'Kelas')) ?></th>
+                    <th style="width: 26%;"><?= htmlspecialchars(__t('keuangan.print.th_bill_desc', 'Uraian Tagihan')) ?></th>
+                    <th style="width: 16%;"><?= htmlspecialchars(__t('keuangan.print.th_amount', 'Nominal (Rp)')) ?></th>
+                    <th style="width: 16%;"><?= htmlspecialchars(__t('keuangan.print.th_status', 'Status')) ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($bills)): ?>
                     <tr>
                         <td colspan="6" class="text-center" style="padding: 20px;">
-                            Tidak ada data transaksi keuangan pada periode ini.
+                            <?= htmlspecialchars(__t('keuangan.print.empty', 'Tidak ada data transaksi keuangan pada periode ini.')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -357,11 +361,11 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
                                 <strong><?= htmlspecialchars($b['student_name']) ?></strong>
                                 <span style="font-size: 8pt; color: #555; display: block; font-family: monospace;">NISN: <?= htmlspecialchars($b['nisn'] ?: '-') ?></span>
                             </td>
-                            <td class="text-center"><?= htmlspecialchars($b['class_name'] ?? 'Reguler') ?></td>
+                            <td class="text-center"><?= htmlspecialchars($b['class_name'] ?? __t('keuangan.print.class_regular', 'Reguler')) ?></td>
                             <td>
                                 <?= htmlspecialchars($b['title']) ?>
                                 <?php if (!empty($b['payment_date'])): ?>
-                                    <span style="font-size: 7.5pt; color: #444; display: block;">Bayar: <?= date('d/m/Y', strtotime($b['payment_date'])) ?> (<?= strtoupper(str_replace('_', ' ', $b['payment_method'])) ?>)</span>
+                                    <span style="font-size: 7.5pt; color: #444; display: block;"><?= htmlspecialchars(__t('keuangan.print.paid', 'Bayar:')) ?> <?= date('d/m/Y', strtotime($b['payment_date'])) ?> (<?= strtoupper(str_replace('_', ' ', $b['payment_method'])) ?>)</span>
                                 <?php endif; ?>
                             </td>
                             <td class="text-right font-bold" style="font-family: monospace;">
@@ -369,11 +373,11 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
                             </td>
                             <td class="text-center">
                                 <?php if ($b['status'] === 'lunas'): ?>
-                                    <strong style="color: #15803d;">LUNAS</strong>
+                                    <strong style="color: #15803d;"><?= htmlspecialchars(__t('keuangan.print.status_paid', 'LUNAS')) ?></strong>
                                 <?php elseif ($b['status'] === 'menunggu_verifikasi'): ?>
-                                    <strong style="color: #b45309;">VERIFIKASI</strong>
+                                    <strong style="color: #b45309;"><?= htmlspecialchars(__t('keuangan.print.status_verified', 'VERIFIKASI')) ?></strong>
                                 <?php else: ?>
-                                    <strong style="color: #b91c1c;">TERTUNGGAK</strong>
+                                    <strong style="color: #b91c1c;"><?= htmlspecialchars(__t('keuangan.print.status_overdue', 'TERTUNGGAK')) ?></strong>
                                 <?php endif; ?>
                             </td>
                         </tr>
@@ -382,27 +386,27 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
             </tbody>
             <tfoot>
                 <tr style="background: #f8fafc; font-weight: bold;">
-                    <td colspan="4" class="text-center">TOTAL KESELURUHAN TAGIHAN</td>
+                    <td colspan="4" class="text-center"><?= htmlspecialchars(__t('keuangan.print.total_all_bills', 'TOTAL KESELURUHAN TAGIHAN')) ?></td>
                     <td class="text-right" style="font-family: monospace;">Rp <?= number_format($tot_billed, 0, ',', '.') ?></td>
-                    <td class="text-center"><?= count($bills) ?> Data</td>
+                    <td class="text-center"><?= htmlspecialchars(__tf('keuangan.print.data_count', ['count' => count($bills)], ':count Data')) ?></td>
                 </tr>
             </tfoot>
         </table>
 
         <!-- Ringkasan Keuangan Box -->
         <div class="summary-box">
-            <strong>Rekapitulasi Arus Kas Penerimaan:</strong>
+            <strong><?= htmlspecialchars(__t('keuangan.print.summary_title', 'Rekapitulasi Arus Kas Penerimaan:')) ?></strong>
             <table style="width: 100%; margin-top: 6px; font-size: 9.5pt;">
                 <tr>
-                    <td style="width: 33%;">1. Total Kas Masuk (Lunas):</td>
+                    <td style="width: 33%;">1. <?= htmlspecialchars(__t('keuangan.print.sum_collected', 'Total Kas Masuk (Lunas):')) ?></td>
                     <td style="width: 67%;"><strong>Rp <?= number_format($tot_collected, 0, ',', '.') ?></strong></td>
                 </tr>
                 <tr>
-                    <td>2. Total Piutang (Tertunggak):</td>
+                    <td>2. <?= htmlspecialchars(__t('keuangan.print.sum_receivable', 'Total Piutang (Tertunggak):')) ?></td>
                     <td><strong style="color: #b91c1c;">Rp <?= number_format($tot_pending, 0, ',', '.') ?></strong></td>
                 </tr>
                 <tr>
-                    <td>3. Tingkat Kolektibilitas Kas:</td>
+                    <td>3. <?= htmlspecialchars(__t('keuangan.print.sum_rate', 'Tingkat Kolektibilitas Kas:')) ?></td>
                     <td><strong><?= number_format($rate, 1) ?>%</strong></td>
                 </tr>
             </table>
@@ -411,11 +415,11 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
         <!-- Tanda Tangan Resmi & TTE -->
         <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; page-break-inside: avoid;">
             <div>
-                <p style="font-size: 9.5pt; color: #475569; margin-bottom: 4px; text-align: center;">Mengetahui / Memeriksa,</p>
+                <p style="font-size: 9.5pt; color: #475569; margin-bottom: 4px; text-align: center;"><?= htmlspecialchars(__t('keuangan.print.checking', 'Mengetahui / Memeriksa,')) ?></p>
                 <?= renderOfficialSignatureHtml($pdo, 'treasurer', [
                     'doc_type' => 'LAPORAN_KEUANGAN',
                     'doc_num' => "LAP-KEU/{$filter_year}" . ($filter_month ? "/{$filter_month}" : ""),
-                    'doc_title' => 'Laporan Rekapitulasi Keuangan Sekolah',
+                    'doc_title' => __t('keuangan.print.signature_doc_title', 'Laporan Rekapitulasi Keuangan Sekolah'),
                     'show_city_date' => false,
                     'align' => 'center'
                 ]) ?>
@@ -425,7 +429,7 @@ $rate = $tot_billed > 0 ? round(($tot_collected / $tot_billed) * 100, 1) : 0.0;
                 <?= renderOfficialSignatureHtml($pdo, 'headmaster', [
                     'doc_type' => 'LAPORAN_KEUANGAN',
                     'doc_num' => "LAP-KEU/{$filter_year}" . ($filter_month ? "/{$filter_month}" : ""),
-                    'doc_title' => 'Laporan Rekapitulasi Keuangan Sekolah',
+                    'doc_title' => __t('keuangan.print.signature_doc_title', 'Laporan Rekapitulasi Keuangan Sekolah'),
                     'show_city_date' => true,
                     'align' => 'center'
                 ]) ?>

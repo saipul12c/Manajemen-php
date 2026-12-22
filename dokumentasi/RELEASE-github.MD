@@ -1,3 +1,225 @@
+# ⚡ Manajemen-PHP v1.4.0
+
+> Rilis Pembaruan Kelima — Arsitektur Enam Peran Penuh (termasuk Mitra Kantin), Tingkatan RBAC di Dalam Role Staf, Modul Kantin Cashless & Kemitraan Kantin, Tabungan/Beasiswa, E-Voting OSIS, Kelas Daring, Asrama, UKS, PKL, Helpdesk Tiket SLA & Alur Persetujuan, Pusat Privasi & Retensi, Notifikasi Multi-Kanal, REST API v1 JWT + RFID, Internasionalisasi Penuh ID/EN, Mesin AI Lokal Mandiri, PWA Mode Offline, serta Hardening Keamanan Unggahan/TTE dan CI Otomatis.
+
+---
+
+## ✨ Highlights
+
+- 🏫 **Enam Peran Pengguna Penuh** — `administrator`, `staf`, `guru`, `orang_tua`, `siswa`, dan `mitra_kantin` kini terdokumentasi dan terintegrasi end-to-end, termasuk panduan operasional Mitra Kantin.
+- 🪜 **Tingkatan RBAC di Dalam Role Staf** — Lima level (`magang`, `pelaksana`, `administrasi`, `koordinator`, `kepala_tu`) membatasi modul Tata Usaha lewat kapabilitas terpusat (`staffCan()` / `requireStaffCapability()`) tanpa mengubah nilai `users.role`.
+- 🛒 **Kantin Cashless & Kemitraan Kantin** — POS terhubung dompet tabungan siswa (QR/RFID/barcode), limit belanja orang tua, PIN, shift kasir, struk thermal, top-up Midtrans, serta portal mitra dengan surat izin ber-QR dan pengelolaan produk sendiri.
+- 💰 **Tabungan Siswa, Beasiswa & Cicilan** — Modul `savings.php` dan `scholarships.php` untuk saldo tabungan, keringanan, dan pembayaran bertahap.
+- 🗳️ **E-Voting OSIS** — Ballot anonim, satu akun satu suara, target pemilih per role/kelas, rekap real-time, ekspor CSV, reset ber-audit, dan penutupan otomatis via cron.
+- 🎥 **Kelas Daring (Live Class)** — Sesi tatap maya terjadwal dengan room Jitsi otomatis atau tautan Zoom/Meet manual, halaman detail, dan pengingat otomatis.
+- 🏠 **Asrama, 🩺 UKS & 🧑‍💼 PKL** — Manajemen kamar/penempatan asrama, kunjungan obat & rekam medis UKS, serta prakerin PKL dengan jurnal industri.
+- 🎫 **Helpdesk Tiket SLA & Workflow Persetujuan** — Tiket bantuan ber-SLA, riwayat first-response/resolution, dan alur persetujuan maker-checker (`workflow_approvals`).
+- 🔐 **Pusat Privasi & Notifikasi Multi-Kanal** — Persetujuan/retensi data, audit akses data sensitif, pusat notifikasi in-app, preferensi per kategori, serta pengiriman Web Push/FCM, WA, Telegram, SMS, dan email transaksional.
+- 🌐 **REST API v1 (JWT) & Perangkat Fisik** — Endpoint login, profil, pengumuman, presensi, tagihan, nilai, tabungan, kantin, asrama, plus integrasi gerbang RFID sekolah.
+- 🌏 **Internasionalisasi Penuh ID/EN** — Kamus `lang/id.php` & `lang/en.php`, JS dictionary export, pemilih bahasa, dan peta cakupan i18n di `dokumentasi/I18N-MAP.md`.
+- 🤖 **Mesin AI Lokal Mandiri** — Pipeline NLP lokal (`engine/NLP/`) untuk intent, memori percakapan, RAG dokumen, emosi, matematika, persona, dan generasi teks; tanpa ketergantungan API AI eksternal.
+- 🛡️ **Hardening Keamanan** — CAPTCHA publik, TTE/esign helper, validasi unggahan terpusat, rate limiting, proteksi CSRF, privasi akses, dan penguncian folder unggahan.
+- ⚙️ **CI & Dependency Modern** — GitHub Actions (`ci.yml`), Composer (`composer.json`/`composer.lock`), dan perluasan test suite menjadi 367 tes.
+
+---
+
+## 🆕 Fitur Baru & Modul Baru
+
+### 🪜 Tingkatan Staf (RBAC Berlapis)
+
+- Lima tingkatan di `gtk_profiles.staff_level`: **Staf Magang**, **Staf Pelaksana**, **Staf Administrasi**, **Koordinator Tata Usaha**, **Kepala Tata Usaha**.
+- Matriks kapabilitas terpusat di `config/database.php` (`STAFF_LEVEL_CAPABILITIES`): `front_office`, `letters`, `letters.registry`, `finance.cashier`, `finance.bookkeeping`, `students.manage`, `assets.manage`, `assets.preventive`, `academic.mass`, `hr.manage`, `hr.payroll`, `hr.payroll.finalize`, `hr.broadcast`.
+- Helper `staffCan()`, `requireStaffCapability()`, `syncStaffLevelSession()`, `refreshStaffLevelSession()`, dan `getStaffLevelLabel()`.
+- Penyaringan menu sidebar dan guard halaman pada modul surat, keuangan, payroll, sarpras, PPDB, kesiswaan, DUK GTK, WA Gateway, Dapodik, dan auto-scheduler.
+- Penetapan level oleh Administrator melalui `dashboard/admin/users.php` dan form DUK GTK; staf tidak dapat menaikkan levelnya sendiri.
+- Staf baru default `pelaksana`; staf lama tanpa level tetap memakai akses penuh sampai dipetakan (`STAFF_UNASSIGNED_LEVEL`), dan level disegarkan dari basis data sekali per request.
+- Dokumentasi: `dokumentasi/dokumentasi-role/MitraKantin.md` ditambahkan sebagai pelengkap, serta bagian tingkatan staf di `README.md` dan `Staf.md`.
+
+### 🛒 Kantin Cashless & Kemitraan Kantin (`dashboard/kantin/`)
+
+- **POS kasir cashless** (`index.php`): pembayaran memakai saldo tabungan siswa, dukungan QR/RFID/barcode, harga diambil dari basis data, pengurangan stok otomatis, mutasi stok, pembatalan (void) dengan refund, shift kasir, rekap tutup kasir, ekspor CSV, dan struk thermal.
+- **Dompet & limit orang tua**: PIN dompet, limit harian/mingguan/bulanan, blokir kategori produk oleh orang tua, dan top-up saldo online via Midtrans (QRIS/VA/e-wallet) dengan kredit otomatis dari webhook.
+- **Kemitraan kantin** (`mitra_kantin.php`, `partners.php`, `partner.php`): pendaftaran publik tanpa akun, kualifikasi higiene/komitmen, persetujuan Administrator/Staf, banding maksimal 3x (`exhausted` setelah final), pembuatan akun `mitra_kantin` otomatis, nomor izin + kode verifikasi + masa berlaku, dan surat izin ber-QR (`permit_print.php`, `verify_mitra_kantin.php`).
+- **Portal mitra** (`partner.php`): mitra hanya mengelola produk miliknya (`partner_id`), termasuk harga jual/modal, SKU, stok minimum, supplier, foto produk, serta ringkasan penjualan harian/bulanan.
+- Helper: `config/kantin_helper.php`, `config/kantin_partner_helper.php`, `config/thermal_helper.php`.
+
+### 💰 Tabungan Siswa, Beasiswa & Cicilan (`dashboard/keuangan/`)
+
+- `savings.php`: saldo tabungan siswa, mutasi, top-up, dan integrasi dompet kantin.
+- `scholarships.php`: program beasiswa/keringanan dan pembayaran SPP bertahap.
+- `payroll_helper.php`: perhitungan potongan BPJS dan estimasi PPh 21 progresif dengan PTKP.
+
+### 🗳️ E-Voting OSIS (`dashboard/evoting/`)
+
+- Ballot anonim: identitas pemilih dan pilihan disimpan terpisah.
+- Satu akun satu suara, target pemilih per role/kelas, jadwal buka-tutup, dan status closed.
+- Rekap real-time untuk panitia, bukti suara, ekspor CSV, dan reset suara ber-audit log.
+- Penutupan otomatis melalui `cron/evoting_scheduler.php`; helper `config/evoting_helper.php`.
+
+### 🎥 Kelas Daring / Live Class
+
+- `dashboard/akademik/live_classes.php` dan `live_class_detail.php`: jadwal sesi, room Jitsi otomatis, atau tautan Zoom/Meet manual.
+- Validasi tautan meeting, durasi sesi, akses siswa/orang tua ke sesi kelasnya, dan status live/ended.
+- `config/live_class_helper.php`, `config/zoom_helper.php`, serta pengingat `cron/live_class_reminders.php`.
+
+### 🏠 Asrama (`dashboard/asrama/`)
+
+- Manajemen kamar, penempatan berkapasitas, perizinan keluar/masuk, dan piket kebersihan.
+
+### 🩺 UKS (`dashboard/uks/`)
+
+- Kunjungan siswa, stok obat, rekam medis, alergi, dan catatan penanganan.
+
+### 🧑‍💼 PKL / Prakerin (`dashboard/akademik/pkl.php`)
+
+- Penempatan industri/DUDI, pembimbingan, jurnal kegiatan, dan penilaian PKL.
+
+### 🎫 Helpdesk Tiket SLA & Workflow Persetujuan
+
+- `dashboard/support_tickets.php`: tiket bantuan dengan kategori, prioritas, status, dan SLA first-response/resolution.
+- `config/feature_helper.php`: kebijakan SLA, antrean persetujuan (`workflow_approvals`), riwayat keputusan, dan nomor agenda surat.
+- Maker-checker: pemohon tidak dapat menyetujui pengajuannya sendiri; pengajuan baru membatalkan approval lama yang masih pending.
+
+### 🔐 Pusat Privasi, Persetujuan & Retensi (`dashboard/privacy_center.php`)
+
+- Persetujuan pengguna, kebijakan retensi, dan audit akses data sensitif ke `privacy_access_logs`.
+- Pembersihan retensi terjadwal via `cron/retention_cleanup.php`.
+
+### 🔔 Pusat Notifikasi & Multi-Kanal (`dashboard/notifications.php`)
+
+- Riwayat notifikasi in-app, preferensi per kategori (in-app, push, email/WA/SMS), dan badge unread.
+- Helper pengiriman: `config/fcm_helper.php`, `config/mail_helper.php`, `config/sms_helper.php`, `config/telegram_helper.php`.
+- Cron `cron/retry_notifications.php` dan `cron/daily_reminders.php` untuk pengiriman ulang dan pengingat harian.
+
+### 🌐 REST API v1 & Integrasi Perangkat
+
+- `api/v1/index.php` + `api/v1/docs.php`: endpoint berbasis JWT untuk login, profil, pengumuman, presensi, tagihan, nilai, tabungan, kantin, dan asrama.
+- `api/rfid_library.php`: pustaka pendukung integrasi gerbang RFID; `api/push_subscribe.php` untuk langganan Web Push.
+
+### 🤖 Mesin AI Lokal Mandiri (`engine/NLP/` & `config/local_ai_helper.php`)
+
+- Pipeline NLP lokal: `ChatbotAI`, `ConversationMemory`, `DocumentRAG`, `EmotionalIntelligence`, `EpisodicSlicer`, `MathSolver`, `PersonaEngine`, `TextGenerator`, `DiscourseOrchestrator`, `CognitiveEquilibrium`.
+- Kemampuan: deteksi intent & bahasa, RAG dokumen sekolah, memori sesi, analisis sentimen, penyelesaian matematika, ringkasan, klasifikasi, triage, skor risiko, deteksi anomali, rekomendasi buku/soal, dan draf balasan.
+- Basis pengetahuan `engine/data/knowledge.json` dan sinkronisasi `cron/ai_knowledge_sync.php`; dokumentasi `dokumentasi/AI-LOKAL.md`.
+- `engine/data/dataset.json` dihapus karena tidak lagi dipakai.
+
+### 🌏 Internasionalisasi (ID/EN)
+
+- Kamus lengkap `lang/id.php` dan `lang/en.php`, helper `config/i18n.php`, pemilih bahasa di topbar, dan ekspor dictionary JS.
+- Dokumentasi pemetaan cakupan di `dokumentasi/I18N-MAP.md`.
+
+### 📲 PWA & Mode Offline
+
+- `dashboard/offline.html` dan `dashboard/offline-storage.js`: halaman fallback dan penyimpanan lokal untuk antrean presensi/draf saat jaringan terputus.
+- `dashboard/sw.js` dan `sw.js` diperbarui untuk caching aset statis; halaman PHP/API dinamis tidak di-cache.
+
+### 🏦 Keuangan Tambahan & Integrasi Pembayaran
+
+- `dashboard/keuangan/bos_report.php`: laporan realisasi BOS.
+- `config/payment_helper.php` + `api/payment_webhook.php`: Midtrans Snap, verifikasi signature, dan pencatatan settlement.
+- `ppdb/ppdb_payment.php`: pembayaran biaya PPDB.
+- `tracer_publik.php`: tracer study publik dengan verifikasi NISN + email alumni.
+
+### 🧩 Modul Dashboard Tambahan
+
+- `dashboard/admin/student_risk.php` — tinjauan risiko siswa (alpa, nilai, kedisiplinan).
+- `dashboard/admin/competency_analytics.php` — analitik capaian kompetensi.
+- `dashboard/admin/sync_monitor.php` — pemantauan sinkronisasi Dapodik/impor-ekspor.
+- `dashboard/parent_overview.php` — ringkasan multi-anak untuk orang tua.
+- `dashboard/sarpras/preventif.php` — pemeliharaan preventif sarpras terjadwal.
+- `auth/microsoft_callback.php` — SSO Microsoft Entra ID (OAuth2 + PKCE), melengkapi SSO Google.
+
+---
+
+## 🔄 Perubahan & Peningkatan
+
+- **Arsitektur role**: `users.role` tetap 6 nilai; tingkatan staf disimpan terpisah agar seluruh pengecekan `requireRole(['staf', ...])` yang sudah ada tetap kompatibel.
+- **Navigasi sidebar** (`dashboard/includes/header.php`) disaring per kapabilitas staf, dengan badge unread untuk pesan, live chat, pengumuman, dan berita pending.
+- **Dashboard beranda** (`dashboard/index.php`) menampilkan widget berbeda per role: kokpit administrator, ringkasan staf (surat, PPDB, agenda surat, sarpras, tamu, cuti, tiket, ATK), jadwal guru, serta ringkasan siswa/orang tua.
+- **Modul CBT** (`dashboard/Modul-ujian/`): pembaruan autosave, kartu ujian, ekspor/impor, analisis butir, cetak, bank soal, hasil, pelaksanaan ujian, dan daftar ujian.
+- **Modul akademik**: pembaruan tugas, kalender, kurikulum, Dapodik, buku nilai + ekspor/cetak, wali kelas, jurnal KBM, live class, materi, P5 (projek, penilaian, rapor), PKL, e-rapor + cetak massal, jadwal, dan auto-scheduler.
+- **Modul keuangan**: pembaruan SPP & kuitansi, verifikasi kuitansi QR, payroll + slip, BKU, laporan keuangan + cetak/ekspor, tabungan, dan beasiswa.
+- **Modul perpustakaan**: pembaruan sub-navigasi, katalog, sirkulasi pinjam, kartu anggota, label barcode, reader e-book, reservasi, scan, stock opname, dan buku tamu.
+- **Modul presensi**: pembaruan presensi harian, rekap, cetak, ekspor, kartu QR, scan QR, cuti pegawai + cetak, dan presensi mandiri guru/staf.
+- **Modul sarpras**: pembaruan inventaris, ATK, label aset, cetak KIR, dan tiket perbaikan.
+- **Modul surat**: pembaruan arsip agenda, cetak disposisi, ekspedisi, register nomor surat, cetak surat, permohonan surat, SPPD, dan cetak SPPD.
+- **Panel admin**: pembaruan audit log, backup, kelas, pesan tamu, DUK GTK, API eksternal, FAQ, buku tamu, klapper, live chat, PPDB + cetak DHPU, kenaikan kelas, pengaturan, Student 360, bantuan siswa, buku induk, laporan bulanan, mutasi + cetak, cetak profil siswa, pengguna, dan WA Gateway.
+- **Kesiswaan & alumni**: pembaruan legalisir + cetak, tracer study, ekskul (katalog, detail, presensi, prestasi, piagam), BK (konseling + surat), UKS, dan e-voting.
+- **Keamanan**: `config/upload_helper.php`, `uploads/.htaccess`, `config/database.php` (TTE/QR/CSRF), rate limiting login, CAPTCHA (`config/captcha_helper.php`), dan esign helper.
+- **Dokumentasi**: `README.md` diperbarui (6 role, panduan Mitra Kantin, tingkatan staf, alur kemitraan kantin); `Administrator.md`, `Staf.md`, `Siswa.md`, dan `OrangTua.md` disesuaikan; `MitraKantin.md` ditambahkan.
+- **Konfigurasi & tooling**: `.gitignore`, `CONTRIBUTING.md`, `composer.json`/`composer.lock`, dan workflow CI GitHub Actions.
+- **Basis data**: `sql/database.sql` diperbarui (133 baris perubahan) dan empat migrasi baru ditambahkan.
+- **Test**: `tests/run_tests.php` diperluas 927 baris; saat ini **367 tes lulus, 0 gagal**.
+
+---
+
+## 🗂️ Berkas Baru
+
+- **CI & dependency**: `.github/workflows/ci.yml`, `composer.json`, `composer.lock`
+- **Kantin & kemitraan**: `config/kantin_helper.php`, `config/kantin_partner_helper.php`, `dashboard/kantin/index.php`, `dashboard/kantin/closing.php`, `dashboard/kantin/partners.php`, `dashboard/kantin/partner.php`, `dashboard/kantin/permit_print.php`, `dashboard/kantin/receipt.php`, `mitra_kantin.php`, `verify_mitra_kantin.php`
+- **Asrama**: `dashboard/asrama/index.php`
+- **Kelas daring**: `config/live_class_helper.php`, `dashboard/akademik/live_class_detail.php`, `cron/live_class_reminders.php`
+- **E-voting**: `config/evoting_helper.php`, `cron/evoting_scheduler.php`
+- **Keuangan & pembayaran**: `config/payment_helper.php`, `config/payroll_helper.php`, `config/thermal_helper.php`, `dashboard/keuangan/bos_report.php`, `ppdb/ppdb_payment.php`
+- **Notifikasi & pengingat**: `config/fcm_helper.php`, `config/mail_helper.php`, `config/sms_helper.php`, `config/telegram_helper.php`, `cron/daily_reminders.php`, `cron/retry_notifications.php`, `dashboard/notifications.php`
+- **Keamanan & TTE**: `config/captcha_helper.php`, `config/esign_helper.php`
+- **Integrasi & utilitas**: `api/rfid_library.php`, `auth/microsoft_callback.php`, `config/feature_helper.php`, `config/report_card_helper.php`, `config/weather_helper.php`, `config/zoom_helper.php`
+- **AI lokal**: `config/local_ai_helper.php`, `cron/ai_knowledge_sync.php`, `dokumentasi/AI-LOKAL.md`
+- **Cron operasional**: `cron/backup_database.php`, `cron/retention_cleanup.php`
+- **Modul dashboard**: `dashboard/admin/competency_analytics.php`, `dashboard/admin/student_risk.php`, `dashboard/admin/sync_monitor.php`, `dashboard/parent_overview.php`, `dashboard/privacy_center.php`, `dashboard/sarpras/preventif.php`, `dashboard/support_tickets.php`
+- **PWA offline**: `dashboard/offline.html`, `dashboard/offline-storage.js`
+- **Layanan publik**: `tracer_publik.php`
+- **i18n**: `lang/id.php`, `lang/en.php`, `dokumentasi/I18N-MAP.md`
+- **Dokumentasi role**: `dokumentasi/dokumentasi-role/MitraKantin.md`
+- **SQL migrasi**: `sql/migrations/20261203_offline_attendance_scans.sql`, `sql/migrations/20261220_ekskul_hardening.sql`, `sql/migrations/20261220_live_class_hardening.sql`, `sql/migrations/20261220_module_schema_and_seed.sql`
+- **Penanda migrasi konten**: `config/.faq_migrated`, `config/.live_chat_migrated`
+
+## 📝 Berkas Dimodifikasi
+
+- **Root & halaman publik**: `.gitignore`, `CONTRIBUTING.md`, `README.md`, `about.php`, `apps.php`, `berita.php`, `cbt.php`, `faq.php`, `index.php`, `informasi.php`, `kontak.php`, `pengumuman.php`, `perpustakaan.php`, `verify_document.php`
+- **API**: `api/live_chat.php`, `api/payment_webhook.php`, `api/push_subscribe.php`, `api/v1/docs.php`, `api/v1/index.php`
+- **Autentikasi**: `auth/forgot_password.php`, `auth/google_callback.php`, `auth/login.php`
+- **Konfigurasi**: `config/ai_chat_helper.php`, `config/database.php`, `config/i18n.php`, `config/push_helper.php`, `config/upload_helper.php`
+- **Cron**: `cron/auto_billing.php`
+- **Modul Ujian CBT**: `dashboard/Modul-ujian/exam_autosave.php`, `dashboard/Modul-ujian/exam_card.php`, `dashboard/Modul-ujian/exam_export.php`, `dashboard/Modul-ujian/exam_import.php`, `dashboard/Modul-ujian/exam_item_analysis.php`, `dashboard/Modul-ujian/exam_print.php`, `dashboard/Modul-ujian/exam_questions.php`, `dashboard/Modul-ujian/exam_results.php`, `dashboard/Modul-ujian/exam_take.php`, `dashboard/Modul-ujian/exams.php`
+- **Panel admin**: `dashboard/admin/audit_logs.php`, `dashboard/admin/backup.php`, `dashboard/admin/classes.php`, `dashboard/admin/contact_messages.php`, `dashboard/admin/duk_gtk.php`, `dashboard/admin/external_apis.php`, `dashboard/admin/faq.php`, `dashboard/admin/guest_book.php`, `dashboard/admin/klapper.php`, `dashboard/admin/live_chat.php`, `dashboard/admin/ppdb.php`, `dashboard/admin/ppdb_attendance_print.php`, `dashboard/admin/promotion.php`, `dashboard/admin/settings.php`, `dashboard/admin/student_360.php`, `dashboard/admin/student_aid.php`, `dashboard/admin/student_master_book.php`, `dashboard/admin/student_monthly_report.php`, `dashboard/admin/student_mutation.php`, `dashboard/admin/student_mutation_print.php`, `dashboard/admin/student_profile_print.php`, `dashboard/admin/users.php`, `dashboard/admin/wa_gateway.php`
+- **Akademik**: `dashboard/akademik/assignments.php`, `dashboard/akademik/calendar.php`, `dashboard/akademik/curriculum.php`, `dashboard/akademik/dapodik_sync.php`, `dashboard/akademik/gradebook.php`, `dashboard/akademik/gradebook_export.php`, `dashboard/akademik/gradebook_print.php`, `dashboard/akademik/homeroom.php`, `dashboard/akademik/journal.php`, `dashboard/akademik/live_classes.php`, `dashboard/akademik/materials.php`, `dashboard/akademik/p5_assessment.php`, `dashboard/akademik/p5_projects.php`, `dashboard/akademik/p5_report.php`, `dashboard/akademik/pkl.php`, `dashboard/akademik/report_card.php`, `dashboard/akademik/report_card_bulk.php`, `dashboard/akademik/timetable.php`, `dashboard/akademik/timetable_auto.php`
+- **Alumni**: `dashboard/alumni/legalisir.php`, `dashboard/alumni/legalisir_print.php`, `dashboard/alumni/tracer_study.php`
+- **Aplikasi & akun**: `dashboard/apps_hub.php`, `dashboard/profile.php`
+- **BK**: `dashboard/bk/counseling.php`, `dashboard/bk/counseling_letter.php`
+- **Ekstrakurikuler**: `dashboard/ekskul/achievements.php`, `dashboard/ekskul/attendance.php`, `dashboard/ekskul/detail.php`, `dashboard/ekskul/index.php`, `dashboard/ekskul/print_certificate.php`
+- **E-voting**: `dashboard/evoting/index.php`
+- **Shell dashboard**: `dashboard/includes/footer.php`, `dashboard/includes/header.php`, `dashboard/index.php`, `dashboard/sw.js`
+- **Informasi**: `dashboard/informasi/announcements.php`, `dashboard/informasi/news.php`, `dashboard/informasi/print_announcement.php`
+- **Keuangan**: `dashboard/keuangan/expenses.php`, `dashboard/keuangan/financial_export.php`, `dashboard/keuangan/financial_print.php`, `dashboard/keuangan/financial_report.php`, `dashboard/keuangan/payments.php`, `dashboard/keuangan/payroll.php`, `dashboard/keuangan/payroll_slip.php`, `dashboard/keuangan/receipt.php`, `dashboard/keuangan/receipt_verify.php`, `dashboard/keuangan/savings.php`, `dashboard/keuangan/scholarships.php`
+- **Perpustakaan**: `dashboard/perpustakaan/_nav.php`, `dashboard/perpustakaan/clearance.php`, `dashboard/perpustakaan/loans.php`, `dashboard/perpustakaan/member_card.php`, `dashboard/perpustakaan/print_labels.php`, `dashboard/perpustakaan/reader.php`, `dashboard/perpustakaan/reservations.php`, `dashboard/perpustakaan/scan.php`, `dashboard/perpustakaan/stock_opname.php`, `dashboard/perpustakaan/visitors.php`
+- **Pesan**: `dashboard/pesan/messages.php`
+- **Presensi**: `dashboard/presensi/attendance.php`, `dashboard/presensi/attendance_export.php`, `dashboard/presensi/attendance_print.php`, `dashboard/presensi/attendance_report.php`, `dashboard/presensi/qr_card.php`, `dashboard/presensi/scan_qr.php`, `dashboard/presensi/staff_leave.php`, `dashboard/presensi/staff_leave_print.php`, `dashboard/presensi/teacher_attendance.php`
+- **Sarpras**: `dashboard/sarpras/consumables.php`, `dashboard/sarpras/inventory.php`, `dashboard/sarpras/inventory_labels.php`, `dashboard/sarpras/kir_print.php`, `dashboard/sarpras/maintenance_tickets.php`
+- **Surat**: `dashboard/surat/archives.php`, `dashboard/surat/disposition_print.php`, `dashboard/surat/expedition_print.php`, `dashboard/surat/letter_registry.php`, `dashboard/surat/request_print.php`, `dashboard/surat/requests.php`, `dashboard/surat/sppd.php`, `dashboard/surat/sppd_print.php`
+- **UKS**: `dashboard/uks/index.php`
+- **Dokumentasi role**: `dokumentasi/dokumentasi-role/Administrator.md`, `dokumentasi/dokumentasi-role/OrangTua.md`, `dokumentasi/dokumentasi-role/Siswa.md`, `dokumentasi/dokumentasi-role/Staf.md`
+- **Mesin AI/NLP**: `engine/NLP/ChatbotAI.php`, `engine/NLP/CognitiveEquilibrium.php`, `engine/NLP/ConversationMemory.php`, `engine/NLP/DiscourseOrchestrator.php`, `engine/NLP/DocumentRAG.php`, `engine/NLP/EmotionalIntelligence.php`, `engine/NLP/EpisodicSlicer.php`, `engine/NLP/MathSolver.php`, `engine/NLP/PersonaEngine.php`, `engine/NLP/TextGenerator.php`, `engine/data/knowledge.json`
+- **Halaman error**: `error/error_data.php`, `error/render.php`
+- **Layout publik**: `includes/footer.php`, `includes/live_chat_widget.php`, `includes/navbar.php`
+- **PPDB**: `ppdb/ppdb.php`, `ppdb/ppdb_card.php`, `ppdb/ppdb_cbt.php`, `ppdb/ppdb_statement.php`, `ppdb/ppdb_verify.php`
+- **Basis data, test & server**: `sql/database.sql`, `tests/run_tests.php`, `uploads/.htaccess`
+- **Catatan rilis**: `dokumentasi/RELEASE-github.MD` (entri v1.4.0 ini)
+
+## 🗑️ Berkas Dihapus
+
+- `engine/data/dataset.json` — tidak lagi dipakai setelah basis pengetahuan AI dipusatkan pada `engine/data/knowledge.json`.
+
+---
+
+## 🧪 Pengujian & Verifikasi
+
+- `tests/run_tests.php` diperluas (927 baris) mencakup katalog surat, i18n ID/EN, JWT, Web Push, notifikasi, SLA, workflow maker-checker, payroll (BPJS/PPh21), pembayaran, e-voting, kantin, kemitraan kantin, kelas daring, ekskul, perpustakaan, keamanan unggahan, dan lint PHP banyak berkas.
+- Hasil terakhir: **367 tes lulus, 0 gagal**.
+- Seluruh berkas PHP yang diubah pada rilis ini lolos `php -l` (tidak ada syntax error).
+
+---
+
 # ⚡ Manajemen-PHP v1.3.0
 
 > Rilis Pembaruan Keempat — Peningkatan Keamanan Siber, Tata Kelola Data Lembaga Dinamis, & Revolusi Interaktivitas Publik: Integrasi Asisten Virtual AI Mandiri Real-Time (Live Chat), Hardening Keamanan Unggahan Terpusat Skala Enterprise di 23 Titik Akses, Arsitektur Tanda Tangan Elektronik (TTE) & Stempel Resmi Berpelindung Anti-Scraping, Sentralisasi Konfigurasi Lembaga Dinamis ke Basis Data (NPSN, Akreditasi, Kurikulum, Visi-Misi, Jam Layanan, & Medsos), Sistem Digital Signage & Kiosk Pengumuman Sekolah 24/7 Nonstop, Perombakan Estetika & Diferensiasi Suite Halaman Error HTTP Responsif, Peningkatan Menyeluruh UX Portal Kontak & Pelacakan Tiket Publik, Standarisasi Kop Surat & Preservasi Warna Cetak pada 21 Template Dokumen Kedinasan, Generator Kode QR Offline Vector Fallback, serta Panel Kontrol Kredensial & TTE Guru oleh Administrator.

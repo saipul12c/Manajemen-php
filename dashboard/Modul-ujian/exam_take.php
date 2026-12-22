@@ -6,6 +6,20 @@ requireLogin();
 $user_id = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'siswa';
 
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
+    && (!isDbConnected() || $pdo instanceof OfflinePDO)
+) {
+    http_response_code(503);
+    header('Content-Type: text/html; charset=utf-8');
+    echo '<!doctype html><html lang="' . getCurrentLang() . '"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<title>' . __t('exam.take.db_tidak_tersedia', 'Database tidak tersedia') . '</title><body style="font-family:system-ui,sans-serif;max-width:38rem;margin:10vh auto;padding:1.5rem;color:#172033">'
+        . '<h1>' . __t('exam.take.db_sekolah_tidak_tersedia', 'Database sekolah tidak tersedia') . '</h1><p>' . __t('exam.take.pengumpulan_dinonaktifkan', 'Pengumpulan ujian dinonaktifkan sementara. Draf tetap tersimpan di browser ini. ')
+        . __t('exam.take.jangan_hapus_data_browser', 'Jangan hapus data browser; setelah database pulih, kembali ke ujian dan muat ulang halaman.') . '</p>'
+        . '<button type="button" onclick="history.back()">' . __t('exam.take.kembali_ke_ujian', 'Kembali ke ujian') . '</button></body></html>';
+    exit;
+}
+
 $exam_id = (int) ($_GET['id'] ?? 0);
 if ($exam_id <= 0) {
     header("Location: exams.php");
@@ -36,20 +50,20 @@ if ($user_role === 'siswa') {
     $stu_class = (int)$stmt_u->fetchColumn();
 
     if (!empty($exam['class_id']) && (int)$exam['class_id'] > 0 && $stu_class !== (int)$exam['class_id']) {
-        $page_title = "Akses Ujian Ditolak - Pembatasan Kelas";
+        $page_title = __t('exam.take.akses_ujian_ditolak_pembatasan_kelas', 'Akses Ujian Ditolak - Pembatasan Kelas');
         require_once __DIR__ . "/../includes/header.php";
         ?>
         <div class="max-w-xl mx-auto my-12 rounded-3xl border border-amber-500/40 bg-slate-900/95 p-8 text-center shadow-2xl space-y-4">
             <div class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/10 border border-amber-500/30 text-2xl text-amber-400">
                 <i class="fa-solid fa-lock"></i>
             </div>
-            <h2 class="text-xl font-bold text-white">Ujian Ini Dikhususkan Untuk Rombel/Kelas Tertentu</h2>
+            <h2 class="text-xl font-bold text-white"><?= htmlspecialchars(__t('exam.take.ujian_ini_dikhususkan_untuk_rombel_kelas', 'Ujian Ini Dikhususkan Untuk Rombel/Kelas Tertentu')) ?></h2>
             <p class="text-xs text-slate-400">
-                Paket ujian ini ditugaskan oleh guru untuk target kelas tertentu. Akun Anda tidak terdaftar pada kelas ini.
+                <?= htmlspecialchars(__t('exam.take.paket_ujian_ini_ditugaskan_oleh_guru', 'Paket ujian ini ditugaskan oleh guru untuk target kelas tertentu. Akun Anda tidak terdaftar pada kelas ini.')) ?>
             </p>
             <div class="pt-2">
                 <a href="exams.php" class="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 px-5 py-2 text-xs font-bold text-white transition">
-                    <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Ujian
+                    <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.kembali_ke_daftar_ujian', 'Kembali ke Daftar Ujian')) ?>
                 </a>
             </div>
         </div>
@@ -65,7 +79,7 @@ if ($user_role === 'siswa') {
 $client_ip = getClientIp();
 $allowed_ip_range = trim($exam['allowed_ip_range'] ?? '');
 if (!empty($allowed_ip_range) && !isIpInSubnet($client_ip, $allowed_ip_range)) {
-    $page_title = "Akses Ujian Ditolak - Jaringan Lab Komputer";
+    $page_title = __t('exam.take.akses_ujian_ditolak_jaringan_lab_komputer', 'Akses Ujian Ditolak - Jaringan Lab Komputer');
     require_once __DIR__ . "/../includes/header.php";
     ?>
     <div class="max-w-xl mx-auto my-12 rounded-3xl border border-rose-500/40 bg-slate-900/95 p-8 text-center shadow-2xl space-y-6">
@@ -74,29 +88,29 @@ if (!empty($allowed_ip_range) && !isIpInSubnet($client_ip, $allowed_ip_range)) {
         </div>
         <div class="space-y-3">
             <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3.5 py-1 text-xs font-bold text-rose-300">
-                <i class="fa-solid fa-ban"></i> Akses Dibatasi: Jaringan Lab Komputer
+                <i class="fa-solid fa-ban"></i> <?= htmlspecialchars(__t('exam.take.akses_dibatasi_jaringan_lab_komputer', 'Akses Dibatasi: Jaringan Lab Komputer')) ?>
             </span>
             <h1 class="text-2xl font-black text-white"><?= htmlspecialchars($exam['title']) ?></h1>
             <p class="text-xs text-slate-300 leading-relaxed max-w-md mx-auto">
-                Ujian CBT ini dikonfigurasi dalam <strong>Mode Ketat Lab</strong> dan hanya dapat dikerjakan melalui koneksi jaringan lokal laboratorium komputer sekolah.
+                <?= htmlspecialchars(__t('exam.take.ujian_cbt_ini_dikonfigurasi_dalam', 'Ujian CBT ini dikonfigurasi dalam')) ?> <strong><?= htmlspecialchars(__t('exam.take.mode_ketat_lab', 'Mode Ketat Lab')) ?></strong> <?= htmlspecialchars(__t('exam.take.dan_hanya_dapat_dikerjakan_melalui', 'dan hanya dapat dikerjakan melalui koneksi jaringan lokal laboratorium komputer sekolah.')) ?>
             </p>
             <div class="rounded-2xl border border-white/10 bg-slate-950 p-4 text-xs font-mono text-left space-y-2">
                 <div class="flex justify-between border-b border-white/5 pb-1.5">
-                    <span class="text-slate-400">IP Perangkat Anda:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('exam.take.ip_perangkat_anda', 'IP Perangkat Anda:')) ?></span>
                     <strong class="text-rose-400 font-bold"><?= htmlspecialchars($client_ip) ?></strong>
                 </div>
                 <div class="flex justify-between">
-                    <span class="text-slate-400">Subnet Jaringan Lab Resmi:</span>
+                    <span class="text-slate-400"><?= htmlspecialchars(__t('exam.take.subnet_jaringan_lab_resmi', 'Subnet Jaringan Lab Resmi:')) ?></span>
                     <strong class="text-emerald-400 font-bold"><?= htmlspecialchars($allowed_ip_range) ?></strong>
                 </div>
             </div>
             <p class="text-[11px] text-slate-400">
-                Silakan hubungi Guru Pengawas atau teknisi laboratorium komputer sekolah jika Anda sudah berada di lab namun mengalami kendala ini.
+                <?= htmlspecialchars(__t('exam.take.silakan_hubungi_guru_pengawas_atau', 'Silakan hubungi Guru Pengawas atau teknisi laboratorium komputer sekolah jika Anda sudah berada di lab namun mengalami kendala ini.')) ?>
             </p>
         </div>
         <div class="pt-2">
             <a href="exams.php" class="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 px-6 py-2.5 text-xs font-bold text-white transition">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Ujian
+                <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.kembali_ke_daftar_ujian', 'Kembali ke Daftar Ujian')) ?>
             </a>
         </div>
     </div>
@@ -111,7 +125,7 @@ $due_ts = !empty($exam['due_date']) ? strtotime($exam['due_date']) : null;
 
 // Cek Jadwal Mulai Ujian
 if ($start_ts !== null && $now_ts < $start_ts) {
-    $page_title = "Ujian Belum Dimulai - " . $exam['title'];
+    $page_title = __t('exam.take.ujian_belum_dimulai', 'Ujian Belum Dimulai - ') . $exam['title'];
     require_once __DIR__ . "/../includes/header.php";
     ?>
     <div class="max-w-xl mx-auto my-12 rounded-3xl border border-amber-500/30 bg-slate-900/90 p-8 text-center shadow-2xl space-y-5">
@@ -120,19 +134,19 @@ if ($start_ts !== null && $now_ts < $start_ts) {
         </div>
         <div class="space-y-2">
             <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-bold text-amber-300">
-                Jadwal Ujian Belum Dimulai
+                <?= htmlspecialchars(__t('exam.take.jadwal_ujian_belum_dimulai', 'Jadwal Ujian Belum Dimulai')) ?>
             </span>
             <h1 class="text-2xl font-black text-white"><?= htmlspecialchars($exam['title']) ?></h1>
             <p class="text-sm text-slate-400">
-                Ujian ini baru dapat diakses pada jadwal yang telah ditetapkan oleh Guru Pengawas:
+                <?= htmlspecialchars(__t('exam.take.ujian_ini_baru_dapat_diakses_pada_jadwal', 'Ujian ini baru dapat diakses pada jadwal yang telah ditetapkan oleh Guru Pengawas:')) ?>
             </p>
             <div class="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm font-semibold text-amber-300 inline-block">
-                <i class="fa-regular fa-calendar mr-1.5"></i><?= date('d M Y, H:i', $start_ts) ?> WIB
+                <i class="fa-regular fa-calendar mr-1.5"></i><?= date('d M Y, H:i', $start_ts) ?> <?= htmlspecialchars(__t('exam.common.wib', 'WIB')) ?>
             </div>
         </div>
         <div class="pt-4">
             <a href="exams.php" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 px-6 py-2.5 text-xs font-bold text-white transition">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Ujian
+                <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.kembali_ke_daftar_ujian', 'Kembali ke Daftar Ujian')) ?>
             </a>
         </div>
     </div>
@@ -143,7 +157,7 @@ if ($start_ts !== null && $now_ts < $start_ts) {
 
 // Cek Batas Akhir Ujian (Due Date)
 if ($due_ts !== null && $now_ts > $due_ts) {
-    $page_title = "Waktu Ujian Berakhir - " . $exam['title'];
+    $page_title = __t('exam.take.waktu_ujian_berakhir', 'Waktu Ujian Berakhir - ') . $exam['title'];
     require_once __DIR__ . "/../includes/header.php";
     ?>
     <div class="max-w-xl mx-auto my-12 rounded-3xl border border-rose-500/30 bg-slate-900/90 p-8 text-center shadow-2xl space-y-5">
@@ -152,19 +166,19 @@ if ($due_ts !== null && $now_ts > $due_ts) {
         </div>
         <div class="space-y-2">
             <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3 py-1 text-xs font-bold text-rose-300">
-                Waktu Pelaksanaan Telah Ditutup
+                <?= htmlspecialchars(__t('exam.take.waktu_pelaksanaan_telah_ditutup', 'Waktu Pelaksanaan Telah Ditutup')) ?>
             </span>
             <h1 class="text-2xl font-black text-white"><?= htmlspecialchars($exam['title']) ?></h1>
             <p class="text-sm text-slate-400">
-                Batas akhir pengumpulan untuk modul ini telah lewat pada:
+                <?= htmlspecialchars(__t('exam.take.batas_akhir_pengumpulan_untuk_modul_ini', 'Batas akhir pengumpulan untuk modul ini telah lewat pada:')) ?>
             </p>
             <div class="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm font-semibold text-rose-300 inline-block">
-                <i class="fa-regular fa-calendar mr-1.5"></i><?= date('d M Y, H:i', $due_ts) ?> WIB
+                <i class="fa-regular fa-calendar mr-1.5"></i><?= date('d M Y, H:i', $due_ts) ?> <?= htmlspecialchars(__t('exam.common.wib', 'WIB')) ?>
             </div>
         </div>
         <div class="pt-4">
             <a href="exams.php" class="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 px-6 py-2.5 text-xs font-bold text-white transition">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Ujian
+                <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.kembali_ke_daftar_ujian', 'Kembali ke Daftar Ujian')) ?>
             </a>
         </div>
     </div>
@@ -243,7 +257,7 @@ if ($is_token_required) {
 $token_error = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'verify_token') {
     if (!validateCsrfToken()) {
-        $token_error = "Sesi keamanan telah kedaluwarsa. Silakan muat ulang halaman.";
+        $token_error = __t('exam.take.sesi_keamanan_kedaluwarsa', 'Sesi keamanan telah kedaluwarsa. Silakan muat ulang halaman.');
     } else {
         $input_token = strtoupper(trim($_POST['token'] ?? ''));
         if ($input_token === strtoupper($exam_token)) {
@@ -254,14 +268,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             header("Location: exam_take.php?id=$exam_id" . ($is_remedial_attempt ? '&remedial=1' : ''));
             exit;
         } else {
-            $token_error = "Token ujian salah atau tidak sesuai. Silakan hubungi Guru Pengawas untuk mendapatkan token yang benar.";
+            $token_error = __t('exam.take.token_ujian_salah', 'Token ujian salah atau tidak sesuai. Silakan hubungi Guru Pengawas untuk mendapatkan token yang benar.');
         }
     }
 }
 
 // Tampilkan Gate Masuk Token jika belum unlocked
 if ($is_token_required && !$is_unlocked) {
-    $page_title = "Verifikasi Token - " . $exam['title'];
+    $page_title = __t('exam.take.verifikasi_token', 'Verifikasi Token - ') . $exam['title'];
     require_once __DIR__ . "/../includes/header.php";
     $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'], 'badge' => 'border-slate-500 bg-slate-500/10 text-slate-300', 'icon' => '<i class="fa-solid fa-file-pen"></i>'];
     ?>
@@ -278,11 +292,11 @@ if ($is_token_required && !$is_unlocked) {
                 </span>
                 <h1 class="text-xl sm:text-2xl font-black text-white"><?= htmlspecialchars($exam['title']) ?></h1>
                 <p class="text-xs text-slate-400 mt-1">
-                    Mapel: <strong class="text-white"><?= htmlspecialchars($exam['subject']) ?></strong> | Guru: <strong class="text-white"><?= htmlspecialchars($exam['teacher_name']) ?></strong>
+                    <?= htmlspecialchars(__t('exam.common.mapel', 'Mapel:')) ?> <strong class="text-white"><?= htmlspecialchars($exam['subject']) ?></strong> <?= htmlspecialchars(__t('exam.take.guru', '| Guru:')) ?> <strong class="text-white"><?= htmlspecialchars($exam['teacher_name']) ?></strong>
                 </p>
                 <?php if ($is_remedial_attempt): ?>
                     <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-[11px] font-extrabold text-amber-300 mt-2">
-                        <i class="fa-solid fa-rotate"></i> Sesi Remedial Diizinkan
+                        <i class="fa-solid fa-rotate"></i> <?= htmlspecialchars(__t('exam.take.sesi_remedial_diizinkan', 'Sesi Remedial Diizinkan')) ?>
                     </span>
                 <?php endif; ?>
             </div>
@@ -299,7 +313,7 @@ if ($is_token_required && !$is_unlocked) {
                 <input type="hidden" name="action" value="verify_token">
                 <div>
                     <label class="block text-xs font-semibold text-slate-300 mb-2">
-                        Masukkan Token Masuk Ujian <span class="text-rose-400">*</span>
+                        <?= htmlspecialchars(__t('exam.take.masukkan_token_masuk_ujian', 'Masukkan Token Masuk Ujian')) ?> <span class="text-rose-400">*</span>
                     </label>
                     <input type="text" 
                            name="token" 
@@ -307,20 +321,20 @@ if ($is_token_required && !$is_unlocked) {
                            maxlength="20"
                            autofocus
                            autocomplete="off"
-                           placeholder="CONTOH: UTS89A" 
+                           placeholder="<?= htmlspecialchars(__t('exam.take.contoh_uts89a', 'CONTOH: UTS89A'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full text-center tracking-widest text-xl font-mono font-black uppercase rounded-2xl border border-white/20 bg-slate-950 px-4 py-3.5 text-white focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20">
                     <span class="block text-[11px] text-slate-400 mt-1.5 text-center">
-                        Dapatkan token resmi dari pengawas ujian di ruangan kelas Anda.
+                        <?= htmlspecialchars(__t('exam.take.dapatkan_token_resmi_dari_pengawas_ujian', 'Dapatkan token resmi dari pengawas ujian di ruangan kelas Anda.')) ?>
                     </span>
                 </div>
 
                 <div class="pt-2 flex flex-col gap-2.5">
                     <button type="submit" 
                             class="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-blue-600 hover:bg-blue-500 py-3.5 text-sm font-extrabold text-white shadow-lg shadow-blue-500/25 transition cursor-pointer">
-                        <span>Buka & Mulai Ujian</span> <i class="fa-solid fa-arrow-right text-xs"></i>
+                        <span><?= htmlspecialchars(__t('exam.take.buka_mulai_ujian', 'Buka & Mulai Ujian')) ?></span> <i class="fa-solid fa-arrow-right text-xs"></i>
                     </button>
                     <a href="exams.php" class="w-full inline-flex items-center justify-center gap-1.5 text-center py-2.5 text-xs font-semibold text-slate-400 hover:text-white transition">
-                        <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Ujian
+                        <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.kembali_ke_daftar_ujian', 'Kembali ke Daftar Ujian')) ?>
                     </a>
                 </div>
             </form>
@@ -368,7 +382,7 @@ if (!$current_session) {
 
 // Cek apakah status sesi terkunci oleh sistem karena batas pelanggaran tab terlampaui
 if ($current_session['status'] === 'locked') {
-    $page_title = "Ujian Terkunci - " . $exam['title'];
+    $page_title = __t('exam.take.ujian_terkunci', 'Ujian Terkunci - ') . $exam['title'];
     require_once __DIR__ . "/../includes/header.php";
     ?>
     <div class="max-w-lg mx-auto my-12 rounded-3xl border border-rose-500/50 bg-slate-900/95 p-8 text-center shadow-2xl space-y-5">
@@ -377,22 +391,22 @@ if ($current_session['status'] === 'locked') {
         </div>
         <div class="space-y-2">
             <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-500/30 bg-rose-500/10 px-3.5 py-1 text-xs font-bold text-rose-300">
-                Ujian Terkunci oleh Pengawas
+                <?= htmlspecialchars(__t('exam.take.ujian_terkunci_oleh_pengawas', 'Ujian Terkunci oleh Pengawas')) ?>
             </span>
             <h1 class="text-2xl font-black text-white"><?= htmlspecialchars($exam['title']) ?></h1>
             <p class="text-xs text-slate-300 leading-relaxed">
-                Lembar ujian Anda telah terkunci karena sistem mendeteksi perpindahan tab atau pelanggaran jendela melebihi batas toleransi (3 kali).
+                <?= htmlspecialchars(__t('exam.take.lembar_ujian_anda_telah_terkunci_karena', 'Lembar ujian Anda telah terkunci karena sistem mendeteksi perpindahan tab atau pelanggaran jendela melebihi batas toleransi (3 kali).')) ?>
             </p>
             <p class="text-[11px] text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl p-3">
-                Silakan hubungi Guru Pengawas di ruangan lab komputer Anda. Pengawas dapat membuka kunci (Unlock) ujian Anda secara langsung dari Dasbor Monitoring Pengawas.
+                <?= htmlspecialchars(__t('exam.take.silakan_hubungi_guru_pengawas_di_ruangan', 'Silakan hubungi Guru Pengawas di ruangan lab komputer Anda. Pengawas dapat membuka kunci (Unlock) ujian Anda secara langsung dari Dasbor Monitoring Pengawas.')) ?>
             </p>
         </div>
         <div class="pt-2 flex justify-center gap-3">
             <a href="exam_take.php?id=<?= $exam_id ?>" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2.5 text-xs font-bold text-white transition">
-                <i class="fa-solid fa-rotate-right"></i> Cek & Muat Ulang
+                <i class="fa-solid fa-rotate-right"></i> <?= htmlspecialchars(__t('exam.take.cek_muat_ulang', 'Cek & Muat Ulang')) ?>
             </a>
             <a href="exams.php" class="inline-flex items-center gap-2 rounded-xl bg-slate-800 hover:bg-slate-700 px-5 py-2.5 text-xs font-bold text-white transition">
-                <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Ujian
+                <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.kembali_ke_daftar_ujian', 'Kembali ke Daftar Ujian')) ?>
             </a>
         </div>
     </div>
@@ -626,7 +640,7 @@ if ($is_submitting_answers) {
     }
 }
 
-$page_title = "Pengerjaan CBT - " . $exam['title'];
+$page_title = __t('exam.take.pengerjaan_cbt', 'Pengerjaan CBT - ') . $exam['title'];
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -656,20 +670,20 @@ $is_timed = ($duration_minutes > 0);
         </div>
         <div class="space-y-1.5">
             <span class="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/20 px-3 py-0.5 text-xs font-extrabold text-rose-300 uppercase tracking-wider">
-                Peringatan Integritas CBT
+                <?= htmlspecialchars(__t('exam.take.peringatan_integritas_cbt', 'Peringatan Integritas CBT')) ?>
             </span>
-            <h3 class="text-xl font-black text-white">Terdeteksi Berpindah Tab / Jendela!</h3>
+            <h3 class="text-xl font-black text-white"><?= htmlspecialchars(__t('exam.take.terdeteksi_berpindah_tab_jendela', 'Terdeteksi Berpindah Tab / Jendela!')) ?></h3>
             <p class="text-xs text-slate-300 leading-relaxed pt-1">
-                Sistem mendeteksi Anda meninggalkan jendela ujian ini. Seluruh perpindahan tab terekam oleh sistem pengawasan pengawas.
+                <?= htmlspecialchars(__t('exam.take.sistem_mendeteksi_anda_meninggalkan', 'Sistem mendeteksi Anda meninggalkan jendela ujian ini. Seluruh perpindahan tab terekam oleh sistem pengawasan pengawas.')) ?>
             </p>
         </div>
         <div class="rounded-2xl border border-rose-500/30 bg-rose-950/40 p-3.5 text-xs text-rose-200 font-medium">
-            Jumlah Pelanggaran: <strong id="violationCountText" class="text-base text-rose-400 font-extrabold font-mono">1</strong> Kali
-            <span class="block text-[11px] text-slate-400 mt-0.5">Maksimal toleransi: 3 kali sebelum ujian berisiko dievaluasi pengawas.</span>
+            <?= htmlspecialchars(__t('exam.take.jumlah_pelanggaran', 'Jumlah Pelanggaran:')) ?> <strong id="violationCountText" class="text-base text-rose-400 font-extrabold font-mono">1</strong> <?= htmlspecialchars(__t('exam.take.kali', 'Kali')) ?>
+            <span class="block text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('exam.take.maksimal_toleransi_3_kali_sebelum_ujian', 'Maksimal toleransi: 3 kali sebelum ujian berisiko dievaluasi pengawas.')) ?></span>
         </div>
         <button type="button" onclick="dismissCheatWarning()" 
                 class="w-full rounded-xl bg-rose-600 hover:bg-rose-500 py-3 text-xs font-extrabold text-white shadow-lg shadow-rose-500/30 transition cursor-pointer">
-            Saya Mengerti & Kembali ke Lembar Ujian
+            <?= htmlspecialchars(__t('exam.take.saya_mengerti_kembali_ke_lembar_ujian', 'Saya Mengerti & Kembali ke Lembar Ujian')) ?>
         </button>
     </div>
 </div>
@@ -682,15 +696,15 @@ $is_timed = ($duration_minutes > 0);
         </div>
         <div class="space-y-2">
             <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-500 bg-rose-500/20 px-3.5 py-1 text-xs font-black text-rose-300 uppercase tracking-widest">
-                UJIAN DIKUNCI PENGAWAS
+                <?= htmlspecialchars(__t('exam.take.ujian_dikunci_pengawas', 'UJIAN DIKUNCI PENGAWAS')) ?>
             </span>
-            <h3 class="text-xl font-black text-white">Batas Pelanggaran Terlampaui!</h3>
+            <h3 class="text-xl font-black text-white"><?= htmlspecialchars(__t('exam.take.batas_pelanggaran_terlampaui', 'Batas Pelanggaran Terlampaui!')) ?></h3>
             <p class="text-xs text-slate-300 leading-relaxed">
-                Anda terdeteksi melakukan tindakan kecurangan/berpindah tab sebanyak <strong class="text-rose-400">3 kali</strong>. Seluruh lembar jawaban Anda otomatis disimpan dan dikumpulkan ke Guru Pengawas dengan status <em>Terkunci</em>.
+                <?= htmlspecialchars(__t('exam.take.anda_terdeteksi_melakukan_tindakan', 'Anda terdeteksi melakukan tindakan kecurangan/berpindah tab sebanyak')) ?> <strong class="text-rose-400"><?= htmlspecialchars(__t('exam.take.3_kali', '3 kali')) ?></strong><?= htmlspecialchars(__t('exam.take.seluruh_lembar_jawaban_anda_otomatis', '. Seluruh lembar jawaban Anda otomatis disimpan dan dikumpulkan ke Guru Pengawas dengan status')) ?> <em><?= htmlspecialchars(__t('exam.common.terkunci', 'Terkunci')) ?></em>.
             </p>
         </div>
         <div class="p-3 rounded-2xl bg-rose-950/40 border border-rose-500/30 text-xs text-rose-300 font-mono">
-            Mengumpulkan jawaban otomatis dalam <span id="lockCountdown" class="font-bold text-white text-sm">3</span> detik...
+            <?= htmlspecialchars(__t('exam.take.mengumpulkan_jawaban_otomatis_dalam', 'Mengumpulkan jawaban otomatis dalam')) ?> <span id="lockCountdown" class="font-bold text-white text-sm">3</span> <?= htmlspecialchars(__t('exam.take.detik', 'detik...')) ?>
         </div>
     </div>
 </div>
@@ -714,20 +728,20 @@ $is_timed = ($duration_minutes > 0);
                     <?php endif; ?>
                     <?php if (!empty($exam['randomize_questions'])): ?>
                         <span class="text-[10px] text-cyan-300 font-bold bg-cyan-500/10 border border-cyan-500/30 px-1.5 py-0.5 rounded">
-                            <i class="fa-solid fa-shuffle mr-1"></i>Acak
+                            <i class="fa-solid fa-shuffle mr-1"></i><?= htmlspecialchars(__t('exam.common.acak', 'Acak')) ?>
                         </span>
                     <?php endif; ?>
                     <!-- Autosave Status Badge -->
                     <span id="autosaveBadge" class="text-[10px] text-emerald-400 font-semibold bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full flex items-center gap-1 transition-opacity duration-300">
-                        <i class="fa-solid fa-floppy-disk mr-1"></i><span>Autosave Aktif</span>
+                        <i class="fa-solid fa-floppy-disk mr-1"></i><span><?= htmlspecialchars(__t('exam.take.autosave_aktif', 'Autosave Aktif')) ?></span>
                     </span>
                     <!-- Fullscreen Lock Toggle -->
                     <button type="button" onclick="toggleFullScreen()" id="fsBtn" class="text-[10px] text-purple-300 font-bold bg-purple-500/10 border border-purple-500/30 px-2 py-0.5 rounded-full flex items-center gap-1 hover:bg-purple-500/20 transition cursor-pointer">
-                        <i class="fa-solid fa-expand"></i><span id="fsText">Layar Penuh</span>
+                        <i class="fa-solid fa-expand"></i><span id="fsText"><?= htmlspecialchars(__t('exam.take.layar_penuh', 'Layar Penuh')) ?></span>
                     </button>
                     <!-- Proctoring Anti-Cheat HUD Badge -->
                     <span id="proctorBadge" class="text-[10px] text-emerald-400 font-bold bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 rounded-full flex items-center gap-1">
-                        <i class="fa-solid fa-shield-halved"></i><span id="proctorText">Anti-Cheat: 0 / 3</span>
+                        <i class="fa-solid fa-shield-halved"></i><span id="proctorText"><?= htmlspecialchars(__t('exam.take.anti_cheat_0_3', 'Anti-Cheat: 0 / 3')) ?></span>
                     </span>
                 </div>
                 <div class="flex items-center gap-3">
@@ -736,10 +750,10 @@ $is_timed = ($duration_minutes > 0);
                     </h1>
                     <!-- Ukuran Teks (Font Size Scaler untuk SD s/d SMA) -->
                     <div class="hidden sm:inline-flex items-center gap-1 bg-white/5 border border-white/10 rounded-xl p-0.5 text-xs">
-                        <span class="text-[10px] text-slate-400 font-semibold px-1.5"><i class="fa-solid fa-font mr-1"></i>Teks:</span>
-                        <button type="button" onclick="setFontSize('sm')" id="fontBtnSm" class="px-2 py-0.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 font-bold transition text-xs">A-</button>
-                        <button type="button" onclick="setFontSize('base')" id="fontBtnBase" class="px-2 py-0.5 rounded-lg bg-blue-600 text-white font-bold transition text-xs">A</button>
-                        <button type="button" onclick="setFontSize('lg')" id="fontBtnLg" class="px-2 py-0.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 font-bold transition text-xs">A+</button>
+                        <span class="text-[10px] text-slate-400 font-semibold px-1.5"><i class="fa-solid fa-font mr-1"></i><?= htmlspecialchars(__t('exam.take.teks', 'Teks:')) ?></span>
+                        <button type="button" onclick="setFontSize('sm')" id="fontBtnSm" class="px-2 py-0.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 font-bold transition text-xs"><?= htmlspecialchars(__t('exam.take.a', 'A-')) ?></button>
+                        <button type="button" onclick="setFontSize('base')" id="fontBtnBase" class="px-2 py-0.5 rounded-lg bg-blue-600 text-white font-bold transition text-xs"><?= htmlspecialchars(__t('exam.common.a', 'A')) ?></button>
+                        <button type="button" onclick="setFontSize('lg')" id="fontBtnLg" class="px-2 py-0.5 rounded-lg text-slate-400 hover:text-white hover:bg-white/10 font-bold transition text-xs"><?= htmlspecialchars(__t('exam.take.a_2', 'A+')) ?></button>
                     </div>
                 </div>
             </div>
@@ -750,7 +764,7 @@ $is_timed = ($duration_minutes > 0);
                     <div class="flex items-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-2 text-amber-300 shadow-inner">
                         <span class="text-base text-amber-400 animate-pulse"><i class="fa-regular fa-clock"></i></span>
                         <div>
-                            <span class="block text-[10px] uppercase tracking-wider text-amber-400/80 font-bold">Sisa Waktu:</span>
+                            <span class="block text-[10px] uppercase tracking-wider text-amber-400/80 font-bold"><?= htmlspecialchars(__t('exam.take.sisa_waktu', 'Sisa Waktu:')) ?></span>
                             <span id="countdownDisplay" class="text-lg font-extrabold tracking-wider font-mono">
                                 --:--
                             </span>
@@ -760,8 +774,8 @@ $is_timed = ($duration_minutes > 0);
                     <div class="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-emerald-300">
                         <span class="text-base text-emerald-400"><i class="fa-solid fa-bolt"></i></span>
                         <div>
-                            <span class="block text-[10px] uppercase tracking-wider font-bold">Mode Fleksibel</span>
-                            <span class="text-xs font-semibold text-emerald-200">Tanpa Batas Waktu</span>
+                            <span class="block text-[10px] uppercase tracking-wider font-bold"><?= htmlspecialchars(__t('exam.take.mode_fleksibel', 'Mode Fleksibel')) ?></span>
+                            <span class="text-xs font-semibold text-emerald-200"><?= htmlspecialchars(__t('exam.take.tanpa_batas_waktu', 'Tanpa Batas Waktu')) ?></span>
                         </div>
                     </div>
                 <?php endif; ?>
@@ -769,7 +783,7 @@ $is_timed = ($duration_minutes > 0);
                 <!-- Tombol Pintas Selesai -->
                 <button type="button" onclick="triggerSubmit()" 
                         class="inline-flex items-center gap-1.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-emerald-500/25 transition cursor-pointer shrink-0">
-                    <i class="fa-solid fa-check"></i> Kumpulkan
+                    <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('exam.common.kumpulkan', 'Kumpulkan')) ?>
                 </button>
             </div>
         </div>
@@ -780,8 +794,8 @@ $is_timed = ($duration_minutes > 0);
         <div class="rounded-3xl border border-amber-500/40 bg-gradient-to-r from-amber-950/50 to-slate-900 p-5 text-amber-200 shadow-xl flex items-start gap-3.5">
             <span class="text-xl text-amber-400 mt-0.5"><i class="fa-solid fa-rotate"></i></span>
             <div class="text-xs sm:text-sm">
-                <strong class="text-white block font-bold text-sm">Anda Sedang Mengerjakan Sesi Remedial</strong>
-                <span>Nilai ujian sebelumnya: <strong class="text-rose-400"><?= number_format($existing_submission['score'], 0) ?></strong>. Target standar KKM: <strong class="text-emerald-400"><?= $exam['passing_grade'] ?></strong>. Nilai baru hasil remedial akan memperbarui rekap nilai Anda.</span>
+                <strong class="text-white block font-bold text-sm"><?= htmlspecialchars(__t('exam.take.anda_sedang_mengerjakan_sesi_remedial', 'Anda Sedang Mengerjakan Sesi Remedial')) ?></strong>
+                <span><?= htmlspecialchars(__t('exam.take.nilai_ujian_sebelumnya', 'Nilai ujian sebelumnya:')) ?> <strong class="text-rose-400"><?= number_format($existing_submission['score'], 0) ?></strong><?= htmlspecialchars(__t('exam.take.target_standar_kkm', '. Target standar KKM:')) ?> <strong class="text-emerald-400"><?= $exam['passing_grade'] ?></strong><?= htmlspecialchars(__t('exam.take.nilai_baru_hasil_remedial_akan', '. Nilai baru hasil remedial akan memperbarui rekap nilai Anda.')) ?></span>
             </div>
         </div>
     <?php endif; ?>
@@ -798,11 +812,15 @@ $is_timed = ($duration_minutes > 0);
                     <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-600/30 text-blue-400 font-mono font-bold text-xs">
                         <i class="fa-solid fa-clipboard-question"></i>
                     </span>
-                    <span>Menampilkan Soal No. <strong id="currentQuestionNumDisplay" class="text-white font-mono text-sm">1</strong> dari <strong class="text-white font-mono"><?= $total_q ?></strong></span>
+                    <span><?= htmlspecialchars(__t('exam.take.menampilkan_soal_no', 'Menampilkan Soal No.')) ?> <strong id="currentQuestionNumDisplay" class="text-white font-mono text-sm">1</strong> <?= htmlspecialchars(__t('exam.common.dari', 'dari')) ?> <strong class="text-white font-mono"><?= $total_q ?></strong></span>
                 </div>
                 <div class="flex items-center gap-2">
-                    <span class="text-[11px] text-slate-400">KKM: <strong class="text-white"><?= $exam['passing_grade'] ?></strong></span>
+                    <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('exam.common.kkm', 'KKM:')) ?> <strong class="text-white"><?= $exam['passing_grade'] ?></strong></span>
                 </div>
+            </div>
+
+            <div id="examConnectivityNotice" class="hidden rounded-xl border border-amber-500/40 bg-amber-950/40 px-4 py-3 text-xs leading-relaxed text-amber-100" role="alert" aria-live="assertive">
+                <?= htmlspecialchars(__t('exam.take.koneksi_ke_server_terputus_jawaban', 'Koneksi ke server terputus. Jawaban terakhir tersimpan di perangkat, tetapi pengerjaan dan pengumpulan dijeda sampai koneksi pulih. Waktu ujian tetap mengikuti server.')) ?>
             </div>
 
             <!-- Formulir Pengerjaan Soal (1 Soal per Layar Slide CBT) -->
@@ -826,9 +844,9 @@ $is_timed = ($duration_minutes > 0);
                                     <?= $idx + 1 ?>
                                 </span>
                                 <div>
-                                    <span class="text-xs text-slate-400 font-semibold block">Soal No. <?= $idx + 1 ?> dari <?= $total_q ?></span>
+                                    <span class="text-xs text-slate-400 font-semibold block"><?= htmlspecialchars(__t('exam.take.soal_no', 'Soal No.')) ?> <?= $idx + 1 ?> <?= htmlspecialchars(__t('exam.common.dari', 'dari')) ?> <?= $total_q ?></span>
                                     <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-extrabold <?= getExamQuestionTypeBadge($q_type) ?>">
-                                        <?= htmlspecialchars(getExamQuestionTypeLabel($q_type)) ?> (Maks. <?= (int)$max_pts ?> Poin)
+                                        <?= htmlspecialchars(getExamQuestionTypeLabel($q_type)) ?> <?= htmlspecialchars(__t('exam.take.maks', '(Maks.')) ?> <?= (int)$max_pts ?> <?= htmlspecialchars(__t('exam.common.poin_3', 'Poin)')) ?>
                                     </span>
                                 </div>
                             </div>
@@ -839,7 +857,7 @@ $is_timed = ($duration_minutes > 0);
                                        id="doubt-<?= $idx + 1 ?>" 
                                        onchange="toggleDoubt(<?= $idx + 1 ?>, <?= $qid ?>)" 
                                        class="h-4 w-4 rounded border-white/20 bg-slate-950 text-amber-500 focus:ring-amber-400 cursor-pointer">
-                                <span><i class="fa-regular fa-flag mr-1"></i>Ragu-Ragu</span>
+                                <span><i class="fa-regular fa-flag mr-1"></i><?= htmlspecialchars(__t('exam.common.ragu_ragu', 'Ragu-Ragu')) ?></span>
                             </label>
                         </div>
 
@@ -851,13 +869,13 @@ $is_timed = ($duration_minutes > 0);
                                         <i class="fa-solid fa-headphones"></i>
                                     </span>
                                     <div>
-                                        <span class="text-xs font-bold text-white block">Audio Listening / Pemahaman Menyimak</span>
-                                        <span class="text-[11px] text-sky-300/80">Dengarkan audio dengan saksama untuk menjawab pertanyaan berikut.</span>
+                                        <span class="text-xs font-bold text-white block"><?= htmlspecialchars(__t('exam.take.audio_listening_pemahaman_menyimak', 'Audio Listening / Pemahaman Menyimak')) ?></span>
+                                        <span class="text-[11px] text-sky-300/80"><?= htmlspecialchars(__t('exam.take.dengarkan_audio_dengan_saksama_untuk', 'Dengarkan audio dengan saksama untuk menjawab pertanyaan berikut.')) ?></span>
                                     </div>
                                 </div>
                                 <audio controls controlsList="nodownload" class="w-full sm:w-72 h-10 rounded-xl bg-slate-900 shadow">
                                     <source src="<?= htmlspecialchars(resolveAssetUrl($q['audio_url'], '../../')) ?>" type="audio/mpeg">
-                                    Browser Anda tidak mendukung pemutar audio.
+                                    <?= htmlspecialchars(__t('exam.take.browser_anda_tidak_mendukung_pemutar_audio', 'Browser Anda tidak mendukung pemutar audio.')) ?>
                                 </audio>
                             </div>
                         <?php endif; ?>
@@ -884,14 +902,14 @@ $is_timed = ($duration_minutes > 0);
                             <div class="space-y-2 pt-1">
                                 <div class="flex items-center justify-between text-xs text-slate-400 font-semibold">
                                     <label for="essay-<?= $qid ?>" class="flex items-center gap-1.5 text-purple-400 font-bold">
-                                        <i class="fa-solid fa-pen-fancy"></i> Tulis Jawaban / Uraian Lengkap Anda:
+                                        <i class="fa-solid fa-pen-fancy"></i> <?= htmlspecialchars(__t('exam.take.tulis_jawaban_uraian_lengkap_anda', 'Tulis Jawaban / Uraian Lengkap Anda:')) ?>
                                     </label>
-                                    <span class="text-[11px] text-slate-400">Tersimpan otomatis saat Anda mengetik</span>
+                                    <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('exam.take.tersimpan_otomatis_saat_anda_mengetik', 'Tersimpan otomatis saat Anda mengetik')) ?></span>
                                 </div>
                                 <textarea name="answers[<?= $qid ?>]" 
                                           id="essay-<?= $qid ?>" 
                                           rows="6" 
-                                          placeholder="Ketik uraian jawaban secara jelas dan terstruktur di sini..." 
+                                          placeholder="<?= htmlspecialchars(__t('exam.take.ketik_uraian_jawaban_secara_jelas_dan', 'Ketik uraian jawaban secara jelas dan terstruktur di sini...'), ENT_QUOTES, 'UTF-8') ?>" 
                                           oninput="onTextInput(<?= $idx + 1 ?>, <?= $qid ?>, this.value)"
                                           class="w-full rounded-2xl border border-white/10 bg-slate-950 p-4 text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 leading-relaxed font-sans"></textarea>
                             </div>
@@ -901,14 +919,14 @@ $is_timed = ($duration_minutes > 0);
                             <div class="space-y-2 pt-1">
                                 <div class="flex items-center justify-between text-xs text-slate-400 font-semibold">
                                     <label for="short-<?= $qid ?>" class="flex items-center gap-1.5 text-cyan-400 font-bold">
-                                        <i class="fa-solid fa-i-cursor"></i> Tulis Jawaban Singkat:
+                                        <i class="fa-solid fa-i-cursor"></i> <?= htmlspecialchars(__t('exam.take.tulis_jawaban_singkat', 'Tulis Jawaban Singkat:')) ?>
                                     </label>
-                                    <span class="text-[11px] text-slate-400">Ketik kata/istilah/angka yang tepat</span>
+                                    <span class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('exam.take.ketik_kata_istilah_angka_yang_tepat', 'Ketik kata/istilah/angka yang tepat')) ?></span>
                                 </div>
                                 <input type="text" 
                                        name="answers[<?= $qid ?>]" 
                                        id="short-<?= $qid ?>" 
-                                       placeholder="Ketik jawaban singkat di sini..." 
+                                       placeholder="<?= htmlspecialchars(__t('exam.take.ketik_jawaban_singkat_di_sini', 'Ketik jawaban singkat di sini...'), ENT_QUOTES, 'UTF-8') ?>" 
                                        autocomplete="off"
                                        oninput="onTextInput(<?= $idx + 1 ?>, <?= $qid ?>, this.value)"
                                        class="w-full rounded-2xl border border-white/10 bg-slate-950 px-4 py-3.5 text-sm text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20 font-sans">
@@ -918,7 +936,7 @@ $is_timed = ($duration_minutes > 0);
                             <!-- Opsi Benar / Salah (True / False) -->
                             <div class="space-y-3 pt-1">
                                 <div class="text-xs text-slate-400 font-semibold">
-                                    Tentukan pernyataan di atas apakah bernilai Benar atau Salah:
+                                    <?= htmlspecialchars(__t('exam.take.tentukan_pernyataan_di_atas_apakah', 'Tentukan pernyataan di atas apakah bernilai Benar atau Salah:')) ?>
                                 </div>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                                     <!-- Pilihan Benar -->
@@ -933,7 +951,7 @@ $is_timed = ($duration_minutes > 0);
                                             <i class="fa-solid fa-check"></i>
                                         </span>
                                         <span class="text-sm font-bold text-white">
-                                            BENAR
+                                            <?= htmlspecialchars(__t('exam.take.benar', 'BENAR')) ?>
                                         </span>
                                     </label>
 
@@ -949,7 +967,7 @@ $is_timed = ($duration_minutes > 0);
                                             <i class="fa-solid fa-xmark"></i>
                                         </span>
                                         <span class="text-sm font-bold text-white">
-                                            SALAH
+                                            <?= htmlspecialchars(__t('exam.take.salah', 'SALAH')) ?>
                                         </span>
                                     </label>
                                 </div>
@@ -960,7 +978,7 @@ $is_timed = ($duration_minutes > 0);
                             <div class="space-y-3 pt-1">
                                 <div class="rounded-xl border border-teal-500/30 bg-teal-500/10 p-2.5 text-xs text-teal-300 flex items-center gap-2">
                                     <i class="fa-solid fa-link text-teal-400"></i>
-                                    <span><strong>Model Asesmen Menjodohkan (AKM):</strong> Pasangkan setiap premis di kolom kiri dengan respon pilihan yang tepat di kolom kanan.</span>
+                                    <span><strong><?= htmlspecialchars(__t('exam.take.model_asesmen_menjodohkan_akm', 'Model Asesmen Menjodohkan (AKM):')) ?></strong> <?= htmlspecialchars(__t('exam.take.pasangkan_setiap_premis_di_kolom_kiri', 'Pasangkan setiap premis di kolom kiri dengan respon pilihan yang tepat di kolom kanan.')) ?></span>
                                 </div>
                                 <?php
                                 $raw_pairs = [];
@@ -1012,7 +1030,7 @@ $is_timed = ($duration_minutes > 0);
                                                         id="matching-<?= $qid ?>-<?= $p_key ?>"
                                                         onchange="onMatchingChange(<?= $idx + 1 ?>, <?= $qid ?>)"
                                                         class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs text-white focus:border-teal-500 focus:outline-none">
-                                                    <option value="">-- Pilih Pasangan --</option>
+                                                    <option value=""><?= htmlspecialchars(__t('exam.take.pilih_pasangan', '-- Pilih Pasangan --')) ?></option>
                                                     <?php foreach ($shuffled_resp_keys as $r_idx => $r_key): ?>
                                                         <option value="<?= $r_key ?>">
                                                             <?= ($r_idx + 1) ?>. <?= htmlspecialchars($responses_pool[$r_key]) ?>
@@ -1030,7 +1048,7 @@ $is_timed = ($duration_minutes > 0);
                             <div class="space-y-3 pt-1">
                                 <div class="rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-2.5 text-xs text-indigo-300 flex items-center gap-2">
                                     <i class="fa-solid fa-circle-check"></i>
-                                    <span><strong>Model Asesmen Nasional (AKM):</strong> Anda dapat mencentang satu atau lebih dari satu pilihan jawaban yang benar.</span>
+                                    <span><strong><?= htmlspecialchars(__t('exam.take.model_asesmen_nasional_akm', 'Model Asesmen Nasional (AKM):')) ?></strong> <?= htmlspecialchars(__t('exam.take.anda_dapat_mencentang_satu_atau_lebih', 'Anda dapat mencentang satu atau lebih dari satu pilihan jawaban yang benar.')) ?></span>
                                 </div>
                                 <div class="space-y-2.5">
                                     <?php 
@@ -1155,30 +1173,30 @@ $is_timed = ($duration_minutes > 0);
                             <?php if ($idx > 0): ?>
                                 <button type="button" onclick="navigateQuestion(-1)" 
                                         class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-slate-300 hover:text-white transition cursor-pointer inline-flex items-center gap-1.5">
-                                    <i class="fa-solid fa-arrow-left"></i> Soal Sebelumnya
+                                    <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.soal_sebelumnya', 'Soal Sebelumnya')) ?>
                                 </button>
                             <?php else: ?>
                                 <button type="button" disabled 
                                         class="rounded-xl border border-white/5 bg-white/5 px-4 py-2.5 text-slate-600 cursor-not-allowed inline-flex items-center gap-1.5 opacity-50">
-                                    <i class="fa-solid fa-arrow-left"></i> Soal Sebelumnya
+                                    <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.common.soal_sebelumnya', 'Soal Sebelumnya')) ?>
                                 </button>
                             <?php endif; ?>
 
                             <!-- Tombol Toggle Ragu-Ragu di Footer -->
                             <button type="button" onclick="toggleDoubtCurrent()" 
                                     class="rounded-xl border border-amber-500/40 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 px-4 py-2.5 transition cursor-pointer inline-flex items-center gap-1.5">
-                                <i class="fa-regular fa-flag"></i> <span class="doubtBtnText">Tandai Ragu-Ragu</span>
+                                <i class="fa-regular fa-flag"></i> <span class="doubtBtnText"><?= htmlspecialchars(__t('exam.take.tandai_ragu_ragu', 'Tandai Ragu-Ragu')) ?></span>
                             </button>
 
                             <?php if ($idx < $total_q - 1): ?>
                                 <button type="button" onclick="navigateQuestion(1)" 
                                         class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-white font-bold transition cursor-pointer inline-flex items-center gap-1.5 shadow-md shadow-blue-500/20">
-                                    Soal Berikutnya <i class="fa-solid fa-arrow-right"></i>
+                                    <?= htmlspecialchars(__t('exam.take.soal_berikutnya', 'Soal Berikutnya')) ?> <i class="fa-solid fa-arrow-right"></i>
                                 </button>
                             <?php else: ?>
                                 <button type="button" onclick="triggerSubmit()" 
                                         class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-white font-extrabold transition cursor-pointer inline-flex items-center gap-1.5 shadow-lg shadow-emerald-500/25">
-                                    Periksa & Kumpulkan <i class="fa-solid fa-check"></i>
+                                    <?= htmlspecialchars(__t('exam.take.periksa_kumpulkan', 'Periksa & Kumpulkan')) ?> <i class="fa-solid fa-check"></i>
                                 </button>
                             <?php endif; ?>
                         </div>
@@ -1189,18 +1207,18 @@ $is_timed = ($duration_minutes > 0);
                 <!-- Bottom Actions Bar Ringkasan -->
                 <div class="rounded-3xl border border-white/10 bg-slate-900/90 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-2xl">
                     <div>
-                        <span class="text-xs text-slate-400 block">Selesai menjawab semua butir soal?</span>
-                        <span class="text-xs font-bold text-white">Pastikan semua nomor telah dijawab dan tidak ada yang ragu-ragu.</span>
+                        <span class="text-xs text-slate-400 block"><?= htmlspecialchars(__t('exam.take.selesai_menjawab_semua_butir_soal', 'Selesai menjawab semua butir soal?')) ?></span>
+                        <span class="text-xs font-bold text-white"><?= htmlspecialchars(__t('exam.take.pastikan_semua_nomor_telah_dijawab_dan', 'Pastikan semua nomor telah dijawab dan tidak ada yang ragu-ragu.')) ?></span>
                     </div>
 
                     <div class="flex items-center gap-3">
-                        <a href="exams.php" onclick="return confirm('Apakah Anda yakin ingin keluar? Pastikan lembar ujian telah dikumpulkan.');" 
+                        <a href="exams.php" onclick="return confirm(<?= htmlspecialchars(json_encode(__t('exam.take.apakah_anda_yakin_ingin_keluar_pastikan', 'Apakah Anda yakin ingin keluar? Pastikan lembar ujian telah dikumpulkan.')), ENT_QUOTES, 'UTF-8') ?>);" 
                            class="rounded-xl px-4 py-2 text-xs font-semibold text-slate-400 hover:bg-white/5 transition">
-                            Keluar
+                            <?= htmlspecialchars(__t('logout', 'Keluar')) ?>
                         </a>
                         <button type="submit" onclick="return confirmSubmit();" 
                                 class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2.5 text-xs font-extrabold text-white shadow-lg shadow-emerald-500/25 transition cursor-pointer inline-flex items-center gap-2">
-                            <i class="fa-solid fa-circle-check"></i> Kumpulkan Jawaban Ujian
+                            <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars(__t('exam.take.kumpulkan_jawaban_ujian', 'Kumpulkan Jawaban Ujian')) ?>
                         </button>
                     </div>
                 </div>
@@ -1216,23 +1234,23 @@ $is_timed = ($duration_minutes > 0);
                 <!-- Palette Header & Ringkasan -->
                 <div class="flex items-center justify-between border-b border-white/10 pb-3">
                     <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-table-cells text-blue-400"></i> Palet Nomor Soal
+                        <i class="fa-solid fa-table-cells text-blue-400"></i> <?= htmlspecialchars(__t('exam.take.palet_nomor_soal', 'Palet Nomor Soal')) ?>
                     </h3>
-                    <span class="text-xs font-bold text-blue-400 font-mono">Total <?= $total_q ?></span>
+                    <span class="text-xs font-bold text-blue-400 font-mono"><?= htmlspecialchars(__t('exam.common.total', 'Total')) ?> <?= $total_q ?></span>
                 </div>
 
                 <!-- Status Counters -->
                 <div class="grid grid-cols-3 gap-2 text-center text-xs">
                     <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-2.5">
-                        <span class="block text-[10px] uppercase tracking-wider text-emerald-400 font-bold">Terjawab</span>
+                        <span class="block text-[10px] uppercase tracking-wider text-emerald-400 font-bold"><?= htmlspecialchars(__t('exam.take.terjawab', 'Terjawab')) ?></span>
                         <span id="countAnswered" class="text-lg font-black text-white font-mono">0</span>
                     </div>
                     <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-2.5">
-                        <span class="block text-[10px] uppercase tracking-wider text-amber-400 font-bold">Ragu</span>
+                        <span class="block text-[10px] uppercase tracking-wider text-amber-400 font-bold"><?= htmlspecialchars(__t('exam.common.ragu', 'Ragu')) ?></span>
                         <span id="countDoubt" class="text-lg font-black text-white font-mono">0</span>
                     </div>
                     <div class="rounded-2xl border border-white/5 bg-white/5 p-2.5">
-                        <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold">Belum</span>
+                        <span class="block text-[10px] uppercase tracking-wider text-slate-400 font-bold"><?= htmlspecialchars(__t('exam.common.belum', 'Belum')) ?></span>
                         <span id="countUnanswered" class="text-lg font-black text-white font-mono"><?= $total_q ?></span>
                     </div>
                 </div>
@@ -1240,13 +1258,13 @@ $is_timed = ($duration_minutes > 0);
                 <!-- Petunjuk Warna Palet -->
                 <div class="flex items-center justify-center gap-3 text-[10px] text-slate-400 pt-1">
                     <span class="flex items-center gap-1">
-                        <span class="h-2.5 w-2.5 rounded-full bg-slate-700 inline-block"></span> Belum
+                        <span class="h-2.5 w-2.5 rounded-full bg-slate-700 inline-block"></span> <?= htmlspecialchars(__t('exam.common.belum', 'Belum')) ?>
                     </span>
                     <span class="flex items-center gap-1">
-                        <span class="h-2.5 w-2.5 rounded-full bg-emerald-600 inline-block"></span> Dijawab
+                        <span class="h-2.5 w-2.5 rounded-full bg-emerald-600 inline-block"></span> <?= htmlspecialchars(__t('exam.take.dijawab', 'Dijawab')) ?>
                     </span>
                     <span class="flex items-center gap-1">
-                        <span class="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block"></span> Ragu
+                        <span class="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block"></span> <?= htmlspecialchars(__t('exam.common.ragu', 'Ragu')) ?>
                     </span>
                 </div>
 
@@ -1266,7 +1284,7 @@ $is_timed = ($duration_minutes > 0);
                 <div class="pt-2 border-t border-white/10">
                     <button type="button" onclick="triggerSubmit()" 
                             class="w-full inline-flex items-center justify-center gap-2 rounded-2xl bg-emerald-600 hover:bg-emerald-500 py-3 text-xs font-extrabold text-white shadow-lg shadow-emerald-500/20 transition cursor-pointer">
-                        <i class="fa-solid fa-check"></i> Kumpulkan Ujian
+                        <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('exam.take.kumpulkan_ujian', 'Kumpulkan Ujian')) ?>
                     </button>
                 </div>
 
@@ -1284,11 +1302,13 @@ $is_timed = ($duration_minutes > 0);
     const USER_ID = <?= $user_id ?>;
     const TOTAL_QUESTIONS = <?= $total_q ?>;
     const DRAFT_KEY = `exam_draft_${EXAM_ID}_${USER_ID}`;
+    const SUBMIT_PENDING_KEY = `exam_submit_pending_${EXAM_ID}_${USER_ID}`;
     const VIOLATION_KEY = `exam_violations_${EXAM_ID}_${USER_ID}`;
     const SERVER_SAVED_ANSWERS = <?= json_encode(json_decode($current_session['current_answers'] ?? '{}', true) ?: new stdClass()) ?>;
     const SERVER_SAVED_DOUBTS = <?= json_encode(json_decode($current_session['current_doubts'] ?? '{}', true) ?: new stdClass()) ?>;
     const SERVER_REMAINING_SECONDS = <?= (int)$server_remaining_seconds ?>;
     const SESSION_STATUS = <?= json_encode($current_session['status']) ?>;
+    const SERVER_DB_AVAILABLE = <?= isDbConnected() && !($pdo instanceof OfflinePDO) ? 'true' : 'false' ?>;
 
     const examForm = document.getElementById('examForm');
     const cheatModal = document.getElementById('cheatWarningModal');
@@ -1300,6 +1320,89 @@ $is_timed = ($duration_minutes > 0);
     let doubtsState = {};   // { index1Based: true }
     let lastViolationTime = 0;
     let serverSyncTimeout = null;
+    let localDraftAvailable = true;
+    let examServerReachable = navigator.onLine;
+    let examDbAvailable = SERVER_DB_AVAILABLE;
+
+    function isExamServerAvailable() {
+        return navigator.onLine && examServerReachable && examDbAvailable;
+    }
+
+    function setExamConnectionState() {
+        const offline = !isExamServerAvailable();
+        const notice = document.getElementById('examConnectivityNotice');
+        notice.classList.toggle('hidden', !offline);
+        if (!examDbAvailable) {
+            notice.innerText = <?= json_encode(__t('exam.take.database_sekolah_tidak_tersedia_interaksi', 'Database sekolah tidak tersedia. Interaksi ujian dinonaktifkan sementara; draf lokal tetap dipertahankan. Coba lagi setelah layanan pulih.')) ?>;
+        } else if (offline) {
+            notice.innerText = localDraftAvailable
+                ? <?= json_encode(__t('exam.take.koneksi_ke_server_terputus_jawaban_2', 'Koneksi ke server terputus. Jawaban terakhir tersimpan di perangkat, tetapi pengerjaan dan pengumpulan dijeda sampai koneksi pulih. Waktu ujian tetap mengikuti server.')) ?>
+                : <?= json_encode(__t('exam.take.koneksi_terputus_dan_penyimpanan_draf', 'Koneksi terputus dan penyimpanan draf lokal gagal. Jangan lanjutkan; hubungi pengawas dan pulihkan koneksi. Waktu ujian tetap mengikuti server.')) ?>;
+        }
+        examForm.querySelectorAll('input, textarea, select, button').forEach((control) => {
+            if (offline) {
+                if (!control.hasAttribute('data-offline-disabled')) {
+                    control.dataset.offlineWasDisabled = control.disabled ? 'true' : 'false';
+                    control.dataset.offlineDisabled = 'true';
+                }
+                control.disabled = true;
+            } else if (control.dataset.offlineDisabled === 'true') {
+                control.disabled = control.dataset.offlineWasDisabled === 'true';
+                delete control.dataset.offlineWasDisabled;
+                delete control.dataset.offlineDisabled;
+            }
+        });
+
+        if (offline && autosaveBadge) {
+            autosaveBadge.innerHTML = localDraftAvailable
+                ? (examDbAvailable
+                    ? '<i class="fa-solid fa-floppy-disk mr-1"></i><span><?= htmlspecialchars(__t('exam.take.draf_lokal_menunggu_koneksi', 'Draf lokal; menunggu koneksi')) ?></span>'
+                    : '<i class="fa-solid fa-triangle-exclamation mr-1"></i><span><?= htmlspecialchars(__t('exam.take.database_tidak_tersedia', 'Database tidak tersedia')) ?></span>')
+                : '<i class="fa-solid fa-triangle-exclamation mr-1"></i><span><?= htmlspecialchars(__t('exam.common.draf_lokal_gagal_disimpan', 'Draf lokal gagal disimpan')) ?></span>';
+            autosaveBadge.className = localDraftAvailable
+                ? 'text-[10px] text-amber-300 font-semibold bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-full flex items-center gap-1'
+                : 'text-[10px] text-rose-300 font-semibold bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded-full flex items-center gap-1';
+        }
+    }
+
+    window.addEventListener('offline', () => {
+        examServerReachable = false;
+        setExamConnectionState();
+    });
+    window.addEventListener('online', () => {
+        examServerReachable = false;
+        setExamConnectionState();
+        syncToServerDebounced();
+    });
+
+    function fetchExamServer(url, options) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 8000);
+        return fetch(url, Object.assign({}, options, { signal: controller.signal }))
+            .then(async (response) => {
+                let data;
+                try {
+                    data = await response.json();
+                } catch (error) {
+                    if (response.status >= 500) {
+                        throw new Error(`${<?= json_encode(__t('exam.take.server_gagal_merespons', 'Server gagal merespons (')) ?>}${response.status}).`);
+                    }
+                    // Respons HTML (mis. redirect ke halaman login karena sesi berakhir)
+                    // bukan kegagalan jaringan/DB: alihkan ke login, jangan tampilkan offline.
+                    const contentType = response.headers.get('content-type') || '';
+                    const landedOnLogin = /login/i.test(response.url || '');
+                    if (response.status === 401 || response.status === 403 || (landedOnLogin && contentType.includes('text/html'))) {
+                        window.location.href = landedOnLogin ? response.url : '../../auth/login.php';
+                        throw new Error(<?= json_encode(__t('exam.take.sesi_berakhir_mengalihkan_ke_halaman_login', 'Sesi berakhir. Mengalihkan ke halaman login...')) ?>);
+                    }
+                    throw error;
+                }
+                if (data.db_offline === true || data.status === 'db_offline') return data;
+                if (response.status >= 500) throw new Error(`${<?= json_encode(__t('exam.take.server_gagal_merespons', 'Server gagal merespons (')) ?>}${response.status}).`);
+                return data;
+            })
+            .finally(() => clearTimeout(timeoutId));
+    }
 
     // 0. Ukuran Font Switcher (SD s/d SMA)
     function setFontSize(size) {
@@ -1344,7 +1447,7 @@ $is_timed = ($duration_minutes > 0);
         if (curSlide) {
             const doubtLabels = curSlide.querySelectorAll('.doubtBtnText');
             doubtLabels.forEach(el => {
-                el.innerText = isDoubt ? "Hilangkan Tanda Ragu" : "Tandai Ragu-Ragu";
+                el.innerText = isDoubt ? <?= json_encode(__t('exam.take.hilangkan_tanda_ragu', 'Hilangkan Tanda Ragu')) ?> : <?= json_encode(__t('exam.take.tandai_ragu_ragu_2', 'Tandai Ragu-Ragu')) ?>;
             });
         }
 
@@ -1398,7 +1501,13 @@ $is_timed = ($duration_minutes > 0);
 
     // 2. Inisialisasi & Pulihkan Autosave (Hybrid LocalStorage & Database Cloud Sync)
     function initAutosave() {
-        let saved = localStorage.getItem(DRAFT_KEY);
+        let saved = null;
+        try {
+            saved = localStorage.getItem(DRAFT_KEY);
+        } catch (error) {
+            localDraftAvailable = false;
+            console.error('Draf ujian lokal tidak dapat dibaca:', error);
+        }
         let parsed = null;
 
         if (saved) {
@@ -1464,9 +1573,10 @@ $is_timed = ($duration_minutes > 0);
             if (autosaveBadge) {
                 autosaveBadge.classList.remove('text-emerald-400');
                 autosaveBadge.classList.add('text-blue-400');
-                autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-down mr-1"></i><span>Jawaban Dipulihkan</span>';
+                autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-down mr-1"></i><span><?= htmlspecialchars(__t('exam.take.jawaban_dipulihkan', 'Jawaban Dipulihkan')) ?></span>';
                 setTimeout(() => {
-                    autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-emerald-400"></i><span>Cloud Sync Aktif</span>';
+                    if (!isExamServerAvailable()) return;
+                    autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-emerald-400"></i><span><?= htmlspecialchars(__t('exam.take.cloud_sync_aktif', 'Cloud Sync Aktif')) ?></span>';
                     autosaveBadge.classList.remove('text-blue-400');
                     autosaveBadge.classList.add('text-emerald-400');
                 }, 3000);
@@ -1483,7 +1593,17 @@ $is_timed = ($duration_minutes > 0);
             doubts: doubtsState,
             savedAt: new Date().toISOString()
         };
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+        try {
+            localStorage.setItem(DRAFT_KEY, JSON.stringify(payload));
+            localDraftAvailable = true;
+        } catch (error) {
+            localDraftAvailable = false;
+            console.error('Draf ujian gagal disimpan di perangkat:', error);
+            if (autosaveBadge) {
+                autosaveBadge.innerHTML = '<i class="fa-solid fa-triangle-exclamation mr-1"></i><span><?= htmlspecialchars(__t('exam.common.draf_lokal_gagal_disimpan', 'Draf lokal gagal disimpan')) ?></span>';
+                autosaveBadge.className = 'text-[10px] text-rose-300 font-semibold bg-rose-500/10 border border-rose-500/30 px-2 py-0.5 rounded-full flex items-center gap-1';
+            }
+        }
 
         if (autosaveBadge) {
             autosaveBadge.classList.add('opacity-40');
@@ -1496,8 +1616,15 @@ $is_timed = ($duration_minutes > 0);
 
     function syncToServerDebounced() {
         clearTimeout(serverSyncTimeout);
+        if (!navigator.onLine) {
+            setExamConnectionState();
+            return;
+        }
         serverSyncTimeout = setTimeout(() => {
-            fetch('exam_autosave.php', {
+            if (autosaveBadge) {
+                autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1"></i><span><?= htmlspecialchars(__t('exam.take.menyinkronkan', 'Menyinkronkan...')) ?></span>';
+            }
+            fetchExamServer('exam_autosave.php', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -1512,27 +1639,48 @@ $is_timed = ($duration_minutes > 0);
                     violation_count: parseInt(sessionStorage.getItem(VIOLATION_KEY) || "0")
                 })
             })
-            .then(res => res.json())
             .then(data => {
+                examServerReachable = true;
+                if (data.db_offline === true || data.status === 'db_offline') {
+                    examDbAvailable = false;
+                    setExamConnectionState();
+                    return;
+                }
+                if (!SERVER_DB_AVAILABLE && !examDbAvailable) {
+                    examDbAvailable = true;
+                    window.location.reload();
+                    return;
+                }
+                examDbAvailable = true;
+                setExamConnectionState();
                 if (data.status === 'time_expired') {
-                    alert("Waktu pengerjaan ujian telah berakhir di server. Seluruh lembar jawaban Anda otomatis dikumpulkan.");
-                    localStorage.removeItem(DRAFT_KEY);
+                    if (!isExamServerAvailable()) {
+                        setExamConnectionState();
+                        return;
+                    }
+                    alert(<?= json_encode(__t('exam.take.waktu_pengerjaan_ujian_telah_berakhir_di', 'Waktu pengerjaan ujian telah berakhir di server. Seluruh lembar jawaban Anda otomatis dikumpulkan.')) ?>);
                     sessionStorage.removeItem(VIOLATION_KEY);
                     examForm.submit();
                 } else if (data.status === 'session_terminated') {
-                    alert("Sesi ujian Anda telah ditutup atau diubah oleh Pengawas.");
+                    if (!isExamServerAvailable()) {
+                        setExamConnectionState();
+                        return;
+                    }
+                    alert(<?= json_encode(__t('exam.take.sesi_ujian_anda_telah_ditutup_atau_diubah', 'Sesi ujian Anda telah ditutup atau diubah oleh Pengawas.')) ?>);
                     window.location.href = `exam_results.php?id=${EXAM_ID}`;
                 } else if (data.status === 'success') {
                     if (data.remaining_seconds !== undefined && typeof timeRemaining !== 'undefined') {
                         timeRemaining = Math.min(timeRemaining, data.remaining_seconds);
                     }
                     if (autosaveBadge) {
-                        autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-emerald-400"></i><span>Tersimpan di Cloud</span>';
+                        autosaveBadge.innerHTML = '<i class="fa-solid fa-cloud-arrow-up mr-1 text-emerald-400"></i><span><?= htmlspecialchars(__t('exam.take.tersimpan_di_cloud', 'Tersimpan di Cloud')) ?></span>';
                     }
                 }
             })
             .catch(err => {
                 console.warn("Autosave offline fallback:", err);
+                examServerReachable = false;
+                setExamConnectionState();
             });
         }, 500);
     }
@@ -1648,17 +1796,26 @@ $is_timed = ($duration_minutes > 0);
 
     // 7. Konfirmasi & Kumpulkan Ujian
     function confirmSubmit() {
+        if (!isExamServerAvailable()) {
+            setExamConnectionState();
+            alert(examDbAvailable
+                ? <?= json_encode(__t('exam.take.ujian_tidak_dapat_dikumpulkan_saat_server', 'Ujian tidak dapat dikumpulkan saat server tidak terjangkau. Jawaban lokal tetap menunggu koneksi.')) ?>
+                : <?= json_encode(__t('exam.take.ujian_tidak_dapat_dikumpulkan_karena', 'Ujian tidak dapat dikumpulkan karena database sekolah tidak tersedia. Draf lokal tetap dipertahankan.')) ?>);
+            return false;
+        }
         let doubtNum = document.getElementById('countDoubt').innerText;
         let unansNum = document.getElementById('countUnanswered').innerText;
 
-        let warning = "Apakah Anda yakin ingin menyelesaikan dan mengumpulkan ujian ini sekarang?";
+        let warning = <?= json_encode(__t('exam.take.apakah_anda_yakin_ingin_menyelesaikan_dan', 'Apakah Anda yakin ingin menyelesaikan dan mengumpulkan ujian ini sekarang?')) ?>;
         if (parseInt(unansNum) > 0 || parseInt(doubtNum) > 0) {
-            warning = `Perhatian:\n• Masih ada ${unansNum} soal belum dijawab.\n• Masih ada ${doubtNum} soal ditandai ragu-ragu.\n\nApakah Anda yakin tetap ingin mengumpulkan jawaban?`;
+            warning = `${<?= json_encode(__t('exam.take.perhatian_o_masih_ada', 'Perhatian:
+• Masih ada')) ?>} ${unansNum} ${<?= json_encode(__t('exam.take.soal_belum_dijawab_o_masih_ada', 'soal belum dijawab.
+• Masih ada')) ?>} ${doubtNum} ${<?= json_encode(__t('exam.take.soal_ditandai_ragu_ragu_apakah_anda_yakin', 'soal ditandai ragu-ragu.
+
+Apakah Anda yakin tetap ingin mengumpulkan jawaban?')) ?>}`;
         }
 
         if (confirm(warning)) {
-            // Bersihkan draft penyimpanan lokal setelah submit berhasil
-            localStorage.removeItem(DRAFT_KEY);
             sessionStorage.removeItem(VIOLATION_KEY);
             return true;
         }
@@ -1711,9 +1868,17 @@ $is_timed = ($duration_minutes > 0);
             const cdEl = document.getElementById('lockCountdown');
             if (cdEl) cdEl.innerText = countdown;
             if (countdown <= 0) {
+                if (!isExamServerAvailable()) {
+                    // Server belum tersedia: jangan batalkan pengumpulan, coba lagi setelah jeda.
+                    setExamConnectionState();
+                    countdown = 3;
+                    return;
+                }
                 clearInterval(lockTimer);
-                localStorage.removeItem(DRAFT_KEY);
+                setExamConnectionState();
                 sessionStorage.removeItem(VIOLATION_KEY);
+                examForm.style.pointerEvents = '';
+                examForm.style.opacity = '';
                 examForm.submit();
             }
         }, 1000);
@@ -1745,7 +1910,7 @@ $is_timed = ($duration_minutes > 0);
 
     document.addEventListener('visibilitychange', () => {
         if (document.hidden) {
-            recordViolation("Meninggalkan Tab Ujian");
+            recordViolation(<?= json_encode(__t('exam.take.meninggalkan_tab_ujian', 'Meninggalkan Tab Ujian')) ?>);
         }
     });
 
@@ -1757,7 +1922,7 @@ $is_timed = ($duration_minutes > 0);
     function toggleFullScreen() {
         if (!document.fullscreenElement) {
             document.documentElement.requestFullscreen().catch(err => {
-                alert("Mode layar penuh memerlukan izin browser Anda.");
+                alert(<?= json_encode(__t('exam.take.mode_layar_penuh_memerlukan_izin_browser', 'Mode layar penuh memerlukan izin browser Anda.')) ?>);
             });
         } else {
             if (document.exitFullscreen) {
@@ -1769,10 +1934,10 @@ $is_timed = ($duration_minutes > 0);
     document.addEventListener('fullscreenchange', () => {
         const fsText = document.getElementById('fsText');
         if (document.fullscreenElement) {
-            if (fsText) fsText.innerText = "Keluar Penuh";
+            if (fsText) fsText.innerText = <?= json_encode(__t('exam.take.keluar_penuh', 'Keluar Penuh')) ?>;
         } else {
-            if (fsText) fsText.innerText = "Layar Penuh";
-            recordViolation("Keluar dari Mode Layar Penuh");
+            if (fsText) fsText.innerText = <?= json_encode(__t('exam.take.layar_penuh_2', 'Layar Penuh')) ?>;
+            recordViolation(<?= json_encode(__t('exam.take.keluar_dari_mode_layar_penuh', 'Keluar dari Mode Layar Penuh')) ?>);
         }
     });
 
@@ -1793,15 +1958,29 @@ $is_timed = ($duration_minutes > 0);
     examForm.addEventListener('copy', (e) => e.preventDefault());
     examForm.addEventListener('cut', (e) => e.preventDefault());
     examForm.addEventListener('paste', (e) => e.preventDefault());
+    examForm.addEventListener('submit', (event) => {
+        if (!isExamServerAvailable()) {
+            event.preventDefault();
+            saveDraft();
+            // Antrekan pengumpulan: heartbeat berikutnya setelah koneksi pulih
+            // akan mengirim formulir ini secara otomatis (maks. ±15 detik).
+            sessionStorage.setItem(SUBMIT_PENDING_KEY, '1');
+            setExamConnectionState();
+            alert(examDbAvailable
+                ? <?= json_encode(__t('exam.take.koneksi_terputus_pengumpulan_diantrekan', 'Koneksi terputus. Pengumpulan DIANTREKAN dan akan dikirim otomatis begitu koneksi pulih (maksimal ±15 detik setelah tersambung kembali). Jawaban lokal tetap tersimpan.')) ?>
+                : <?= json_encode(__t('exam.take.database_sekolah_tidak_tersedia', 'Database sekolah tidak tersedia. Pengumpulan DIANTREKAN dan akan dikirim otomatis begitu layanan pulih. Draf lokal tetap tersimpan.')) ?>);
+        }
+    });
 
     // Jalankan inisialisasi awal
     initAutosave();
+    setExamConnectionState();
     const initViolations = parseInt(sessionStorage.getItem(VIOLATION_KEY) || "0");
     updateProctorBadge(initViolations);
 
     // Heartbeat Interval (15 detik): Sinkronisasi Jam Server & Pantauan Pengawas
     setInterval(() => {
-        fetch('exam_autosave.php', {
+        fetchExamServer('exam_autosave.php', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -1812,20 +1991,39 @@ $is_timed = ($duration_minutes > 0);
                 exam_id: EXAM_ID
             })
         })
-        .then(res => res.json())
         .then(data => {
+            examServerReachable = true;
+            if (data.db_offline === true || data.status === 'db_offline') {
+                examDbAvailable = false;
+                setExamConnectionState();
+                return;
+            }
+            if (!SERVER_DB_AVAILABLE && !examDbAvailable) {
+                examDbAvailable = true;
+                window.location.reload();
+                return;
+            }
+            examDbAvailable = true;
+            setExamConnectionState();
             if (data.session_status === 'force_submitted' || data.status === 'time_expired') {
-                alert("Waktu ujian telah berakhir atau dipaksa kumpulkan oleh Guru Pengawas.");
-                localStorage.removeItem(DRAFT_KEY);
+                alert(<?= json_encode(__t('exam.take.waktu_ujian_telah_berakhir_atau_dipaksa', 'Waktu ujian telah berakhir atau dipaksa kumpulkan oleh Guru Pengawas.')) ?>);
                 sessionStorage.removeItem(VIOLATION_KEY);
                 examForm.submit();
             } else if (data.session_status === 'locked') {
                 triggerLockdown();
+            } else if (sessionStorage.getItem(SUBMIT_PENDING_KEY) === '1') {
+                // Antrean pengumpulan offline: koneksi pulih, kirim formulir sekarang.
+                sessionStorage.removeItem(SUBMIT_PENDING_KEY);
+                syncToServerDebounced();
+                examForm.submit();
             } else if (data.remaining_seconds !== undefined && typeof timeRemaining !== 'undefined') {
                 timeRemaining = Math.min(timeRemaining, data.remaining_seconds);
             }
         })
-        .catch(() => {});
+        .catch(() => {
+            examServerReachable = false;
+            setExamConnectionState();
+        });
     }, 15000);
 </script>
 
@@ -1834,12 +2032,20 @@ $is_timed = ($duration_minutes > 0);
     // Live Countdown Timer disinkronkan presisi dengan Server Deadline
     let timeRemaining = SERVER_REMAINING_SECONDS; // seconds from server session
     const countdownEl = document.getElementById('countdownDisplay');
+    let deadlineNoticeShown = false;
 
     function updateTimer() {
         if (timeRemaining <= 0) {
-            countdownEl.innerText = "00:00 (WAKTU HABIS)";
-            alert("Waktu ujian telah habis! Seluruh jawaban Anda otomatis dikumpulkan sekarang.");
-            localStorage.removeItem(DRAFT_KEY);
+            countdownEl.innerText = isExamServerAvailable() ? <?= json_encode(__t('exam.take.00_00_waktu_habis', '00:00 (WAKTU HABIS)')) ?> : <?= json_encode(__t('exam.take.00_00_menunggu_koneksi', '00:00 (MENUNGGU KONEKSI)')) ?>;
+            if (!isExamServerAvailable()) {
+                setExamConnectionState();
+                return;
+            }
+            if (!deadlineNoticeShown) {
+                alert(<?= json_encode(__t('exam.take.waktu_ujian_telah_habis_seluruh_jawaban', 'Waktu ujian telah habis! Seluruh jawaban Anda otomatis dikumpulkan sekarang.')) ?>);
+                deadlineNoticeShown = true;
+            }
+            setExamConnectionState();
             sessionStorage.removeItem(VIOLATION_KEY);
             examForm.submit();
             return;

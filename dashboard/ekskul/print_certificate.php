@@ -6,6 +6,8 @@ requireLogin();
 $user_id   = (int)$_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'siswa';
 
+initEkskulTables($pdo);
+
 $school = getSchoolSettings($pdo);
 $academic_year = $school['academic_year'] ?? '2026/2027';
 
@@ -49,30 +51,35 @@ if ($member_id > 0) {
 }
 
 if (!$data) {
-    die("Dokumen sertifikat tidak ditemukan atau parameter tidak valid.");
+    die(__t('ekskul.certificate.err.not_found', 'Dokumen sertifikat tidak ditemukan atau parameter tidak valid.'));
 }
 
-// Cek hak akses jika role siswa
-if ($user_role === 'siswa' && (int)$data['student_id'] !== $user_id) {
-    die("Akses ditolak. Anda hanya dapat mencetak sertifikat milik Anda sendiri.");
+// Kontrol akses: siswa hanya miliknya, orang tua hanya anak yang terhubung.
+if (!canAccessEkskulCertificate($pdo, $user_role, $user_id, (int)$data['student_id'])) {
+    die(__t('ekskul.certificate.err.access_denied', 'Akses ditolak. Anda tidak berhak mencetak dokumen milik siswa tersebut.'));
 }
 
-// Validasi status verifikasi prestasi sebelum menerbitkan piagam resmi ber-TTE
-if ($cert_type === 'achievement' && empty($data['verified_by'])) {
-    die("Sertifikat prestasi belum diverifikasi oleh pembina/administrator dan belum dapat dicetak.");
-}
-if ($cert_type === 'member' && (($data['status'] ?? 'aktif') === 'keluar')) {
-    die("Keanggotaan ekstrakurikuler berstatus nonaktif/keluar sehingga sertifikat keaktifan tidak dapat diterbitkan.");
+$cert_verification = $data['verification_status'] ?? (!empty($data['verified_by']) ? 'terverifikasi' : 'menunggu');
+
+// Sertifikat keaktifan hanya untuk anggota yang benar-benar aktif.
+if ($cert_type === 'member' && ($data['status'] ?? '') !== 'aktif') {
+    die(__t('ekskul.certificate.err.not_active', 'Sertifikat keaktifan hanya dapat diterbitkan untuk anggota yang berstatus aktif.'));
 }
 
-$ref_no = ($cert_type === 'member')
-    ? "421.3/EKS-" . htmlspecialchars($data['ekskul_code']) . "/" . str_pad((string)$data['id'], 3, '0', STR_PAD_LEFT) . "/" . date('Y')
+// Piagam prestasi hanya untuk catatan yang telah diverifikasi pembina/administrator.
+if ($cert_type === 'achievement' && $cert_verification !== 'terverifikasi') {
+    die(__tf('ekskul.certificate.err.not_verified', ['status' => strtolower(getEkskulVerificationLabel($cert_verification))], 'Piagam prestasi berstatus :status sehingga belum dapat dicetak.'));
+}
+
+$ref_no_raw = ($cert_type === 'member')
+    ? "421.3/EKS-" . ($data['ekskul_code'] ?: 'UMUM') . "/" . str_pad((string)$data['id'], 3, '0', STR_PAD_LEFT) . "/" . date('Y')
     : "421.3/PIAGAM-PRESTASI/" . str_pad((string)$data['id'], 3, '0', STR_PAD_LEFT) . "/" . date('Y');
+$ref_no = htmlspecialchars($ref_no_raw);
 
-$verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($data['ekskul_name'] ?? 'Sekolah'));
+$verify_hash = hash('sha256', $ref_no_raw . '|' . $data['student_name'] . '|' . ($data['ekskul_name'] ?? 'Sekolah'));
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -121,11 +128,11 @@ $verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($da
     <div class="no-print fixed top-4 right-4 z-50 flex items-center gap-2 bg-slate-950/90 backdrop-blur-md border border-white/20 p-2.5 rounded-2xl shadow-2xl">
         <a href="index.php" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-white transition flex items-center gap-1.5">
             <i class="fa-solid fa-arrow-left"></i>
-            <span>Kembali</span>
+            <span><?= htmlspecialchars(__t('ekskul.certificate.btn.back', 'Kembali')) ?></span>
         </a>
         <button type="button" onclick="window.print()" class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-lg shadow-blue-500/30 transition flex items-center gap-1.5 cursor-pointer">
             <i class="fa-solid fa-print"></i>
-            <span>Cetak / Simpan PDF (Ctrl+P)</span>
+            <span><?= htmlspecialchars(__t('ekskul.certificate.btn.print', 'Cetak / Simpan PDF (Ctrl+P)')) ?></span>
         </button>
     </div>
 
@@ -148,7 +155,7 @@ $verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($da
                 <?php endif; ?>
             </div>
             <div class="text-center flex-1">
-                <p class="text-xs uppercase font-bold tracking-widest text-slate-600">Pemerintah Provinsi Dinas Pendidikan</p>
+                <p class="text-xs uppercase font-bold tracking-widest text-slate-600"><?= htmlspecialchars(__t('ekskul.certificate.header.agency', 'Pemerintah Provinsi Dinas Pendidikan')) ?></p>
                 <h1 class="text-xl font-black uppercase tracking-wide text-slate-950 mt-0.5">
                     <?= htmlspecialchars($school['school_name'] ?? 'SMA BINA BANGSA NUSANTARA') ?>
                 </h1>
@@ -156,7 +163,7 @@ $verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($da
                     <?= htmlspecialchars($school['school_address'] ?? 'Jl. Pendidikan Nasional No. 45, Kebayoran Baru, Jakarta') ?>
                 </p>
                 <p class="text-[10px] text-slate-500">
-                    Telp: <?= htmlspecialchars($school['school_phone'] ?? '(021) 789-0123') ?> • Website: <?= htmlspecialchars($school['school_website'] ?? 'https://binabangsa.sch.id') ?>
+                    <?= htmlspecialchars(__t('ekskul.certificate.phone_prefix', 'Telp:')) ?> <?= htmlspecialchars($school['school_phone'] ?? '(021) 789-0123') ?> • <?= htmlspecialchars(__t('ekskul.certificate.website_prefix', 'Website:')) ?> <?= htmlspecialchars($school['school_website'] ?? 'https://binabangsa.sch.id') ?>
                 </p>
             </div>
             <div class="w-16 shrink-0 text-center">
@@ -171,69 +178,69 @@ $verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($da
         <!-- JUDUL SURAT RESMI -->
         <div class="text-center my-6">
             <h2 class="text-base font-black uppercase tracking-wider text-slate-950 underline underline-offset-4 decoration-2">
-                <?= $cert_type === 'member' ? 'SURAT KETERANGAN KEAKTIFAN EKSTRAKURIKULER' : 'PIAGAM PENGHARGAAN PRESTASI SISWA' ?>
+                <?= $cert_type === 'member' ? htmlspecialchars(__t('ekskul.certificate.title.member', 'SURAT KETERANGAN KEAKTIFAN EKSTRAKURIKULER')) : htmlspecialchars(__t('ekskul.certificate.title.achievement', 'PIAGAM PENGHARGAAN PRESTASI SISWA')) ?>
             </h2>
-            <p class="text-xs font-mono text-slate-600 mt-1">Nomor: <?= $ref_no ?></p>
+            <p class="text-xs font-mono text-slate-600 mt-1"><?= htmlspecialchars(__t('ekskul.certificate.number_prefix', 'Nomor:')) ?> <?= $ref_no ?></p>
         </div>
 
         <!-- ISI SURAT KETERANGAN -->
         <div class="space-y-4 text-xs leading-relaxed text-slate-800">
             <p>
-                Kepala Sekolah Menengah Atas <?= htmlspecialchars($school['school_name'] ?? 'Bina Bangsa') ?>, dengan ini menerangkan secara resmi bahwa peserta didik di bawah ini:
+                <?= __tf('ekskul.certificate.member_intro', ['school' => htmlspecialchars($school['school_name'] ?? 'Bina Bangsa')], 'Kepala Sekolah Menengah Atas :school, dengan ini menerangkan secara resmi bahwa peserta didik di bawah ini:') ?>
             </p>
 
             <div class="my-4 mx-6 p-4 rounded-xl border border-slate-300 bg-slate-50/50 space-y-2">
                 <div class="grid grid-cols-3 gap-2">
-                    <span class="font-bold text-slate-600">Nama Lengkap</span>
+                    <span class="font-bold text-slate-600"><?= htmlspecialchars(__t('ekskul.certificate.field.full_name', 'Nama Lengkap')) ?></span>
                     <span class="col-span-2 font-black text-slate-950 uppercase">: <?= htmlspecialchars($data['student_name']) ?></span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
-                    <span class="font-bold text-slate-600">NISN / Nomor Induk</span>
+                    <span class="font-bold text-slate-600"><?= htmlspecialchars(__t('ekskul.certificate.field.nisn', 'NISN / Nomor Induk')) ?></span>
                     <span class="col-span-2 font-mono font-bold text-slate-900">: <?= htmlspecialchars($data['nisn'] ?: '-') ?></span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
-                    <span class="font-bold text-slate-600">Rombongan Belajar (Kelas)</span>
-                    <span class="col-span-2 font-semibold text-slate-900">: <?= htmlspecialchars($data['class_name'] ?? 'Siswa Aktif') ?></span>
+                    <span class="font-bold text-slate-600"><?= htmlspecialchars(__t('ekskul.certificate.field.class', 'Rombongan Belajar (Kelas)')) ?></span>
+                    <span class="col-span-2 font-semibold text-slate-900">: <?= htmlspecialchars($data['class_name'] ?? __t('ekskul.certificate.class_fallback', 'Siswa Aktif')) ?></span>
                 </div>
                 <div class="grid grid-cols-3 gap-2">
-                    <span class="font-bold text-slate-600">Tahun Ajaran</span>
+                    <span class="font-bold text-slate-600"><?= htmlspecialchars(__t('ekskul.certificate.field.academic_year', 'Tahun Ajaran')) ?></span>
                     <span class="col-span-2 font-semibold text-slate-900">: <?= htmlspecialchars($academic_year) ?></span>
                 </div>
             </div>
 
             <?php if ($cert_type === 'member'): ?>
                 <p>
-                    Benar-benar terdaftar aktif dan telah menyelesaikan program pengembangan bakat, kepemimpinan karakter, dan keterampilan pada cabang ekstrakurikuler resmi:
+                    <?= htmlspecialchars(__t('ekskul.certificate.member.body', 'Benar-benar terdaftar aktif dan telah menyelesaikan program pengembangan bakat, kepemimpinan karakter, dan keterampilan pada cabang ekstrakurikuler resmi:')) ?>
                 </p>
 
                 <div class="my-3 mx-6 p-4 rounded-xl border-2 border-slate-800 bg-white space-y-2">
                     <div class="grid grid-cols-3 gap-2">
-                        <span class="font-bold text-slate-700">Nama Ekstrakurikuler</span>
+                        <span class="font-bold text-slate-700"><?= htmlspecialchars(__t('ekskul.certificate.field.ekskul_name', 'Nama Ekstrakurikuler')) ?></span>
                         <span class="col-span-2 font-black text-slate-950 text-sm">: <?= htmlspecialchars($data['ekskul_name']) ?></span>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
-                        <span class="font-bold text-slate-700">Jabatan Organisasi</span>
+                        <span class="font-bold text-slate-700"><?= htmlspecialchars(__t('ekskul.certificate.field.role', 'Jabatan Organisasi')) ?></span>
                         <span class="col-span-2 font-bold uppercase text-slate-900">: <?= htmlspecialchars($data['role']) ?></span>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
-                        <span class="font-bold text-slate-700">Predikat Nilai Rapor</span>
-                        <span class="col-span-2 font-black text-blue-900 text-sm">: <?= htmlspecialchars($data['grade_predicate']) ?> (Sangat Baik)</span>
+                        <span class="font-bold text-slate-700"><?= htmlspecialchars(__t('ekskul.certificate.field.predicate', 'Predikat Nilai Rapor')) ?></span>
+                        <span class="col-span-2 font-black text-blue-900 text-sm">: <?= htmlspecialchars($data['grade_predicate'] ?: 'A') ?> (<?= htmlspecialchars(getEkskulPredicateLabel($data['grade_predicate'])) ?>)</span>
                     </div>
                     <div class="grid grid-cols-3 gap-2">
-                        <span class="font-bold text-slate-700">Evaluasi & Catatan Pembina</span>
-                        <span class="col-span-2 italic text-slate-800">: "<?= htmlspecialchars($data['grade_notes'] ?: 'Menunjukkan kedisiplinan, komitmen tinggi, dan dedikasi luar biasa.') ?>"</span>
+                        <span class="font-bold text-slate-700"><?= htmlspecialchars(__t('ekskul.certificate.field.notes', 'Evaluasi & Catatan Pembina')) ?></span>
+                        <span class="col-span-2 italic text-slate-800">: "<?= htmlspecialchars($data['grade_notes'] ?: __t('ekskul.certificate.notes_fallback', 'Menunjukkan kedisiplinan, komitmen tinggi, dan dedikasi luar biasa.')) ?>"</span>
                     </div>
                 </div>
             <?php else: ?>
                 <p>
-                    Telah menorehkan prestasi gemilang dan mengharumkan nama almamater satuan pendidikan dengan perolehan capaian kejuaraan resmi:
+                    <?= htmlspecialchars(__t('ekskul.certificate.achievement.body', 'Telah menorehkan prestasi gemilang dan mengharumkan nama almamater satuan pendidikan dengan perolehan capaian kejuaraan resmi:')) ?>
                 </p>
 
                 <div class="my-4 mx-6 p-5 rounded-xl border-2 border-amber-500 bg-amber-50/30 text-center space-y-2">
-                    <p class="text-xs uppercase font-extrabold tracking-widest text-amber-700">Tingkat <?= strtoupper($data['level']) ?></p>
+                    <p class="text-xs uppercase font-extrabold tracking-widest text-amber-700"><?= htmlspecialchars(__t('ekskul.certificate.level_prefix', 'Tingkat')) ?> <?= strtoupper($data['level']) ?></p>
                     <h3 class="text-lg font-black text-slate-950 uppercase"><?= htmlspecialchars($data['rank_achieved']) ?></h3>
                     <p class="text-sm font-bold text-slate-800"><?= htmlspecialchars($data['competition_name']) ?></p>
-                    <p class="text-xs text-slate-600">Diselenggarakan pada: <?= date('d F Y', strtotime($data['achievement_date'])) ?></p>
+                    <p class="text-xs text-slate-600"><?= htmlspecialchars(__t('ekskul.certificate.held_on', 'Diselenggarakan pada:')) ?> <?= date('d F Y', strtotime($data['achievement_date'])) ?></p>
                     <?php if (!empty($data['description'])): ?>
                         <p class="text-xs italic text-slate-700 pt-1">"<?= htmlspecialchars($data['description']) ?>"</p>
                     <?php endif; ?>
@@ -241,20 +248,20 @@ $verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($da
             <?php endif; ?>
 
             <p class="mt-4">
-                Demikian surat keterangan ini diberikan sebagai bukti otentik portofolio akademik dan non-akademik peserta didik untuk dapat dipergunakan sebagaimana mestinya.
+                <?= htmlspecialchars(__t('ekskul.certificate.closing', 'Demikian surat keterangan ini diberikan sebagai bukti otentik portofolio akademik dan non-akademik peserta didik untuk dapat dipergunakan sebagaimana mestinya.')) ?>
             </p>
         </div>
 
         <!-- TANDA TANGAN RESMI KEPALA SEKOLAH & PEMBINA -->
         <div class="mt-14 pt-4 grid grid-cols-2 gap-8 text-xs text-center items-end">
             <div>
-                <p class="text-slate-600 mb-1">Mengetahui,</p>
+                <p class="text-slate-600 mb-1"><?= htmlspecialchars(__t('ekskul.certificate.acknowledgement', 'Mengetahui,')) ?></p>
                 <?= renderOfficialSignatureHtml($pdo, 'teacher', [
-                    'custom_name' => $data['leader_name'] ?? 'Guru Pembina',
-                    'custom_nip' => $data['leader_nip'] ?: '19850101 201001 1 005',
-                    'custom_title' => 'Guru Pembina ' . ($data['ekskul_name'] ?? 'Ekstrakurikuler'),
+                    'custom_name' => $data['leader_name'] ?? __t('ekskul.certificate.teacher_fallback', 'Guru Pembina'),
+                    'custom_nip' => $data['leader_nip'] ?: '-',
+                    'custom_title' => __t('ekskul.certificate.teacher_title_prefix', 'Guru Pembina ') . ($data['ekskul_name'] ?? __t('ekskul.certificate.ekskul_fallback', 'Ekstrakurikuler')),
                     'doc_type' => 'SERTIFIKAT_EKSKUL',
-                    'doc_num' => $ref_no,
+                    'doc_num' => $ref_no_raw,
                     'student_name' => $data['student_name'],
                     'show_city_date' => false,
                     'align' => 'center'
@@ -264,7 +271,7 @@ $verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($da
             <div>
                 <?= renderOfficialSignatureHtml($pdo, 'headmaster', [
                     'doc_type' => 'SERTIFIKAT_EKSKUL',
-                    'doc_num' => $ref_no,
+                    'doc_num' => $ref_no_raw,
                     'student_name' => $data['student_name'],
                     'show_city_date' => true,
                     'align' => 'center'
@@ -274,8 +281,8 @@ $verify_hash = hash('sha256', $ref_no . '|' . $data['student_name'] . '|' . ($da
 
         <!-- FOOTER DOKUMEN & KEAMANAN QR VERIFIKASI -->
         <div class="absolute bottom-6 left-20 right-20 pt-3 border-t border-slate-300 flex items-center justify-between text-[9px] text-slate-500 font-mono">
-            <span>Security Hash: <?= substr($verify_hash, 0, 24) ?>...</span>
-            <span>Dokumen Sah SIMS Manajemen-PHP • Standar Akreditasi Kemendikbud</span>
+            <span>Doc Fingerprint: <?= substr($verify_hash, 0, 24) ?>...</span>
+            <span><?= htmlspecialchars(__t('ekskul.certificate.footer', 'Dokumen Sah SIMS Manajemen-PHP • Standar Akreditasi Kemendikbud')) ?></span>
         </div>
     </div>
 

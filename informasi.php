@@ -100,13 +100,13 @@ try {
 } catch (Exception $e) {}
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark scroll-smooth">
+<html lang="<?= getCurrentLang() ?>" class="dark scroll-smooth">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-    <title>Papan Informasi & Pengumuman Resmi - <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?></title>
-    <meta name="description" content="Papan informasi digital dan mading pengumuman resmi <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?>. Menampilkan edaran penting, jadwal ujian, dan kalender kegiatan sekolah.">
+    <title><?= htmlspecialchars(__t('info.meta_title')) ?> - <?= htmlspecialchars($school_info['school_name'] ?? 'Manajemen-PHP') ?></title>
+    <meta name="description" content="<?= htmlspecialchars(__tf('info.meta_desc', ['school' => $school_info['school_name'] ?? __t('home.school_fallback')])) ?>">
 
     <!-- Tailwind CSS v4 Browser CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
@@ -155,13 +155,13 @@ try {
                     <div>
                         <div class="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-400/10 px-3.5 py-1 text-xs text-sky-300 font-semibold mb-3">
                             <i class="fa-solid fa-newspaper text-sky-400"></i>
-                            <span>Pusat Publikasi & Mading Digital Sekolah</span>
+                            <span><?= htmlspecialchars(__t('info.hero_badge')) ?></span>
                         </div>
                         <h1 class="text-3xl sm:text-5xl font-extrabold text-white tracking-tight leading-tight">
-                            Papan Informasi & Pengumuman
+                            <?= htmlspecialchars(__t('info.hero_title')) ?>
                         </h1>
                         <p class="mt-3 text-sm sm:text-base text-slate-400 max-w-2xl">
-                            Saluran komunikasi resmi civitas akademika <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?>. Menampilkan pengumuman kedinasan, surat edaran penting, jadwal kegiatan, dan informasi akademik terbaru.
+                            <?= htmlspecialchars(__tf('info.hero_desc', ['school' => $school_info['school_name'] ?? __t('home.school_fallback')])) ?>
                         </p>
 
                         <!-- Tombol Buka Mode TV Digital Signage -->
@@ -169,7 +169,7 @@ try {
                             <a href="pengumuman.php" target="_blank"
                                class="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 px-4 py-2 text-xs font-bold text-white shadow-lg shadow-sky-500/25 transition">
                                 <i class="fa-solid fa-tv"></i>
-                                <span>Buka Mode TV Mading Digital (Layar Lobi)</span>
+                                <span><?= htmlspecialchars(__t('info.tv_mode')) ?></span>
                             </a>
                         </div>
                     </div>
@@ -177,23 +177,23 @@ try {
                     <!-- Ringkasan Statistik -->
                     <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 shrink-0">
                         <div class="glass-card rounded-2xl p-3.5 text-center min-w-[90px]">
-                            <p class="text-xs text-slate-400 font-medium">Pengumuman</p>
+                            <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('info.stat_announcements')) ?></p>
                             <p class="text-xl font-extrabold text-sky-400 mt-0.5"><?= $stat_total_announcements ?></p>
                         </div>
                         <div class="glass-card rounded-2xl p-3.5 text-center min-w-[90px]">
-                            <p class="text-xs text-slate-400 font-medium">Berita & Kabar</p>
+                            <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('info.stat_news')) ?></p>
                             <p class="text-xl font-extrabold text-blue-400 mt-0.5"><?= $stat_total_news ?></p>
                         </div>
                         <div class="glass-card rounded-2xl p-3.5 text-center min-w-[90px]">
-                            <p class="text-xs text-slate-400 font-medium">Penting / Pin</p>
+                            <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('info.stat_urgent')) ?></p>
                             <p class="text-xl font-extrabold text-amber-400 mt-0.5"><?= $stat_urgent_count ?></p>
                         </div>
                         <div class="glass-card rounded-2xl p-3.5 text-center min-w-[90px]">
-                            <p class="text-xs text-slate-400 font-medium">Agenda</p>
+                            <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('info.stat_events')) ?></p>
                             <p class="text-xl font-extrabold text-emerald-400 mt-0.5"><?= $stat_events_count ?></p>
                         </div>
                         <div class="glass-card rounded-2xl p-3.5 text-center min-w-[90px]">
-                            <p class="text-xs text-slate-400 font-medium">Lampiran</p>
+                            <p class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('info.stat_attachments')) ?></p>
                             <p class="text-xl font-extrabold text-indigo-400 mt-0.5"><?= $stat_attachment_count ?></p>
                         </div>
                     </div>
@@ -218,10 +218,10 @@ try {
                             <div>
                                 <div class="flex flex-wrap items-center gap-2 mb-1">
                                     <span class="rounded-full bg-rose-500 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-white">
-                                        PENGUMUMAN PENTING & DISIARKAN
+                                        <?= htmlspecialchars(__t('info.urgent_badge')) ?>
                                     </span>
                                     <span class="text-[11px] text-slate-400">
-                                        <i class="fa-regular fa-clock mr-1"></i><?= date('d M Y, H:i', strtotime($top_urgent['created_at'])) ?> WIB
+                                        <i class="fa-regular fa-clock mr-1"></i><?= htmlspecialchars(formatI18nDate($top_urgent['created_at'], 'medium')) ?>, <?= date('H:i', strtotime($top_urgent['created_at'])) ?> WIB
                                     </span>
                                 </div>
                                 <h2 class="text-base sm:text-lg font-bold text-white hover:text-rose-200 transition cursor-pointer" onclick="openAnnouncementModal(<?= htmlspecialchars(json_encode($top_urgent)) ?>)">
@@ -235,7 +235,7 @@ try {
 
                         <button type="button" onclick="openAnnouncementModal(<?= htmlspecialchars(json_encode($top_urgent)) ?>)"
                                 class="shrink-0 rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-rose-600/30 transition flex items-center gap-1.5 cursor-pointer">
-                            <span>Baca Lengkap</span>
+                            <span><?= htmlspecialchars(__t('home.read_full')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </button>
                     </div>
@@ -249,7 +249,7 @@ try {
                     <!-- Search Input -->
                     <div class="relative w-full lg:w-96">
                         <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
-                        <input type="text" id="annSearchInput" onkeyup="filterAnnouncements()" placeholder="Cari judul, kata kunci, atau nomor edaran..."
+                        <input type="text" id="annSearchInput" onkeyup="filterAnnouncements()" placeholder="<?= htmlspecialchars(__t('info.search_placeholder')) ?>"
                                class="w-full rounded-xl border border-white/10 bg-slate-900/90 pl-9 pr-3.5 py-2.5 text-xs sm:text-sm text-white placeholder:text-slate-500 focus:border-sky-500 focus:outline-none transition">
                     </div>
 
@@ -257,27 +257,27 @@ try {
                     <div class="flex items-center gap-1.5 overflow-x-auto w-full lg:w-auto pb-1 lg:pb-0 scrollbar-none" id="catFilterButtons">
                         <button type="button" onclick="setCategoryFilter('all', this)"
                                 class="cat-pill active-cat px-3 py-1.5 rounded-xl text-xs font-bold transition whitespace-nowrap bg-sky-600 text-white shadow-md shadow-sky-600/20 cursor-pointer">
-                            Semua Kategori
+                            <?= htmlspecialchars(__t('info.all_categories')) ?>
                         </button>
                         <button type="button" onclick="setCategoryFilter('darurat', this)"
                                 class="cat-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
-                            <i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1"></i> Darurat
+                            <i class="fa-solid fa-triangle-exclamation text-rose-400 mr-1"></i> <?= htmlspecialchars(__t('announcement.category.darurat')) ?>
                         </button>
                         <button type="button" onclick="setCategoryFilter('penting', this)"
                                 class="cat-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
-                            <i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> Penting
+                            <i class="fa-solid fa-circle-exclamation text-amber-400 mr-1"></i> <?= htmlspecialchars(__t('announcement.category.penting')) ?>
                         </button>
                         <button type="button" onclick="setCategoryFilter('akademik', this)"
                                 class="cat-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
-                            <i class="fa-solid fa-book-open text-sky-400 mr-1"></i> Akademik
+                            <i class="fa-solid fa-book-open text-sky-400 mr-1"></i> <?= htmlspecialchars(__t('announcement.category.akademik')) ?>
                         </button>
                         <button type="button" onclick="setCategoryFilter('kegiatan', this)"
                                 class="cat-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
-                            <i class="fa-solid fa-calendar-day text-emerald-400 mr-1"></i> Kegiatan
+                            <i class="fa-solid fa-calendar-day text-emerald-400 mr-1"></i> <?= htmlspecialchars(__t('announcement.category.kegiatan')) ?>
                         </button>
                         <button type="button" onclick="setCategoryFilter('umum', this)"
                                 class="cat-pill px-3 py-1.5 rounded-xl text-xs font-semibold transition whitespace-nowrap bg-white/5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer">
-                            <i class="fa-solid fa-info-circle text-purple-400 mr-1"></i> Umum
+                            <i class="fa-solid fa-info-circle text-purple-400 mr-1"></i> <?= htmlspecialchars(__t('announcement.category.umum')) ?>
                         </button>
                     </div>
 
@@ -285,12 +285,10 @@ try {
                     <div class="w-full lg:w-48 shrink-0">
                         <select id="targetFilterSelect" onchange="filterAnnouncements()"
                                 class="w-full rounded-xl border border-white/10 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-200 focus:border-sky-500 focus:outline-none transition">
-                            <option value="all">Semua Sasaran</option>
-                            <option value="semua">Semua Civitas</option>
-                            <option value="siswa">Khusus Siswa</option>
-                            <option value="orang_tua">Wali Murid</option>
-                            <option value="guru">Dewan Guru</option>
-                            <option value="staf">Staf & Pegawai</option>
+                            <option value="all"><?= htmlspecialchars(__t('info.target_all')) ?></option>
+                            <?php foreach (['semua', 'siswa', 'orang_tua', 'guru', 'staf'] as $tgt_option): ?>
+                                <option value="<?= $tgt_option ?>"><?= htmlspecialchars(__t('announcement.target.' . $tgt_option)) ?></option>
+                            <?php endforeach; ?>
                         </select>
                     </div>
 
@@ -308,9 +306,9 @@ try {
                             <div class="mx-auto flex h-16 w-16 items-center justify-center rounded-2xl bg-white/5 text-slate-400 text-3xl mb-4">
                                 <i class="fa-solid fa-inbox"></i>
                             </div>
-                            <h3 class="text-lg font-bold text-white">Belum Ada Pengumuman Terbit</h3>
+                            <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('info.empty_title')) ?></h3>
                             <p class="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-                                Pengumuman resmi sekolah akan ditampilkan di sini saat telah dipublikasikan oleh administrator.
+                                <?= htmlspecialchars(__t('info.empty_desc')) ?>
                             </p>
                         </div>
                     <?php else: ?>
@@ -329,14 +327,7 @@ try {
                                 ];
                                 $cat_badge_color = $cat_colors[$cat] ?? $cat_colors['umum'];
 
-                                $target_labels = [
-                                    'semua'     => 'Semua Civitas',
-                                    'siswa'     => 'Khusus Siswa',
-                                    'orang_tua' => 'Wali Murid',
-                                    'guru'      => 'Dewan Guru',
-                                    'staf'      => 'Staf / Pegawai',
-                                ];
-                                $target_label = $target_labels[$target] ?? 'Umum';
+                                $target_label = __t('announcement.target.' . $target, __t('announcement.category.umum'));
                             ?>
                                 <article class="announcement-item glass-card rounded-3xl p-6 hover:border-sky-500/40 hover:bg-slate-900/95 transition duration-300 flex flex-col justify-between group relative"
                                          data-category="<?= htmlspecialchars($cat) ?>"
@@ -349,7 +340,7 @@ try {
                                         <div class="flex items-center justify-between gap-2 mb-3.5">
                                             <div class="flex items-center gap-1.5 flex-wrap">
                                                 <span class="rounded-lg border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider <?= $cat_badge_color ?>">
-                                                    <?= htmlspecialchars(ucfirst($cat)) ?>
+                                                    <?= htmlspecialchars(__t('announcement.category.' . $cat, ucfirst($cat))) ?>
                                                 </span>
                                                 <span class="rounded-lg bg-white/5 border border-white/10 px-2 py-0.5 text-[10px] text-slate-300">
                                                     <?= htmlspecialchars($target_label) ?>
@@ -357,7 +348,7 @@ try {
                                             </div>
 
                                             <?php if (!empty($ann['is_pinned'])): ?>
-                                                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20" title="Disematkan oleh Pengelola">
+                                                <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded-lg border border-amber-500/20" title="<?= htmlspecialchars(__t('home.pinned_title')) ?>">
                                                     <i class="fa-solid fa-thumbtack text-amber-400 text-xs"></i>
                                                     <span>Pin</span>
                                                 </span>
@@ -379,17 +370,17 @@ try {
                                     <!-- Footer Meta & Read Action -->
                                     <div class="mt-5 pt-3.5 border-t border-white/5 flex items-center justify-between gap-2">
                                         <div class="text-[11px] text-slate-400 flex items-center gap-2.5">
-                                            <span><i class="fa-regular fa-calendar mr-1"></i><?= date('d M Y', strtotime($ann['created_at'])) ?></span>
+                                            <span><i class="fa-regular fa-calendar mr-1"></i><?= htmlspecialchars(formatI18nDate($ann['created_at'], 'medium')) ?></span>
                                             <?php if (!empty($ann['attachment_url'])): ?>
-                                                <span class="text-sky-400 font-semibold inline-flex items-center gap-1 text-[11px]" title="Tersedia berkas lampiran">
-                                                    <i class="fa-solid fa-paperclip"></i> Lampiran
+                                                <span class="text-sky-400 font-semibold inline-flex items-center gap-1 text-[11px]" title="<?= htmlspecialchars(__t('info.attachment_title')) ?>">
+                                                    <i class="fa-solid fa-paperclip"></i> <?= htmlspecialchars(__t('info.attachment')) ?>
                                                 </span>
                                             <?php endif; ?>
                                         </div>
 
                                         <button type="button" onclick="openAnnouncementModal(<?= htmlspecialchars(json_encode($ann)) ?>)"
                                                 class="rounded-xl bg-white/5 group-hover:bg-sky-600/20 border border-white/10 group-hover:border-sky-500/30 px-3 py-1.5 text-xs font-bold text-sky-400 transition inline-flex items-center gap-1 cursor-pointer">
-                                            <span>Baca</span>
+                                            <span><?= htmlspecialchars(__t('common.read')) ?></span>
                                             <i class="fa-solid fa-arrow-right text-[10px] group-hover:translate-x-0.5 transition"></i>
                                         </button>
                                     </div>
@@ -401,10 +392,10 @@ try {
                         <!-- State Jika Filter Tidak Menemukan Hasil -->
                         <div id="noAnnouncementsMatch" class="hidden glass-card rounded-3xl p-12 text-center">
                             <i class="fa-solid fa-magnifying-glass text-3xl text-slate-500 mb-3"></i>
-                            <h4 class="text-sm font-bold text-white">Tidak Ada Pengumuman Ditemukan</h4>
-                            <p class="text-xs text-slate-400 mt-1">Coba sesuaikan kata kunci pencarian atau ganti filter kategori/sasaran.</p>
+                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('home.no_match_title')) ?></h4>
+                            <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('info.no_match_desc')) ?></p>
                             <button type="button" onclick="resetFilters()" class="mt-4 rounded-xl bg-sky-600 hover:bg-sky-500 px-4 py-2 text-xs font-semibold text-white transition">
-                                Reset Filter
+                                <?= htmlspecialchars(__t('info.reset_filter')) ?>
                             </button>
                         </div>
 
@@ -423,23 +414,23 @@ try {
                                     <i class="fa-solid fa-calendar-days"></i>
                                 </span>
                                 <div>
-                                    <h3 class="text-sm font-bold text-white">Agenda Mendatang</h3>
-                                    <p class="text-[11px] text-slate-400">Kalender Kegiatan Sekolah</p>
+                                    <h3 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('home.agenda_title')) ?></h3>
+                                    <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('info.agenda_sub')) ?></p>
                                 </div>
                             </div>
                             <span class="rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-400">
-                                Real-Time
+                                <?= htmlspecialchars(__t('info.realtime')) ?>
                             </span>
                         </div>
 
                         <?php if (empty($upcoming_events)): ?>
-                            <p class="text-xs text-slate-400 italic text-center py-4">Belum ada agenda terdekat dalam kalender.</p>
+                            <p class="text-xs text-slate-400 italic text-center py-4"><?= htmlspecialchars(__t('info.agenda_empty')) ?></p>
                         <?php else: ?>
                             <div class="space-y-3">
                                 <?php foreach ($upcoming_events as $ev): ?>
                                     <div class="flex items-start gap-3 rounded-2xl bg-slate-900/60 border border-white/5 p-3.5 hover:border-emerald-500/30 transition">
                                         <div class="flex flex-col items-center justify-center rounded-xl bg-emerald-600/15 border border-emerald-500/30 px-3 py-1.5 text-center shrink-0">
-                                            <span class="text-[10px] font-bold uppercase text-emerald-400"><?= date('M', strtotime($ev['event_date'])) ?></span>
+                                            <span class="text-[10px] font-bold uppercase text-emerald-400"><?= htmlspecialchars(mb_substr(i18nMonthNames()[(int) date('n', strtotime($ev['event_date']))], 0, 3)) ?></span>
                                             <span class="text-base font-extrabold text-white leading-none"><?= date('d', strtotime($ev['event_date'])) ?></span>
                                         </div>
                                         <div class="min-w-0 flex-1">
@@ -448,7 +439,7 @@ try {
                                                 <p class="text-[11px] text-slate-400 line-clamp-1 mt-0.5"><?= htmlspecialchars($ev['description']) ?></p>
                                             <?php endif; ?>
                                             <span class="inline-block mt-1 text-[10px] text-emerald-400 font-semibold">
-                                                <i class="fa-regular fa-clock mr-1 text-[9px]"></i><?= date('d M Y', strtotime($ev['event_date'])) ?>
+                                                <i class="fa-regular fa-clock mr-1 text-[9px]"></i><?= htmlspecialchars(formatI18nDate($ev['event_date'], 'medium')) ?>
                                             </span>
                                         </div>
                                     </div>
@@ -464,8 +455,8 @@ try {
                                 <i class="fa-solid fa-headset"></i>
                             </span>
                             <div>
-                                <h3 class="text-sm font-bold text-white">Hotline & Tata Usaha</h3>
-                                <p class="text-[11px] text-slate-400">Pusat Layanan Informasi</p>
+                                <h3 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('info.hotline_title')) ?></h3>
+                                <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('info.hotline_sub')) ?></p>
                             </div>
                         </div>
 
@@ -473,8 +464,8 @@ try {
                             <div class="flex items-start gap-2.5">
                                 <i class="fa-regular fa-clock text-slate-500 mt-0.5"></i>
                                 <div>
-                                    <p class="font-semibold text-white">Jam Layanan Sekolah:</p>
-                                    <p class="text-[11px] text-slate-400">Senin - Jumat: 07:00 - 15:30 WIB</p>
+                                    <p class="font-semibold text-white"><?= htmlspecialchars(__t('info.service_hours')) ?></p>
+                                    <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('info.service_hours_value')) ?></p>
                                 </div>
                             </div>
 
@@ -482,7 +473,7 @@ try {
                             <div class="flex items-start gap-2.5">
                                 <i class="fa-solid fa-phone text-slate-500 mt-0.5"></i>
                                 <div>
-                                    <p class="font-semibold text-white">Telepon / WhatsApp:</p>
+                                    <p class="font-semibold text-white"><?= htmlspecialchars(__t('home.service_phone')) ?></p>
                                     <p class="text-[11px] text-slate-400"><?= htmlspecialchars($school_info['school_phone']) ?></p>
                                 </div>
                             </div>
@@ -492,7 +483,7 @@ try {
                             <div class="flex items-start gap-2.5">
                                 <i class="fa-solid fa-envelope text-slate-500 mt-0.5"></i>
                                 <div>
-                                    <p class="font-semibold text-white">Email Lembaga:</p>
+                                    <p class="font-semibold text-white"><?= htmlspecialchars(__t('info.email_entity')) ?></p>
                                     <p class="text-[11px] text-slate-400"><?= htmlspecialchars($school_info['school_email']) ?></p>
                                 </div>
                             </div>
@@ -501,10 +492,10 @@ try {
 
                         <!-- Tombol Masuk Portal -->
                         <div class="mt-5 pt-4 border-t border-white/10">
-                            <p class="text-[11px] text-slate-400 mb-3">Siswa & orang tua ingin mengakses nilai, tugas, dan materi?</p>
+                            <p class="text-[11px] text-slate-400 mb-3"><?= htmlspecialchars(__t('info.portal_prompt')) ?></p>
                             <a href="auth/login.php" class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 hover:bg-sky-500 py-2.5 text-xs font-bold text-white shadow-lg shadow-sky-600/20 transition">
                                 <i class="fa-solid fa-right-to-bracket text-xs"></i>
-                                <span>Login ke Portal Sekolah</span>
+                                <span><?= htmlspecialchars(__t('info.portal_login')) ?></span>
                             </a>
                         </div>
                     </div>
@@ -518,11 +509,11 @@ try {
                                         <i class="fa-solid fa-book-open-reader"></i>
                                     </div>
                                     <div>
-                                        <p class="text-xs font-semibold text-white group-hover:text-indigo-300 transition">Perpustakaan Digital</p>
-                                        <p class="text-[11px] text-slate-400">Katalog Buku & E-Book</p>
+                                        <p class="text-xs font-semibold text-white group-hover:text-indigo-300 transition"><?= htmlspecialchars(__t('pub.library')) ?></p>
+                                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('info.shortcut_library_sub')) ?></p>
                                     </div>
                                 </div>
-                                <span class="text-xs text-indigo-400 font-bold group-hover:translate-x-1 transition">Buka →</span>
+                                <span class="text-xs text-indigo-400 font-bold group-hover:translate-x-1 transition"><?= htmlspecialchars(__t('common.open')) ?> →</span>
                             </div>
                         </a>
 
@@ -533,11 +524,11 @@ try {
                                         <i class="fa-solid fa-graduation-cap"></i>
                                     </div>
                                     <div>
-                                        <p class="text-xs font-semibold text-white group-hover:text-emerald-300 transition">PPDB Online</p>
-                                        <p class="text-[11px] text-slate-400">Pendaftaran Peserta Didik Baru</p>
+                                        <p class="text-xs font-semibold text-white group-hover:text-emerald-300 transition"><?= htmlspecialchars(__t('pub.ppdb')) ?></p>
+                                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('info.shortcut_ppdb_sub')) ?></p>
                                     </div>
                                 </div>
-                                <span class="text-xs text-emerald-400 font-bold group-hover:translate-x-1 transition">Daftar →</span>
+                                <span class="text-xs text-emerald-400 font-bold group-hover:translate-x-1 transition"><?= htmlspecialchars(__t('common.register')) ?> →</span>
                             </div>
                         </a>
 
@@ -548,11 +539,11 @@ try {
                                         <i class="fa-solid fa-newspaper"></i>
                                     </div>
                                     <div>
-                                        <p class="text-xs font-semibold text-white group-hover:text-sky-300 transition">Portal Berita Sekolah</p>
-                                        <p class="text-[11px] text-slate-400">Liputan kegiatan, prestasi & karya guru</p>
+                                        <p class="text-xs font-semibold text-white group-hover:text-sky-300 transition"><?= htmlspecialchars(__t('info.shortcut_news')) ?></p>
+                                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('info.shortcut_news_sub')) ?></p>
                                     </div>
                                 </div>
-                                <span class="text-xs text-sky-400 font-bold group-hover:translate-x-1 transition">Buka →</span>
+                                <span class="text-xs text-sky-400 font-bold group-hover:translate-x-1 transition"><?= htmlspecialchars(__t('common.open')) ?> →</span>
                             </div>
                         </a>
                     </div>
@@ -567,15 +558,15 @@ try {
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
                             <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold uppercase bg-blue-500/10 text-blue-400 border border-blue-500/20 mb-2">
-                                <i class="fa-solid fa-newspaper text-xs"></i> Kabar Sekolah
+                                <i class="fa-solid fa-newspaper text-xs"></i> <?= htmlspecialchars(__t('info.news_badge')) ?>
                             </span>
-                            <h2 class="text-2xl font-extrabold text-white">Berita & Artikel Sekolah Terkini</h2>
+                            <h2 class="text-2xl font-extrabold text-white"><?= htmlspecialchars(__t('info.news_title')) ?></h2>
                             <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                                Informasi terpadu karya dewan guru, staf redaksi, dan prestasi siswa-siswi sekolah.
+                                <?= htmlspecialchars(__t('info.news_desc')) ?>
                             </p>
                         </div>
                         <a href="berita.php" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-semibold text-white shadow-md shadow-blue-600/20 transition self-start sm:self-auto">
-                            <span>Buka Portal Berita Lengkap</span>
+                            <span><?= htmlspecialchars(__t('info.news_open')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -598,7 +589,7 @@ try {
                                         <?php endif; ?>
                                         <div class="absolute top-2 left-2">
                                             <span class="px-2 py-0.5 rounded-full text-[9px] font-bold uppercase backdrop-blur-md border <?= $n_cat['badge'] ?>">
-                                                <?= htmlspecialchars($n_cat['label']) ?>
+                                                <?= htmlspecialchars(__t('news.category.' . $n['category'], $n_cat['label'])) ?>
                                             </span>
                                         </div>
                                     </div>
@@ -612,8 +603,8 @@ try {
                                     </div>
                                 </div>
                                 <div class="p-4 pt-0 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-400 mt-2">
-                                    <span><?= date('d M Y', strtotime($n['published_at'] ?? $n['created_at'])) ?></span>
-                                    <span class="text-sky-400 font-bold group-hover:underline">Baca Selengkapnya →</span>
+                                    <span><?= htmlspecialchars(formatI18nDate($n['published_at'] ?? $n['created_at'], 'medium')) ?></span>
+                                    <span class="text-sky-400 font-bold group-hover:underline"><?= htmlspecialchars(__t('common.read_more')) ?> →</span>
                                 </div>
                             </a>
                         <?php endforeach; ?>
@@ -634,17 +625,17 @@ try {
                 <div>
                     <div class="flex items-center gap-2 flex-wrap mb-2">
                         <span id="modalCategoryBadge" class="rounded-lg border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                            KATEGORI
+                            <?= htmlspecialchars(__t('home.modal_category')) ?>
                         </span>
                         <span id="modalTargetBadge" class="rounded-lg bg-white/5 border border-white/10 px-2.5 py-0.5 text-[10px] text-slate-300">
-                            Semua
+                            <?= htmlspecialchars(__t('common.all')) ?>
                         </span>
                         <span id="modalPinnedBadge" class="hidden rounded-lg bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                            <i class="fa-solid fa-thumbtack mr-1"></i> Disematkan
+                            <i class="fa-solid fa-thumbtack mr-1"></i> <?= htmlspecialchars(__t('home.pinned')) ?>
                         </span>
                     </div>
                     <h3 id="modalTitle" class="text-lg sm:text-xl font-extrabold text-white leading-snug">
-                        Judul Pengumuman
+                        <?= htmlspecialchars(__t('home.modal_title_placeholder')) ?>
                     </h3>
                 </div>
 
@@ -657,39 +648,39 @@ try {
             <div class="flex items-center gap-4 text-xs text-slate-400 mb-5 pb-3 border-b border-white/5">
                 <div class="flex items-center gap-1.5">
                     <i class="fa-regular fa-calendar text-slate-500"></i>
-                    <span id="modalDate">Tanggal</span>
+                    <span id="modalDate"><?= htmlspecialchars(__t('home.modal_date')) ?></span>
                 </div>
                 <div class="flex items-center gap-1.5">
                     <i class="fa-regular fa-user text-slate-500"></i>
-                    <span id="modalAuthor">Pengelola Sekolah</span>
+                    <span id="modalAuthor"><?= htmlspecialchars(__t('home.modal_author')) ?></span>
                 </div>
             </div>
 
             <!-- Content Body -->
             <div id="modalContent" class="announcement-body text-xs sm:text-sm text-slate-200 leading-relaxed whitespace-pre-line space-y-3 max-h-[50vh] overflow-y-auto pr-2 scrollbar-thin">
-                Isi pengumuman lengkap...
+                <?= htmlspecialchars(__t('home.modal_content')) ?>
             </div>
 
             <!-- Lampiran File (Jika Ada) -->
             <div id="modalAttachmentSection" class="hidden mt-6 pt-4 border-t border-white/10">
                 <p class="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
                     <i class="fa-solid fa-paperclip text-sky-400"></i>
-                    <span>Dokumen Lampiran Resmi:</span>
+                    <span><?= htmlspecialchars(__t('home.modal_attachment')) ?></span>
                 </p>
                 <a id="modalAttachmentLink" href="#" target="_blank" download
                    class="inline-flex items-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 text-xs font-semibold text-sky-300 transition">
                     <i class="fa-solid fa-file-arrow-down"></i>
-                    <span id="modalAttachmentName">Download Lampiran</span>
+                    <span id="modalAttachmentName"><?= htmlspecialchars(__t('home.modal_download')) ?></span>
                 </a>
             </div>
 
             <!-- Modal Footer -->
             <div class="mt-6 pt-4 border-t border-white/10 flex items-center justify-between gap-3">
                 <button type="button" onclick="window.print()" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5 cursor-pointer">
-                    <i class="fa-solid fa-print"></i> Cetak Dokumen
+                    <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('info.modal_print')) ?>
                 </button>
                 <button type="button" onclick="closeAnnouncementModal()" class="rounded-xl bg-sky-600 hover:bg-sky-500 px-5 py-2 text-xs font-bold text-white transition cursor-pointer">
-                    Tutup
+                    <?= htmlspecialchars(__t('common.close')) ?>
                 </button>
             </div>
 
@@ -702,6 +693,22 @@ try {
 
     <!-- JAVASCRIPT FILTER & MODAL -->
     <script>
+        // Label i18n untuk teks yang dibentuk lewat JavaScript
+        const i18nInfo = <?= i18nJs([
+            'announcement' => 'home.modal_title_placeholder',
+            'admin' => 'home.modal_author',
+            'download' => 'common.download',
+        ]) ?>;
+        const i18nCategories = <?= json_encode(array_combine(
+            ['darurat', 'penting', 'akademik', 'kegiatan', 'umum'],
+            array_map(fn ($c) => __t('announcement.category.' . $c), ['darurat', 'penting', 'akademik', 'kegiatan', 'umum'])
+        ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const i18nTargets = <?= json_encode(array_combine(
+            ['semua', 'siswa', 'orang_tua', 'guru', 'staf'],
+            array_map(fn ($r) => __t('announcement.target.' . $r), ['semua', 'siswa', 'orang_tua', 'guru', 'staf'])
+        ), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE) ?>;
+        const i18nLocale = <?= json_encode(getCurrentLang() === 'en' ? 'en-US' : 'id-ID') ?>;
+
         let currentCategory = 'all';
 
         function setCategoryFilter(category, button) {
@@ -763,11 +770,11 @@ try {
         function openAnnouncementModal(data) {
             if (!data) return;
 
-            document.getElementById('modalTitle').textContent = data.title || 'Pengumuman';
+            document.getElementById('modalTitle').textContent = data.title || i18nInfo.announcement;
 
             const cat = data.category || 'umum';
             const catBadge = document.getElementById('modalCategoryBadge');
-            catBadge.textContent = cat.toUpperCase();
+            catBadge.textContent = (i18nCategories[cat] || cat).toUpperCase();
             
             catBadge.className = 'rounded-lg border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ';
             if (cat === 'darurat') catBadge.className += 'bg-rose-500/20 text-rose-300 border-rose-500/40';
@@ -776,14 +783,7 @@ try {
             else if (cat === 'kegiatan') catBadge.className += 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
             else catBadge.className += 'bg-purple-500/20 text-purple-300 border-purple-500/40';
 
-            const targetLabels = {
-                'semua': 'Semua Civitas',
-                'siswa': 'Khusus Siswa',
-                'orang_tua': 'Wali Murid',
-                'guru': 'Dewan Guru',
-                'staf': 'Staf & Pegawai'
-            };
-            document.getElementById('modalTargetBadge').textContent = targetLabels[data.target_role] || 'Umum';
+            document.getElementById('modalTargetBadge').textContent = i18nTargets[data.target_role] || i18nCategories.umum;
 
             const pinnedBadge = document.getElementById('modalPinnedBadge');
             if (data.is_pinned && data.is_pinned != '0') {
@@ -794,13 +794,13 @@ try {
 
             if (data.created_at) {
                 const d = new Date(data.created_at);
-                document.getElementById('modalDate').textContent = d.toLocaleDateString('id-ID', {
+                document.getElementById('modalDate').textContent = d.toLocaleDateString(i18nLocale, {
                     day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
                 }) + ' WIB';
             } else {
                 document.getElementById('modalDate').textContent = '-';
             }
-            document.getElementById('modalAuthor').textContent = data.author_name || 'Admin Sekolah';
+            document.getElementById('modalAuthor').textContent = data.author_name || i18nInfo.admin;
 
             const escapeModalHtml = (str) => String(str)
                 .replace(/&/g, '&amp;')
@@ -821,7 +821,7 @@ try {
                 attLink.href = /^(https?:\/\/|\/|uploads\/)/i.test(normalizedAtt)
                     ? normalizedAtt
                     : ('uploads/announcements/' + normalizedAtt);
-                attName.textContent = 'Unduh ' + data.attachment_url;
+                attName.textContent = i18nInfo.download + ' ' + data.attachment_url;
             } else {
                 attSection.classList.add('hidden');
             }

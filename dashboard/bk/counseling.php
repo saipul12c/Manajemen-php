@@ -52,7 +52,7 @@ if ($target_student_id) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_counseling' && $can_manage) {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('bk.counseling.err_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $student_id = (int)($_POST['student_id'] ?? 0);
@@ -65,7 +65,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $record_date = $_POST['date'] ?? date('Y-m-d');
 
         if ($student_id <= 0 || empty($title)) {
-            $message = "Siswa dan judul catatan wajib diisi.";
+            $message = __t('bk.counseling.err_required', 'Siswa dan judul catatan wajib diisi.');
             $message_type = "error";
         } else {
             $stmt_in = $pdo->prepare("
@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
                 $wa_sent = notifyParentCounselingViolation($pdo, $student_id, $title, $points, $cum_points, $action_taken);
                 if ($wa_sent) {
-                    $wa_note = " Notifikasi WhatsApp peringatan poin telah terkirim ke Orang Tua.";
+                    $wa_note = " " . __t('bk.counseling.wa_sent', 'Notifikasi WhatsApp peringatan poin telah terkirim ke Orang Tua.');
                 }
             }
 
@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 exit;
             }
 
-            $message = "Catatan bimbingan konseling berhasil disimpan." . $wa_note;
+            $message = __t('bk.counseling.msg_saved', 'Catatan bimbingan konseling berhasil disimpan.') . $wa_note;
             $message_type = "success";
             $target_student_id = $student_id;
         }
@@ -124,7 +124,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt_del->execute($params_del);
 
         logActivity($pdo, 'DELETE_COUNSELING', "Menghapus catatan BK ID $del_id");
-        $message = "Catatan bimbingan konseling berhasil dihapus.";
+        $message = __t('bk.counseling.msg_deleted', 'Catatan bimbingan konseling berhasil dihapus.');
         $message_type = "success";
     }
 }
@@ -193,37 +193,37 @@ foreach ($records as $r) {
 function getSanctionStatus(int $points, string $user_status = 'aktif'): array {
     if ($user_status === 'dikeluarkan' || $points >= 100) {
         return [
-            'label' => 'Dikeluarkan dari Sekolah (DO)', 
+            'label' => __t('bk.counseling.sanction_do', 'Dikeluarkan dari Sekolah (DO)'), 
             'badge' => 'border-rose-600/60 bg-rose-600/30 text-rose-200 font-bold', 
             'icon' => '<i class="fa-solid fa-ban"></i>'
         ];
     } elseif ($user_status === 'skorsing' || $points >= 75) {
         return [
-            'label' => 'Sidang Pleno / Skorsing', 
+            'label' => __t('bk.counseling.sanction_suspension', 'Sidang Pleno / Skorsing'), 
             'badge' => 'border-rose-500/40 bg-rose-500/20 text-rose-300', 
             'icon' => '<i class="fa-solid fa-triangle-exclamation"></i>'
         ];
     } elseif ($points >= 50) {
         return [
-            'label' => 'Pemanggilan Orang Tua (SP 2)', 
+            'label' => __t('bk.counseling.sanction_sp2', 'Pemanggilan Orang Tua (SP 2)'), 
             'badge' => 'border-amber-500/40 bg-amber-500/20 text-amber-300', 
             'icon' => '<i class="fa-solid fa-triangle-exclamation"></i>'
         ];
     } elseif ($points >= 25) {
         return [
-            'label' => 'Peringatan Tertulis (SP 1)', 
+            'label' => __t('bk.counseling.sanction_sp1', 'Peringatan Tertulis (SP 1)'), 
             'badge' => 'border-yellow-500/40 bg-yellow-500/20 text-yellow-300', 
             'icon' => '<i class="fa-solid fa-file-pen"></i>'
         ];
     } elseif ($points > 0) {
         return [
-            'label' => 'Peringatan Lisan / Pembinaan', 
+            'label' => __t('bk.counseling.sanction_verbal', 'Peringatan Lisan / Pembinaan'), 
             'badge' => 'border-blue-500/40 bg-blue-500/20 text-blue-300', 
             'icon' => '<i class="fa-solid fa-circle-info"></i>'
         ];
     }
     return [
-        'label' => 'Tertib & Disiplin Baik', 
+        'label' => __t('bk.counseling.sanction_good', 'Tertib & Disiplin Baik'), 
         'badge' => 'border-emerald-500/40 bg-emerald-500/20 text-emerald-300', 
         'icon' => '<i class="fa-solid fa-circle-check"></i>'
     ];
@@ -233,7 +233,7 @@ $current_user_status = $target_student_info['status'] ?? 'aktif';
 $is_critical_do = ($total_penalty_points >= 100 || $current_user_status === 'dikeluarkan');
 $sanction_info = getSanctionStatus($total_penalty_points, $current_user_status);
 
-$page_title = "Bimbingan Konseling & Prestasi Siswa";
+$page_title = __t('bk.counseling.title', 'Bimbingan Konseling & Prestasi Siswa');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -243,10 +243,10 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-                <span class="text-blue-400"><i class="fa-solid fa-scale-balanced"></i></span> Bimbingan Konseling (BK) & Prestasi
+                <span class="text-blue-400"><i class="fa-solid fa-scale-balanced"></i></span> <?= htmlspecialchars(__t('bk.counseling.heading', 'Bimbingan Konseling (BK) & Prestasi')) ?>
             </h1>
             <p class="text-sm text-slate-400 mt-1">
-                Pencatatan rekam jejak kedisiplinan, sistem poin pelanggaran tata tertib, dan penanganan sanksi kesiswaan.
+                <?= htmlspecialchars(__t('bk.counseling.subtitle', 'Pencatatan rekam jejak kedisiplinan, sistem poin pelanggaran tata tertib, dan penanganan sanksi kesiswaan.')) ?>
             </p>
         </div>
 
@@ -254,18 +254,18 @@ require_once __DIR__ . "/../includes/header.php";
             <?php if ($target_student_id): ?>
                 <?php if ($is_critical_do): ?>
                     <a href="counseling_letter.php?student_id=<?= $target_student_id ?>&type=do" target="_blank" class="inline-flex items-center gap-2 rounded-xl border border-rose-500/50 bg-rose-600/30 hover:bg-rose-600/40 px-3.5 py-2 text-xs font-bold text-rose-200 transition shadow-lg shadow-rose-600/20">
-                        <i class="fa-solid fa-file-contract"></i> Cetak SK Pengembalian / DO
+                        <i class="fa-solid fa-file-contract"></i> <?= htmlspecialchars(__t('bk.counseling.print_do', 'Cetak SK Pengembalian / DO')) ?>
                     </a>
                 <?php else: ?>
                     <a href="counseling_letter.php?student_id=<?= $target_student_id ?>" target="_blank" class="inline-flex items-center gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 py-2 text-xs font-bold text-rose-300 transition">
-                        <i class="fa-solid fa-file-lines"></i> Cetak Surat Peringatan / SP
+                        <i class="fa-solid fa-file-lines"></i> <?= htmlspecialchars(__t('bk.counseling.print_sp', 'Cetak Surat Peringatan / SP')) ?>
                     </a>
                 <?php endif; ?>
             <?php endif; ?>
 
             <?php if ($can_manage): ?>
                 <button onclick="document.getElementById('modalAddCounseling').classList.remove('hidden')" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-lg shadow-blue-500/25 transition hover:bg-blue-500 cursor-pointer">
-                    <i class="fa-solid fa-plus"></i> Catat Kasus / Prestasi
+                    <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('bk.counseling.record_case', 'Catat Kasus / Prestasi')) ?>
                 </button>
             <?php endif; ?>
         </div>
@@ -274,18 +274,18 @@ require_once __DIR__ . "/../includes/header.php";
     <?php if ($user_role === 'orang_tua' && count($parent_children) > 1): ?>
         <div class="rounded-2xl border border-blue-500/30 bg-blue-950/40 p-4 backdrop-blur flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2">
-                <span class="text-xs font-bold text-blue-300"><i class="fa-solid fa-children mr-1"></i> Pilih Data Anak:</span>
+                <span class="text-xs font-bold text-blue-300"><i class="fa-solid fa-children mr-1"></i> <?= htmlspecialchars(__t('bk.counseling.select_child', 'Pilih Data Anak:')) ?></span>
                 <form method="GET" class="inline-flex items-center gap-2">
                     <select name="student_id" onchange="this.form.submit()" class="rounded-xl border border-blue-500/40 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white focus:outline-none">
                         <?php foreach ($parent_children as $pk): ?>
                             <option value="<?= $pk['id'] ?>" <?= ($target_student_id == $pk['id']) ? 'selected' : '' ?>>
-                                <?= htmlspecialchars($pk['name']) ?> (<?= htmlspecialchars($pk['class_name'] ?: 'Umum') ?>)
+                                <?= htmlspecialchars($pk['name']) ?> (<?= htmlspecialchars($pk['class_name'] ?: __t('bk.counseling.class_general', 'Umum')) ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>
                 </form>
             </div>
-            <span class="text-xs text-slate-400">Menampilkan rekam jejak BK & kedisiplinan untuk anak terpilih</span>
+            <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('bk.counseling.child_trail_hint', 'Menampilkan rekam jejak BK & kedisiplinan untuk anak terpilih')) ?></span>
         </div>
     <?php endif; ?>
 
@@ -298,21 +298,21 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-sm sm:text-base font-bold text-white">Ambang Batas Sanksi Maksimal / DO Terpenuhi</span>
+                        <span class="text-sm sm:text-base font-bold text-white"><?= htmlspecialchars(__t('bk.counseling.do_threshold', 'Ambang Batas Sanksi Maksimal / DO Terpenuhi')) ?></span>
                         <?= getUserStatusBadge($target_student_info['status'] ?? 'aktif') ?>
                     </div>
                     <p class="text-xs text-rose-300/80 mt-1 max-w-2xl leading-relaxed">
-                        Akumulasi poin pelanggaran siswa ini telah mencapai <strong><?= $total_penalty_points ?> Poin</strong> (Batas Maksimal Dikeluarkan: 100 Poin). Tindak lanjut resmi: Terbitkan Surat Keputusan Pengembalian ke Orang Tua / Wali dan mutakhirkan status siswa menjadi Dikeluarkan di Master Pengguna.
+                        <?= __tf('bk.counseling.do_alert', ['points' => $total_penalty_points], 'Akumulasi poin pelanggaran siswa ini telah mencapai <strong>:points Poin</strong> (Batas Maksimal Dikeluarkan: 100 Poin). Tindak lanjut resmi: Terbitkan Surat Keputusan Pengembalian ke Orang Tua / Wali dan mutakhirkan status siswa menjadi Dikeluarkan di Master Pengguna.') ?>
                     </p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0 w-full sm:w-auto">
                 <a href="counseling_letter.php?student_id=<?= $target_student_id ?>&type=do" target="_blank" class="w-full sm:w-auto text-center rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2 text-xs font-bold text-white transition shadow-lg shadow-rose-600/30 flex items-center justify-center gap-2">
-                    <i class="fa-solid fa-file-contract"></i> Cetak SK Dikeluarkan
+                    <i class="fa-solid fa-file-contract"></i> <?= htmlspecialchars(__t('bk.counseling.print_expulsion', 'Cetak SK Dikeluarkan')) ?>
                 </a>
                 <?php if ($can_manage && in_array($user_role, ['administrator', 'staf'], true)): ?>
                     <a href="../admin/users.php?action=edit&id=<?= $target_student_id ?>" target="_blank" class="w-full sm:w-auto text-center rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-200 transition flex items-center justify-center gap-2">
-                        <i class="fa-solid fa-user-gear"></i> Set Status Master
+                        <i class="fa-solid fa-user-gear"></i> <?= htmlspecialchars(__t('bk.counseling.set_master_status', 'Set Status Master')) ?>
                     </a>
                 <?php endif; ?>
             </div>
@@ -329,29 +329,29 @@ require_once __DIR__ . "/../includes/header.php";
     <!-- Summary Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-5 shadow-lg backdrop-blur">
-            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Total Poin Prestasi</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400"><?= htmlspecialchars(__t('bk.counseling.kpi_reward', 'Total Poin Prestasi')) ?></span>
             <div class="text-3xl font-black text-emerald-300 mt-1.5 flex items-center gap-2">
                 <span class="text-amber-400"><i class="fa-solid fa-trophy"></i></span> +<?= $total_reward_points ?>
             </div>
-            <p class="text-xs text-emerald-500/70 mt-1">Apresiasi kejuaraan & capaian positif</p>
+            <p class="text-xs text-emerald-500/70 mt-1"><?= htmlspecialchars(__t('bk.counseling.kpi_reward_hint', 'Apresiasi kejuaraan & capaian positif')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-rose-500/20 bg-rose-950/20 p-5 shadow-lg backdrop-blur">
-            <span class="text-xs font-bold uppercase tracking-wider text-rose-400">Poin Pelanggaran Disiplin</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-rose-400"><?= htmlspecialchars(__t('bk.counseling.kpi_penalty', 'Poin Pelanggaran Disiplin')) ?></span>
             <div class="text-3xl font-black text-rose-300 mt-1.5 flex items-center gap-2">
                 <span class="text-rose-400"><i class="fa-solid fa-triangle-exclamation"></i></span> <?= $total_penalty_points ?>
             </div>
-            <p class="text-xs text-rose-500/70 mt-1">Batas akumulasi pemanggilan: 50 poin</p>
+            <p class="text-xs text-rose-500/70 mt-1"><?= htmlspecialchars(__t('bk.counseling.kpi_penalty_hint', 'Batas akumulasi pemanggilan: 50 poin')) ?></p>
         </div>
 
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-5 shadow-lg backdrop-blur">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Status Kedisiplinan</span>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('bk.counseling.kpi_status', 'Status Kedisiplinan')) ?></span>
             <div class="text-lg font-bold text-white mt-2">
                 <span class="inline-flex items-center gap-1.5 rounded-xl border px-3 py-1 text-xs font-semibold uppercase tracking-wider <?= $sanction_info['badge'] ?>">
                     <span><?= $sanction_info['icon'] ?></span> <?= $sanction_info['label'] ?>
                 </span>
             </div>
-            <p class="text-xs text-slate-500 mt-2">Hasil evaluasi guru BK & wali kelas</p>
+            <p class="text-xs text-slate-500 mt-2"><?= htmlspecialchars(__t('bk.counseling.kpi_status_hint', 'Hasil evaluasi guru BK & wali kelas')) ?></p>
         </div>
     </div>
 
@@ -359,39 +359,39 @@ require_once __DIR__ . "/../includes/header.php";
     <?php if ($can_manage): ?>
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 backdrop-blur">
             <form method="GET" class="flex flex-wrap items-center gap-3">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Filter Data:</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('bk.counseling.filter_label', 'Filter Data:')) ?></span>
                 
                 <select name="type" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none">
-                    <option value="">Semua Kategori</option>
-                    <option value="prestasi" <?= $filter_type === 'prestasi' ? 'selected' : '' ?>>Prestasi Saja</option>
-                    <option value="pelanggaran" <?= $filter_type === 'pelanggaran' ? 'selected' : '' ?>>Pelanggaran Saja</option>
+                    <option value=""><?= htmlspecialchars(__t('bk.counseling.filter_all_categories', 'Semua Kategori')) ?></option>
+                    <option value="prestasi" <?= $filter_type === 'prestasi' ? 'selected' : '' ?>><?= htmlspecialchars(__t('bk.counseling.filter_reward_only', 'Prestasi Saja')) ?></option>
+                    <option value="pelanggaran" <?= $filter_type === 'pelanggaran' ? 'selected' : '' ?>><?= htmlspecialchars(__t('bk.counseling.filter_violation_only', 'Pelanggaran Saja')) ?></option>
                 </select>
 
                 <select name="student_id" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none max-w-xs">
-                    <option value="">Semua Siswa</option>
+                    <option value=""><?= htmlspecialchars(__t('bk.counseling.filter_all_students', 'Semua Siswa')) ?></option>
                     <?php foreach ($all_students as $st): ?>
                         <option value="<?= $st['id'] ?>" <?= ($target_student_id == $st['id']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($st['name']) ?> (<?= htmlspecialchars($st['class_name'] ?: 'Umum') ?>)
+                            <?= htmlspecialchars($st['name']) ?> (<?= htmlspecialchars($st['class_name'] ?: __t('bk.counseling.class_general', 'Umum')) ?>)
                         </option>
                     <?php endforeach; ?>
                 </select>
 
                 <select name="class_id" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none">
-                    <option value="">Semua Kelas</option>
+                    <option value=""><?= htmlspecialchars(__t('bk.counseling.filter_all_classes', 'Semua Kelas')) ?></option>
                     <?php foreach ($classes as $cl): ?>
                         <option value="<?= $cl['id'] ?>" <?= ($filter_class !== null && $filter_class == $cl['id']) ? 'selected' : '' ?>>
-                            Kelas <?= htmlspecialchars($cl['name']) ?>
+                            <?= htmlspecialchars(__t('bk.counseling.class_label', 'Kelas')) ?> <?= htmlspecialchars($cl['name']) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
 
                 <button type="submit" class="rounded-xl bg-slate-800 px-4 py-1.5 text-xs font-medium text-slate-200 hover:bg-slate-700 transition cursor-pointer">
-                    Filter
+                    <?= htmlspecialchars(__t('bk.counseling.filter', 'Filter')) ?>
                 </button>
 
                 <?php if ($filter_type !== '' || $target_student_id || $filter_class !== null): ?>
                     <a href="counseling.php" class="rounded-xl border border-white/10 px-3 py-1.5 text-xs text-slate-400 hover:text-white transition">
-                        Reset
+                        <?= htmlspecialchars(__t('bk.counseling.reset', 'Reset')) ?>
                     </a>
                 <?php endif; ?>
             </form>
@@ -401,25 +401,25 @@ require_once __DIR__ . "/../includes/header.php";
     <!-- Counseling Records List -->
     <div class="rounded-2xl border border-white/10 bg-slate-900/50 shadow-lg backdrop-blur overflow-hidden">
         <div class="border-b border-white/10 px-5 py-4 flex items-center justify-between">
-            <h3 class="text-base font-bold text-white">Riwayat Catatan Perilaku & Capaian</h3>
-            <span class="text-xs text-slate-400">Total <?= count($records) ?> catatan</span>
+            <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('bk.counseling.records_title', 'Riwayat Catatan Perilaku & Capaian')) ?></h3>
+            <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('bk.counseling.total', 'Total')) ?> <?= count($records) ?> <?= htmlspecialchars(__t('bk.counseling.records_unit', 'catatan')) ?></span>
         </div>
 
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm text-slate-300">
                 <thead class="bg-slate-950/60 text-xs uppercase font-semibold text-slate-400">
                     <tr>
-                        <th class="px-5 py-3.5">Tanggal</th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('bk.counseling.th_date', 'Tanggal')) ?></th>
                         <?php if ($can_manage): ?>
-                            <th class="px-5 py-3.5">Nama Siswa</th>
+                            <th class="px-5 py-3.5"><?= htmlspecialchars(__t('bk.counseling.th_student', 'Nama Siswa')) ?></th>
                         <?php endif; ?>
-                        <th class="px-5 py-3.5">Jenis</th>
-                        <th class="px-5 py-3.5">Kasus / Prestasi</th>
-                        <th class="px-5 py-3.5">Bobot Poin</th>
-                        <th class="px-5 py-3.5">Tindak Lanjut / Apresiasi</th>
-                        <th class="px-5 py-3.5">Pencatat</th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('bk.counseling.th_type', 'Jenis')) ?></th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('bk.counseling.th_case', 'Kasus / Prestasi')) ?></th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('bk.counseling.th_points', 'Bobot Poin')) ?></th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('bk.counseling.th_followup', 'Tindak Lanjut / Apresiasi')) ?></th>
+                        <th class="px-5 py-3.5"><?= htmlspecialchars(__t('bk.counseling.th_recorder', 'Pencatat')) ?></th>
                         <?php if ($can_manage): ?>
-                            <th class="px-5 py-3.5 text-right">Aksi</th>
+                            <th class="px-5 py-3.5 text-right"><?= htmlspecialchars(__t('bk.counseling.th_action', 'Aksi')) ?></th>
                         <?php endif; ?>
                     </tr>
                 </thead>
@@ -427,7 +427,7 @@ require_once __DIR__ . "/../includes/header.php";
                     <?php if (empty($records)): ?>
                         <tr>
                             <td colspan="8" class="px-5 py-8 text-center text-slate-500">
-                                Belum ada catatan bimbingan konseling yang terdaftar.
+                                <?= htmlspecialchars(__t('bk.counseling.empty', 'Belum ada catatan bimbingan konseling yang terdaftar.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -440,7 +440,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 <?php if ($can_manage): ?>
                                     <td class="px-5 py-4">
                                         <div class="font-bold text-white"><?= htmlspecialchars($item['student_name']) ?></div>
-                                        <div class="text-xs text-slate-500">NISN: <?= htmlspecialchars($item['nisn']) ?> (<?= htmlspecialchars($item['class_name'] ?: 'Umum') ?>)</div>
+                                        <div class="text-xs text-slate-500">NISN: <?= htmlspecialchars($item['nisn']) ?> (<?= htmlspecialchars($item['class_name'] ?: __t('bk.counseling.class_general', 'Umum')) ?>)</div>
                                     </td>
                                 <?php endif; ?>
 
@@ -452,14 +452,14 @@ require_once __DIR__ . "/../includes/header.php";
 
                                 <td class="px-5 py-4">
                                     <div class="font-bold text-white"><?= htmlspecialchars($item['title']) ?></div>
-                                    <div class="text-xs text-slate-400 mt-0.5">Kategori: <?= htmlspecialchars($item['category']) ?></div>
+                                    <div class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('bk.counseling.category_label', 'Kategori')) ?>: <?= htmlspecialchars($item['category']) ?></div>
                                     <?php if (!empty($item['notes'])): ?>
                                         <div class="text-xs text-slate-500 italic mt-0.5"><?= htmlspecialchars($item['notes']) ?></div>
                                     <?php endif; ?>
                                 </td>
 
                                 <td class="px-5 py-4 font-mono font-bold <?= $item['type'] === 'prestasi' ? 'text-emerald-400' : 'text-rose-400' ?>">
-                                    <?= $item['type'] === 'prestasi' ? '+' : '-' ?><?= $item['points'] ?> Poin
+                                    <?= $item['type'] === 'prestasi' ? '+' : '-' ?><?= $item['points'] ?> <?= htmlspecialchars(__t('bk.counseling.points_unit', 'Poin')) ?>
                                 </td>
 
                                 <td class="px-5 py-4 text-xs text-slate-300">
@@ -475,17 +475,17 @@ require_once __DIR__ . "/../includes/header.php";
                                         <?php if ($item['type'] === 'prestasi'): ?>
                                             <a href="../informasi/news.php?action=create&source=prestasi&counseling_id=<?= $item['id'] ?>&title=<?= urlencode('Prestasi Siswa: ' . $item['title'] . ' (' . $item['student_name'] . ')') ?>&excerpt=<?= urlencode('Selamat dan apresiasi setinggi-tingginya kepada ' . $item['student_name'] . ' atas capaian ' . $item['title'] . ' (' . $item['category'] . ').') ?>&category=prestasi" 
                                                class="rounded-lg px-2.5 py-1 text-amber-300 hover:text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 transition inline-flex items-center gap-1.5 text-xs font-semibold mr-1" 
-                                               title="Publikasikan Capaian Ini ke Berita Sekolah">
+                                               title="<?= htmlspecialchars(__t('bk.counseling.publish_title', 'Publikasikan Capaian Ini ke Berita Sekolah'), ENT_QUOTES, 'UTF-8') ?>">
                                                 <i class="fa-solid fa-bullhorn text-[10px]"></i>
-                                                <span class="hidden sm:inline">Buat Berita</span>
+                                                <span class="hidden sm:inline"><?= htmlspecialchars(__t('bk.counseling.create_news', 'Buat Berita')) ?></span>
                                             </a>
                                         <?php endif; ?>
                                         <?php if ($user_role === 'administrator' || $item['recorded_by'] == $user_id): ?>
-                                            <form method="POST" onsubmit="return confirm('Hapus catatan ini?');" class="inline">
+                                            <form method="POST" onsubmit="return confirm('<?= htmlspecialchars(__t('bk.counseling.confirm_delete', 'Hapus catatan ini?'), ENT_QUOTES) ?>');" class="inline">
                                                 <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="delete_counseling">
                                                 <input type="hidden" name="delete_id" value="<?= $item['id'] ?>">
-                                                <button type="submit" title="Hapus" class="rounded-lg p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer">
+                                                <button type="submit" title="<?= htmlspecialchars(__t('bk.counseling.delete_title', 'Hapus'), ENT_QUOTES, 'UTF-8') ?>" class="rounded-lg p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer">
                                                     <i class="fa-solid fa-trash-can"></i>
                                                 </button>
                                             </form>
@@ -508,7 +508,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-lg rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <span class="text-blue-400"><i class="fa-solid fa-scale-balanced"></i></span> Catat Bimbingan Konseling / Prestasi
+                <span class="text-blue-400"><i class="fa-solid fa-scale-balanced"></i></span> <?= htmlspecialchars(__t('bk.counseling.modal_title', 'Catat Bimbingan Konseling / Prestasi')) ?>
             </h3>
             <button onclick="document.getElementById('modalAddCounseling').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer text-lg font-bold">
                 <i class="fa-solid fa-xmark"></i>
@@ -520,11 +520,11 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="create_counseling">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Siswa</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_student', 'Pilih Siswa')) ?></label>
                 <select name="student_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none">
                     <?php foreach ($all_students as $st): ?>
                         <option value="<?= $st['id'] ?>" <?= ($target_student_id == $st['id']) ? 'selected' : '' ?>>
-                            <?= htmlspecialchars($st['name']) ?> (NISN: <?= htmlspecialchars($st['nisn']) ?>) - <?= htmlspecialchars($st['class_name'] ?: 'Umum') ?>
+                            <?= htmlspecialchars($st['name']) ?> (NISN: <?= htmlspecialchars($st['nisn']) ?>) - <?= htmlspecialchars($st['class_name'] ?: __t('bk.counseling.class_general', 'Umum')) ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
@@ -532,70 +532,70 @@ require_once __DIR__ . "/../includes/header.php";
 
             <!-- Master Template Preset -->
             <div class="rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
-                <label class="block text-xs font-bold text-blue-300 uppercase tracking-wider mb-1"><i class="fa-solid fa-bolt text-amber-400 mr-1"></i> Pilih Template Tata Tertib / Prestasi Cepat:</label>
+                <label class="block text-xs font-bold text-blue-300 uppercase tracking-wider mb-1"><i class="fa-solid fa-bolt text-amber-400 mr-1"></i> <?= htmlspecialchars(__t('bk.counseling.form_template', 'Pilih Template Tata Tertib / Prestasi Cepat:')) ?></label>
                 <select id="presetRuleSelect" onchange="applyRulePreset(this)" class="w-full rounded-xl border border-white/20 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none">
-                    <option value="">-- Pilih Template Kasus / Prestasi Cepat --</option>
-                    <optgroup label="Pelanggaran Ringan (5 Poin)">
-                        <option data-type="pelanggaran" data-category="Kedisiplinan" data-points="5" data-action="Peringatan lisan & pencatatan poin tata tertib" value="Terlambat Masuk Jam Pertama Sekolah (15 Menit)">Terlambat Masuk Sekolah - 5 Poin</option>
-                        <option data-type="pelanggaran" data-category="Kerapian" data-points="5" data-action="Peringatan dan kewajiban merapikan seragam" value="Atribut Seragam Tidak Lengkap (Badge/Dasi/Sepatu)">Atribut Seragam Tidak Lengkap - 5 Poin</option>
-                        <option data-type="pelanggaran" data-category="Ketertiban" data-points="5" data-action="Teguran dan pembinaan di kelas oleh wali kelas" value="Membuat Gaduh / Mengganggu Proses KBM">Mengganggu KBM di Kelas - 5 Poin</option>
+                    <option value=""><?= htmlspecialchars(__t('bk.counseling.ph_template', '-- Pilih Template Kasus / Prestasi Cepat --')) ?></option>
+                    <optgroup label="<?= htmlspecialchars(__t('bk.counseling.group_minor', 'Pelanggaran Ringan (5 Poin)'), ENT_QUOTES, 'UTF-8') ?>">
+                        <option data-type="pelanggaran" data-category="Kedisiplinan" data-points="5" data-action="Peringatan lisan & pencatatan poin tata tertib" value="Terlambat Masuk Jam Pertama Sekolah (15 Menit)"><?= htmlspecialchars(__t('bk.counseling.tpl_late', 'Terlambat Masuk Sekolah - 5 Poin')) ?></option>
+                        <option data-type="pelanggaran" data-category="Kerapian" data-points="5" data-action="Peringatan dan kewajiban merapikan seragam" value="Atribut Seragam Tidak Lengkap (Badge/Dasi/Sepatu)"><?= htmlspecialchars(__t('bk.counseling.tpl_uniform', 'Atribut Seragam Tidak Lengkap - 5 Poin')) ?></option>
+                        <option data-type="pelanggaran" data-category="Ketertiban" data-points="5" data-action="Teguran dan pembinaan di kelas oleh wali kelas" value="Membuat Gaduh / Mengganggu Proses KBM"><?= htmlspecialchars(__t('bk.counseling.tpl_disrupt', 'Mengganggu KBM di Kelas - 5 Poin')) ?></option>
                     </optgroup>
-                    <optgroup label="Pelanggaran Sedang (15 - 25 Poin)">
-                        <option data-type="pelanggaran" data-category="Kedisiplinan" data-points="15" data-action="Pembinaan guru piket & tugas resume perpustakaan" value="Meninggalkan Lingkungan Sekolah Tanpa Izin (Membolos)">Membolos / Keluar Sekolah - 15 Poin</option>
-                        <option data-type="pelanggaran" data-category="Ketertiban" data-points="20" data-action="Penyitaan sementara HP & pembinaan wali kelas" value="Menggunakan Smartphone Saat Jam Belajar Tanpa Izin">Main HP Saat Jam Pelajaran - 20 Poin</option>
-                        <option data-type="pelanggaran" data-category="Perilaku" data-points="25" data-action="Surat Peringatan 1 & pembinaan wali kelas" value="Perilaku Tidak Sopan terhadap Tenaga Pendidik / Staf">Tidak Sopan kepada Guru/Staf - 25 Poin</option>
+                    <optgroup label="<?= htmlspecialchars(__t('bk.counseling.group_moderate', 'Pelanggaran Sedang (15 - 25 Poin)'), ENT_QUOTES, 'UTF-8') ?>">
+                        <option data-type="pelanggaran" data-category="Kedisiplinan" data-points="15" data-action="Pembinaan guru piket & tugas resume perpustakaan" value="Meninggalkan Lingkungan Sekolah Tanpa Izin (Membolos)"><?= htmlspecialchars(__t('bk.counseling.tpl_truant', 'Membolos / Keluar Sekolah - 15 Poin')) ?></option>
+                        <option data-type="pelanggaran" data-category="Ketertiban" data-points="20" data-action="Penyitaan sementara HP & pembinaan wali kelas" value="Menggunakan Smartphone Saat Jam Belajar Tanpa Izin"><?= htmlspecialchars(__t('bk.counseling.tpl_phone', 'Main HP Saat Jam Pelajaran - 20 Poin')) ?></option>
+                        <option data-type="pelanggaran" data-category="Perilaku" data-points="25" data-action="Surat Peringatan 1 & pembinaan wali kelas" value="Perilaku Tidak Sopan terhadap Tenaga Pendidik / Staf"><?= htmlspecialchars(__t('bk.counseling.tpl_rude', 'Tidak Sopan kepada Guru/Staf - 25 Poin')) ?></option>
                     </optgroup>
-                    <optgroup label="Pelanggaran Berat (50 - 75 Poin)">
-                        <option data-type="pelanggaran" data-category="Kedisiplinan Berat" data-points="50" data-action="Surat Peringatan 2 & Pemanggilan Orang Tua ke Sekolah" value="Membawa / Menghisap Rokok atau Vape di Lingkungan Sekolah">Merokok / Vape di Sekolah - 50 Poin</option>
-                        <option data-type="pelanggaran" data-category="Perilaku Berat" data-points="75" data-action="Surat Peringatan 3 & Sidang Pleno Skorsing" value="Terlibat Perkelahian Fisik / Tawuran Pelajar">Perkelahian / Tawuran - 75 Poin</option>
+                    <optgroup label="<?= htmlspecialchars(__t('bk.counseling.group_serious', 'Pelanggaran Berat (50 - 75 Poin)'), ENT_QUOTES, 'UTF-8') ?>">
+                        <option data-type="pelanggaran" data-category="Kedisiplinan Berat" data-points="50" data-action="Surat Peringatan 2 & Pemanggilan Orang Tua ke Sekolah" value="Membawa / Menghisap Rokok atau Vape di Lingkungan Sekolah"><?= htmlspecialchars(__t('bk.counseling.tpl_smoking', 'Merokok / Vape di Sekolah - 50 Poin')) ?></option>
+                        <option data-type="pelanggaran" data-category="Perilaku Berat" data-points="75" data-action="Surat Peringatan 3 & Sidang Pleno Skorsing" value="Terlibat Perkelahian Fisik / Tawuran Pelajar"><?= htmlspecialchars(__t('bk.counseling.tpl_fight', 'Perkelahian / Tawuran - 75 Poin')) ?></option>
                     </optgroup>
-                    <optgroup label="Prestasi & Apresiasi">
-                        <option data-type="prestasi" data-category="Akademik" data-points="15" data-action="Piagam apresiasi & poin penghargaan akademik" value="Peringkat 1 s.d 3 Paralel Kelas Semester Ini">Juara Kelas Paralel - +15 Poin</option>
-                        <option data-type="prestasi" data-category="Olahraga & Seni" data-points="25" data-action="Pemberian piagam & apresiasi di upacara bendera" value="Juara Lomba Tingkat Kota / Kabupaten">Juara Tingkat Kota/Kabupaten - +25 Poin</option>
-                        <option data-type="prestasi" data-category="Nasional" data-points="50" data-action="Pemberian beasiswa apresiasi & piagam sekolah" value="Juara Kompetisi Sains / Olahraga Tingkat Nasional">Juara Tingkat Nasional - +50 Poin</option>
+                    <optgroup label="<?= htmlspecialchars(__t('bk.counseling.group_achievement', 'Prestasi & Apresiasi'), ENT_QUOTES, 'UTF-8') ?>">
+                        <option data-type="prestasi" data-category="Akademik" data-points="15" data-action="Piagam apresiasi & poin penghargaan akademik" value="Peringkat 1 s.d 3 Paralel Kelas Semester Ini"><?= htmlspecialchars(__t('bk.counseling.tpl_parallel', 'Juara Kelas Paralel - +15 Poin')) ?></option>
+                        <option data-type="prestasi" data-category="Olahraga & Seni" data-points="25" data-action="Pemberian piagam & apresiasi di upacara bendera" value="Juara Lomba Tingkat Kota / Kabupaten"><?= htmlspecialchars(__t('bk.counseling.tpl_city', 'Juara Tingkat Kota/Kabupaten - +25 Poin')) ?></option>
+                        <option data-type="prestasi" data-category="Nasional" data-points="50" data-action="Pemberian beasiswa apresiasi & piagam sekolah" value="Juara Kompetisi Sains / Olahraga Tingkat Nasional"><?= htmlspecialchars(__t('bk.counseling.tpl_national', 'Juara Tingkat Nasional - +50 Poin')) ?></option>
                     </optgroup>
                 </select>
             </div>
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Jenis Catatan</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_type', 'Jenis Catatan')) ?></label>
                     <select name="type" id="counselingType" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none">
-                        <option value="pelanggaran">Pelanggaran Tata Tertib</option>
-                        <option value="prestasi">Prestasi & Apresiasi</option>
+                        <option value="pelanggaran"><?= htmlspecialchars(__t('bk.counseling.type_violation', 'Pelanggaran Tata Tertib')) ?></option>
+                        <option value="prestasi"><?= htmlspecialchars(__t('bk.counseling.type_achievement', 'Prestasi & Apresiasi')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Kategori</label>
-                    <input type="text" name="category" id="counselingCategory" required placeholder="Contoh: Kedisiplinan / Akademik" value="Kedisiplinan" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_category', 'Kategori')) ?></label>
+                    <input type="text" name="category" id="counselingCategory" required placeholder="<?= htmlspecialchars(__t('bk.counseling.ph_category', 'Contoh: Kedisiplinan / Akademik'), ENT_QUOTES, 'UTF-8') ?>" value="Kedisiplinan" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:outline-none">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Judul Kasus / Capaian Prestasi</label>
-                <input type="text" name="title" id="counselingTitle" required placeholder="Contoh: Terlambat upacara bendera 15 menit" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none">
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_case_title', 'Judul Kasus / Capaian Prestasi')) ?></label>
+                <input type="text" name="title" id="counselingTitle" required placeholder="<?= htmlspecialchars(__t('bk.counseling.ph_case_title', 'Contoh: Terlambat upacara bendera 15 menit'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none">
             </div>
 
             <div class="grid grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Bobot Poin</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_points', 'Bobot Poin')) ?></label>
                     <input type="number" name="points" id="counselingPoints" required min="1" max="100" value="5" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Kejadian</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_date', 'Tanggal Kejadian')) ?></label>
                     <input type="date" name="date" required value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Tindak Lanjut / Bentuk Apresiasi</label>
-                <input type="text" name="action_taken" id="counselingAction" placeholder="Contoh: Peringatan lisan & pembinaan tata tertib" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none">
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_action', 'Tindak Lanjut / Bentuk Apresiasi')) ?></label>
+                <input type="text" name="action_taken" id="counselingAction" placeholder="<?= htmlspecialchars(__t('bk.counseling.ph_action', 'Contoh: Peringatan lisan & pembinaan tata tertib'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none">
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Catatan Keterangan Tambahan (Opsional)</label>
-                <textarea name="notes" rows="2" placeholder="Catatan kronologis atau detail penghargaan..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('bk.counseling.form_notes', 'Catatan Keterangan Tambahan (Opsional)')) ?></label>
+                <textarea name="notes" rows="2" placeholder="<?= htmlspecialchars(__t('bk.counseling.ph_notes', 'Catatan kronologis atau detail penghargaan...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none"></textarea>
             </div>
 
             <!-- Integrasi Portal Berita Sekolah -->
@@ -604,18 +604,18 @@ require_once __DIR__ . "/../includes/header.php";
                 <label for="autoCreateNews" class="text-xs text-slate-300 cursor-pointer select-none">
                     <span class="font-bold text-amber-300 flex items-center gap-1.5">
                         <i class="fa-solid fa-bullhorn text-[11px]"></i>
-                        Langsung Buat Draf Berita Sekolah (Khusus Prestasi)
+                        <?= htmlspecialchars(__t('bk.counseling.form_auto_news', 'Langsung Buat Draf Berita Sekolah (Khusus Prestasi)')) ?>
                     </span>
-                    <p class="text-[11px] text-slate-400 mt-0.5">Jika dicentang dan jenis catatan adalah Prestasi, sistem akan langsung mengarahkan Anda ke formulir publikasi berita dengan judul, siswa, dan kategori yang sudah terisi otomatis.</p>
+                    <p class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('bk.counseling.form_auto_news_hint', 'Jika dicentang dan jenis catatan adalah Prestasi, sistem akan langsung mengarahkan Anda ke formulir publikasi berita dengan judul, siswa, dan kategori yang sudah terisi otomatis.')) ?></p>
                 </label>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalAddCounseling').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('bk.counseling.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 cursor-pointer">
-                    Simpan Catatan
+                    <?= htmlspecialchars(__t('bk.counseling.save_record', 'Simpan Catatan')) ?>
                 </button>
             </div>
         </form>

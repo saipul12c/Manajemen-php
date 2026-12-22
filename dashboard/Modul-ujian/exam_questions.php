@@ -42,7 +42,7 @@ $message = "";
 $message_type = "";
 
 if (isset($_GET['created'])) {
-    $message = "Paket ujian berhasil dibuat! Silakan tambahkan butir soal di bawah ini.";
+    $message = __t('exam.questions.paket_ujian_berhasil_dibuat_silakan', 'Paket ujian berhasil dibuat! Silakan tambahkan butir soal di bawah ini.');
     $message_type = "success";
 }
 
@@ -169,7 +169,7 @@ if (isset($_GET['action']) && $_GET['action'] === 'download_template') {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'add_question') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan muat ulang halaman.";
+        $message = __t('exam.common.token_keamanan_tidak_valid_silakan_muat', 'Token keamanan tidak valid. Silakan muat ulang halaman.');
         $message_type = "error";
     } else {
         $question_type = in_array($_POST['question_type'] ?? '', ['multiple_choice', 'multiple_choice_complex', 'true_false', 'short_answer', 'essay', 'matching']) ? $_POST['question_type'] : 'multiple_choice';
@@ -187,7 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 
         $has_error = false;
         if ($question_text === '') {
-            $message = "Pertanyaan soal wajib diisi.";
+            $message = __t('exam.questions.pertanyaan_soal_wajib_diisi', 'Pertanyaan soal wajib diisi.');
             $message_type = "error";
             $has_error = true;
         } elseif ($question_type === 'multiple_choice') {
@@ -196,7 +196,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $correct_answer = 'A';
             }
             if ($option_a === '' || $option_b === '') {
-                $message = "Minimal pilihan jawaban A dan B wajib diisi untuk soal Pilihan Ganda.";
+                $message = __t('exam.questions.minimal_pilihan_jawaban_a_dan_b_wajib', 'Minimal pilihan jawaban A dan B wajib diisi untuk soal Pilihan Ganda.');
                 $message_type = "error";
                 $has_error = true;
             }
@@ -210,7 +210,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 $correct_answer = strtoupper(trim($_POST['correct_answer_complex_text'] ?? 'A'));
             }
             if ($option_a === '' || $option_b === '') {
-                $message = "Minimal pilihan jawaban A dan B wajib diisi untuk Pilihan Ganda Kompleks.";
+                $message = __t('exam.questions.minimal_pilihan_jawaban_a_dan_b_wajib_2', 'Minimal pilihan jawaban A dan B wajib diisi untuk Pilihan Ganda Kompleks.');
                 $message_type = "error";
                 $has_error = true;
             }
@@ -224,7 +224,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         } elseif ($question_type === 'short_answer') {
             $correct_answer = trim($_POST['correct_answer_short'] ?? '');
             if ($correct_answer === '') {
-                $message = "Kunci jawaban isian singkat wajib diisi.";
+                $message = __t('exam.questions.kunci_jawaban_isian_singkat_wajib_diisi', 'Kunci jawaban isian singkat wajib diisi.');
                 $message_type = "error";
                 $has_error = true;
             }
@@ -232,7 +232,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         } elseif ($question_type === 'matching') {
             $correct_answer = trim($_POST['correct_answer_matching'] ?? 'A:1,B:2,C:3,D:4');
             if ($option_a === '' || $option_b === '') {
-                $message = "Minimal pasangan premis A dan B wajib diisi untuk soal Menjodohkan.";
+                $message = __t('exam.questions.minimal_pasangan_premis_a_dan_b_wajib', 'Minimal pasangan premis A dan B wajib diisi untuk soal Menjodohkan.');
                 $message_type = "error";
                 $has_error = true;
             }
@@ -258,7 +258,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 if ($imgRes['success']) {
                     $image_url = $imgRes['path'];
                 } else {
-                    $message = "Gagal mengunggah gambar soal: " . $imgRes['error'];
+                    $message = __t('exam.questions.gagal_mengunggah_gambar_soal', 'Gagal mengunggah gambar soal: ') . $imgRes['error'];
                     $message_type = "error";
                     $has_error = true;
                 }
@@ -282,7 +282,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 if ($audioRes['success']) {
                     $audio_url = $audioRes['path'];
                 } else {
-                    $message = "Gagal mengunggah berkas audio listening: " . $audioRes['error'];
+                    $message = __t('exam.questions.gagal_mengunggah_berkas_audio_listening', 'Gagal mengunggah berkas audio listening: ') . $audioRes['error'];
                     $message_type = "error";
                     $has_error = true;
                 }
@@ -298,7 +298,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             ");
             $stmt_ins->execute([$exam_id, $question_type, $max_score, $question_text, $image_url, $audio_url, $option_a, $option_b, $option_c, $option_d, $option_e, $correct_answer, $explanation]);
-            $message = "Butir soal baru (" . getExamQuestionTypeLabel($question_type) . ") berhasil ditambahkan.";
+            $message = __t('exam.questions.butir_soal_baru', 'Butir soal baru (') . getExamQuestionTypeLabel($question_type) . __t('exam.questions.berhasil_ditambahkan', ') berhasil ditambahkan.');
             $message_type = "success";
         }
     }
@@ -309,7 +309,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'import_csv') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan muat ulang halaman.";
+        $message = __t('exam.common.token_keamanan_tidak_valid_silakan_muat', 'Token keamanan tidak valid. Silakan muat ulang halaman.');
         $message_type = "error";
     } else {
         if (!empty($_FILES['csv_file']['tmp_name'])) {
@@ -389,18 +389,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 fclose($handle);
 
                 if ($inserted > 0) {
-                    $message = "Sukses! Berhasil mengimpor $inserted butir soal secara massal dari file CSV.";
+                    $message = __tf('exam.questions.impor_sukses', ['count' => $inserted], 'Sukses! Berhasil mengimpor :count butir soal secara massal dari file CSV.');
                     $message_type = "success";
                 } else {
-                    $message = "Tidak ada butir soal yang berhasil diimpor. Pastikan file CSV sesuai format template.";
+                    $message = __t('exam.questions.tidak_ada_butir_soal_yang_berhasil', 'Tidak ada butir soal yang berhasil diimpor. Pastikan file CSV sesuai format template.');
                     $message_type = "error";
                 }
             } else {
-                $message = "Gagal membuka file CSV yang diunggah.";
+                $message = __t('exam.questions.gagal_membuka_file_csv_yang_diunggah', 'Gagal membuka file CSV yang diunggah.');
                 $message_type = "error";
             }
         } else {
-            $message = "Silakan pilih berkas file CSV terlebih dahulu.";
+            $message = __t('exam.questions.silakan_pilih_berkas_file_csv_terlebih', 'Silakan pilih berkas file CSV terlebih dahulu.');
             $message_type = "error";
         }
     }
@@ -411,13 +411,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'delete_question') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('faq.invalid_token', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $q_del_id = (int) ($_POST['delete_question_id'] ?? 0);
         $stmt_del = $pdo->prepare("DELETE FROM exam_questions WHERE id = ? AND exam_id = ?");
         $stmt_del->execute([$q_del_id, $exam_id]);
-        $message = "Butir soal berhasil dihapus.";
+        $message = __t('exam.questions.butir_soal_berhasil_dihapus', 'Butir soal berhasil dihapus.');
         $message_type = "success";
     }
 }
@@ -429,7 +429,7 @@ $stmt_q = $pdo->prepare("SELECT * FROM exam_questions WHERE exam_id = ? ORDER BY
 $stmt_q->execute([$exam_id]);
 $questions = $stmt_q->fetchAll();
 
-$page_title = "Kelola Soal - " . $exam['title'];
+$page_title = __t('exam.questions.kelola_soal', 'Kelola Soal - ') . $exam['title'];
 require_once __DIR__ . "/../includes/header.php";
 
 $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'], 'badge' => 'border-slate-500 bg-slate-500/10 text-slate-300', 'icon' => '<i class="fa-solid fa-file-pen"></i>'];
@@ -447,7 +447,7 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
         <div>
             <div class="flex items-center gap-2 mb-2">
                 <a href="exams.php" class="inline-flex items-center gap-1.5 text-xs font-semibold text-blue-400 hover:underline">
-                    <i class="fa-solid fa-arrow-left"></i> Kembali ke Modul Ujian & Latihan
+                    <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('exam.questions.kembali_ke_modul_ujian_latihan', 'Kembali ke Modul Ujian & Latihan')) ?>
                 </a>
             </div>
             <div class="flex items-center gap-2.5 flex-wrap">
@@ -458,9 +458,9 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                 <span class="inline-flex items-center gap-1 rounded-lg border px-2 py-0.5 text-xs font-bold <?= getExamLevelBadge($exam['education_level'] ?? 'semua') ?>">
                     <i class="fa-solid fa-graduation-cap"></i> <?= htmlspecialchars(getExamLevelLabel($exam['education_level'] ?? 'semua')) ?>
                 </span>
-                <span class="text-xs text-slate-400">Mapel: <strong class="text-white"><?= htmlspecialchars($exam['subject']) ?></strong></span>
-                <span class="text-xs text-slate-400">KKM: <strong class="text-white"><?= $exam['passing_grade'] ?></strong></span>
-                <span class="text-xs text-slate-400">Durasi: <strong class="text-white"><?= $exam['duration_minutes'] > 0 ? $exam['duration_minutes'] . ' Menit' : '<i class="fa-solid fa-bolt mr-1 text-amber-400"></i>Fleksibel' ?></strong></span>
+                <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('exam.common.mapel', 'Mapel:')) ?> <strong class="text-white"><?= htmlspecialchars($exam['subject']) ?></strong></span>
+                <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('exam.common.kkm', 'KKM:')) ?> <strong class="text-white"><?= $exam['passing_grade'] ?></strong></span>
+                <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('exam.questions.durasi', 'Durasi:')) ?> <strong class="text-white"><?= $exam['duration_minutes'] > 0 ? $exam['duration_minutes'] . __t('exam.print.menit', 'Menit') : '<i class="fa-solid fa-bolt mr-1 text-amber-400"></i>Fleksibel' ?></strong></span>
             </div>
             <h1 class="text-2xl font-extrabold text-white mt-2">
                 <?= htmlspecialchars($exam['title']) ?>
@@ -470,15 +470,15 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
         <div class="flex items-center gap-2 flex-wrap">
             <a href="exam_questions.php?id=<?= $exam['id'] ?>&action=download_template" 
                class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 transition flex items-center gap-1.5 shadow-sm">
-                <i class="fa-solid fa-file-csv"></i> Unduh Template CSV (Lengkap)
+                <i class="fa-solid fa-file-csv"></i> <?= htmlspecialchars(__t('exam.questions.unduh_template_csv_lengkap', 'Unduh Template CSV (Lengkap)')) ?>
             </a>
             <a href="exam_results.php?id=<?= $exam['id'] ?>" 
                class="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 px-4 py-2 text-xs font-bold text-blue-300 hover:bg-blue-500/20 transition">
-                <i class="fa-solid fa-chart-column"></i> Rekap Nilai Siswa
+                <i class="fa-solid fa-chart-column"></i> <?= htmlspecialchars(__t('exam.common.rekap_nilai_siswa', 'Rekap Nilai Siswa')) ?>
             </a>
             <a href="exams.php" 
                class="rounded-xl bg-white/10 px-4 py-2 text-xs font-bold text-white hover:bg-white/20 transition">
-                Selesai / Tutup
+                <?= htmlspecialchars(__t('exam.questions.selesai_tutup', 'Selesai / Tutup')) ?>
             </a>
         </div>
     </div>
@@ -500,11 +500,11 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                 <div class="grid grid-cols-2 gap-1.5 rounded-2xl bg-white/5 p-1 text-xs font-bold">
                     <button type="button" id="tabBtnManual" onclick="switchQuestionTab('manual')" 
                             class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 transition bg-blue-600 text-white shadow-sm cursor-pointer">
-                        <i class="fa-solid fa-pen-to-square"></i> Input Manual
+                        <i class="fa-solid fa-pen-to-square"></i> <?= htmlspecialchars(__t('exam.questions.input_manual', 'Input Manual')) ?>
                     </button>
                     <button type="button" id="tabBtnCsv" onclick="switchQuestionTab('csv')" 
                             class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 transition text-slate-400 hover:text-white cursor-pointer">
-                        <i class="fa-solid fa-file-import"></i> Impor CSV Massal
+                        <i class="fa-solid fa-file-import"></i> <?= htmlspecialchars(__t('exam.questions.impor_csv_massal', 'Impor CSV Massal')) ?>
                     </button>
                 </div>
 
@@ -517,16 +517,16 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <!-- Pilihan 5 Tipe Soal Standar Nasional & AKM -->
                         <div>
                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                                Tipe Butir Soal <span class="text-red-400">*</span>
+                                <?= htmlspecialchars(__t('exam.questions.tipe_butir_soal', 'Tipe Butir Soal')) ?> <span class="text-red-400">*</span>
                             </label>
                             <select name="question_type" id="questionTypeSelect" onchange="toggleQuestionType(this.value)" 
                                     class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2.5 text-xs text-white font-semibold focus:border-blue-500 focus:outline-none">
-                                <option value="multiple_choice">Pilihan Ganda Tunggal (A-E)</option>
+                                <option value="multiple_choice"><?= htmlspecialchars(__t('exam.questions.pilihan_ganda_tunggal_a_e', 'Pilihan Ganda Tunggal (A-E)')) ?></option>
                                 <option value="multiple_choice_complex">Pilihan Ganda Kompleks (AKM Centang >1)</option>
-                                <option value="matching">Menjodohkan (Pasangan Respon AKM)</option>
-                                <option value="true_false">Benar / Salah (Logika Evaluatif)</option>
-                                <option value="short_answer">Isian Singkat (Penilaian Otomatis)</option>
-                                <option value="essay">Esai / Uraian (Penilaian Guru)</option>
+                                <option value="matching"><?= htmlspecialchars(__t('exam.questions.menjodohkan_pasangan_respon_akm', 'Menjodohkan (Pasangan Respon AKM)')) ?></option>
+                                <option value="true_false"><?= htmlspecialchars(__t('exam.questions.benar_salah_logika_evaluatif', 'Benar / Salah (Logika Evaluatif)')) ?></option>
+                                <option value="short_answer"><?= htmlspecialchars(__t('exam.questions.isian_singkat_penilaian_otomatis', 'Isian Singkat (Penilaian Otomatis)')) ?></option>
+                                <option value="essay"><?= htmlspecialchars(__t('exam.questions.esai_uraian_penilaian_guru', 'Esai / Uraian (Penilaian Guru)')) ?></option>
                             </select>
                         </div>
 
@@ -534,9 +534,9 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <div>
                             <div class="flex items-center justify-between mb-1">
                                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                                    Bobot Poin Soal <span class="text-red-400">*</span>
+                                    <?= htmlspecialchars(__t('exam.questions.bobot_poin_soal', 'Bobot Poin Soal')) ?> <span class="text-red-400">*</span>
                                 </label>
-                                <span class="text-[10px] text-slate-400">Default: 10 Poin</span>
+                                <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('exam.questions.default_10_poin', 'Default: 10 Poin')) ?></span>
                             </div>
                             <input type="number" name="max_score" min="1" max="100" value="10" 
                                    class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
@@ -546,11 +546,11 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <div>
                             <div class="flex items-center justify-between mb-1.5">
                                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                                    Pertanyaan / Teks Soal <span class="text-red-400">*</span>
+                                    <?= htmlspecialchars(__t('exam.questions.pertanyaan_teks_soal', 'Pertanyaan / Teks Soal')) ?> <span class="text-red-400">*</span>
                                 </label>
                                 <button type="button" onclick="document.getElementById('mathHelperModal').classList.remove('hidden')" 
                                         class="text-[11px] text-amber-400 hover:text-amber-300 font-bold flex items-center gap-1 cursor-pointer">
-                                    <i class="fa-solid fa-square-root-variable"></i> Panduan Rumus (LaTeX)
+                                    <i class="fa-solid fa-square-root-variable"></i> <?= htmlspecialchars(__t('exam.questions.panduan_rumus_latex', 'Panduan Rumus (LaTeX)')) ?>
                                 </button>
                             </div>
                             <textarea name="question_text" id="qTextInput" rows="3" required placeholder="Tuliskan teks pertanyaan di sini... Gunakan $x^2$ atau $$\frac{a}{b}$$ untuk rumus matematika." 
@@ -560,12 +560,12 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <!-- Lampiran Multimedia: Gambar & Audio Listening -->
                         <div class="rounded-2xl border border-white/10 bg-white/5 p-3.5 space-y-3">
                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                                <i class="fa-solid fa-photo-film text-blue-400 mr-1.5"></i>Lampiran Multimedia (Gambar & Audio)
+                                <i class="fa-solid fa-photo-film text-blue-400 mr-1.5"></i><?= htmlspecialchars(__t('exam.questions.lampiran_multimedia_gambar_audio', 'Lampiran Multimedia (Gambar & Audio)')) ?>
                             </label>
                             
                             <!-- Gambar -->
                             <div>
-                                <span class="block text-[11px] text-slate-400 mb-1"><i class="fa-regular fa-image mr-1"></i>Unggah Gambar (JPG/PNG/WEBP):</span>
+                                <span class="block text-[11px] text-slate-400 mb-1"><i class="fa-regular fa-image mr-1"></i><?= htmlspecialchars(__t('exam.questions.unggah_gambar_jpg_png_webp', 'Unggah Gambar (JPG/PNG/WEBP):')) ?></span>
                                 <input type="file" name="question_image" accept="image/*" 
                                        class="w-full text-xs text-slate-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-blue-600 file:text-white hover:file:bg-blue-500 cursor-pointer">
                                 <input type="url" name="image_url" placeholder="Atau paste URL Gambar langsung (https://...)" 
@@ -574,7 +574,7 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
 
                             <!-- Audio Listening -->
                             <div class="border-t border-white/5 pt-2">
-                                <span class="block text-[11px] text-slate-400 mb-1"><i class="fa-solid fa-headphones mr-1 text-sky-400"></i>Audio Listening (MP3/WAV/OGG):</span>
+                                <span class="block text-[11px] text-slate-400 mb-1"><i class="fa-solid fa-headphones mr-1 text-sky-400"></i><?= htmlspecialchars(__t('exam.questions.audio_listening_mp3_wav_ogg', 'Audio Listening (MP3/WAV/OGG):')) ?></span>
                                 <input type="file" name="question_audio" accept="audio/*" 
                                        class="w-full text-xs text-slate-300 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-[11px] file:font-semibold file:bg-sky-600 file:text-white hover:file:bg-sky-500 cursor-pointer">
                                 <input type="url" name="audio_url" placeholder="Atau paste URL Audio langsung (https://...)" 
@@ -585,75 +585,75 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <!-- GRUP PILIHAN GANDA (A, B, C, D, E) -->
                         <div id="mcqOptionsGroup" class="space-y-3">
                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                                Pilihan Jawaban (A s/d E) <span class="text-red-400">*</span>
+                                <?= htmlspecialchars(__t('exam.questions.pilihan_jawaban_a_s_d_e', 'Pilihan Jawaban (A s/d E)')) ?> <span class="text-red-400">*</span>
                             </label>
 
                             <div class="flex items-center gap-2">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0">A</span>
-                                <input type="text" name="option_a" id="optA" placeholder="Pilihan A" 
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0"><?= htmlspecialchars(__t('exam.common.a', 'A')) ?></span>
+                                <input type="text" name="option_a" id="optA" placeholder="<?= htmlspecialchars(__t('exam.common.pilihan_a', 'Pilihan A'), ENT_QUOTES, 'UTF-8') ?>" 
                                        class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none">
                             </div>
 
                             <div class="flex items-center gap-2">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0">B</span>
-                                <input type="text" name="option_b" id="optB" placeholder="Pilihan B" 
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0"><?= htmlspecialchars(__t('exam.questions.b', 'B')) ?></span>
+                                <input type="text" name="option_b" id="optB" placeholder="<?= htmlspecialchars(__t('exam.common.pilihan_b', 'Pilihan B'), ENT_QUOTES, 'UTF-8') ?>" 
                                        class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none">
                             </div>
 
                             <div class="flex items-center gap-2">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0">C</span>
-                                <input type="text" name="option_c" id="optC" placeholder="Pilihan C" 
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0"><?= htmlspecialchars(__t('exam.questions.c', 'C')) ?></span>
+                                <input type="text" name="option_c" id="optC" placeholder="<?= htmlspecialchars(__t('exam.common.pilihan_c', 'Pilihan C'), ENT_QUOTES, 'UTF-8') ?>" 
                                        class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none">
                             </div>
 
                             <div class="flex items-center gap-2">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0">D</span>
-                                <input type="text" name="option_d" id="optD" placeholder="Pilihan D" 
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-600/30 text-blue-300 font-bold text-xs shrink-0"><?= htmlspecialchars(__t('exam.common.d', 'D')) ?></span>
+                                <input type="text" name="option_d" id="optD" placeholder="<?= htmlspecialchars(__t('exam.common.pilihan_d', 'Pilihan D'), ENT_QUOTES, 'UTF-8') ?>" 
                                        class="w-full rounded-xl border border-white/10 bg-slate-800 px-3 py-1.5 text-xs text-white focus:border-blue-500 focus:outline-none">
                             </div>
 
                             <!-- Opsi E (Standar SMA/SMK) -->
                             <div class="flex items-center gap-2">
-                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-600/30 text-purple-300 font-bold text-xs shrink-0" title="Standar SMA / SMK">E</span>
-                                <input type="text" name="option_e" id="optE" placeholder="Pilihan E (Wajib untuk SMA/SMK, opsional SD/SMP)" 
+                                <span class="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-600/30 text-purple-300 font-bold text-xs shrink-0" title="<?= htmlspecialchars(__t('exam.questions.standar_sma_smk', 'Standar SMA / SMK'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(__t('exam.questions.e', 'E')) ?></span>
+                                <input type="text" name="option_e" id="optE" placeholder="<?= htmlspecialchars(__t('exam.questions.pilihan_e_wajib_untuk_sma_smk_opsional_sd', 'Pilihan E (Wajib untuk SMA/SMK, opsional SD/SMP)'), ENT_QUOTES, 'UTF-8') ?>" 
                                        class="w-full rounded-xl border border-purple-500/30 bg-slate-800 px-3 py-1.5 text-xs text-white focus:border-purple-500 focus:outline-none">
                             </div>
 
                             <!-- Kunci PG Tunggal -->
                             <div id="singleKeyGroup">
                                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1">
-                                    Kunci Jawaban Benar <span class="text-emerald-400">*</span>
+                                    <?= htmlspecialchars(__t('exam.questions.kunci_jawaban_benar', 'Kunci Jawaban Benar')) ?> <span class="text-emerald-400">*</span>
                                 </label>
                                 <select name="correct_answer_mc" 
                                         class="w-full rounded-xl border border-emerald-500/30 bg-slate-800 px-3.5 py-2 text-xs font-bold text-emerald-300 focus:border-emerald-500 focus:outline-none">
-                                    <option value="A">Pilihan A</option>
-                                    <option value="B">Pilihan B</option>
-                                    <option value="C">Pilihan C</option>
-                                    <option value="D">Pilihan D</option>
-                                    <option value="E">Pilihan E (SMA/SMK)</option>
+                                    <option value="A"><?= htmlspecialchars(__t('exam.common.pilihan_a', 'Pilihan A')) ?></option>
+                                    <option value="B"><?= htmlspecialchars(__t('exam.common.pilihan_b', 'Pilihan B')) ?></option>
+                                    <option value="C"><?= htmlspecialchars(__t('exam.common.pilihan_c', 'Pilihan C')) ?></option>
+                                    <option value="D"><?= htmlspecialchars(__t('exam.common.pilihan_d', 'Pilihan D')) ?></option>
+                                    <option value="E"><?= htmlspecialchars(__t('exam.questions.pilihan_e_sma_smk', 'Pilihan E (SMA/SMK)')) ?></option>
                                 </select>
                             </div>
 
                             <!-- Kunci PG Kompleks (Checkboxes) -->
                             <div id="complexKeyGroup" class="hidden rounded-2xl border border-indigo-500/30 bg-indigo-500/10 p-3 space-y-2">
                                 <label class="block text-xs font-bold uppercase tracking-wider text-indigo-300">
-                                    Centang Seluruh Jawaban Benar (AKM) <span class="text-emerald-400">*</span>
+                                    <?= htmlspecialchars(__t('exam.questions.centang_seluruh_jawaban_benar_akm', 'Centang Seluruh Jawaban Benar (AKM)')) ?> <span class="text-emerald-400">*</span>
                                 </label>
                                 <div class="flex items-center gap-3 text-xs font-bold text-white flex-wrap">
                                     <label class="flex items-center gap-1.5 cursor-pointer">
-                                        <input type="checkbox" name="correct_answer_complex[]" value="A" class="rounded bg-slate-900 border-white/20 text-indigo-600"> Opsi A
+                                        <input type="checkbox" name="correct_answer_complex[]" value="A" class="rounded bg-slate-900 border-white/20 text-indigo-600"> <?= htmlspecialchars(__t('exam.questions.opsi_a', 'Opsi A')) ?>
                                     </label>
                                     <label class="flex items-center gap-1.5 cursor-pointer">
-                                        <input type="checkbox" name="correct_answer_complex[]" value="B" class="rounded bg-slate-900 border-white/20 text-indigo-600"> Opsi B
+                                        <input type="checkbox" name="correct_answer_complex[]" value="B" class="rounded bg-slate-900 border-white/20 text-indigo-600"> <?= htmlspecialchars(__t('exam.questions.opsi_b', 'Opsi B')) ?>
                                     </label>
                                     <label class="flex items-center gap-1.5 cursor-pointer">
-                                        <input type="checkbox" name="correct_answer_complex[]" value="C" class="rounded bg-slate-900 border-white/20 text-indigo-600"> Opsi C
+                                        <input type="checkbox" name="correct_answer_complex[]" value="C" class="rounded bg-slate-900 border-white/20 text-indigo-600"> <?= htmlspecialchars(__t('exam.questions.opsi_c', 'Opsi C')) ?>
                                     </label>
                                     <label class="flex items-center gap-1.5 cursor-pointer">
-                                        <input type="checkbox" name="correct_answer_complex[]" value="D" class="rounded bg-slate-900 border-white/20 text-indigo-600"> Opsi D
+                                        <input type="checkbox" name="correct_answer_complex[]" value="D" class="rounded bg-slate-900 border-white/20 text-indigo-600"> <?= htmlspecialchars(__t('exam.questions.opsi_d', 'Opsi D')) ?>
                                     </label>
                                     <label class="flex items-center gap-1.5 cursor-pointer">
-                                        <input type="checkbox" name="correct_answer_complex[]" value="E" class="rounded bg-slate-900 border-white/20 text-indigo-600"> Opsi E
+                                        <input type="checkbox" name="correct_answer_complex[]" value="E" class="rounded bg-slate-900 border-white/20 text-indigo-600"> <?= htmlspecialchars(__t('exam.questions.opsi_e', 'Opsi E')) ?>
                                     </label>
                                 </div>
                             </div>
@@ -662,14 +662,14 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <!-- GRUP BENAR / SALAH -->
                         <div id="tfOptionsGroup" class="hidden rounded-2xl border border-cyan-500/30 bg-cyan-500/10 p-3 space-y-2">
                             <label class="block text-xs font-bold uppercase tracking-wider text-cyan-300">
-                                Kunci Nilai Kebenaran Pernyataan <span class="text-red-400">*</span>
+                                <?= htmlspecialchars(__t('exam.questions.kunci_nilai_kebenaran_pernyataan', 'Kunci Nilai Kebenaran Pernyataan')) ?> <span class="text-red-400">*</span>
                             </label>
                             <div class="grid grid-cols-2 gap-2 text-xs font-bold">
                                 <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-emerald-500/40 bg-emerald-500/20 text-emerald-300 cursor-pointer">
-                                    <input type="radio" name="correct_answer_tf" value="B" checked class="text-emerald-500"> Benar (B)
+                                    <input type="radio" name="correct_answer_tf" value="B" checked class="text-emerald-500"> <?= htmlspecialchars(__t('exam.questions.benar_b', 'Benar (B)')) ?>
                                 </label>
                                 <label class="flex items-center justify-center gap-2 p-2.5 rounded-xl border border-rose-500/40 bg-rose-500/20 text-rose-300 cursor-pointer">
-                                    <input type="radio" name="correct_answer_tf" value="S" class="text-rose-500"> Salah (S)
+                                    <input type="radio" name="correct_answer_tf" value="S" class="text-rose-500"> <?= htmlspecialchars(__t('exam.questions.salah_s', 'Salah (S)')) ?>
                                 </label>
                             </div>
                         </div>
@@ -677,25 +677,25 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <!-- GRUP ISIAN SINGKAT -->
                         <div id="shortAnswerGroup" class="hidden rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3 space-y-1.5">
                             <label class="block text-xs font-bold uppercase tracking-wider text-emerald-300">
-                                Kunci Jawaban Isian Singkat <span class="text-red-400">*</span>
+                                <?= htmlspecialchars(__t('exam.questions.kunci_jawaban_isian_singkat', 'Kunci Jawaban Isian Singkat')) ?> <span class="text-red-400">*</span>
                             </label>
-                            <input type="text" name="correct_answer_short" placeholder="Contoh: Fotosintesis atau 25" 
+                            <input type="text" name="correct_answer_short" placeholder="<?= htmlspecialchars(__t('exam.questions.contoh_fotosintesis_atau_25', 'Contoh: Fotosintesis atau 25'), ENT_QUOTES, 'UTF-8') ?>" 
                                    class="w-full rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2 text-xs text-white focus:border-emerald-500 focus:outline-none">
-                            <span class="text-[10px] text-slate-400 block">Dapat menggunakan tanda pipa (|) untuk alternatif jawaban, misal: <em>fotosintesis|proses fotosintesis</em></span>
+                            <span class="text-[10px] text-slate-400 block"><?= htmlspecialchars(__t('exam.questions.dapat_menggunakan_tanda_pipa_untuk', 'Dapat menggunakan tanda pipa (|) untuk alternatif jawaban, misal:')) ?> <em><?= htmlspecialchars(__t('exam.questions.fotosintesis_proses_fotosintesis', 'fotosintesis|proses fotosintesis')) ?></em></span>
                         </div>
 
                         <!-- Pembahasan / Rubrik Acuan -->
                         <div>
                             <label id="explLabel" class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                                Penjelasan / Pembahasan Soal (Opsional)
+                                <?= htmlspecialchars(__t('exam.questions.penjelasan_pembahasan_soal_opsional', 'Penjelasan / Pembahasan Soal (Opsional)')) ?>
                             </label>
-                            <textarea name="explanation" rows="2" placeholder="Penjelasan kunci jawaban atau rubrik penilaian..." 
+                            <textarea name="explanation" rows="2" placeholder="<?= htmlspecialchars(__t('exam.questions.penjelasan_kunci_jawaban_atau_rubrik', 'Penjelasan kunci jawaban atau rubrik penilaian...'), ENT_QUOTES, 'UTF-8') ?>" 
                                       class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2 text-xs text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none"></textarea>
                         </div>
 
                         <button type="submit" 
                                 class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-blue-500 shadow-lg shadow-blue-500/25 transition cursor-pointer">
-                            <i class="fa-solid fa-floppy-disk"></i> Simpan Butir Soal
+                            <i class="fa-solid fa-floppy-disk"></i> <?= htmlspecialchars(__t('exam.questions.simpan_butir_soal', 'Simpan Butir Soal')) ?>
                         </button>
                     </form>
                 </div>
@@ -705,9 +705,9 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                     <div class="rounded-2xl border border-blue-500/20 bg-blue-500/10 p-4 space-y-3">
                         <div class="flex items-start justify-between gap-2">
                             <div>
-                                <h4 class="text-xs font-bold text-white">Petunjuk Impor Massal</h4>
+                                <h4 class="text-xs font-bold text-white"><?= htmlspecialchars(__t('exam.questions.petunjuk_impor_massal', 'Petunjuk Impor Massal')) ?></h4>
                                 <p class="text-[11px] text-blue-200/80 mt-0.5">
-                                    Mendukung seluruh tipe soal SD, SMP, SMA/SMK (PG A-E, PG Kompleks AKM, Benar/Salah, Isian Singkat, & Esai).
+                                    <?= htmlspecialchars(__t('exam.questions.mendukung_seluruh_tipe_soal_sd_smp_sma', 'Mendukung seluruh tipe soal SD, SMP, SMA/SMK (PG A-E, PG Kompleks AKM, Benar/Salah, Isian Singkat, & Esai).')) ?>
                                 </p>
                             </div>
                         </div>
@@ -715,7 +715,7 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                         <div class="pt-1">
                             <a href="exam_questions.php?id=<?= $exam['id'] ?>&action=download_template" 
                                class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-blue-500/25 transition">
-                                <i class="fa-solid fa-download"></i> Unduh Format Template CSV
+                                <i class="fa-solid fa-download"></i> <?= htmlspecialchars(__t('exam.questions.unduh_format_template_csv', 'Unduh Format Template CSV')) ?>
                             </a>
                         </div>
                     </div>
@@ -726,26 +726,26 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
 
                         <div>
                             <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                                Pilih File CSV Soal <span class="text-red-400">*</span>
+                                <?= htmlspecialchars(__t('exam.questions.pilih_file_csv_soal', 'Pilih File CSV Soal')) ?> <span class="text-red-400">*</span>
                             </label>
                             <input type="file" name="csv_file" accept=".csv" required 
                                    class="w-full text-xs text-slate-300 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-emerald-600 file:text-white hover:file:bg-emerald-500 cursor-pointer rounded-xl border border-white/10 bg-slate-800 p-2">
                             <span class="block text-[11px] text-slate-400 mt-1.5">
-                                Mendukung pemisah tanda koma (,) atau titik koma (;) secara otomatis.
+                                <?= htmlspecialchars(__t('exam.questions.mendukung_pemisah_tanda_koma_atau_titik', 'Mendukung pemisah tanda koma (,) atau titik koma (;) secara otomatis.')) ?>
                             </span>
                         </div>
 
                         <div class="rounded-xl border border-white/10 bg-slate-800/60 p-3 text-[11px] text-slate-400 space-y-1">
-                            <strong class="text-white block">Kolom Template CSV Baru (12 Kolom):</strong>
-                            <div>1. question_type (multiple_choice, multiple_choice_complex, true_false, short_answer, essay)</div>
-                            <div>2. question_text &bull; 3. option_a s/d option_e</div>
-                            <div>4. correct_answer (A, A,C, B, atau kata isian)</div>
-                            <div>5. max_score &bull; 6. explanation &bull; 7. image_url &bull; 8. audio_url</div>
+                            <strong class="text-white block"><?= htmlspecialchars(__t('exam.questions.kolom_template_csv_baru_12_kolom', 'Kolom Template CSV Baru (12 Kolom):')) ?></strong>
+                            <div><?= htmlspecialchars(__t('exam.questions.1_question_type_multiple_choice_multiple', '1. question_type (multiple_choice, multiple_choice_complex, true_false, short_answer, essay)')) ?></div>
+                            <div><?= htmlspecialchars(__t('exam.questions.2_question_text_o_3_option_a_s_d_option_e', '2. question_text • 3. option_a s/d option_e')) ?></div>
+                            <div><?= htmlspecialchars(__t('exam.questions.4_correct_answer_a_a_c_b_atau_kata_isian', '4. correct_answer (A, A,C, B, atau kata isian)')) ?></div>
+                            <div><?= htmlspecialchars(__t('exam.questions.5_max_score_o_6_explanation_o_7_image_url', '5. max_score • 6. explanation • 7. image_url • 8. audio_url')) ?></div>
                         </div>
 
                         <button type="submit" 
                                 class="w-full inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-3 text-xs font-extrabold text-white shadow-lg shadow-emerald-500/25 transition cursor-pointer">
-                            <i class="fa-solid fa-rocket"></i> Mulai Impor Butir Soal
+                            <i class="fa-solid fa-rocket"></i> <?= htmlspecialchars(__t('exam.questions.mulai_impor_butir_soal', 'Mulai Impor Butir Soal')) ?>
                         </button>
                     </form>
                 </div>
@@ -793,24 +793,24 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                 if (type === 'multiple_choice') {
                     mcq.classList.remove('hidden');
                     singleKey.classList.remove('hidden');
-                    explLabel.innerText = "Penjelasan / Pembahasan Soal (Opsional)";
+                    explLabel.innerText = <?= json_encode(__t('exam.questions.penjelasan_pembahasan_opsional', 'Penjelasan / Pembahasan Soal (Opsional)')) ?>;
                 } else if (type === 'multiple_choice_complex') {
                     mcq.classList.remove('hidden');
                     complexKey.classList.remove('hidden');
-                    explLabel.innerText = "Penjelasan / Pembahasan Soal (Opsional)";
+                    explLabel.innerText = <?= json_encode(__t('exam.questions.penjelasan_pembahasan_opsional', 'Penjelasan / Pembahasan Soal (Opsional)')) ?>;
                 } else if (type === 'matching') {
                     mcq.classList.remove('hidden');
                     singleKey.classList.add('hidden');
                     complexKey.classList.add('hidden');
-                    explLabel.innerText = "Kunci Pasangan Menjodohkan (Format: A:1, B:2, C:3 atau deskripsi pasangan)";
+                    explLabel.innerText = <?= json_encode(__t('exam.questions.kunci_pasangan_menjodohkan', 'Kunci Pasangan Menjodohkan (Format: A:1, B:2, C:3 atau deskripsi pasangan)')) ?>;
                 } else if (type === 'true_false') {
                     tfGroup.classList.remove('hidden');
-                    explLabel.innerText = "Penjelasan Mengapa Benar/Salah (Opsional)";
+                    explLabel.innerText = <?= json_encode(__t('exam.questions.penjelasan_mengapa_benar_salah', 'Penjelasan Mengapa Benar/Salah (Opsional)')) ?>;
                 } else if (type === 'short_answer') {
                     shortGroup.classList.remove('hidden');
-                    explLabel.innerText = "Penjelasan Kunci Jawaban (Opsional)";
+                    explLabel.innerText = <?= json_encode(__t('exam.questions.penjelasan_kunci_jawaban', 'Penjelasan Kunci Jawaban (Opsional)')) ?>;
                 } else if (type === 'essay') {
-                    explLabel.innerText = "Rubrik Penilaian / Kunci Jawaban Acuan Guru";
+                    explLabel.innerText = <?= json_encode(__t('exam.questions.rubrik_penilaian', 'Rubrik Penilaian / Kunci Jawaban Acuan Guru')) ?>;
                 }
             }
         </script>
@@ -819,16 +819,16 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
         <div class="lg:col-span-7 space-y-4">
             <div class="flex items-center justify-between">
                 <h2 class="text-lg font-bold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-list-ol text-blue-400"></i> Daftar Butir Soal (<?= count($questions) ?>)
+                    <i class="fa-solid fa-list-ol text-blue-400"></i> <?= htmlspecialchars(__t('exam.questions.daftar_butir_soal', 'Daftar Butir Soal (')) ?><?= count($questions) ?>)
                 </h2>
-                <span class="text-xs text-slate-400">Standar Evaluasi SD, SMP, SMA/SMK</span>
+                <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('exam.questions.standar_evaluasi_sd_smp_sma_smk', 'Standar Evaluasi SD, SMP, SMA/SMK')) ?></span>
             </div>
 
             <?php if (empty($questions)): ?>
                 <div class="rounded-3xl border border-white/10 bg-slate-900/40 p-10 text-center">
                     <span class="text-3xl block mb-2 text-slate-600"><i class="fa-solid fa-pen-to-square"></i></span>
-                    <h3 class="text-base font-bold text-white">Belum Ada Soal</h3>
-                    <p class="text-xs text-slate-400 mt-1">Gunakan formulir di sebelah kiri untuk memasukkan soal pilihan ganda (A-E), AKM kompleks, benar/salah, isian, atau esai.</p>
+                    <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('exam.questions.belum_ada_soal', 'Belum Ada Soal')) ?></h3>
+                    <p class="text-xs text-slate-400 mt-1"><?= htmlspecialchars(__t('exam.questions.gunakan_formulir_di_sebelah_kiri_untuk', 'Gunakan formulir di sebelah kiri untuk memasukkan soal pilihan ganda (A-E), AKM kompleks, benar/salah, isian, atau esai.')) ?></p>
                 </div>
             <?php else: ?>
                 <div class="space-y-4">
@@ -848,22 +848,22 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                                         <?= htmlspecialchars($type_label) ?>
                                     </span>
                                     <span class="text-[10px] text-slate-400 font-mono">
-                                        Bobot: <?= (float)$q['max_score'] ?> Poin
+                                        <?= htmlspecialchars(__t('exam.questions.bobot', 'Bobot:')) ?> <?= (float)$q['max_score'] ?> <?= htmlspecialchars(__t('exam.common.poin', 'Poin')) ?>
                                     </span>
                                     <?php if (!empty($q['audio_url'])): ?>
                                         <span class="text-[10px] font-bold text-sky-300 bg-sky-500/10 border border-sky-500/30 px-1.5 py-0.5 rounded">
-                                            <i class="fa-solid fa-headphones mr-1"></i>Listening
+                                            <i class="fa-solid fa-headphones mr-1"></i><?= htmlspecialchars(__t('exam.questions.listening', 'Listening')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </div>
-                                <form method="POST" action="exam_questions.php?id=<?= $exam['id'] ?>" class="inline" onsubmit="return confirm('Hapus nomor soal ini?');">
+                                <form method="POST" action="exam_questions.php?id=<?= $exam['id'] ?>" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('exam.questions.hapus_nomor_soal_ini', 'Hapus nomor soal ini?')), ENT_QUOTES, 'UTF-8') ?>);">
                                     <?= csrfField() ?>
                                     <input type="hidden" name="action" value="delete_question">
                                     <input type="hidden" name="delete_question_id" value="<?= $q['id'] ?>">
                                     <button type="submit" 
                                        class="inline-flex items-center gap-1 text-xs text-red-400 hover:text-red-300 font-semibold p-1 hover:bg-red-500/10 rounded-lg transition cursor-pointer"
-                                       title="Hapus Soal">
-                                        <i class="fa-solid fa-trash"></i> Hapus
+                                       title="<?= htmlspecialchars(__t('exam.questions.hapus_soal', 'Hapus Soal'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-trash"></i> <?= htmlspecialchars(__t('delete', 'Hapus')) ?>
                                     </button>
                                 </form>
                             </div>
@@ -878,7 +878,7 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                                 <div class="my-3 rounded-2xl border border-sky-500/30 bg-sky-950/30 p-3 flex items-center gap-3">
                                     <i class="fa-solid fa-headphones text-sky-400 text-lg"></i>
                                     <div class="flex-1">
-                                        <span class="text-[11px] font-bold text-sky-300 block mb-1">Audio Listening:</span>
+                                        <span class="text-[11px] font-bold text-sky-300 block mb-1"><?= htmlspecialchars(__t('exam.questions.audio_listening', 'Audio Listening:')) ?></span>
                                         <audio controls class="w-full h-8" preload="none">
                                             <source src="<?= htmlspecialchars($q['audio_url']) ?>">
                                             Browser tidak mendukung pemutar audio.
@@ -890,7 +890,7 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                             <!-- Lampiran Gambar Soal (Jika ada) -->
                             <?php if (!empty($q['image_url'])): ?>
                                 <div class="my-3 rounded-2xl overflow-hidden border border-white/10 bg-slate-950 p-2 max-w-sm">
-                                    <img src="<?= htmlspecialchars(resolveAssetUrl($q['image_url'], '../../')) ?>" alt="Ilustrasi Soal" 
+                                    <img src="<?= htmlspecialchars(resolveAssetUrl($q['image_url'], '../../')) ?>" alt="<?= htmlspecialchars(__t('exam.questions.ilustrasi_soal', 'Ilustrasi Soal'), ENT_QUOTES, 'UTF-8') ?>" 
                                          class="rounded-xl max-h-48 w-auto object-contain mx-auto">
                                 </div>
                             <?php endif; ?>
@@ -914,16 +914,16 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                                         <div class="rounded-xl border p-2.5 flex items-center gap-2 <?= $is_key ? 'border-emerald-500/50 bg-emerald-500/15 text-emerald-200 font-semibold' : 'border-white/5 bg-white/5 text-slate-300' ?>">
                                             <span class="font-bold font-mono <?= $is_key ? 'text-emerald-400' : 'text-slate-400' ?>"><?= $opt_k ?>.</span>
                                             <span><?= htmlspecialchars($opt_v) ?></span>
-                                            <?php if ($is_key): ?><span class="ml-auto text-emerald-400 font-bold"><i class="fa-solid fa-check mr-1"></i>Kunci</span><?php endif; ?>
+                                            <?php if ($is_key): ?><span class="ml-auto text-emerald-400 font-bold"><i class="fa-solid fa-check mr-1"></i><?= htmlspecialchars(__t('exam.common.kunci', 'Kunci')) ?></span><?php endif; ?>
                                         </div>
                                     <?php endforeach; ?>
                                 </div>
 
                             <?php elseif ($q_type === 'true_false'): ?>
                                 <div class="flex items-center gap-3 text-xs">
-                                    <span class="font-bold text-slate-400">Kunci Kebenaran:</span>
+                                    <span class="font-bold text-slate-400"><?= htmlspecialchars(__t('exam.questions.kunci_kebenaran', 'Kunci Kebenaran:')) ?></span>
                                     <span class="px-3 py-1 rounded-xl font-black <?= $q['correct_answer'] === 'B' ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40' : 'bg-rose-500/20 text-rose-300 border border-rose-500/40' ?>">
-                                        <?= $q['correct_answer'] === 'B' ? '<i class="fa-solid fa-check mr-1"></i>BENAR (B)' : '<i class="fa-solid fa-xmark mr-1"></i>SALAH (S)' ?>
+                                        <?= $q['correct_answer'] === 'B' ? '<i class="fa-solid fa-check mr-1"></i>' . htmlspecialchars(__t('exam.questions.benar_b', 'BENAR (B)')) : '<i class="fa-solid fa-xmark mr-1"></i>' . htmlspecialchars(__t('exam.questions.salah_s', 'SALAH (S)')) ?>
                                     </span>
                                 </div>
 
@@ -931,22 +931,22 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
                                 <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-xs text-emerald-200 flex items-center gap-2">
                                     <i class="fa-solid fa-key text-emerald-400"></i>
                                     <div>
-                                        <strong class="text-white">Kunci Jawaban Isian:</strong>
+                                        <strong class="text-white"><?= htmlspecialchars(__t('exam.questions.kunci_jawaban_isian', 'Kunci Jawaban Isian:')) ?></strong>
                                         <span class="font-mono font-bold bg-slate-900 px-2 py-0.5 rounded border border-white/10 ml-1"><?= htmlspecialchars($q['correct_answer'] ?? '') ?></span>
                                     </div>
                                 </div>
 
                             <?php elseif ($q_type === 'essay'): ?>
                                 <div class="rounded-xl border border-purple-500/20 bg-purple-500/5 p-3 text-xs text-purple-200 space-y-1">
-                                    <strong class="text-white block"><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i>Rubrik Penilaian / Kunci Jawaban Acuan:</strong>
-                                    <p class="text-slate-300"><?= !empty($q['explanation']) ? nl2br(htmlspecialchars($q['explanation'])) : 'Belum ada catatan rubrik acuan. Siswa akan mengetik jawaban bebas.' ?></p>
+                                    <strong class="text-white block"><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i><?= htmlspecialchars(__t('exam.questions.rubrik_penilaian_kunci_jawaban_acuan', 'Rubrik Penilaian / Kunci Jawaban Acuan:')) ?></strong>
+                                    <p class="text-slate-300"><?= !empty($q['explanation']) ? nl2br(htmlspecialchars($q['explanation'])) : __t('exam.questions.belum_ada_catatan_rubrik_acuan_siswa_akan', 'Belum ada catatan rubrik acuan. Siswa akan mengetik jawaban bebas.') ?></p>
                                 </div>
                             <?php endif; ?>
 
                             <!-- Pembahasan (Jika ada) -->
                             <?php if ($q_type !== 'essay' && !empty($q['explanation'])): ?>
                                 <div class="mt-3 rounded-xl border border-blue-500/20 bg-blue-500/10 p-2.5 text-xs text-blue-300">
-                                    <strong class="text-white font-semibold"><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i>Pembahasan:</strong> <?= htmlspecialchars($q['explanation']) ?>
+                                    <strong class="text-white font-semibold"><i class="fa-solid fa-lightbulb text-amber-400 mr-1"></i><?= htmlspecialchars(__t('exam.questions.pembahasan', 'Pembahasan:')) ?></strong> <?= htmlspecialchars($q['explanation']) ?>
                                 </div>
                             <?php endif; ?>
                         </div>
@@ -964,40 +964,40 @@ $cat_info = EXAM_CATEGORIES[$exam['category']] ?? ['label' => $exam['category'],
     <div class="relative w-full max-w-lg rounded-3xl border border-white/15 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-square-root-variable text-amber-400"></i> Panduan Menulis Rumus (LaTeX)
+                <i class="fa-solid fa-square-root-variable text-amber-400"></i> <?= htmlspecialchars(__t('exam.questions.panduan_menulis_rumus_latex', 'Panduan Menulis Rumus (LaTeX)')) ?>
             </h3>
             <button type="button" onclick="document.getElementById('mathHelperModal').classList.add('hidden')" class="text-slate-400 hover:text-white p-1">
                 <i class="fa-solid fa-xmark"></i>
             </button>
         </div>
         <p class="text-xs text-slate-300 leading-relaxed">
-            Ketik rumus matematika atau sains di dalam tanda dolar <code class="text-amber-300 font-mono">$...$</code> untuk rumus sebaris (inline) atau <code class="text-amber-300 font-mono">$$...$$</code> untuk rumus di tengah (blok).
+            <?= htmlspecialchars(__t('exam.questions.ketik_rumus_matematika_atau_sains_di', 'Ketik rumus matematika atau sains di dalam tanda dolar')) ?> <code class="text-amber-300 font-mono">$...$</code> <?= htmlspecialchars(__t('exam.questions.untuk_rumus_sebaris_inline_atau', 'untuk rumus sebaris (inline) atau')) ?> <code class="text-amber-300 font-mono">$$...$$</code> <?= htmlspecialchars(__t('exam.questions.untuk_rumus_di_tengah_blok', 'untuk rumus di tengah (blok).')) ?>
         </p>
         <div class="rounded-2xl border border-white/10 bg-slate-950 p-4 space-y-2.5 text-xs font-mono">
             <div class="flex justify-between border-b border-white/5 pb-1.5">
                 <span class="text-amber-300">$x^2 + y^2 = r^2$</span>
-                <span class="text-slate-300">Pangkat kuadrat</span>
+                <span class="text-slate-300"><?= htmlspecialchars(__t('exam.questions.pangkat_kuadrat', 'Pangkat kuadrat')) ?></span>
             </div>
             <div class="flex justify-between border-b border-white/5 pb-1.5">
                 <span class="text-amber-300">$\frac{a}{b}$</span>
-                <span class="text-slate-300">Pecahan (fraction)</span>
+                <span class="text-slate-300"><?= htmlspecialchars(__t('exam.questions.pecahan_fraction', 'Pecahan (fraction)')) ?></span>
             </div>
             <div class="flex justify-between border-b border-white/5 pb-1.5">
                 <span class="text-amber-300">$\sqrt{x}$</span>
-                <span class="text-slate-300">Bentuk akar</span>
+                <span class="text-slate-300"><?= htmlspecialchars(__t('exam.questions.bentuk_akar', 'Bentuk akar')) ?></span>
             </div>
             <div class="flex justify-between border-b border-white/5 pb-1.5">
                 <span class="text-amber-300">$\pm$ dan $\times$</span>
-                <span class="text-slate-300">Simbol plus-minus & kali</span>
+                <span class="text-slate-300"><?= htmlspecialchars(__t('exam.questions.simbol_plus_minus_kali', 'Simbol plus-minus & kali')) ?></span>
             </div>
             <div class="flex justify-between">
                 <span class="text-amber-300">$H_2SO_4$</span>
-                <span class="text-slate-300">Rumus kimia (indeks bawah)</span>
+                <span class="text-slate-300"><?= htmlspecialchars(__t('exam.questions.rumus_kimia_indeks_bawah', 'Rumus kimia (indeks bawah)')) ?></span>
             </div>
         </div>
         <button type="button" onclick="document.getElementById('mathHelperModal').classList.add('hidden')" 
                 class="w-full rounded-xl bg-blue-600 hover:bg-blue-500 py-2.5 text-xs font-bold text-white transition">
-            Saya Mengerti
+            <?= htmlspecialchars(__t('exam.questions.saya_mengerti', 'Saya Mengerti')) ?>
         </button>
     </div>
 </div>

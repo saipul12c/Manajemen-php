@@ -5,6 +5,7 @@
  * Manajemen-PHP
  */
 require_once __DIR__ . "/../../config/database.php";
+require_once __DIR__ . "/../../config/report_card_helper.php";
 
 requireLogin();
 requireRole(['guru', 'administrator']);
@@ -12,13 +13,13 @@ requireRole(['guru', 'administrator']);
 $school_info = getSchoolSettings($pdo);
 $selected_class_id = isset($_GET['class_id']) ? (int)$_GET['class_id'] : 0;
 
-$class_title_str = "Semua Siswa Terdaftar";
+$class_title_str = __t('akademik.gradebook_print.semua_siswa_terdaftar', 'Semua Siswa Terdaftar');
 if ($selected_class_id > 0) {
     $stmt_c = $pdo->prepare("SELECT name, grade_level FROM classes WHERE id = ?");
     $stmt_c->execute([$selected_class_id]);
     $c_row = $stmt_c->fetch();
     if ($c_row) {
-        $class_title_str = "Kelas " . $c_row['name'] . " (Tingkat " . $c_row['grade_level'] . ")";
+        $class_title_str = __t('akademik.gradebook_print.kelas', 'Kelas ') . $c_row['name'] . __t('akademik.gradebook_print.tingkat', ' (Tingkat ') . $c_row['grade_level'] . ')';
     }
 }
 
@@ -118,18 +119,18 @@ foreach ($students as $stu) {
 
     if ($final_grade >= 85) {
         $predikat = 'A';
-        $status_pass = 'Lulus Sangat Baik';
+        $status_pass = __t('akademik.gradebook_print.lulus_sangat_baik', 'Lulus Sangat Baik');
         $count_pass++;
     } elseif ($final_grade >= 75) {
         $predikat = 'B';
-        $status_pass = 'Lulus Baik';
+        $status_pass = __t('akademik.gradebook_print.lulus_baik', 'Lulus Baik');
         $count_pass++;
     } elseif ($final_grade >= 65) {
         $predikat = 'C';
-        $status_pass = 'Cukup / Remedial';
+        $status_pass = __t('akademik.gradebook_print.cukup_remedial', 'Cukup / Remedial');
     } else {
         $predikat = 'D';
-        $status_pass = 'Perlu Pendampingan';
+        $status_pass = __t('akademik.gradebook_print.perlu_pendampingan', 'Perlu Pendampingan');
     }
 
     $gradebook_data[] = [
@@ -150,11 +151,11 @@ $avg_grade = $total_stu > 0 ? round($sum_final / $total_stu, 1) : 0.0;
 $pass_pct  = $total_stu > 0 ? round(($count_pass / $total_stu) * 100, 1) : 0.0;
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Leger Nilai - <?= htmlspecialchars($class_title_str) ?> - <?= htmlspecialchars($school_info['school_name']) ?></title>
+    <title><?= htmlspecialchars(__t('akademik.gradebook_print.leger_nilai', 'Leger Nilai -')) ?> <?= htmlspecialchars($class_title_str) ?> - <?= htmlspecialchars($school_info['school_name']) ?></title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <style>
         @page {
@@ -365,17 +366,17 @@ $pass_pct  = $total_stu > 0 ? round(($count_pass / $total_stu) * 100, 1) : 0.0;
     <div class="toolbar">
         <div style="display: flex; align-items: center; gap: 8px;">
             <a href="gradebook.php?class_id=<?= $selected_class_id ?>" class="btn-back">
-                ← Kembali ke Buku Nilai
+                ← <?= htmlspecialchars(__t('akademik.gradebook_print.kembali_ke_buku_nilai', 'Kembali ke Buku Nilai')) ?>
             </a>
             <span style="opacity: 0.6;">|</span>
-            <span>Dokumen Leger Nilai Hasil Belajar</span>
+            <span><?= htmlspecialchars(__t('akademik.gradebook_print.dokumen_leger_nilai_hasil_belajar', 'Dokumen Leger Nilai Hasil Belajar')) ?></span>
         </div>
         <div style="display: flex; align-items: center; gap: 10px;">
             <a href="gradebook_export.php?class_id=<?= $selected_class_id ?>" class="btn-excel">
-                <i class="fa-solid fa-file-excel"></i> Unduh Excel (.csv)
+                <i class="fa-solid fa-file-excel"></i> <?= htmlspecialchars(__t('akademik.gradebook_print.unduh_excel_csv', 'Unduh Excel (.csv)')) ?>
             </a>
             <button onclick="window.print()" class="btn-print">
-                <i class="fa-solid fa-print"></i> Cetak / Simpan PDF
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('akademik.gradebook_print.cetak_simpan_pdf', 'Cetak / Simpan PDF')) ?>
             </button>
         </div>
     </div>
@@ -389,38 +390,38 @@ $pass_pct  = $total_stu > 0 ? round(($count_pass / $total_stu) * 100, 1) : 0.0;
             ?>
             <div class="kop-logo">
                 <?php if ($gb_logo_exists): ?>
-                    <img src="<?= htmlspecialchars($clean_gb_logo) ?>" alt="Logo" style="max-height: 70px; max-width: 70px; object-fit: contain;">
+                    <img src="<?= htmlspecialchars($clean_gb_logo) ?>" alt="<?= htmlspecialchars(__t('akademik.common.logo', 'Logo'), ENT_QUOTES, 'UTF-8') ?>" style="max-height: 70px; max-width: 70px; object-fit: contain;">
                 <?php else: ?>
                     <i class="fa-solid fa-graduation-cap"></i>
                 <?php endif; ?>
             </div>
             <div class="kop-text">
-                <h2>PEMERINTAH DAERAH PROVINSI / DINAS PENDIDIKAN</h2>
+                <h2><?= htmlspecialchars(__t('akademik.gradebook_print.pemerintah_daerah_provinsi_dinas', 'PEMERINTAH DAERAH PROVINSI / DINAS PENDIDIKAN')) ?></h2>
                 <h1><?= htmlspecialchars($school_info['school_name'] ?? 'SMA BINA BANGSA NUSANTARA') ?></h1>
-                <p><?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan Nasional No. 45') ?> | Telp: <?= htmlspecialchars($school_info['school_phone'] ?? '-') ?></p>
-                <p>Website: <?= htmlspecialchars($school_info['school_website'] ?? 'https://sekolah.sch.id') ?> | Email: <?= htmlspecialchars($school_info['school_email'] ?? 'info@sekolah.sch.id') ?></p>
+                <p><?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan Nasional No. 45') ?> <?= htmlspecialchars(__t('akademik.common.telp', '| Telp:')) ?> <?= htmlspecialchars($school_info['school_phone'] ?? '-') ?></p>
+                <p><?= htmlspecialchars(__t('akademik.common.website', 'Website:')) ?> <?= htmlspecialchars($school_info['school_website'] ?? 'https://sekolah.sch.id') ?> <?= htmlspecialchars(__t('akademik.common.email', '| Email:')) ?> <?= htmlspecialchars($school_info['school_email'] ?? 'info@sekolah.sch.id') ?></p>
             </div>
         </div>
 
         <!-- Judul -->
         <div class="doc-title">
-            <h3>LEGER REKAPITULASI NILAI HASIL BELAJAR SISWA</h3>
-            <p>Bobot: Presensi (10%) + Tugas (20%) + UH/SLM (20%) + UTS/STS (25%) + UKK/SAS/SAT (25%) | Standar KKM: 75</p>
+            <h3><?= htmlspecialchars(__t('akademik.gradebook_print.leger_rekapitulasi_nilai_hasil_belajar', 'LEGER REKAPITULASI NILAI HASIL BELAJAR SISWA')) ?></h3>
+            <p><?= htmlspecialchars(__t('akademik.gradebook_print.bobot_presensi_10_tugas_20_uh_slm_20_uts', 'Bobot: Presensi (10%) + Tugas (20%) + UH/SLM (20%) + UTS/STS (25%) + UKK/SAS/SAT (25%) | Standar KKM: 75')) ?></p>
         </div>
 
         <!-- Metadata -->
         <table class="meta-table">
             <tr>
-                <td style="width: 15%;">Tahun Ajaran</td>
-                <td style="width: 35%;">: <strong><?= htmlspecialchars($school_info['academic_year'] ?? '2026/2027 Ganjil') ?></strong></td>
-                <td style="width: 15%;">Rombel / Kelas</td>
+                <td style="width: 15%;"><?= htmlspecialchars(__t('akademik.common.tahun_ajaran', 'Tahun Ajaran')) ?></td>
+                <td style="width: 35%;">: <strong><?= htmlspecialchars($school_info['academic_year'] ?? __t('akademik.gradebook_print.2026_2027_ganjil', '2026/2027 Ganjil')) ?></strong></td>
+                <td style="width: 15%;"><?= htmlspecialchars(__t('akademik.gradebook_print.rombel_kelas', 'Rombel / Kelas')) ?></td>
                 <td style="width: 35%;">: <strong><?= htmlspecialchars($class_title_str) ?></strong></td>
             </tr>
             <tr>
-                <td>Tanggal Cetak</td>
-                <td>: <?= date('d F Y') ?></td>
-                <td>Total Peserta Didik</td>
-                <td>: <strong><?= $total_stu ?> Siswa</strong></td>
+                <td><?= htmlspecialchars(__t('akademik.gradebook_print.tanggal_cetak', 'Tanggal Cetak')) ?></td>
+                <td>: <?= htmlspecialchars(reportIndonesianDate(date('Y-m-d'))) ?></td>
+                <td><?= htmlspecialchars(__t('akademik.gradebook_print.total_peserta_didik', 'Total Peserta Didik')) ?></td>
+                <td>: <strong><?= $total_stu ?> <?= htmlspecialchars(__t('role.siswa', 'Siswa')) ?></strong></td>
             </tr>
         </table>
 
@@ -428,24 +429,24 @@ $pass_pct  = $total_stu > 0 ? round(($count_pass / $total_stu) * 100, 1) : 0.0;
         <table class="leger-table">
             <thead>
                 <tr>
-                    <th style="width: 4%;">No</th>
-                    <th style="width: 25%;">Nama Siswa</th>
-                    <th style="width: 12%;">NISN</th>
-                    <th style="width: 10%;">Kelas</th>
-                    <th style="width: 7%;">Presensi</th>
-                    <th style="width: 7%;">Tugas</th>
-                    <th style="width: 7%;">UH/SLM</th>
-                    <th style="width: 7%;">UTS/STS</th>
-                    <th style="width: 7%;">UKK/SAS</th>
-                    <th style="width: 8%;">Nilai Akhir</th>
-                    <th style="width: 6%;">Predikat</th>
+                    <th style="width: 4%;"><?= htmlspecialchars(__t('akademik.common.no', 'No')) ?></th>
+                    <th style="width: 25%;"><?= htmlspecialchars(__t('akademik.common.nama_siswa', 'Nama Siswa')) ?></th>
+                    <th style="width: 12%;"><?= htmlspecialchars(__t('tracer.nisn', 'NISN')) ?></th>
+                    <th style="width: 10%;"><?= htmlspecialchars(__t('akademik.common.kelas', 'Kelas')) ?></th>
+                    <th style="width: 7%;"><?= htmlspecialchars(__t('akademik.gradebook_print.presensi', 'Presensi')) ?></th>
+                    <th style="width: 7%;"><?= htmlspecialchars(__t('notif.badge_assignment', 'Tugas')) ?></th>
+                    <th style="width: 7%;"><?= htmlspecialchars(__t('akademik.gradebook_print.uh_slm', 'UH/SLM')) ?></th>
+                    <th style="width: 7%;"><?= htmlspecialchars(__t('akademik.gradebook_print.uts_sts', 'UTS/STS')) ?></th>
+                    <th style="width: 7%;"><?= htmlspecialchars(__t('akademik.gradebook_print.ukk_sas', 'UKK/SAS')) ?></th>
+                    <th style="width: 8%;"><?= htmlspecialchars(__t('akademik.common.nilai_akhir', 'Nilai Akhir')) ?></th>
+                    <th style="width: 6%;"><?= htmlspecialchars(__t('akademik.common.predikat', 'Predikat')) ?></th>
                 </tr>
             </thead>
             <tbody>
                 <?php if (empty($gradebook_data)): ?>
                     <tr>
                         <td colspan="11" class="text-center" style="padding: 20px;">
-                            Tidak ada data siswa pada kelas ini.
+                            <?= htmlspecialchars(__t('akademik.gradebook_print.tidak_ada_data_siswa_pada_kelas_ini', 'Tidak ada data siswa pada kelas ini.')) ?>
                         </td>
                     </tr>
                 <?php else: ?>
@@ -475,21 +476,21 @@ $pass_pct  = $total_stu > 0 ? round(($count_pass / $total_stu) * 100, 1) : 0.0;
 
         <!-- Ringkasan Statistik Kelas -->
         <div class="summary-box">
-            <strong>Analisis Ketuntasan Belajar:</strong>
-            <span style="margin-left: 15px;">Rata-rata Nilai: <strong><?= number_format($avg_grade, 1) ?></strong></span>
-            <span style="margin-left: 15px;">Nilai Tertinggi: <strong><?= number_format($max_grade, 1) ?></strong></span>
-            <span style="margin-left: 15px;">Nilai Terendah: <strong><?= number_format($min_grade == 100 ? 0 : $min_grade, 1) ?></strong></span>
-            <span style="margin-left: 15px;">Ketuntasan KKM: <strong><?= $count_pass ?> dari <?= $total_stu ?> Siswa (<?= $pass_pct ?>%)</strong></span>
+            <strong><?= htmlspecialchars(__t('akademik.gradebook_print.analisis_ketuntasan_belajar', 'Analisis Ketuntasan Belajar:')) ?></strong>
+            <span style="margin-left: 15px;"><?= htmlspecialchars(__t('akademik.gradebook_print.rata_rata_nilai', 'Rata-rata Nilai:')) ?> <strong><?= number_format($avg_grade, 1) ?></strong></span>
+            <span style="margin-left: 15px;"><?= htmlspecialchars(__t('akademik.gradebook_print.nilai_tertinggi', 'Nilai Tertinggi:')) ?> <strong><?= number_format($max_grade, 1) ?></strong></span>
+            <span style="margin-left: 15px;"><?= htmlspecialchars(__t('akademik.gradebook_print.nilai_terendah', 'Nilai Terendah:')) ?> <strong><?= number_format($min_grade == 100 ? 0 : $min_grade, 1) ?></strong></span>
+            <span style="margin-left: 15px;"><?= htmlspecialchars(__t('akademik.gradebook_print.ketuntasan_kkm', 'Ketuntasan KKM:')) ?> <strong><?= $count_pass ?> <?= htmlspecialchars(__t('akademik.common.dari', 'dari')) ?> <?= $total_stu ?> <?= htmlspecialchars(__t('akademik.common.siswa', 'Siswa (')) ?><?= $pass_pct ?>%)</strong></span>
         </div>
 
         <!-- Tanda Tangan -->
         <div class="signature-section" style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 30px; page-break-inside: avoid;">
             <div>
-                <p style="font-size: 9pt; color: #475569; margin-bottom: 4px; text-align: center;">Mengetahui,</p>
+                <p style="font-size: 9pt; color: #475569; margin-bottom: 4px; text-align: center;"><?= htmlspecialchars(__t('akademik.common.mengetahui', 'Mengetahui,')) ?></p>
                 <?= renderOfficialSignatureHtml($pdo, 'teacher', [
                     'teacher_id' => $user_id,
                     'custom_name' => $_SESSION['user_name'] ?? 'Dewi Lestari, M.Pd',
-                    'custom_title' => 'Wali Kelas / Guru Pengampu',
+                    'custom_title' => __t('akademik.gradebook_print.wali_kelas_guru_pengampu', 'Wali Kelas / Guru Pengampu'),
                     'doc_type' => 'LEGER_NILAI',
                     'doc_num' => "LEGER/{$school_info['academic_year']}/" . ($selected_class_id ?: 'ALL'),
                     'show_city_date' => false,
@@ -501,7 +502,7 @@ $pass_pct  = $total_stu > 0 ? round(($count_pass / $total_stu) * 100, 1) : 0.0;
                 <?= renderOfficialSignatureHtml($pdo, 'headmaster', [
                     'doc_type' => 'LEGER_NILAI',
                     'doc_num' => "LEGER/{$school_info['academic_year']}/" . ($selected_class_id ?: 'ALL'),
-                    'doc_title' => 'Leger Nilai Hasil Belajar',
+                    'doc_title' => __t('akademik.gradebook_print.leger_nilai_hasil_belajar', 'Leger Nilai Hasil Belajar'),
                     'show_city_date' => true,
                     'align' => 'center'
                 ]) ?>

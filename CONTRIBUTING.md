@@ -21,7 +21,7 @@ Dengan berkontribusi pada proyek ini, Anda setuju untuk mematuhi [Kode Etik (Cod
 1. **Fork** repositori ini ke akun GitHub Anda.
 2. **Clone** hasil fork ke komputer lokal:
    ```bash
-   git clone https://github.com/<username-anda>/Manajemen-php.git
+   git clone https://github.com/saipul12c/Manajemen-php.
    cd Manajemen-php
    ```
 3. **Tambahkan remote upstream** agar mudah sinkronisasi:
@@ -34,7 +34,7 @@ Dengan berkontribusi pada proyek ini, Anda setuju untuk mematuhi [Kode Etik (Cod
    # atau: fix/nama-perbaikan, docs/nama-dokumentasi
    ```
 5. **Siapkan lingkungan lokal**:
-   - Pastikan **PHP 8.0+**, **MySQL 8.0+**, dan Apache (XAMPP/Laragon) sudah berjalan.
+   - Pastikan **PHP 8.1+**, **MySQL 8.0+**, dan Apache (XAMPP/Laragon) sudah berjalan.
    - Konfigurasikan file `.env` sesuai kredensial database lokal Anda.
    - Buka aplikasi di browser — mekanisme *auto-migration* akan membuat tabel dan data awal secara otomatis.
 6. **Lakukan perubahan dan uji secara menyeluruh** pada seluruh role yang terkait (Administrator, Staf, Guru, Orang Tua, Siswa).
@@ -68,7 +68,7 @@ Gunakan prefiks berikut agar riwayat perubahan tetap rapi:
 
 ## Standar Kode & Keamanan
 
-Karena proyek ini dibangun dengan **PHP 8.0+ Native**, mohon perhatikan standar berikut sebelum mengajukan Pull Request:
+Karena proyek ini dibangun dengan **PHP 8.1+ Native**, mohon perhatikan standar berikut sebelum mengajukan Pull Request:
 
 - **Database**: Wajib menggunakan **PDO Prepared Statements** (`prepare` & `execute`) — dilarang menggabungkan input pengguna langsung ke dalam query SQL.
 - **Proteksi XSS**: Selalu escape output HTML yang berasal dari input pengguna atau database menggunakan `htmlspecialchars($val, ENT_QUOTES, 'UTF-8')`.

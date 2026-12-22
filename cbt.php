@@ -13,7 +13,7 @@ $success_msg = null;
 $active_tab = $_GET['tab'] ?? 'ppdb'; // 'ppdb' atau 'siswa'
 
 if (function_exists('isDbConnected') && !isDbConnected()) {
-    $error_msg = "Layanan Ujian CBT dinonaktifkan sementara karena koneksi database terputus.";
+    $error_msg = __t('cbt.db_disabled');
 }
 
 // -------------------------------------------------------------
@@ -21,11 +21,11 @@ if (function_exists('isDbConnected') && !isDbConnected()) {
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     if (function_exists('isDbConnected') && !isDbConnected()) {
-        $error_msg = "Layanan Ujian CBT dinonaktifkan sementara karena koneksi database terputus.";
+        $error_msg = __t('cbt.db_disabled');
     } elseif (!validateCsrfToken($_POST['csrf_token'] ?? '')) {
-        $error_msg = "Sesi formulir keamanan telah berakhir. Silakan ulangi pengisian.";
+        $error_msg = __t('cbt.csrf_expired');
     } elseif (function_exists('checkApiRateLimit') && !checkApiRateLimit($pdo, 'cbt_login', 10, 900)) {
-        $error_msg = "Terlalu banyak percobaan masuk CBT. Demi keamanan, silakan tunggu 15 menit sebelum mencoba kembali.";
+        $error_msg = __t('cbt.too_many_attempts');
     } else {
         $action = $_POST['action'];
 
@@ -39,7 +39,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $token_input = strtoupper(trim($_POST['token'] ?? ''));
 
             if (empty($reg_no) || empty($birth_date)) {
-                $error_msg = "Nomor Registrasi PPDB dan Tanggal Lahir wajib diisi.";
+                $error_msg = __t('cbt.ppdb_required');
             } else {
                 // 1. Cari data pendaftar di ppdb_registrations
                 $stmt_p = $pdo->prepare("SELECT * FROM ppdb_registrations WHERE registration_no = ? LIMIT 1");
@@ -47,11 +47,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $applicant = $stmt_p->fetch();
 
                 if (!$applicant) {
-                    $error_msg = "Nomor Registrasi '$reg_no' tidak terdaftar pada berkas PPDB sekolah.";
+                    $error_msg = __tf('cbt.ppdb_not_found', ['reg' => $reg_no]);
                 } elseif ($applicant['birth_date'] !== $birth_date) {
-                    $error_msg = "Tanggal lahir tidak cocok dengan data pendaftaran yang tertera di Kartu Peserta.";
+                    $error_msg = __t('cbt.ppdb_birth_mismatch');
                 } elseif (!empty($applicant['cbt_score']) || ($applicant['cbt_status'] ?? '') === 'selesai') {
-                    $error_msg = "Anda telah menyelesaikan sesi ujian seleksi PPDB (Skor: {$applicant['cbt_score']}). Lembar ujian tidak dapat diulang.";
+                    $error_msg = __tf('cbt.ppdb_completed', ['score' => $applicant['cbt_score']]);
                 } else {
                     // 2. Ambil paket ujian CBT PPDB aktif
                     $stmt_ex = $pdo->prepare("SELECT * FROM exams WHERE is_ppdb = 1 AND status = 'aktif' ORDER BY id DESC LIMIT 1");
@@ -59,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     $ppdb_exam = $stmt_ex->fetch();
 
                     if (!$ppdb_exam) {
-                        $error_msg = "Saat ini belum ada paket Ujian Seleksi PPDB yang sedang diaktifkan oleh Panitia.";
+                        $error_msg = __t('cbt.ppdb_no_exam');
                     } else {
                         // 3. Verifikasi Token Ujian dari Pengawas Ruang (jika ujian mewajibkan token)
                         $token_valid = true;
@@ -77,7 +77,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         }
 
                         if (!$token_valid) {
-                            $error_msg = "Token ujian ruangan tidak valid atau belum dirilis oleh Pengawas. Silakan minta token aktif kepada pengawas lab.";
+                            $error_msg = __t('cbt.ppdb_token_invalid');
                         } else {
                             // Otentikasi Berhasil! Regenerasi ID sesi & mulai ujian
                             session_regenerate_id(true);
@@ -101,7 +101,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             $token_input = strtoupper(trim($_POST['token'] ?? ''));
 
             if (empty($identity) || empty($password)) {
-                $error_msg = "NISN / Akun Siswa dan Kata Sandi wajib diisi.";
+                $error_msg = __t('cbt.student_required');
             } else {
                 // 1. Cari data siswa
                 $stmt_u = $pdo->prepare("SELECT * FROM users WHERE (nisn = ? OR email = ? OR name = ?) AND role = 'siswa' LIMIT 1");
@@ -109,13 +109,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 $student = $stmt_u->fetch();
 
                 if (!$student || !password_verify($password, $student['password'])) {
-                    $error_msg = "Identitas siswa atau kata sandi tidak cocok. Silakan periksa kembali Kartu Ujian Anda.";
+                    $error_msg = __t('cbt.student_invalid');
                 } elseif (in_array($student['status'] ?? 'aktif', ['dikeluarkan', 'skorsing', 'mutasi'], true)) {
-                    $error_msg = "Akses Ditolak: Status akun siswa saat ini sedang dinonaktifkan (" . strtoupper((string)$student['status']) . ").";
+                    $error_msg = __tf('cbt.student_inactive', ['status' => strtoupper((string)$student['status'])]);
                 } else {
                     // 2. Cari Ujian Aktif berdasarkan Token Pengawas Ruang
                     if (empty($token_input)) {
-                        $error_msg = "Token Ujian Ruangan wajib dimasukkan. Minta token rilis terkini kepada Pengawas Lab.";
+                        $error_msg = __t('cbt.student_token_required');
                     } else {
                         $stmt_ex = $pdo->prepare("
                             SELECT e.*, ep.room_name 
@@ -131,14 +131,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         $exam = $stmt_ex->fetch();
 
                         if (!$exam) {
-                            $error_msg = "Token '$token_input' tidak ditemukan atau ujian terkait belum diaktifkan oleh pengawas.";
+                            $error_msg = __tf('cbt.student_token_not_found', ['token' => $token_input]);
                         } else {
                             // Cek batasan kelas (jika ujian dikhususkan untuk kelas tertentu)
                             $target_cls = (int)($exam['class_id'] ?? 0);
                             $student_cls = (int)($student['class_id'] ?? 0);
 
                             if ($target_cls > 0 && $student_cls !== $target_cls) {
-                                $error_msg = "Ujian ini tidak dialokasikan untuk kelas Anda.";
+                                $error_msg = __t('cbt.student_class_mismatch');
                             } else {
                                 // Login Sesi Kiosk CBT Siswa
                                 session_regenerate_id(true);
@@ -159,11 +159,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Stasiun Ujian CBT Terpadu - <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?></title>
+    <title><?= htmlspecialchars(__t('cbt.meta_title')) ?> - <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?></title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -191,11 +191,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <?= htmlspecialchars($school_info['school_name'] ?? 'SMK / SMA BINA BANGSA') ?>
                     </h1>
                     <span class="rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider hidden sm:inline-flex items-center gap-1">
-                        <span class="flex h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span> CBT Kiosk Client
+                        <span class="flex h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse"></span> <?= htmlspecialchars(__t('cbt.kiosk_client')) ?>
                     </span>
                 </div>
                 <p class="text-[11px] text-slate-400 font-mono">
-                    Stasiun Pengerjaan Ujian Standar Nasional & Seleksi Masuk
+                    <?= htmlspecialchars(__t('cbt.station_sub')) ?>
                 </p>
             </div>
         </div>
@@ -210,7 +210,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             <!-- Jaringan Status -->
             <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300 flex items-center gap-1.5">
                 <span class="flex h-2 w-2 rounded-full bg-emerald-400 animate-ping"></span>
-                <span class="hidden md:inline">Terhubung Server</span>
+                <span class="hidden md:inline"><?= htmlspecialchars(__t('cbt.server_connected')) ?></span>
             </div>
         </div>
     </header>
@@ -220,18 +220,29 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         <div class="w-full max-w-xl space-y-6 my-auto">
 
             <!-- Banner Notifikasi Selesai / Status -->
+            <?php if (isset($_GET['already_taken'])): ?>
+                <script>
+                    // Ujian sudah pernah dikumpulkan: bersihkan draft lokal yang tersisa.
+                    try {
+                        localStorage.clear();
+                        sessionStorage.clear();
+                    } catch (e) {
+                        console.error('Storage clear err:', e);
+                    }
+                </script>
+            <?php endif; ?>
             <?php if (isset($_GET['completed'])): ?>
                 <div class="rounded-3xl border border-emerald-500/30 bg-gradient-to-r from-emerald-950/60 via-slate-900 to-slate-900 p-6 shadow-2xl space-y-2 text-center animate-in fade-in duration-200">
                     <div class="flex h-14 w-14 rounded-2xl bg-emerald-500/20 text-emerald-400 text-2xl mx-auto items-center justify-center border border-emerald-500/30">
                         <i class="fa-solid fa-circle-check"></i>
                     </div>
-                    <h3 class="text-lg font-black text-white">Lembar Ujian Berhasil Dikumpulkan!</h3>
+                    <h3 class="text-lg font-black text-white"><?= htmlspecialchars(__t('cbt.completed_title')) ?></h3>
                     <p class="text-xs text-emerald-300/90 max-w-md mx-auto leading-relaxed">
-                        Terima kasih atas kedisiplinan dan integritas Anda. Seluruh berkas jawaban telah aman tersimpan ke basis data sekolah.
+                        <?= htmlspecialchars(__t('cbt.completed_desc')) ?>
                     </p>
                     <div class="pt-2">
                         <span class="inline-flex items-center gap-1.5 text-[11px] font-mono text-slate-400 bg-white/5 border border-white/10 px-3 py-1 rounded-xl">
-                            <i class="fa-solid fa-arrows-rotate fa-spin text-blue-400"></i> Stasiun siap untuk peserta sesi berikutnya (<span id="resetTimer">10</span>s)
+                            <i class="fa-solid fa-arrows-rotate fa-spin text-blue-400"></i> <?= htmlspecialchars(__t('cbt.station_ready')) ?> (<span id="resetTimer">10</span>s)
                         </span>
                     </div>
                 </div>
@@ -261,8 +272,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <div class="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 flex items-center gap-3">
                     <i class="fa-solid fa-triangle-exclamation text-amber-400 text-xl shrink-0"></i>
                     <div>
-                        <strong class="text-white block font-bold">Sesi Ujian Telah Ditutup</strong>
-                        <span>Anda telah menyelesaikan pengerjaan untuk modul ini atau sesi Anda telah diarsipkan oleh pengawas ruang.</span>
+                        <strong class="text-white block font-bold"><?= htmlspecialchars(__t('cbt.already_taken_title')) ?></strong>
+                        <span><?= htmlspecialchars(__t('cbt.already_taken_desc')) ?></span>
                     </div>
                 </div>
             <?php endif; ?>
@@ -282,12 +293,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                     <button type="button" onclick="switchCbtTab('ppdb')" id="tabBtnPpdb" 
                             class="rounded-xl py-2.5 px-3 text-xs font-black transition cursor-pointer flex items-center justify-center gap-2 <?= $active_tab === 'ppdb' ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-slate-950 shadow-md shadow-amber-500/20' : 'text-slate-400 hover:text-white' ?>">
                         <i class="fa-solid fa-graduation-cap"></i>
-                        <span>Peserta PPDB Baru</span>
+                        <span><?= htmlspecialchars(__t('cbt.tab_ppdb')) ?></span>
                     </button>
                     <button type="button" onclick="switchCbtTab('siswa')" id="tabBtnSiswa" 
                             class="rounded-xl py-2.5 px-3 text-xs font-black transition cursor-pointer flex items-center justify-center gap-2 <?= $active_tab === 'siswa' ? 'bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-md shadow-blue-500/20' : 'text-slate-400 hover:text-white' ?>">
                         <i class="fa-solid fa-user-graduate"></i>
-                        <span>Siswa Sekolah Reguler</span>
+                        <span><?= htmlspecialchars(__t('cbt.tab_student')) ?></span>
                     </button>
                 </div>
 
@@ -297,11 +308,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <div id="cbtFormPpdb" class="<?= $active_tab === 'ppdb' ? '' : 'hidden' ?> space-y-5">
                     <div class="border-b border-white/10 pb-3">
                         <span class="inline-flex items-center gap-1 rounded-md bg-amber-500/10 text-amber-300 border border-amber-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                            Jalur Ujian Seleksi PPDB Online
+                            <?= htmlspecialchars(__t('cbt.ppdb_badge')) ?>
                         </span>
-                        <h2 class="text-base font-bold text-white mt-1">Masuk dengan Kartu Tanda Peserta PPDB</h2>
+                        <h2 class="text-base font-bold text-white mt-1"><?= htmlspecialchars(__t('cbt.ppdb_title')) ?></h2>
                         <p class="text-xs text-slate-400 mt-0.5">
-                            Data nomor registrasi dan tanggal lahir tercantum pada lembar bukti pendaftaran fisik.
+                            <?= htmlspecialchars(__t('cbt.ppdb_desc')) ?>
                         </p>
                     </div>
 
@@ -310,18 +321,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <input type="hidden" name="action" value="login_ppdb">
 
                         <div class="space-y-1">
-                            <label class="block text-xs font-bold text-slate-300">Nomor Registrasi PPDB</label>
+                            <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('cbt.reg_label')) ?></label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
                                     <i class="fa-solid fa-id-badge"></i>
                                 </span>
-                                <input type="text" name="registration_no" required placeholder="Contoh: PPDB-2026-0001"
+                                <input type="text" name="registration_no" required placeholder="<?= htmlspecialchars(__t('cbt.reg_placeholder')) ?>"
                                        class="w-full rounded-2xl border border-white/10 bg-slate-950 pl-10 pr-4 py-3 text-sm text-white font-mono font-bold focus:border-amber-400 focus:outline-none uppercase">
                             </div>
                         </div>
 
                         <div class="space-y-1">
-                            <label class="block text-xs font-bold text-slate-300">Tanggal Lahir Calon Siswa</label>
+                            <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('cbt.birth_label')) ?></label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
                                     <i class="fa-solid fa-calendar-day"></i>
@@ -333,21 +344,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
 
                         <div class="space-y-1">
                             <div class="flex items-center justify-between">
-                                <label class="block text-xs font-bold text-slate-300">Token Ujian Ruangan</label>
-                                <span class="text-[10px] text-amber-300 font-medium">Dirilis oleh Pengawas Lab</span>
+                                <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('cbt.token_label')) ?></label>
+                                <span class="text-[10px] text-amber-300 font-medium"><?= htmlspecialchars(__t('cbt.token_released')) ?></span>
                             </div>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
                                     <i class="fa-solid fa-key"></i>
                                 </span>
-                                <input type="text" name="token" maxlength="10" placeholder="6 Karakter Token (Contoh: WXYZ24)"
+                                <input type="text" name="token" maxlength="10" placeholder="<?= htmlspecialchars(__t('cbt.token_placeholder')) ?>"
                                        class="w-full rounded-2xl border border-amber-500/40 bg-slate-950 pl-10 pr-4 py-3 text-sm text-amber-300 font-mono font-black tracking-widest uppercase focus:border-amber-400 focus:outline-none">
                             </div>
                         </div>
 
                         <button type="submit" 
                                 class="w-full rounded-2xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 py-3.5 px-5 font-black text-xs uppercase tracking-wider shadow-lg shadow-amber-500/25 transition cursor-pointer inline-flex items-center justify-center gap-2">
-                            <span>Mulai Ujian Seleksi PPDB</span>
+                            <span><?= htmlspecialchars(__t('cbt.ppdb_submit')) ?></span>
                             <i class="fa-solid fa-arrow-right"></i>
                         </button>
                     </form>
@@ -359,11 +370,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                 <div id="cbtFormSiswa" class="<?= $active_tab === 'siswa' ? '' : 'hidden' ?> space-y-5">
                     <div class="border-b border-white/10 pb-3">
                         <span class="inline-flex items-center gap-1 rounded-md bg-blue-500/10 text-blue-300 border border-blue-500/30 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider">
-                            Asesmen Sumatif & Ujian Harian
+                            <?= htmlspecialchars(__t('cbt.student_badge')) ?>
                         </span>
-                        <h2 class="text-base font-bold text-white mt-1">Masuk dengan Akun Siswa & Token Ruang</h2>
+                        <h2 class="text-base font-bold text-white mt-1"><?= htmlspecialchars(__t('cbt.student_title')) ?></h2>
                         <p class="text-xs text-slate-400 mt-0.5">
-                            Gunakan NISN atau username akun Anda dan masukkan token yang tertulis di papan tulis.
+                            <?= htmlspecialchars(__t('cbt.student_desc')) ?>
                         </p>
                     </div>
 
@@ -372,44 +383,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
                         <input type="hidden" name="action" value="login_student">
 
                         <div class="space-y-1">
-                            <label class="block text-xs font-bold text-slate-300">NISN / Username Siswa</label>
+                            <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('cbt.identity_label')) ?></label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
                                     <i class="fa-solid fa-user"></i>
                                 </span>
-                                <input type="text" name="identity" required placeholder="Masukkan NISN atau Email Siswa"
+                                <input type="text" name="identity" required placeholder="<?= htmlspecialchars(__t('cbt.identity_placeholder')) ?>"
                                        class="w-full rounded-2xl border border-white/10 bg-slate-950 pl-10 pr-4 py-3 text-sm text-white font-mono focus:border-blue-400 focus:outline-none">
                             </div>
                         </div>
 
                         <div class="space-y-1">
-                            <label class="block text-xs font-bold text-slate-300">Kata Sandi Akun</label>
+                            <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('cbt.password_label')) ?></label>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
                                     <i class="fa-solid fa-lock"></i>
                                 </span>
-                                <input type="password" name="password" required placeholder="Kata Sandi Ujian Anda"
+                                <input type="password" name="password" required placeholder="<?= htmlspecialchars(__t('cbt.password_placeholder')) ?>"
                                        class="w-full rounded-2xl border border-white/10 bg-slate-950 pl-10 pr-4 py-3 text-sm text-white focus:border-blue-400 focus:outline-none">
                             </div>
                         </div>
 
                         <div class="space-y-1">
                             <div class="flex items-center justify-between">
-                                <label class="block text-xs font-bold text-slate-300">Token Ujian Ruangan</label>
-                                <span class="text-[10px] text-blue-300 font-medium">Wajib dari Pengawas Lab</span>
+                                <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('cbt.token_label')) ?></label>
+                                <span class="text-[10px] text-blue-300 font-medium"><?= htmlspecialchars(__t('cbt.token_required')) ?></span>
                             </div>
                             <div class="relative">
                                 <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-500">
                                     <i class="fa-solid fa-key"></i>
                                 </span>
-                                <input type="text" name="token" required maxlength="10" placeholder="6 Karakter Token (Contoh: WXYZ24)"
+                                <input type="text" name="token" required maxlength="10" placeholder="<?= htmlspecialchars(__t('cbt.token_placeholder')) ?>"
                                        class="w-full rounded-2xl border border-blue-500/40 bg-slate-950 pl-10 pr-4 py-3 text-sm text-blue-300 font-mono font-black tracking-widest uppercase focus:border-blue-400 focus:outline-none">
                             </div>
                         </div>
 
                         <button type="submit" 
                                 class="w-full rounded-2xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white py-3.5 px-5 font-black text-xs uppercase tracking-wider shadow-lg shadow-blue-500/25 transition cursor-pointer inline-flex items-center justify-center gap-2">
-                            <span>Buka Lembar Ujian</span>
+                            <span><?= htmlspecialchars(__t('cbt.student_submit')) ?></span>
                             <i class="fa-solid fa-arrow-right"></i>
                         </button>
                     </form>
@@ -421,10 +432,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
             <div class="rounded-2xl border border-white/5 bg-slate-900/40 p-4 text-xs text-slate-400 flex items-center justify-between">
                 <span class="flex items-center gap-2">
                     <i class="fa-solid fa-circle-info text-blue-400"></i>
-                    <span>Pengawas ruang belum membagikan token? Tunggu aba-aba resmi di dalam kelas.</span>
+                    <span><?= htmlspecialchars(__t('cbt.guide')) ?></span>
                 </span>
-                <a href="auth/login.php" class="text-slate-500 hover:text-slate-300 transition text-[11px] font-mono shrink-0 ml-2" title="Portal Login Staf / Guru Pengawas">
-                    <i class="fa-solid fa-user-lock"></i> Portal Guru
+                <a href="auth/login.php" class="text-slate-500 hover:text-slate-300 transition text-[11px] font-mono shrink-0 ml-2" title="<?= htmlspecialchars(__t('cbt.teacher_portal_title')) ?>">
+                    <i class="fa-solid fa-user-lock"></i> <?= htmlspecialchars(__t('cbt.teacher_portal')) ?>
                 </a>
             </div>
 
@@ -436,7 +447,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
         <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
             <span>&copy; <?= date('Y') ?> <?= htmlspecialchars($school_info['school_name'] ?? 'Sekolah') ?>. CBT Station System.</span>
             <div class="flex items-center gap-3 text-[11px]">
-                <a href="ppdb/ppdb.php?tab=cek" class="hover:text-slate-300 transition">Cek Status PPDB</a>
+                <a href="ppdb/ppdb.php?tab=cek" class="hover:text-slate-300 transition"><?= htmlspecialchars(__t('cbt.check_ppdb')) ?></a>
                 <span>&bull;</span>
                 <span class="font-mono text-slate-400">Kiosk v2.6.4</span>
             </div>

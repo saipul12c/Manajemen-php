@@ -2,6 +2,7 @@
 require_once __DIR__ . "/../../config/database.php";
 
 requireRole(['staf', 'administrator', 'guru']);
+requireStaffCapability('letters');
 
 $user_id = (int) $_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'staf';
@@ -47,10 +48,10 @@ $message_type = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'create_sppd') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('surat.sppd.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } elseif (!in_array($user_role, ['staf', 'administrator'])) {
-        $message = "Anda tidak memiliki hak akses membuat SPPD.";
+        $message = __t('surat.sppd.msg.no_permission_create', 'Anda tidak memiliki hak akses membuat SPPD.');
         $message_type = "error";
     } else {
         $employee_id = (int)($_POST['employee_id'] ?? 0);
@@ -72,24 +73,44 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $lodging_cost = (float)($_POST['lodging_cost'] ?? 0);
         $other_cost = (float)($_POST['other_cost'] ?? 0);
 
-        // Hitung durasi hari
-        $d1 = new DateTime($departure_date);
-        $d2 = new DateTime($return_date);
-        $duration_days = max(1, $d1->diff($d2)->days + 1);
+        // Validasi & hitung durasi hari
+        $d1 = DateTime::createFromFormat('Y-m-d', $departure_date);
+        $d2 = DateTime::createFromFormat('Y-m-d', $return_date);
+        $date_ok = $d1 && $d2
+            && $d1->format('Y-m-d') === $departure_date
+            && $d2->format('Y-m-d') === $return_date
+            && $d2 >= $d1;
+        if (!$date_ok) {
+            $message = __t('surat.sppd.msg.invalid_dates', 'Tanggal berangkat/kembali tidak valid atau tanggal kembali lebih awal dari tanggal berangkat.');
+            $message_type = "error";
+        }
+        $duration_days = $date_ok ? max(1, $d1->diff($d2)->days + 1) : 1;
 
         $total_cost = ($daily_allowance * $duration_days) + $transport_cost + $lodging_cost + $other_cost;
 
-        // Auto-generate nomor SPPD jika kosong
+        // Auto-generate nomor SPPD jika kosong (cari nomor bebas, bukan sekadar COUNT+1)
         if ($sppd_number === '') {
             $year = date('Y');
-            $stmt_cnt = $pdo->query("SELECT COUNT(*) FROM official_travel_orders WHERE YEAR(created_at) = $year");
+            $stmt_cnt = $pdo->prepare("SELECT COUNT(*) FROM official_travel_orders WHERE YEAR(created_at) = ?");
+            $stmt_cnt->execute([$year]);
             $next_seq = (int)$stmt_cnt->fetchColumn() + 1;
-            $sppd_number = sprintf("094/%03d/SPPD/421.3/%s", $next_seq, $year);
+            do {
+                $candidate_number = sprintf("094/%03d/SPPD/421.3/%s", $next_seq, $year);
+                $stmt_chk_no = $pdo->prepare("SELECT 1 FROM official_travel_orders WHERE sppd_number = ? LIMIT 1");
+                $stmt_chk_no->execute([$candidate_number]);
+                $number_exists = (bool)$stmt_chk_no->fetchColumn();
+                if ($number_exists) {
+                    $next_seq++;
+                }
+            } while ($number_exists);
+            $sppd_number = $candidate_number;
         }
 
         if ($employee_id <= 0 || empty($purpose) || empty($destination)) {
-            $message = "Pegawai yang ditugaskan, maksud perjalanan dinas, dan tujuan wajib diisi.";
+            $message = __t('surat.sppd.msg.required_fields', 'Pegawai yang ditugaskan, maksud perjalanan dinas, dan tujuan wajib diisi.');
             $message_type = "error";
+        } elseif (!$date_ok) {
+            // Pesan validasi tanggal sudah diset di atas.
         } else {
             try {
                 $stmt = $pdo->prepare("
@@ -106,10 +127,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 ]);
 
                 logActivity($pdo, 'CREATE_SPPD', "Membuat SPPD No: $sppd_number untuk pegawai ID #$employee_id");
-                $message = "SPPD dan Surat Tugas berhasil diterbitkan!";
+                $message = __t('surat.sppd.msg.created', 'SPPD dan Surat Tugas berhasil diterbitkan!');
                 $message_type = "success";
             } catch (PDOException $e) {
-                $message = "Gagal menerbitkan SPPD: " . $e->getMessage();
+                error_log('Create SPPD failed: ' . $e->getMessage());
+                $message = __t('surat.sppd.msg.create_failed', 'Gagal menerbitkan SPPD. Pastikan nomor SPPD belum dipakai dan data tanggal benar.');
                 $message_type = "error";
             }
         }
@@ -121,10 +143,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'update_status') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('surat.sppd.msg.invalid_csrf', 'Token keamanan tidak valid.');
         $message_type = "error";
     } elseif (!in_array($user_role, ['staf', 'administrator'])) {
-        $message = "Akses ditolak.";
+        $message = __t('surat.sppd.msg.access_denied', 'Akses ditolak.');
         $message_type = "error";
     } else {
         $sppd_id = (int)($_POST['sppd_id'] ?? 0);
@@ -133,7 +155,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt = $pdo->prepare("UPDATE official_travel_orders SET status = ? WHERE id = ?");
             $stmt->execute([$new_status, $sppd_id]);
             logActivity($pdo, 'UPDATE_SPPD_STATUS', "Mengubah status SPPD #$sppd_id menjadi $new_status");
-            $message = "Status SPPD berhasil diperbarui.";
+            $message = __t('surat.sppd.msg.status_updated', 'Status SPPD berhasil diperbarui.');
             $message_type = "success";
         }
     }
@@ -212,7 +234,7 @@ $stmt_staff = $pdo->query("
 ");
 $staff_list = $stmt_staff->fetchAll(PDO::FETCH_ASSOC);
 
-$page_title = "Surat Perintah Perjalanan Dinas (SPPD)";
+$page_title = __t('surat.sppd.page_title', 'Surat Perintah Perjalanan Dinas (SPPD)');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -221,22 +243,22 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-sm text-gray-500 mb-1">
-                <a href="../index.php" class="hover:text-blue-600">Dashboard</a>
+                <a href="../index.php" class="hover:text-blue-600"><?= htmlspecialchars(__t('surat.sppd.breadcrumb.dashboard', 'Dashboard')) ?></a>
                 <span>/</span>
-                <span class="text-gray-700 font-medium">Layanan Administrasi</span>
+                <span class="text-gray-700 font-medium"><?= htmlspecialchars(__t('surat.sppd.breadcrumb.service', 'Layanan Administrasi')) ?></span>
                 <span>/</span>
-                <span class="text-gray-900 font-semibold">SPPD & Biaya Perjalanan Dinas</span>
+                <span class="text-gray-900 font-semibold"><?= htmlspecialchars(__t('surat.sppd.breadcrumb.sppd', 'SPPD & Biaya Perjalanan Dinas')) ?></span>
             </div>
             <h1 class="text-2xl font-bold text-gray-800 flex items-center gap-2">
-                <i class="fas fa-briefcase text-blue-600"></i> Surat Perintah Perjalanan Dinas (SPPD)
+                <i class="fas fa-briefcase text-blue-600"></i> <?= htmlspecialchars(__t('surat.sppd.page_title', 'Surat Perintah Perjalanan Dinas (SPPD)')) ?>
             </h1>
-            <p class="text-sm text-gray-500 mt-1">Penerbitan Surat Tugas, Formulir Visum SPPD, dan Perhitungan Rincian Biaya Dinas Pegawai</p>
+            <p class="text-sm text-gray-500 mt-1"><?= htmlspecialchars(__t('surat.sppd.subtitle', 'Penerbitan Surat Tugas, Formulir Visum SPPD, dan Perhitungan Rincian Biaya Dinas Pegawai')) ?></p>
         </div>
 
         <?php if (in_array($user_role, ['staf', 'administrator'])): ?>
         <div class="flex gap-2">
             <button onclick="openModal('modalCreateSppd')" class="px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition">
-                <i class="fas fa-plus"></i> Terbitkan SPPD Baru
+                <i class="fas fa-plus"></i> <?= htmlspecialchars(__t('surat.sppd.btn.create', 'Terbitkan SPPD Baru')) ?>
             </button>
         </div>
         <?php endif; ?>
@@ -255,7 +277,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-400">Total SPPD Terbit</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-400"><?= htmlspecialchars(__t('surat.sppd.kpi.total', 'Total SPPD Terbit')) ?></p>
                     <h3 class="text-2xl font-bold text-gray-800 mt-1"><?= number_format($stats['total']) ?></h3>
                 </div>
                 <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-xl">
@@ -266,7 +288,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-amber-500">Sedang Berjalan</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-amber-500"><?= htmlspecialchars(__t('surat.sppd.kpi.active', 'Sedang Berjalan')) ?></p>
                     <h3 class="text-2xl font-bold text-amber-600 mt-1"><?= number_format($stats['aktif']) ?></h3>
                 </div>
                 <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-xl">
@@ -277,7 +299,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600">Selesai / Terlaksana</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-emerald-600"><?= htmlspecialchars(__t('surat.sppd.kpi.completed', 'Selesai / Terlaksana')) ?></p>
                     <h3 class="text-2xl font-bold text-emerald-600 mt-1"><?= number_format($stats['selesai']) ?></h3>
                 </div>
                 <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center text-xl">
@@ -288,7 +310,7 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="bg-white p-5 rounded-xl border border-gray-200 shadow-sm">
             <div class="flex items-center justify-between">
                 <div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-purple-600">Total Anggaran SPPD</p>
+                    <p class="text-xs font-semibold uppercase tracking-wider text-purple-600"><?= htmlspecialchars(__t('surat.sppd.kpi.budget', 'Total Anggaran SPPD')) ?></p>
                     <h3 class="text-2xl font-bold text-purple-700 mt-1">Rp <?= number_format($stats['total_budget'], 0, ',', '.') ?></h3>
                 </div>
                 <div class="w-12 h-12 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center text-xl">
@@ -303,25 +325,25 @@ require_once __DIR__ . "/../includes/header.php";
         <form method="GET" class="flex flex-col md:flex-row gap-3">
             <div class="flex-1 relative">
                 <i class="fas fa-search absolute left-3 top-3.5 text-gray-400 text-sm"></i>
-                <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Cari nomor SPPD, nama pegawai, tujuan dinas..." class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
+                <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="<?= htmlspecialchars(__t('surat.sppd.search.placeholder', 'Cari nomor SPPD, nama pegawai, tujuan dinas...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full pl-9 pr-4 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
             </div>
             <div class="w-full md:w-48">
                 <select name="status" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                    <option value="">-- Semua Status --</option>
-                    <option value="disetujui" <?= $filter_status === 'disetujui' ? 'selected' : '' ?>>Disetujui / Aktif</option>
-                    <option value="selesai" <?= $filter_status === 'selesai' ? 'selected' : '' ?>>Selesai</option>
-                    <option value="dibatalkan" <?= $filter_status === 'dibatalkan' ? 'selected' : '' ?>>Dibatalkan</option>
+                    <option value=""><?= htmlspecialchars(__t('surat.sppd.filter.all_status', '-- Semua Status --')) ?></option>
+                    <option value="disetujui" <?= $filter_status === 'disetujui' ? 'selected' : '' ?>><?= htmlspecialchars(__t('surat.sppd.filter.status_approved', 'Disetujui / Aktif')) ?></option>
+                    <option value="selesai" <?= $filter_status === 'selesai' ? 'selected' : '' ?>><?= htmlspecialchars(__t('surat.sppd.filter.status_done', 'Selesai')) ?></option>
+                    <option value="dibatalkan" <?= $filter_status === 'dibatalkan' ? 'selected' : '' ?>><?= htmlspecialchars(__t('surat.sppd.filter.status_cancelled', 'Dibatalkan')) ?></option>
                 </select>
             </div>
             <div class="w-full md:w-36">
                 <select name="year" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
                     <?php for ($y = date('Y') + 1; $y >= 2022; $y--): ?>
-                        <option value="<?= $y ?>" <?= (string)$filter_year === (string)$y ? 'selected' : '' ?>>Tahun <?= $y ?></option>
+                        <option value="<?= $y ?>" <?= (string)$filter_year === (string)$y ? 'selected' : '' ?>><?= htmlspecialchars(__tf('surat.sppd.filter.year', ['year' => $y], 'Tahun :year')) ?></option>
                     <?php endfor; ?>
                 </select>
             </div>
             <button type="submit" class="px-4 py-2 bg-gray-800 hover:bg-gray-900 text-white rounded-lg text-sm font-semibold transition">
-                <i class="fas fa-filter mr-1"></i> Filter
+                <i class="fas fa-filter mr-1"></i> <?= htmlspecialchars(__t('surat.sppd.btn.filter', 'Filter')) ?>
             </button>
             <?php if ($search || $filter_status || $filter_year !== date('Y')): ?>
                 <a href="sppd.php" class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-semibold flex items-center justify-center transition">
@@ -337,13 +359,13 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-left text-sm text-gray-600">
                 <thead class="bg-gray-50 border-b border-gray-200 text-gray-700 font-semibold text-xs uppercase tracking-wider">
                     <tr>
-                        <th class="px-4 py-3.5">Nomor SPPD & Tugas</th>
-                        <th class="px-4 py-3.5">Pegawai Penerima Tugas</th>
-                        <th class="px-4 py-3.5">Maksud & Tempat Tujuan</th>
-                        <th class="px-4 py-3.5">Jadwal & Durasi</th>
-                        <th class="px-4 py-3.5">Rincian Anggaran</th>
-                        <th class="px-4 py-3.5 text-center">Status</th>
-                        <th class="px-4 py-3.5 text-right">Aksi & Dokumen</th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('surat.sppd.table.number', 'Nomor SPPD & Tugas')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('surat.sppd.table.employee', 'Pegawai Penerima Tugas')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('surat.sppd.table.purpose', 'Maksud & Tempat Tujuan')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('surat.sppd.table.schedule', 'Jadwal & Durasi')) ?></th>
+                        <th class="px-4 py-3.5"><?= htmlspecialchars(__t('surat.sppd.table.budget', 'Rincian Anggaran')) ?></th>
+                        <th class="px-4 py-3.5 text-center"><?= htmlspecialchars(__t('surat.sppd.table.status', 'Status')) ?></th>
+                        <th class="px-4 py-3.5 text-right"><?= htmlspecialchars(__t('surat.sppd.table.actions', 'Aksi & Dokumen')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-gray-100">
@@ -351,7 +373,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <tr>
                             <td colspan="7" class="px-4 py-12 text-center text-gray-400">
                                 <i class="fas fa-folder-open text-4xl mb-2 text-gray-300"></i>
-                                <p>Belum ada data Surat Perintah Perjalanan Dinas (SPPD) tercatat.</p>
+                                <p><?= htmlspecialchars(__t('surat.sppd.empty', 'Belum ada data Surat Perintah Perjalanan Dinas (SPPD) tercatat.')) ?></p>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -365,7 +387,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         </div>
                                     <?php endif; ?>
                                     <div class="text-[11px] text-gray-400 mt-0.5">
-                                        Sumber: <?= htmlspecialchars($ord['budget_source']) ?>
+                                        <?= htmlspecialchars(__t('surat.sppd.label.source', 'Sumber')) ?>: <?= htmlspecialchars($ord['budget_source']) ?>
                                     </div>
                                 </td>
                                 <td class="px-4 py-3.5">
@@ -379,7 +401,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         <i class="fas fa-map-marker-alt"></i> <?= htmlspecialchars($ord['destination']) ?>
                                     </div>
                                     <div class="text-[11px] text-gray-400 mt-0.5">
-                                        Angkutan: <?= htmlspecialchars($ord['transport_type']) ?>
+                                        <?= htmlspecialchars(__t('surat.sppd.label.transport', 'Angkutan')) ?>: <?= htmlspecialchars($ord['transport_type']) ?>
                                     </div>
                                 </td>
                                 <td class="px-4 py-3.5 whitespace-nowrap">
@@ -388,7 +410,7 @@ require_once __DIR__ . "/../includes/header.php";
                                     </div>
                                     <div class="text-xs text-gray-500 mt-0.5">
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-700">
-                                            <i class="far fa-clock mr-1"></i> <?= $ord['duration_days'] ?> Hari Kerja
+                                            <i class="far fa-clock mr-1"></i> <?= htmlspecialchars(__tf('surat.sppd.label.work_days', ['days' => $ord['duration_days']], ':days Hari Kerja')) ?>
                                         </span>
                                     </div>
                                 </td>
@@ -397,7 +419,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         Rp <?= number_format($ord['total_cost'], 0, ',', '.') ?>
                                     </div>
                                     <div class="text-[11px] text-gray-500 mt-0.5">
-                                        Uang Saku: Rp <?= number_format($ord['daily_allowance'] * $ord['duration_days'], 0, ',', '.') ?>
+                                        <?= htmlspecialchars(__t('surat.sppd.label.allowance', 'Uang Saku')) ?>: Rp <?= number_format($ord['daily_allowance'] * $ord['duration_days'], 0, ',', '.') ?>
                                     </div>
                                     <?php if ($ord['transport_cost'] > 0 || $ord['lodging_cost'] > 0): ?>
                                         <div class="text-[10px] text-gray-400">
@@ -421,18 +443,18 @@ require_once __DIR__ . "/../includes/header.php";
                                 </td>
                                 <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                     <div class="flex items-center justify-end gap-1.5">
-                                        <a href="sppd_print.php?id=<?= $ord['id'] ?>" target="_blank" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition" title="Cetak Format Lembar SPPD & Visum Lengkap">
+                                        <a href="sppd_print.php?id=<?= $ord['id'] ?>" target="_blank" class="px-2.5 py-1.5 bg-blue-50 hover:bg-blue-100 text-blue-700 rounded-lg text-xs font-semibold flex items-center gap-1 transition" title="<?= htmlspecialchars(__t('surat.sppd.title.print', 'Cetak Format Lembar SPPD & Visum Lengkap'), ENT_QUOTES, 'UTF-8') ?>">
                                             <i class="fas fa-print"></i> SPPD
                                         </a>
 
                                         <?php if (in_array($user_role, ['staf', 'administrator'])): ?>
                                             <?php if ($ord['status'] === 'disetujui'): ?>
-                                                <form method="POST" class="inline" onsubmit="return confirm('Tandai perjalanan dinas ini telah selesai?');">
+                                                <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('surat.sppd.confirm.finish', 'Tandai perjalanan dinas ini telah selesai?')), ENT_QUOTES, 'UTF-8') ?>);">
                                                     <?= csrfField() ?>
                                                     <input type="hidden" name="action" value="update_status">
                                                     <input type="hidden" name="sppd_id" value="<?= $ord['id'] ?>">
                                                     <input type="hidden" name="status" value="selesai">
-                                                    <button type="submit" class="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold transition" title="Selesaikan SPPD">
+                                                    <button type="submit" class="px-2 py-1.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-lg text-xs font-semibold transition" title="<?= htmlspecialchars(__t('surat.sppd.title.finish', 'Selesaikan SPPD'), ENT_QUOTES, 'UTF-8') ?>">
                                                         <i class="fas fa-check"></i>
                                                     </button>
                                                 </form>
@@ -456,9 +478,9 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="flex items-center justify-between pb-4 border-b border-gray-100 mb-5">
             <div>
                 <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
-                    <i class="fas fa-file-invoice text-blue-600"></i> Penerbitan Surat Perintah Perjalanan Dinas (SPPD)
+                    <i class="fas fa-file-invoice text-blue-600"></i> <?= htmlspecialchars(__t('surat.sppd.modal.title', 'Penerbitan Surat Perintah Perjalanan Dinas (SPPD)')) ?>
                 </h3>
-                <p class="text-xs text-gray-500 mt-0.5">Sesuai Format Juknis Pengelolaan Keuangan & Standar Dinas Pendidikan</p>
+                <p class="text-xs text-gray-500 mt-0.5"><?= htmlspecialchars(__t('surat.sppd.modal.subtitle', 'Sesuai Format Juknis Pengelolaan Keuangan & Standar Dinas Pendidikan')) ?></p>
             </div>
             <button onclick="closeModal('modalCreateSppd')" class="text-gray-400 hover:text-gray-600 text-xl font-bold">
                 <i class="fas fa-times"></i>
@@ -471,9 +493,9 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Pegawai Ditugaskan *</label>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.employee', 'Pegawai Ditugaskan *')) ?></label>
                     <select name="employee_id" required class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
-                        <option value="">-- Pilih Pegawai / Guru / Staf --</option>
+                        <option value=""><?= htmlspecialchars(__t('surat.sppd.form.employee_select', '-- Pilih Pegawai / Guru / Staf --')) ?></option>
                         <?php foreach ($staff_list as $stf): ?>
                             <option value="<?= $stf['id'] ?>">
                                 <?= htmlspecialchars($stf['nama_lengkap']) ?> (<?= ucfirst($stf['role']) ?> - NIP: <?= htmlspecialchars($stf['nip'] ?: '-') ?>)
@@ -482,49 +504,49 @@ require_once __DIR__ . "/../includes/header.php";
                     </select>
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Nomor SPPD (Kosongkan untuk Otomatis)</label>
-                    <input type="text" name="sppd_number" placeholder="Contoh: 094/012/SPPD/421.3/<?= date('Y') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-mono">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.number', 'Nomor SPPD (Kosongkan untuk Otomatis)')) ?></label>
+                    <input type="text" name="sppd_number" placeholder="<?= htmlspecialchars(__tf('surat.sppd.form.number_placeholder', ['year' => date('Y')], 'Contoh: 094/012/SPPD/421.3/:year'), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg font-mono">
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Nomor Surat Tugas (ST)</label>
-                    <input type="text" name="st_number" placeholder="Contoh: 090/045/ST/421.3/<?= date('Y') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.st_number', 'Nomor Surat Tugas (ST)')) ?></label>
+                    <input type="text" name="st_number" placeholder="<?= htmlspecialchars(__tf('surat.sppd.form.st_placeholder', ['year' => date('Y')], 'Contoh: 090/045/ST/421.3/:year'), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Sumber Pembebanan Anggaran</label>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.budget_source', 'Sumber Pembebanan Anggaran')) ?></label>
                     <input type="text" name="budget_source" value="BOS Reguler TA <?= date('Y') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-gray-700 mb-1">Maksud / Keperluan Perjalanan Dinas *</label>
-                <textarea name="purpose" rows="2" required placeholder="Contoh: Menghadiri Rapat Koordinasi Penyusunan RKAS Tingkat Cabang Dinas Pendidikan..." class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></textarea>
+                <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.purpose', 'Maksud / Keperluan Perjalanan Dinas *')) ?></label>
+                <textarea name="purpose" rows="2" required placeholder="<?= htmlspecialchars(__t('surat.sppd.form.purpose_placeholder', 'Contoh: Menghadiri Rapat Koordinasi Penyusunan RKAS Tingkat Cabang Dinas Pendidikan...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"></textarea>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Tempat Berangkat</label>
-                    <input type="text" name="origin" value="<?= htmlspecialchars($school_settings['nama_sekolah'] ?? 'Sekolah') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.origin', 'Tempat Berangkat')) ?></label>
+                    <input type="text" name="origin" value="<?= htmlspecialchars($school_settings['school_name'] ?? 'Sekolah') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Tempat Tujuan *</label>
-                    <input type="text" name="destination" required placeholder="Contoh: Gedung Guru / Hotel Savoy Homann Bandung" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.destination', 'Tempat Tujuan *')) ?></label>
+                    <input type="text" name="destination" required placeholder="<?= htmlspecialchars(__t('surat.sppd.form.destination_placeholder', 'Contoh: Gedung Guru / Hotel Savoy Homann Bandung'), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Alat Angkutan Transport</label>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.transport', 'Alat Angkutan Transport')) ?></label>
                     <input type="text" name="transport_type" value="Kendaraan Dinas / Umum" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Tanggal Berangkat *</label>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.departure', 'Tanggal Berangkat *')) ?></label>
                     <input type="date" name="departure_date" required value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Tanggal Kembali *</label>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.return', 'Tanggal Kembali *')) ?></label>
                     <input type="date" name="return_date" required value="<?= date('Y-m-d') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
             </div>
@@ -532,51 +554,51 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Rincian Biaya -->
             <div class="bg-gray-50 p-4 rounded-xl border border-gray-200">
                 <h4 class="text-xs font-bold text-gray-700 uppercase tracking-wider mb-3 flex items-center gap-1.5">
-                    <i class="fas fa-coins text-amber-500"></i> Rincian Standar Biaya Masukan (SBM) Perjalanan Dinas
+                    <i class="fas fa-coins text-amber-500"></i> <?= htmlspecialchars(__t('surat.sppd.form.cost_heading', 'Rincian Standar Biaya Masukan (SBM) Perjalanan Dinas')) ?>
                 </h4>
                 <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
                     <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Uang Harian / Hari (Rp)</label>
+                        <label class="block text-[11px] font-semibold text-gray-600 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.daily', 'Uang Harian / Hari (Rp)')) ?></label>
                         <input type="number" name="daily_allowance" value="150000" min="0" step="1000" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Biaya Transportasi (Rp)</label>
+                        <label class="block text-[11px] font-semibold text-gray-600 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.transport_cost', 'Biaya Transportasi (Rp)')) ?></label>
                         <input type="number" name="transport_cost" value="100000" min="0" step="1000" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Penginapan/Hotel (Rp)</label>
+                        <label class="block text-[11px] font-semibold text-gray-600 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.lodging', 'Penginapan/Hotel (Rp)')) ?></label>
                         <input type="number" name="lodging_cost" value="0" min="0" step="1000" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg">
                     </div>
                     <div>
-                        <label class="block text-[11px] font-semibold text-gray-600 mb-1">Lain-lain / Riil (Rp)</label>
+                        <label class="block text-[11px] font-semibold text-gray-600 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.other', 'Lain-lain / Riil (Rp)')) ?></label>
                         <input type="number" name="other_cost" value="0" min="0" step="1000" class="w-full px-3 py-1.5 text-sm border border-gray-300 rounded-lg">
                     </div>
                 </div>
-                <p class="text-[11px] text-gray-500 mt-2 italic">* Total biaya akan otomatis dihitung berdasarkan perkalian Uang Harian x Durasi Hari + Komponen Biaya lainnya.</p>
+                <p class="text-[11px] text-gray-500 mt-2 italic"><?= htmlspecialchars(__t('surat.sppd.form.cost_note', '* Total biaya akan otomatis dihitung berdasarkan perkalian Uang Harian x Durasi Hari + Komponen Biaya lainnya.')) ?></p>
             </div>
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">Pejabat Yang Memberi Perintah</label>
-                    <input type="text" name="assigned_by_name" value="<?= htmlspecialchars($school_settings['kepala_sekolah'] ?? 'Kepala Sekolah') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.official', 'Pejabat Yang Memberi Perintah')) ?></label>
+                    <input type="text" name="assigned_by_name" value="<?= htmlspecialchars($school_settings['headmaster_name'] ?? 'Kepala Sekolah') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-gray-700 mb-1">NIP Pejabat Penandatangan</label>
-                    <input type="text" name="assigned_by_nip" value="<?= htmlspecialchars($school_settings['nip_kepsek'] ?? '-') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.official_nip', 'NIP Pejabat Penandatangan')) ?></label>
+                    <input type="text" name="assigned_by_nip" value="<?= htmlspecialchars($school_settings['headmaster_nip'] ?? '-') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-gray-700 mb-1">Catatan Tambahan / Keterangan Khusus</label>
-                <input type="text" name="notes" placeholder="Contoh: Menggunakan kendaraan dinas inventaris roda empat" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
+                <label class="block text-xs font-semibold text-gray-700 mb-1"><?= htmlspecialchars(__t('surat.sppd.form.notes', 'Catatan Tambahan / Keterangan Khusus')) ?></label>
+                <input type="text" name="notes" placeholder="<?= htmlspecialchars(__t('surat.sppd.form.notes_placeholder', 'Contoh: Menggunakan kendaraan dinas inventaris roda empat'), ENT_QUOTES, 'UTF-8') ?>" class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg">
             </div>
 
             <div class="flex justify-end gap-3 pt-3 border-t border-gray-100">
                 <button type="button" onclick="closeModal('modalCreateSppd')" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg text-sm font-semibold transition">
-                    Batal
+                    <?= htmlspecialchars(__t('surat.sppd.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold flex items-center gap-2 shadow-sm transition">
-                    <i class="fas fa-check"></i> Terbitkan & Simpan SPPD
+                    <i class="fas fa-check"></i> <?= htmlspecialchars(__t('surat.sppd.btn.save', 'Terbitkan & Simpan SPPD')) ?>
                 </button>
             </div>
         </form>

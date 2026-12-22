@@ -53,7 +53,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action'])) {
     }
 }
 
-$page_title = "Dashboard";
+$page_title = __t('dash.home.page_title', 'Dashboard');
 require_once __DIR__ . "/includes/header.php";
 
 // -------------------------------------------------------------
@@ -145,7 +145,6 @@ $total_exams = 0;
 
 $cockpit_settings = [];
 $cockpit_ai_enabled = true;
-$cockpit_ai_provider = 'hybrid';
 $cockpit_ppdb_status = 'buka';
 $cockpit_ppdb_quota = 150;
 $cockpit_ppdb_registered = 0;
@@ -170,7 +169,6 @@ if ($user_role === 'administrator') {
         // Data Cockpit Master Admin
         $cockpit_settings = getSchoolSettings($pdo);
         $cockpit_ai_enabled = ($cockpit_settings['livechat_ai_enabled'] ?? '1') === '1';
-        $cockpit_ai_provider = $cockpit_settings['livechat_ai_provider'] ?? 'hybrid';
         $cockpit_ppdb_status = $cockpit_settings['ppdb_status'] ?? 'buka';
         $cockpit_ppdb_quota = (int)($cockpit_settings['ppdb_quota'] ?? 150);
 
@@ -790,9 +788,9 @@ try {
     <div class="mb-6 rounded-2xl border border-rose-500/20 bg-rose-500/10 p-4 text-sm text-rose-300 flex items-center justify-between">
         <div class="flex items-center gap-3">
             <span class="text-xl"><i class="fa-solid fa-ban text-rose-400"></i></span>
-            <span>Akses ditolak! Anda tidak memiliki izin untuk membuka halaman tersebut.</span>
+            <span><?= htmlspecialchars(__t('dash.home.access_denied', 'Akses ditolak! Anda tidak memiliki izin untuk membuka halaman tersebut.')) ?></span>
         </div>
-        <a href="index.php" class="text-xs font-semibold text-rose-400 hover:underline">Tutup</a>
+        <a href="index.php" class="text-xs font-semibold text-rose-400 hover:underline"><?= htmlspecialchars(__t('dash.home.close', 'Tutup')) ?></a>
     </div>
 <?php endif; ?>
 
@@ -803,81 +801,85 @@ try {
             <div class="flex items-center gap-2 flex-wrap mb-3">
                 <div class="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-wider <?= getRoleBadge($user_role) ?>">
                     <i class="<?= getRoleIcon($user_role) ?> text-[10px]"></i>
-                    <span>Peran: <?= htmlspecialchars(getRoleLabel($user_role)) ?></span>
+                    <span><?= htmlspecialchars(__t('dash.home.role_prefix', 'Peran:')) ?> <?= htmlspecialchars(getRoleLabel($user_role)) ?></span>
                 </div>
                 <?php if ($dash_weather_active): ?>
-                    <div id="school-weather-badge" class="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 shadow-sm" title="Prakiraan Cuaca Real-time Sekolah via External API">
+                    <div id="school-weather-badge" class="inline-flex items-center gap-1.5 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300 shadow-sm" title="<?= htmlspecialchars(__t('dash.home.weather_tooltip', 'Prakiraan Cuaca Real-time Sekolah via External API'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-solid fa-cloud-sun text-cyan-400" id="weather-icon"></i>
-                        <span id="school-weather-text">Cuaca: Memuat...</span>
+                        <span id="school-weather-text"><?= htmlspecialchars(__t('dash.home.weather_loading', 'Cuaca: Memuat...')) ?></span>
                     </div>
                 <?php endif; ?>
             </div>
             <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-white tracking-tight">
-                Selamat Datang, <?= htmlspecialchars($user_name) ?> 👋
+                <?= htmlspecialchars(__tf('dash.home.greeting', ['name' => $user_name], 'Selamat Datang, :name 👋')) ?>
             </h1>
             <p class="mt-2 text-sm text-slate-300 max-w-2xl leading-relaxed">
-                Akses semua layanan akademik, presensi, ujian CBT, dan administrasi sekolah secara terpadu melalui menu sidebar di sebelah kiri.
+                <?= htmlspecialchars(__t('dash.home.welcome_desc', 'Akses semua layanan akademik, presensi, ujian CBT, dan administrasi sekolah secara terpadu melalui menu sidebar di sebelah kiri.')) ?>
             </p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2.5">
             <?php if ($user_role === 'administrator'): ?>
                 <a href="admin/external_apis.php" class="rounded-xl border border-cyan-500/30 bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-cloud-arrow-up"></i> Kelola API Luar
+                    <i class="fa-solid fa-cloud-arrow-up"></i> <?= htmlspecialchars(__t('dash.home.btn_manage_external_api', 'Kelola API Luar')) ?>
                 </a>
                 <a href="admin/users.php" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-blue-500/20 transition flex items-center gap-2">
-                    <i class="fa-solid fa-users"></i> Kelola Pengguna
+                    <i class="fa-solid fa-users"></i> <?= htmlspecialchars(__t('dash.home.btn_manage_users', 'Kelola Pengguna')) ?>
                 </a>
                 <a href="admin/classes.php" class="rounded-xl border border-indigo-500/30 bg-indigo-500/15 hover:bg-indigo-500/25 text-indigo-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-school"></i> Rombel & Kelas
+                    <i class="fa-solid fa-school"></i> <?= htmlspecialchars(__t('dash.home.btn_classes', 'Rombel & Kelas')) ?>
                 </a>
                 <a href="informasi/news.php" class="rounded-xl border border-sky-500/30 bg-sky-500/15 hover:bg-sky-500/25 text-sky-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-newspaper"></i> Berita Sekolah
+                    <i class="fa-solid fa-newspaper"></i> <?= htmlspecialchars(__t('dash.home.btn_school_news', 'Berita Sekolah')) ?>
                 </a>
                 <a href="informasi/announcements.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-bullhorn text-slate-300"></i> Pengumuman
+                    <i class="fa-solid fa-bullhorn text-slate-300"></i> <?= htmlspecialchars(__t('dash.home.btn_announcements', 'Pengumuman')) ?>
                 </a>
             <?php elseif ($user_role === 'guru'): ?>
                 <a href="presensi/teacher_attendance.php" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
-                    <i class="fa-solid fa-user-clock"></i> Presensi Mandiri
+                    <i class="fa-solid fa-user-clock"></i> <?= htmlspecialchars(__t('dash.home.btn_self_attendance', 'Presensi Mandiri')) ?>
                 </a>
                 <a href="akademik/journal.php" class="rounded-xl border border-amber-500/30 bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-book-bookmark"></i> Jurnal KBM
+                    <i class="fa-solid fa-book-bookmark"></i> <?= htmlspecialchars(__t('dash.home.btn_journal', 'Jurnal KBM')) ?>
                 </a>
                 <a href="akademik/assignments.php" class="rounded-xl border border-blue-500/30 bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-list-check"></i> Tugas Siswa
+                    <i class="fa-solid fa-list-check"></i> <?= htmlspecialchars(__t('dash.home.btn_student_assignments', 'Tugas Siswa')) ?>
                 </a>
                 <?php if (!empty($is_homeroom_teacher)): ?>
                     <a href="akademik/homeroom.php" class="rounded-xl border border-purple-500/30 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                        <i class="fa-solid fa-chalkboard-user"></i> Wali Kelas
+                        <i class="fa-solid fa-chalkboard-user"></i> <?= htmlspecialchars(__t('dash.home.btn_homeroom', 'Wali Kelas')) ?>
                     </a>
                 <?php endif; ?>
             <?php elseif ($user_role === 'siswa'): ?>
                 <a href="akademik/timetable.php" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-blue-500/20 transition flex items-center gap-2">
-                    <i class="fa-solid fa-calendar-days"></i> Jadwal Pelajaran
+                    <i class="fa-solid fa-calendar-days"></i> <?= htmlspecialchars(__t('dash.home.btn_timetable', 'Jadwal Pelajaran')) ?>
                 </a>
                 <a href="Modul-ujian/exams.php" class="rounded-xl border border-purple-500/30 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-file-pen"></i> Ujian CBT
+                    <i class="fa-solid fa-file-pen"></i> <?= htmlspecialchars(__t('dash.home.btn_cbt', 'Ujian CBT')) ?>
                 </a>
                 <a href="akademik/report_card.php" class="rounded-xl border border-blue-500/30 bg-blue-500/15 hover:bg-blue-500/25 text-blue-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-chart-line"></i> E-Rapor
+                    <i class="fa-solid fa-chart-line"></i> <?= htmlspecialchars(__t('dash.home.btn_report_card', 'E-Rapor')) ?>
                 </a>
             <?php elseif ($user_role === 'orang_tua'): ?>
                 <a href="akademik/report_card.php<?= $linked_child ? '?student_id='.$linked_child['id'] : '' ?>" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-blue-500/20 transition flex items-center gap-2">
-                    <i class="fa-solid fa-chart-line"></i> Rapor Anak
+                    <i class="fa-solid fa-chart-line"></i> <?= htmlspecialchars(__t('dash.home.btn_child_report', 'Rapor Anak')) ?>
                 </a>
                 <a href="surat/requests.php" class="rounded-xl border border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-file-lines"></i> Izin / Sakit
+                    <i class="fa-solid fa-file-lines"></i> <?= htmlspecialchars(__t('dash.home.btn_permission_sick', 'Izin / Sakit')) ?>
                 </a>
             <?php elseif ($user_role === 'staf'): ?>
                 <a href="informasi/news.php" class="rounded-xl bg-sky-600 hover:bg-sky-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-sky-500/20 transition flex items-center gap-2">
-                    <i class="fa-solid fa-newspaper"></i> Kelola Berita
+                    <i class="fa-solid fa-newspaper"></i> <?= htmlspecialchars(__t('dash.home.btn_manage_news', 'Kelola Berita')) ?>
                 </a>
                 <a href="surat/requests.php" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-amber-500/20 transition flex items-center gap-2">
-                    <i class="fa-solid fa-inbox"></i> Surat Masuk
+                    <i class="fa-solid fa-inbox"></i> <?= htmlspecialchars(__t('dash.home.btn_incoming_mail', 'Surat Masuk')) ?>
                 </a>
                 <a href="presensi/attendance_report.php" class="rounded-xl border border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 px-4 py-2.5 text-xs font-semibold transition flex items-center gap-2">
-                    <i class="fa-solid fa-chart-pie"></i> Rekap Presensi
+                    <i class="fa-solid fa-chart-pie"></i> <?= htmlspecialchars(__t('dash.home.btn_attendance_summary', 'Rekap Presensi')) ?>
+                </a>
+            <?php elseif ($user_role === 'mitra_kantin'): ?>
+                <a href="kantin/partner.php" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-semibold text-white shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
+                    <i class="fa-solid fa-store"></i> <?= htmlspecialchars(__t('dash.home.btn_canteen_products', 'Kelola Produk Kantin')) ?>
                 </a>
             <?php endif; ?>
         </div>
@@ -895,16 +897,16 @@ try {
             </div>
             <div>
                 <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                    Moderasi Berita Guru Menunggu Persetujuan
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950"><?= $dash_pending_news_count ?> Berita</span>
+                    <?= htmlspecialchars(__t('dash.home.news_moderation_title', 'Moderasi Berita Guru Menunggu Persetujuan')) ?>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950"><?= $dash_pending_news_count ?> <?= htmlspecialchars(__t('dash.home.news_unit', 'Berita')) ?></span>
                 </h4>
                 <p class="text-xs text-slate-300 mt-0.5 leading-relaxed">
-                    Terdapat tulisan berita dari dewan guru yang menunggu peninjauan dan persetujuan dari Staf atau Administrator sebelum tayang ke publik.
+                    <?= htmlspecialchars(__t('dash.home.news_moderation_desc', 'Terdapat tulisan berita dari dewan guru yang menunggu peninjauan dan persetujuan dari Staf atau Administrator sebelum tayang ke publik.')) ?>
                 </p>
             </div>
         </div>
         <a href="informasi/news.php?status=pending" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-md shadow-amber-500/20 transition whitespace-nowrap flex items-center gap-1.5 self-start sm:self-auto">
-            <span>Periksa & Setujui</span>
+            <span><?= htmlspecialchars(__t('dash.home.check_approve', 'Periksa & Setujui')) ?></span>
             <i class="fa-solid fa-arrow-right text-[11px]"></i>
         </a>
     </div>
@@ -915,20 +917,20 @@ try {
                 <i class="fa-solid fa-feather-pointed"></i>
             </span>
             <div class="text-xs">
-                <p class="font-bold text-white">Status Publikasi Tulisan Berita Anda:</p>
+                <p class="font-bold text-white"><?= htmlspecialchars(__t('dash.home.news_publication_status', 'Status Publikasi Tulisan Berita Anda:')) ?></p>
                 <p class="text-slate-300">
-                    <span class="text-emerald-400 font-semibold"><?= $dash_my_news_stats['published'] ?> Terbit</span> • 
-                    <span class="text-amber-400 font-semibold"><?= $dash_my_news_stats['pending'] ?> Menunggu Persetujuan</span> • 
+                    <span class="text-emerald-400 font-semibold"><?= $dash_my_news_stats['published'] ?> <?= htmlspecialchars(__t('dash.home.news_status_published', 'Terbit')) ?></span> • 
+                    <span class="text-amber-400 font-semibold"><?= $dash_my_news_stats['pending'] ?> <?= htmlspecialchars(__t('dash.home.news_status_pending', 'Menunggu Persetujuan')) ?></span> • 
                     <?php if ($dash_my_news_stats['rejected'] > 0): ?>
-                        <span class="text-rose-400 font-semibold"><?= $dash_my_news_stats['rejected'] ?> Perlu Revisi</span>
+                        <span class="text-rose-400 font-semibold"><?= $dash_my_news_stats['rejected'] ?> <?= htmlspecialchars(__t('dash.home.news_status_revision', 'Perlu Revisi')) ?></span>
                     <?php else: ?>
-                        <span class="text-slate-400"><?= $dash_my_news_stats['draft'] ?> Draf</span>
+                        <span class="text-slate-400"><?= $dash_my_news_stats['draft'] ?> <?= htmlspecialchars(__t('dash.home.news_status_draft', 'Draf')) ?></span>
                     <?php endif; ?>
                 </p>
             </div>
         </div>
         <a href="informasi/news.php?scope=my" class="px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold transition whitespace-nowrap self-start sm:self-auto">
-            Kelola Berita Saya →
+            <?= htmlspecialchars(__t('dash.home.manage_my_news', 'Kelola Berita Saya →')) ?>
         </a>
     </div>
 <?php endif; ?>
@@ -945,18 +947,18 @@ try {
                     <i class="fa-solid <?= $teacher_att_today ? 'fa-user-check' : 'fa-user-clock' ?> text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Presensi Mandiri</p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.btn_self_attendance', 'Presensi Mandiri')) ?></p>
                     <p class="text-sm font-bold text-white mt-0.5">
                         <?php if ($teacher_att_today): ?>
                             <span class="capitalize text-emerald-400"><?= htmlspecialchars($teacher_att_today['status']) ?></span>
                             <span class="text-xs text-slate-400">(<?= substr($teacher_att_today['check_in_time'] ?? '', 0, 5) ?>)</span>
                         <?php else: ?>
-                            <span class="text-rose-400">Belum Clock-In</span>
+                            <span class="text-rose-400"><?= htmlspecialchars(__t('dash.home.not_clocked_in', 'Belum Clock-In')) ?></span>
                         <?php endif; ?>
                     </p>
                 </div>
             </div>
-            <a href="presensi/teacher_attendance.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Presensi">
+            <a href="presensi/teacher_attendance.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.open_attendance', 'Buka Presensi'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
         </div>
@@ -968,11 +970,11 @@ try {
                     <i class="fa-solid fa-book-bookmark text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Jurnal KBM Hari Ini</p>
-                    <p class="text-sm font-bold text-white mt-0.5"><?= $teacher_journals_today ?> Catatan Terisi</p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.journal_today', 'Jurnal KBM Hari Ini')) ?></p>
+                    <p class="text-sm font-bold text-white mt-0.5"><?= $teacher_journals_today ?> <?= htmlspecialchars(__t('dash.home.notes_filled', 'Catatan Terisi')) ?></p>
                 </div>
             </div>
-            <a href="akademik/journal.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Tulis Jurnal">
+            <a href="akademik/journal.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.write_journal', 'Tulis Jurnal'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-plus text-xs"></i>
             </a>
         </div>
@@ -984,11 +986,11 @@ try {
                     <i class="fa-solid fa-list-check text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tugas Menunggu Nilai</p>
-                    <p class="text-sm font-bold text-white mt-0.5"><?= $teacher_pending_submissions ?> Submission</p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.pending_grading', 'Tugas Menunggu Nilai')) ?></p>
+                    <p class="text-sm font-bold text-white mt-0.5"><?= $teacher_pending_submissions ?> <?= htmlspecialchars(__t('dash.home.submissions_unit', 'Submission')) ?></p>
                 </div>
             </div>
-            <a href="akademik/assignments.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Periksa Tugas">
+            <a href="akademik/assignments.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.check_assignments', 'Periksa Tugas'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
         </div>
@@ -1000,11 +1002,11 @@ try {
                     <i class="fa-solid <?= !empty($is_homeroom_teacher) ? 'fa-chalkboard-user' : 'fa-folder-tree' ?> text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= !empty($is_homeroom_teacher) ? 'Wali Kelas' : 'Perangkat Ajar' ?></p>
-                    <p class="text-sm font-bold text-white mt-0.5 truncate max-w-[120px]"><?= !empty($is_homeroom_teacher) ? htmlspecialchars($homeroom_class_info['name']) : 'RPP & Modul' ?></p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= !empty($is_homeroom_teacher) ? __t('dash.home.homeroom_teacher', 'Wali Kelas') : __t('dash.home.teaching_tools', 'Perangkat Ajar') ?></p>
+                    <p class="text-sm font-bold text-white mt-0.5 truncate max-w-[120px]"><?= !empty($is_homeroom_teacher) ? htmlspecialchars($homeroom_class_info['name']) : __t('dash.home.rpp_modules', 'RPP & Modul') ?></p>
                 </div>
             </div>
-            <a href="<?= !empty($is_homeroom_teacher) ? 'akademik/homeroom.php' : 'akademik/curriculum.php' ?>" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Modul">
+            <a href="<?= !empty($is_homeroom_teacher) ? 'akademik/homeroom.php' : 'akademik/curriculum.php' ?>" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.open_module', 'Buka Modul'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
         </div>
@@ -1026,26 +1028,26 @@ try {
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
                         <span class="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 border border-purple-500/30">
-                            Radar 360° Perkembangan Anak
+                            <?= htmlspecialchars(__t('dash.home.parent_radar_badge', 'Radar 360° Perkembangan Anak')) ?>
                         </span>
                         <?php if ($child_alpa_today): ?>
                             <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30 animate-pulse">
-                                ⚠️ Alpa Hari Ini
+                                <?= htmlspecialchars(__t('dash.home.absent_today_badge', '⚠️ Alpa Hari Ini')) ?>
                             </span>
                         <?php endif; ?>
                     </div>
                     <h3 class="text-base sm:text-lg font-bold text-white mt-1">
-                        <?= $linked_child ? htmlspecialchars($linked_child['name']) : 'Belum Ada Siswa Terhubung' ?>
+                        <?= $linked_child ? htmlspecialchars($linked_child['name']) : __t('dash.home.no_linked_student', 'Belum Ada Siswa Terhubung') ?>
                     </h3>
                     <p class="text-xs text-slate-300">
                         <?php if ($linked_child): ?>
                             NISN: <span class="font-mono text-purple-300"><?= htmlspecialchars($linked_child['nisn'] ?: '-') ?></span> • 
-                            Rombel: <span class="text-white font-medium"><?= htmlspecialchars($linked_child['class_name'] ?: 'Umum') ?></span>
+                            <?= htmlspecialchars(__t('dash.home.class_group_label', 'Rombel:')) ?> <span class="text-white font-medium"><?= htmlspecialchars($linked_child['class_name'] ?: __t('dash.home.general_class', 'Umum')) ?></span>
                             <?php if (!empty($linked_child['homeroom_name'])): ?>
-                                • Wali Kelas: <span class="text-slate-200"><?= htmlspecialchars($linked_child['homeroom_name']) ?></span>
+                                • <?= htmlspecialchars(__t('dash.home.homeroom_label', 'Wali Kelas:')) ?> <span class="text-slate-200"><?= htmlspecialchars($linked_child['homeroom_name']) ?></span>
                             <?php endif; ?>
                         <?php else: ?>
-                            Silakan hubungi staf Tata Usaha untuk menautkan akun dengan data siswa.
+                            <?= htmlspecialchars(__t('dash.home.link_account_hint', 'Silakan hubungi staf Tata Usaha untuk menautkan akun dengan data siswa.')) ?>
                         <?php endif; ?>
                     </p>
                 </div>
@@ -1055,7 +1057,7 @@ try {
             <div class="flex items-center gap-2 flex-wrap self-start sm:self-auto">
                 <?php if (count($parent_children) > 1): ?>
                     <div class="flex items-center gap-1.5 p-1 rounded-2xl bg-slate-950/60 border border-white/10 text-xs">
-                        <span class="text-[11px] text-slate-400 pl-2 font-medium">Pilih Anak:</span>
+                        <span class="text-[11px] text-slate-400 pl-2 font-medium"><?= htmlspecialchars(__t('dash.home.select_child', 'Pilih Anak:')) ?></span>
                         <?php foreach ($parent_children as $ch): ?>
                             <a href="index.php?child_id=<?= $ch['id'] ?>" 
                                class="px-3 py-1 rounded-xl text-xs font-semibold transition <?= ((int)$ch['id'] === $att_student_id) ? 'bg-purple-600 text-white shadow-md' : 'text-slate-300 hover:text-white hover:bg-white/5' ?>">
@@ -1073,9 +1075,9 @@ try {
                     <a href="https://wa.me/<?= $clean_wa ?>?text=Halo%20Bapak%2FIbu%20Wali%20Kelas%2C%20saya%20orang%20tua%20dari%20<?= urlencode($linked_child['name']) ?>" 
                        target="_blank" 
                        class="px-3.5 py-2 rounded-xl bg-emerald-600/90 hover:bg-emerald-500 text-white text-xs font-semibold shadow-md shadow-emerald-600/20 transition flex items-center gap-1.5"
-                       title="Hubungi Wali Kelas via WhatsApp">
+                       title="<?= htmlspecialchars(__t('dash.home.contact_homeroom_wa', 'Hubungi Wali Kelas via WhatsApp'), ENT_QUOTES, 'UTF-8') ?>">
                         <i class="fa-brands fa-whatsapp text-sm"></i>
-                        <span>Wali Kelas</span>
+                        <span><?= htmlspecialchars(__t('dash.home.homeroom_teacher', 'Wali Kelas')) ?></span>
                     </a>
                 <?php endif; ?>
 
@@ -1083,7 +1085,7 @@ try {
                     <a href="akademik/report_card.php?student_id=<?= $linked_child['id'] ?>" 
                        class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-xs font-semibold shadow-md shadow-purple-600/20 transition flex items-center gap-1.5">
                         <i class="fa-solid fa-chart-line text-xs"></i>
-                        <span>Buka Rapor</span>
+                        <span><?= htmlspecialchars(__t('dash.home.open_report', 'Buka Rapor')) ?></span>
                     </a>
                 <?php endif; ?>
             </div>
@@ -1097,7 +1099,7 @@ try {
                 <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex flex-col justify-between shadow-lg">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Presensi Hari Ini</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('dash.home.attendance_today', 'Presensi Hari Ini')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-xl <?= $child_today_att ? ($child_today_att['status'] === 'hadir' ? 'bg-emerald-500/20 text-emerald-400' : 'bg-amber-500/20 text-amber-400') : 'bg-slate-800 text-slate-400' ?>">
                                 <i class="fa-solid fa-clipboard-user text-sm"></i>
                             </span>
@@ -1108,12 +1110,12 @@ try {
                                     <?= htmlspecialchars($child_today_att['status']) ?>
                                 </span>
                             <?php else: ?>
-                                <span class="text-slate-400">Belum Tercatat</span>
+                                <span class="text-slate-400"><?= htmlspecialchars(__t('dash.home.not_recorded', 'Belum Tercatat')) ?></span>
                             <?php endif; ?>
                         </p>
                         <div class="mt-3">
                             <div class="flex justify-between text-[11px] mb-1">
-                                <span class="text-slate-400">Kehadiran Bulan Ini</span>
+                                <span class="text-slate-400"><?= htmlspecialchars(__t('dash.home.attendance_this_month', 'Kehadiran Bulan Ini')) ?></span>
                                 <strong class="text-emerald-400 font-mono"><?= $child_att_stats['rate'] ?>%</strong>
                             </div>
                             <div class="h-1.5 w-full bg-slate-800 rounded-full overflow-hidden">
@@ -1126,7 +1128,7 @@ try {
                     </div>
                     <div class="pt-3 border-t border-white/5 mt-3">
                         <a href="surat/requests.php" class="text-xs font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
-                            <span>Ajukan Izin / Sakit Online</span>
+                            <span><?= htmlspecialchars(__t('dash.home.request_permission_online', 'Ajukan Izin / Sakit Online')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -1136,13 +1138,13 @@ try {
                 <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex flex-col justify-between shadow-lg">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pekerjaan Rumah (PR)</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('dash.home.homework_title', 'Pekerjaan Rumah (PR)')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-xl <?= !empty($child_due_assignments) ? 'bg-amber-500/20 text-amber-400' : 'bg-blue-500/20 text-blue-400' ?>">
                                 <i class="fa-solid fa-list-check text-sm"></i>
                             </span>
                         </div>
                         <p class="text-sm font-bold text-white mt-2">
-                            <?= count($child_due_assignments) > 0 ? count($child_due_assignments) . ' Tugas Mendekati Batas' : 'Semua Tugas Selesai' ?>
+                            <?= count($child_due_assignments) > 0 ? count($child_due_assignments) . ' ' . __t('dash.home.assignments_near_deadline', 'Tugas Mendekati Batas') : __t('dash.home.all_assignments_done', 'Semua Tugas Selesai') ?>
                         </p>
                         <div class="mt-2 space-y-1.5">
                             <?php if (!empty($child_due_assignments)): ?>
@@ -1150,20 +1152,20 @@ try {
                                     <div class="p-1.5 rounded-lg bg-white/5 text-[11px] flex justify-between items-center">
                                         <span class="truncate text-slate-300 max-w-[130px]"><?= htmlspecialchars($da['title']) ?></span>
                                         <span class="text-[10px] px-1.5 py-0.5 rounded font-mono font-bold bg-amber-500/20 text-amber-300">
-                                            <?= $da['days_left'] == 0 ? 'Hari ini' : ($da['days_left'] . ' hr lagi') ?>
+                                            <?= $da['days_left'] == 0 ? __t('dash.home.today', 'Hari ini') : ($da['days_left'] . ' ' . __t('dash.home.hours_left_suffix', 'hr lagi')) ?>
                                         </span>
                                     </div>
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <p class="text-xs text-slate-400 leading-relaxed">
-                                    Tidak ada tugas mendekati batas waktu dalam 2 hari ke depan.
+                                    <?= htmlspecialchars(__t('dash.home.no_due_assignments', 'Tidak ada tugas mendekati batas waktu dalam 2 hari ke depan.')) ?>
                                 </p>
                             <?php endif; ?>
                         </div>
                     </div>
                     <div class="pt-3 border-t border-white/5 mt-3">
                         <a href="akademik/assignments.php" class="text-xs font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
-                            <span>Pantau Penugasan</span>
+                            <span><?= htmlspecialchars(__t('dash.home.track_assignments', 'Pantau Penugasan')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -1173,13 +1175,13 @@ try {
                 <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex flex-col justify-between shadow-lg">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Asesmen & CBT</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('dash.home.assessment_cbt', 'Asesmen & CBT')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-xl <?= !empty($child_remedial_exams) ? 'bg-rose-500/20 text-rose-400' : 'bg-purple-500/20 text-purple-400' ?>">
                                 <i class="fa-solid fa-file-pen text-sm"></i>
                             </span>
                         </div>
                         <p class="text-sm font-bold text-white mt-2">
-                            <?= !empty($child_remedial_exams) ? count($child_remedial_exams) . ' Ujian Butuh Remedial' : 'Pencapaian Ujian Baik' ?>
+                            <?= !empty($child_remedial_exams) ? count($child_remedial_exams) . ' ' . __t('dash.home.exams_need_remedial', 'Ujian Butuh Remedial') : __t('dash.home.exam_achievement_good', 'Pencapaian Ujian Baik') ?>
                         </p>
                         <div class="mt-2 space-y-1.5">
                             <?php if (!empty($child_remedial_exams)): ?>
@@ -1187,20 +1189,20 @@ try {
                                     <div class="p-1.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-[11px] flex justify-between items-center">
                                         <span class="truncate text-slate-200 max-w-[120px]"><?= htmlspecialchars($re['subject']) ?></span>
                                         <span class="font-mono text-rose-300 font-bold text-[10px]">
-                                            Skor: <?= number_format((float)$re['score'], 0) ?> (KKM <?= $re['passing_grade'] ?>)
+                                            <?= htmlspecialchars(__t('dash.home.score_label', 'Skor:')) ?> <?= number_format((float)$re['score'], 0) ?> (KKM <?= $re['passing_grade'] ?>)
                                         </span>
                                     </div>
                                 <?php endforeach; ?>
                             <?php else: ?>
                                 <p class="text-xs text-slate-400 leading-relaxed">
-                                    Hasil ujian siswa telah memenuhi Kriteria Ketercapaian Tujuan Pembelajaran (KKTP).
+                                    <?= htmlspecialchars(__t('dash.home.kktp_note', 'Hasil ujian siswa telah memenuhi Kriteria Ketercapaian Tujuan Pembelajaran (KKTP).')) ?>
                                 </p>
                             <?php endif; ?>
                         </div>
                     </div>
                     <div class="pt-3 border-t border-white/5 mt-3">
                         <a href="Modul-ujian/exams.php" class="text-xs font-semibold text-purple-400 hover:text-purple-300 flex items-center gap-1">
-                            <span>Lihat Jadwal Ujian</span>
+                            <span><?= htmlspecialchars(__t('dash.home.view_exam_schedule', 'Lihat Jadwal Ujian')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -1210,26 +1212,26 @@ try {
                 <div class="p-4 rounded-2xl border border-white/10 bg-slate-900/60 backdrop-blur flex flex-col justify-between shadow-lg">
                     <div>
                         <div class="flex items-center justify-between">
-                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Tagihan Keuangan</span>
+                            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('dash.home.finance_bills', 'Tagihan Keuangan')) ?></span>
                             <span class="flex h-8 w-8 items-center justify-center rounded-xl <?= $child_unpaid_count > 0 ? 'bg-amber-500/20 text-amber-400' : 'bg-emerald-500/20 text-emerald-400' ?>">
                                 <i class="fa-solid fa-wallet text-sm"></i>
                             </span>
                         </div>
                         <p class="text-sm font-bold mt-2 font-mono <?= $child_unpaid_count > 0 ? 'text-amber-400' : 'text-emerald-400' ?>">
-                            <?= $child_unpaid_count > 0 ? formatRupiah($child_total_unpaid) : 'Semua Lunas ✓' ?>
+                            <?= $child_unpaid_count > 0 ? formatRupiah($child_total_unpaid) : __t('dash.home.all_paid_check', 'Semua Lunas ✓') ?>
                         </p>
                         <p class="text-xs text-slate-400 mt-1">
-                            <?= $child_unpaid_count > 0 ? $child_unpaid_count . ' tagihan menunggu pembayaran' : 'Tidak ada tagihan tertunggak' ?>
+                            <?= $child_unpaid_count > 0 ? $child_unpaid_count . ' ' . __t('dash.home.bills_waiting_suffix', 'tagihan menunggu pembayaran') : __t('dash.home.no_outstanding_bills', 'Tidak ada tagihan tertunggak') ?>
                         </p>
                         <div class="mt-3 flex items-center gap-2 text-[11px] text-slate-300">
-                            <span><i class="fa-solid fa-book-bookmark text-teal-400 mr-1"></i> Perpus: <strong><?= $child_active_loans_count ?> Pinjam</strong></span>
+                            <span><i class="fa-solid fa-book-bookmark text-teal-400 mr-1"></i> <?= htmlspecialchars(__t('dash.home.library_label', 'Perpus:')) ?> <strong><?= $child_active_loans_count ?> <?= htmlspecialchars(__t('dash.home.books_on_loan_unit', 'Pinjam')) ?></strong></span>
                             <span>&bull;</span>
-                            <span><i class="fa-solid fa-shield-halved text-blue-400 mr-1"></i> BK: <strong class="<?= $child_bk_points > 0 ? 'text-amber-400' : 'text-emerald-400' ?>"><?= $child_bk_points ?> Poin</strong></span>
+                            <span><i class="fa-solid fa-shield-halved text-blue-400 mr-1"></i> <?= htmlspecialchars(__t('dash.home.bk_label', 'BK:')) ?> <strong class="<?= $child_bk_points > 0 ? 'text-amber-400' : 'text-emerald-400' ?>"><?= $child_bk_points ?> <?= htmlspecialchars(__t('dash.home.points_unit', 'Poin')) ?></strong></span>
                         </div>
                     </div>
                     <div class="pt-3 border-t border-white/5 mt-3">
                         <a href="keuangan/payments.php" class="text-xs font-semibold text-amber-400 hover:text-amber-300 flex items-center gap-1">
-                            <span>Bayar Online / QRIS</span>
+                            <span><?= htmlspecialchars(__t('dash.home.pay_online_qris', 'Bayar Online / QRIS')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -1253,13 +1255,13 @@ try {
                     <i class="fa-solid fa-envelope-open-text text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Antrean Surat</p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.mail_queue', 'Antrean Surat')) ?></p>
                     <p class="text-sm font-bold text-white mt-0.5">
-                        <span class="<?= count($pending_requests) > 0 ? 'text-amber-400' : 'text-emerald-400' ?>"><?= count($pending_requests) ?> Permohonan</span>
+                        <span class="<?= count($pending_requests) > 0 ? 'text-amber-400' : 'text-emerald-400' ?>"><?= count($pending_requests) ?> <?= htmlspecialchars(__t('dash.home.requests_unit', 'Permohonan')) ?></span>
                     </p>
                 </div>
             </div>
-            <a href="surat/requests.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Layanan Surat">
+            <a href="surat/requests.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.open_letter_service', 'Buka Layanan Surat'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
         </div>
@@ -1271,11 +1273,11 @@ try {
                     <i class="fa-solid fa-graduation-cap text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Verifikasi PPDB</p>
-                    <p class="text-sm font-bold text-white mt-0.5"><?= $dash_ppdb_pending ?> Calon Siswa</p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.ppdb_verification', 'Verifikasi PPDB')) ?></p>
+                    <p class="text-sm font-bold text-white mt-0.5"><?= $dash_ppdb_pending ?> <?= htmlspecialchars(__t('dash.home.prospective_students_unit', 'Calon Siswa')) ?></p>
                 </div>
             </div>
-            <a href="admin/ppdb.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka PPDB">
+            <a href="admin/ppdb.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.open_ppdb', 'Buka PPDB'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
         </div>
@@ -1287,14 +1289,14 @@ try {
                     <i class="fa-solid fa-address-book text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Buku Tamu PTSP</p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.guest_book_ptsp', 'Buku Tamu PTSP')) ?></p>
                     <p class="text-sm font-bold text-white mt-0.5">
-                        <span class="text-white"><?= $staf_total_visitors_today ?> Tamu</span>
-                        <span class="text-xs text-emerald-400 font-normal">(<?= $staf_active_visitors_cnt ?> Aktif)</span>
+                        <span class="text-white"><?= $staf_total_visitors_today ?> <?= htmlspecialchars(__t('dash.home.visitors_unit', 'Tamu')) ?></span>
+                        <span class="text-xs text-emerald-400 font-normal">(<?= $staf_active_visitors_cnt ?> <?= htmlspecialchars(__t('dash.home.active_suffix', 'Aktif')) ?>)</span>
                     </p>
                 </div>
             </div>
-            <a href="admin/guest_book.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Buku Tamu">
+            <a href="admin/guest_book.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.open_guest_book', 'Buka Buku Tamu'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
         </div>
@@ -1306,11 +1308,11 @@ try {
                     <i class="fa-solid fa-boxes-stacked text-lg"></i>
                 </span>
                 <div>
-                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pinjam Sarpras</p>
-                    <p class="text-sm font-bold text-white mt-0.5"><?= $staf_active_loans_cnt ?> Unit Dipinjam</p>
+                    <p class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.loan_assets', 'Pinjam Sarpras')) ?></p>
+                    <p class="text-sm font-bold text-white mt-0.5"><?= $staf_active_loans_cnt ?> <?= htmlspecialchars(__t('dash.home.units_borrowed', 'Unit Dipinjam')) ?></p>
                 </div>
             </div>
-            <a href="sarpras/inventory.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="Buka Sarpras">
+            <a href="sarpras/inventory.php" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition" title="<?= htmlspecialchars(__t('dash.home.open_assets', 'Buka Sarpras'), ENT_QUOTES, 'UTF-8') ?>">
                 <i class="fa-solid fa-arrow-right text-xs"></i>
             </a>
         </div>
@@ -1323,9 +1325,9 @@ try {
         <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-blue-500/10 text-blue-400 text-xs">
             <i class="fa-solid fa-grip"></i>
         </span>
-        <h3 class="text-sm font-bold text-white uppercase tracking-wider">Akses Cepat Modul Utama</h3>
+        <h3 class="text-sm font-bold text-white uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.quick_access_title', 'Akses Cepat Modul Utama')) ?></h3>
     </div>
-    <span class="text-xs text-slate-400 hidden sm:inline">Pintasan praktis fitur sekolah harian</span>
+    <span class="text-xs text-slate-400 hidden sm:inline"><?= htmlspecialchars(__t('dash.home.quick_access_desc', 'Pintasan praktis fitur sekolah harian')) ?></span>
 </div>
 
 <!-- Grid Modul & Akses Cepat (Rapi & Terstruktur) -->
@@ -1335,11 +1337,11 @@ try {
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400 group-hover:scale-110 transition duration-200">
                 <i class="fa-solid fa-calendar-days text-base"></i>
             </span>
-            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-blue-400 transition">Jadwal KBM</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Hari <?= $today_id_name ?></p>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-blue-400 transition"><?= htmlspecialchars(__t('dash.home.qa_timetable', 'Jadwal KBM')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.day_prefix', 'Hari')) ?> <?= $today_id_name ?></p>
         </div>
         <span class="text-xs font-semibold text-blue-400 mt-3 block truncate">
-            <?= count($dash_today_schedules) > 0 ? count($dash_today_schedules) . ' Sesi Kelas' : 'Lihat Jadwal →' ?>
+            <?= count($dash_today_schedules) > 0 ? count($dash_today_schedules) . ' ' . __t('dash.home.class_sessions', 'Sesi Kelas') : __t('dash.home.view_schedule', 'Lihat Jadwal →') ?>
         </span>
     </a>
 
@@ -1348,10 +1350,10 @@ try {
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 group-hover:scale-110 transition duration-200">
                 <i class="fa-solid fa-book-open-reader text-base"></i>
             </span>
-            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-emerald-400 transition">Bahan Ajar</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Modul & E-Learning</p>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-emerald-400 transition"><?= htmlspecialchars(__t('dash.home.qa_materials', 'Bahan Ajar')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.qa_materials_desc', 'Modul & E-Learning')) ?></p>
         </div>
-        <span class="text-xs font-semibold text-emerald-400 mt-3 block">Buka Materi →</span>
+        <span class="text-xs font-semibold text-emerald-400 mt-3 block"><?= htmlspecialchars(__t('dash.home.open_materials', 'Buka Materi →')) ?></span>
     </a>
 
     <a href="perpustakaan/books.php" class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-lg backdrop-blur hover:border-teal-500/40 hover:bg-slate-900/90 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group">
@@ -1359,11 +1361,11 @@ try {
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/15 text-teal-400 group-hover:scale-110 transition duration-200">
                 <i class="fa-solid fa-book-bookmark text-base"></i>
             </span>
-            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-teal-400 transition">Perpustakaan</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Katalog & E-Book</p>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-teal-400 transition"><?= htmlspecialchars(__t('dash.home.qa_library', 'Perpustakaan')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.qa_library_desc', 'Katalog & E-Book')) ?></p>
         </div>
         <span class="text-xs font-semibold text-teal-400 mt-3 block">
-            <?= $dash_book_count > 0 ? $dash_book_count . ' Judul Buku' : 'Buka Perpus →' ?>
+            <?= $dash_book_count > 0 ? $dash_book_count . ' ' . __t('dash.home.book_titles_unit', 'Judul Buku') : __t('dash.home.open_library', 'Buka Perpus →') ?>
         </span>
     </a>
 
@@ -1372,11 +1374,11 @@ try {
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 group-hover:scale-110 transition duration-200">
                 <i class="fa-solid fa-wallet text-base"></i>
             </span>
-            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-amber-400 transition">Keuangan SPP</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Iuran & Kas</p>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-amber-400 transition"><?= htmlspecialchars(__t('dash.home.qa_finance', 'Keuangan SPP')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.qa_finance_desc', 'Iuran & Kas')) ?></p>
         </div>
         <span class="text-xs font-semibold text-amber-400 mt-3 block truncate">
-            <?= in_array($user_role, ['siswa', 'orang_tua'], true) ? ($dash_total_unpaid > 0 ? formatRupiah($dash_total_unpaid) : 'Lunas <i class="fa-solid fa-check text-emerald-400 ml-1"></i>') : 'Kelola Kas →' ?>
+            <?= in_array($user_role, ['siswa', 'orang_tua'], true) ? ($dash_total_unpaid > 0 ? formatRupiah($dash_total_unpaid) : __t('dash.home.paid', 'Lunas') . ' <i class="fa-solid fa-check text-emerald-400 ml-1"></i>') : __t('dash.home.manage_cash', 'Kelola Kas →') ?>
         </span>
     </a>
 
@@ -1385,12 +1387,23 @@ try {
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/15 text-purple-400 group-hover:scale-110 transition duration-200">
                 <i class="fa-solid fa-scale-balanced text-base"></i>
             </span>
-            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-purple-400 transition">Bimbingan BK</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Prestasi & Disiplin</p>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-purple-400 transition"><?= htmlspecialchars(__t('dash.home.qa_counseling', 'Bimbingan BK')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.qa_counseling_desc', 'Prestasi & Disiplin')) ?></p>
         </div>
         <span class="text-xs font-semibold text-purple-400 mt-3 block">
-            <?= in_array($user_role, ['siswa', 'orang_tua'], true) ? '+' . $dash_counseling_points['reward'] . ' Poin' : 'Rekam Kasus →' ?>
+            <?= in_array($user_role, ['siswa', 'orang_tua'], true) ? '+' . $dash_counseling_points['reward'] . ' ' . __t('dash.home.points_unit', 'Poin') : __t('dash.home.case_records', 'Rekam Kasus →') ?>
         </span>
+    </a>
+
+    <a href="ekskul/index.php" class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-lg backdrop-blur hover:border-amber-500/40 hover:bg-slate-900/90 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group">
+        <div>
+            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 group-hover:scale-110 transition duration-200">
+                <i class="fa-solid fa-trophy text-base"></i>
+            </span>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-amber-400 transition"><?= htmlspecialchars(__t('dash.home.qa_ekskul', 'Ekstrakurikuler')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.qa_ekskul_desc', 'Bakat, Presensi & Prestasi')) ?></p>
+        </div>
+        <span class="text-xs font-semibold text-amber-400 mt-3 block"><?= htmlspecialchars(__t('dash.home.open_ekskul', 'Buka Ekskul →')) ?></span>
     </a>
 
     <a href="pesan/messages.php" class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 shadow-lg backdrop-blur hover:border-cyan-500/40 hover:bg-slate-900/90 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group">
@@ -1398,11 +1411,11 @@ try {
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400 group-hover:scale-110 transition duration-200">
                 <i class="fa-solid fa-comments text-base"></i>
             </span>
-            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-cyan-400 transition">Konsultasi</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Pesan & Diskusi</p>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-cyan-400 transition"><?= htmlspecialchars(__t('dash.home.qa_consultation', 'Konsultasi')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.qa_consultation_desc', 'Pesan & Diskusi')) ?></p>
         </div>
         <span class="text-xs font-semibold text-cyan-400 mt-3 block truncate">
-            <?= $unread_msg_count > 0 ? $unread_msg_count . ' Pesan Baru <i class="fa-solid fa-bell text-cyan-400 ml-1"></i>' : 'Buka Obrolan →' ?>
+            <?= $unread_msg_count > 0 ? $unread_msg_count . ' ' . __t('dash.home.new_messages', 'Pesan Baru') . ' <i class="fa-solid fa-bell text-cyan-400 ml-1"></i>' : __t('dash.home.open_chat', 'Buka Obrolan →') ?>
         </span>
     </a>
 
@@ -1412,12 +1425,12 @@ try {
                 <i class="fa-solid <?= in_array($user_role, ['guru', 'staf', 'administrator'], true) ? 'fa-qrcode' : 'fa-id-card' ?> text-base"></i>
             </span>
             <h4 class="text-sm font-bold text-white mt-3 group-hover:text-indigo-400 transition">
-                <?= in_array($user_role, ['guru', 'staf', 'administrator'], true) ? 'Scan QR' : 'Kartu Pelajar QR' ?>
+                <?= in_array($user_role, ['guru', 'staf', 'administrator'], true) ? __t('dash.home.scan_qr', 'Scan QR') : __t('dash.home.student_qr_card', 'Kartu Pelajar QR') ?>
             </h4>
-            <p class="text-xs text-slate-400 mt-0.5">Presensi Cepat</p>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.quick_attendance', 'Presensi Cepat')) ?></p>
         </div>
         <span class="text-xs font-semibold text-indigo-400 mt-3 block">
-            <?= in_array($user_role, ['guru', 'staf', 'administrator'], true) ? 'Kamera Absen →' : 'Lihat Kartu →' ?>
+            <?= in_array($user_role, ['guru', 'staf', 'administrator'], true) ? __t('dash.home.camera_attendance', 'Kamera Absen →') : __t('dash.home.view_card', 'Lihat Kartu →') ?>
         </span>
     </a>
 
@@ -1426,11 +1439,11 @@ try {
             <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-500/15 text-rose-400 group-hover:scale-110 transition duration-200">
                 <i class="fa-solid fa-graduation-cap text-base"></i>
             </span>
-            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-rose-400 transition">PPDB Online</h4>
-            <p class="text-xs text-slate-400 mt-0.5">Siswa Baru</p>
+            <h4 class="text-sm font-bold text-white mt-3 group-hover:text-rose-400 transition"><?= htmlspecialchars(__t('dash.home.ppdb_online', 'PPDB Online')) ?></h4>
+            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.new_students', 'Siswa Baru')) ?></p>
         </div>
         <span class="text-xs font-semibold text-rose-400 mt-3 block truncate">
-            <?= in_array($user_role, ['administrator', 'staf'], true) ? ($dash_ppdb_pending > 0 ? $dash_ppdb_pending . ' Menunggu' : 'Panitia PPDB →') : 'Portal PPDB →' ?>
+            <?= in_array($user_role, ['administrator', 'staf'], true) ? ($dash_ppdb_pending > 0 ? $dash_ppdb_pending . ' ' . __t('dash.home.waiting_short', 'Menunggu') : __t('dash.home.ppdb_committee', 'Panitia PPDB →')) : __t('dash.home.ppdb_portal', 'Portal PPDB →') ?>
         </span>
     </a>
 </div>
@@ -1445,17 +1458,17 @@ try {
             <span class="flex h-6 w-6 items-center justify-center rounded-lg bg-sky-500/10 text-sky-400 text-xs">
                 <i class="fa-solid fa-newspaper"></i>
             </span>
-            <h3 class="text-sm font-bold text-white uppercase tracking-wider">Kabar & Berita Sekolah Terkini</h3>
+            <h3 class="text-sm font-bold text-white uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.latest_news_title', 'Kabar & Berita Sekolah Terkini')) ?></h3>
         </div>
         <div class="flex items-center gap-3">
             <?php if (in_array($user_role, ['administrator', 'staf', 'guru'], true)): ?>
                 <a href="informasi/news.php" class="text-xs font-semibold text-blue-400 hover:text-blue-300 transition flex items-center gap-1">
-                    <span>Kelola Berita</span>
+                    <span><?= htmlspecialchars(__t('dash.home.btn_manage_news', 'Kelola Berita')) ?></span>
                     <i class="fa-solid fa-arrow-right text-[10px]"></i>
                 </a>
             <?php endif; ?>
             <a href="../berita.php" class="text-xs font-semibold text-slate-400 hover:text-white transition">
-                Portal Publik →
+                <?= htmlspecialchars(__t('dash.home.public_portal', 'Portal Publik →')) ?>
             </a>
         </div>
     </div>
@@ -1488,7 +1501,7 @@ try {
                             <?= htmlspecialchars($ln['title']) ?>
                         </h4>
                         <p class="text-[10px] text-slate-400">
-                            Oleh: <strong class="text-slate-300"><?= htmlspecialchars($ln['author_name']) ?></strong> (<?= htmlspecialchars(getRoleLabel($ln['author_role'])) ?>)
+                            <?= htmlspecialchars(__t('dash.home.by_prefix', 'Oleh:')) ?> <strong class="text-slate-300"><?= htmlspecialchars($ln['author_name']) ?></strong> (<?= htmlspecialchars(getRoleLabel($ln['author_role'])) ?>)
                         </p>
                     </div>
                 </div>
@@ -1496,7 +1509,7 @@ try {
                 <div class="p-3.5 pt-0 border-t border-white/5 flex items-center justify-between text-[10px] text-slate-400 mt-2">
                     <span><?= date('d M Y', strtotime($ln['created_at'])) ?></span>
                     <span class="text-sky-400 font-semibold group-hover:underline flex items-center gap-1">
-                        Baca <i class="fa-solid fa-chevron-right text-[8px]"></i>
+                        <?= htmlspecialchars(__t('dash.home.read_link', 'Baca')) ?> <i class="fa-solid fa-chevron-right text-[8px]"></i>
                     </span>
                 </div>
             </a>
@@ -1516,9 +1529,9 @@ try {
             </span>
             <div>
                 <span class="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-0.5 text-xs font-black uppercase tracking-wider text-rose-300">
-                    PEMBERITAHUAN MENDESAK (<?= strtoupper($unread_emergency_announcement['category']) ?>)
+                    <?= htmlspecialchars(__t('dash.home.emergency_notice', 'PEMBERITAHUAN MENDESAK')) ?> (<?= strtoupper($unread_emergency_announcement['category']) ?>)
                 </span>
-                <p class="text-xs text-slate-400 mt-0.5">Wajib dibaca dan dikonfirmasi oleh penerima informasi</p>
+                <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.emergency_modal_desc', 'Wajib dibaca dan dikonfirmasi oleh penerima informasi')) ?></p>
             </div>
         </div>
 
@@ -1538,9 +1551,9 @@ try {
 
             <?php if (!empty($unread_emergency_announcement['attachment_url'])): ?>
                 <div class="p-3 rounded-xl border border-white/10 bg-slate-950/40 flex items-center justify-between text-xs">
-                    <span class="text-slate-300 truncate"><i class="fa-solid fa-paperclip text-slate-400 mr-1"></i> Lampiran: <?= htmlspecialchars($unread_emergency_announcement['attachment_url']) ?></span>
+                    <span class="text-slate-300 truncate"><i class="fa-solid fa-paperclip text-slate-400 mr-1"></i> <?= htmlspecialchars(__t('dash.home.attachment_label', 'Lampiran:')) ?> <?= htmlspecialchars($unread_emergency_announcement['attachment_url']) ?></span>
                     <a href="../uploads/announcements/<?= htmlspecialchars($unread_emergency_announcement['attachment_url']) ?>" target="_blank" download class="text-blue-400 hover:underline shrink-0">
-                        Unduh Berkas <i class="fa-solid fa-download ml-1"></i>
+                        <?= htmlspecialchars(__t('dash.home.download_file', 'Unduh Berkas')) ?> <i class="fa-solid fa-download ml-1"></i>
                     </a>
                 </div>
             <?php endif; ?>
@@ -1548,19 +1561,19 @@ try {
 
         <div class="pt-4 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-3">
             <a href="informasi/print_announcement.php?id=<?= $unread_emergency_announcement['id'] ?>" target="_blank" class="w-full sm:w-auto text-center px-4 py-2.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 transition">
-                <i class="fa-solid fa-print mr-1"></i> Cetak Dokumen Resmi
+                <i class="fa-solid fa-print mr-1"></i> <?= htmlspecialchars(__t('dash.home.print_official_doc', 'Cetak Dokumen Resmi')) ?>
             </a>
 
             <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
                 <button type="button" onclick="document.getElementById('modalEmergencyPopup').remove()" class="px-3.5 py-2.5 rounded-xl border border-white/10 text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
-                    Tutup Sementara
+                    <?= htmlspecialchars(__t('dash.home.close_temporarily', 'Tutup Sementara')) ?>
                 </button>
                 <form method="POST" class="inline">
                     <?= csrfField() ?>
                     <input type="hidden" name="action" value="ack_announcement">
                     <input type="hidden" name="announcement_id" value="<?= $unread_emergency_announcement['id'] ?>">
                     <button type="submit" class="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-extrabold text-white transition shadow-lg shadow-rose-600/30 cursor-pointer">
-                        <i class="fa-solid fa-check mr-1"></i> Saya Sudah Membaca
+                        <i class="fa-solid fa-check mr-1"></i> <?= htmlspecialchars(__t('dash.home.i_have_read', 'Saya Sudah Membaca')) ?>
                     </button>
                 </form>
             </div>
@@ -1575,7 +1588,7 @@ try {
     <div class="mb-6 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-sm text-emerald-300 flex items-center justify-between">
         <div class="flex items-center gap-3">
             <i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i>
-            <span>Terima kasih! Pengumuman mendesak telah Anda konfirmasi sebagai sudah dibaca & dipahami.</span>
+            <span><?= htmlspecialchars(__t('dash.home.flash_ack_success', 'Terima kasih! Pengumuman mendesak telah Anda konfirmasi sebagai sudah dibaca & dipahami.')) ?></span>
         </div>
         <button onclick="this.parentElement.remove()" class="text-xs opacity-70 hover:opacity-100 cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
     </div>
@@ -1585,10 +1598,10 @@ try {
             <i class="fa-solid fa-circle-check text-indigo-400 text-lg"></i>
             <span class="font-medium">
                 <?php
-                if ($_GET['msg'] === 'ai_enabled') echo "Respon Otomatis Sentinel AI 24/7 berhasil diaktifkan secara global.";
-                elseif ($_GET['msg'] === 'ai_disabled') echo "Sentinel AI dinonaktifkan sementara. Pesan live chat pengunjung akan langsung dialihkan ke operator staf.";
-                elseif ($_GET['msg'] === 'ppdb_opened') echo "Pendaftaran PPDB Online berhasil dibuka kembali untuk umum.";
-                elseif ($_GET['msg'] === 'ppdb_closed') echo "Pendaftaran PPDB Online berhasil ditutup.";
+                if ($_GET['msg'] === 'ai_enabled') echo __t('dash.home.flash_ai_enabled', 'Respon Otomatis Sentinel AI 24/7 berhasil diaktifkan secara global.');
+                elseif ($_GET['msg'] === 'ai_disabled') echo __t('dash.home.flash_ai_disabled', 'Sentinel AI dinonaktifkan sementara. Pesan live chat pengunjung akan langsung dialihkan ke operator staf.');
+                elseif ($_GET['msg'] === 'ppdb_opened') echo __t('dash.home.flash_ppdb_opened', 'Pendaftaran PPDB Online berhasil dibuka kembali untuk umum.');
+                elseif ($_GET['msg'] === 'ppdb_closed') echo __t('dash.home.flash_ppdb_closed', 'Pendaftaran PPDB Online berhasil ditutup.');
                 ?>
             </span>
         </div>
@@ -1606,7 +1619,7 @@ try {
             $banner_border = 'border-rose-500/40';
             $banner_bg = 'bg-gradient-to-r from-rose-950/30 via-rose-900/20 to-slate-900/30';
             $banner_icon = '<i class="fa-solid fa-triangle-exclamation"></i>';
-            $banner_label = 'DARURAT';
+            $banner_label = __t('dash.home.banner_urgent', 'DARURAT');
             $banner_label_cls = 'text-rose-400';
             $banner_text = 'text-rose-200';
             $banner_btn = 'bg-rose-600 hover:bg-rose-500 shadow-rose-600/30';
@@ -1615,7 +1628,7 @@ try {
             $banner_border = 'border-amber-500/40';
             $banner_bg = 'bg-gradient-to-r from-amber-950/30 via-amber-900/15 to-slate-900/30';
             $banner_icon = '<i class="fa-solid fa-bolt"></i>';
-            $banner_label = 'PENTING';
+            $banner_label = __t('dash.home.banner_important', 'PENTING');
             $banner_label_cls = 'text-amber-400';
             $banner_text = 'text-amber-200';
             $banner_btn = 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-amber-500/30';
@@ -1624,7 +1637,7 @@ try {
             $banner_border = 'border-blue-500/30';
             $banner_bg = 'bg-gradient-to-r from-blue-950/20 via-slate-900/40 to-slate-900/30';
             $banner_icon = '<i class="fa-solid fa-thumbtack"></i>';
-            $banner_label = 'DISEMATKAN';
+            $banner_label = __t('dash.home.banner_pinned', 'DISEMATKAN');
             $banner_label_cls = 'text-blue-400';
             $banner_text = 'text-blue-200';
             $banner_btn = 'bg-blue-600 hover:bg-blue-500 shadow-blue-600/30';
@@ -1641,7 +1654,7 @@ try {
                 </div>
             </div>
             <a href="informasi/announcements.php" class="whitespace-nowrap px-4 py-2 rounded-xl <?= $banner_btn ?> text-xs font-bold text-white transition shadow-lg text-center flex-shrink-0">
-                Baca Selengkapnya →
+                <?= htmlspecialchars(__t('dash.home.read_more', 'Baca Selengkapnya →')) ?>
             </a>
         </div>
     <?php endforeach; ?>
@@ -1669,11 +1682,11 @@ try {
                 </div>
                 <div>
                     <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight">Pusat Kendali Sistem (Master Command Cockpit)</h2>
-                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Super Administrator</span>
+                        <h2 class="text-base sm:text-lg font-extrabold text-white tracking-tight"><?= htmlspecialchars(__t('dash.home.cockpit_title', 'Pusat Kendali Sistem (Master Command Cockpit)')) ?></h2>
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30"><?= htmlspecialchars(__t('dash.home.super_admin_badge', 'Super Administrator')) ?></span>
                     </div>
                     <p class="text-xs text-slate-400 mt-0.5 leading-relaxed">
-                        Sakelar operasional terpusat, pengawasan kecerdasan buatan, gerbang pendaftaran, dan kesehatan infrastruktur sekolah.
+                        <?= htmlspecialchars(__t('dash.home.cockpit_desc', 'Sakelar operasional terpusat, pengawasan kecerdasan buatan, gerbang pendaftaran, dan kesehatan infrastruktur sekolah.')) ?>
                     </p>
                 </div>
             </div>
@@ -1681,11 +1694,11 @@ try {
             <div class="flex items-center gap-2 shrink-0">
                 <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-300 text-xs font-semibold">
                     <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <span>Sistem Siaga Normal</span>
+                    <span><?= htmlspecialchars(__t('dash.home.system_normal', 'Sistem Siaga Normal')) ?></span>
                 </span>
                 <a href="admin/settings.php" class="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-slate-200 transition flex items-center gap-1.5">
                     <i class="fa-solid fa-gear text-xs text-slate-400"></i>
-                    <span>Setelan Penuh</span>
+                    <span><?= htmlspecialchars(__t('dash.home.full_settings', 'Setelan Penuh')) ?></span>
                 </a>
             </div>
         </div>
@@ -1698,21 +1711,21 @@ try {
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-robot text-teal-400 text-xs"></i> Sentinel AI
+                            <i class="fa-solid fa-robot text-teal-400 text-xs"></i> <?= htmlspecialchars(__t('dash.home.sentinel_ai', 'Sentinel AI')) ?>
                         </span>
                         <?php if ($cockpit_ai_enabled): ?>
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-500/20 text-teal-300 border border-teal-500/30">
-                                <span class="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse"></span> Aktif 24/7
+                                <span class="w-1.5 h-1.5 rounded-full bg-teal-400 animate-pulse"></span> <?= htmlspecialchars(__t('dash.home.active_247', 'Aktif 24/7')) ?>
                             </span>
                         <?php else: ?>
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-800 text-slate-400 border border-white/10">
-                                Nonaktif
+                                <?= htmlspecialchars(__t('dash.home.inactive', 'Nonaktif')) ?>
                             </span>
                         <?php endif; ?>
                     </div>
-                    <h3 class="text-sm font-extrabold text-white">Respon Live Chat</h3>
+                    <h3 class="text-sm font-extrabold text-white"><?= htmlspecialchars(__t('dash.home.live_chat_response', 'Respon Live Chat')) ?></h3>
                     <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                        Mode: <strong class="text-teal-300 uppercase"><?= htmlspecialchars($cockpit_ai_provider) ?></strong> • Auto Q&A
+                        <?= htmlspecialchars(__t('dash.home.mode_label', 'Mode:')) ?> <strong class="text-teal-300 uppercase"><?= htmlspecialchars(__t('dash.home.local_mode', 'Lokal')) ?></strong> • Auto Q&A
                     </p>
                 </div>
 
@@ -1720,14 +1733,14 @@ try {
                     <form method="POST" action="index.php" class="inline">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="admin_quick_toggle_ai">
-                        <button type="submit" onclick="return confirm('<?= $cockpit_ai_enabled ? 'Nonaktifkan balasan otomatis AI secara global?' : 'Aktifkan kembali balasan otomatis AI secara global?' ?>')" 
+                        <button type="submit" onclick="return confirm('<?= $cockpit_ai_enabled ? __t('dash.home.confirm_ai_off', 'Nonaktifkan balasan otomatis AI secara global?') : __t('dash.home.confirm_ai_on', 'Aktifkan kembali balasan otomatis AI secara global?') ?>')" 
                                 class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer <?= $cockpit_ai_enabled ? 'bg-amber-500/15 hover:bg-amber-500/25 text-amber-300 border border-amber-500/30' : 'bg-teal-600 hover:bg-teal-500 text-white' ?>">
                             <i class="fa-solid <?= $cockpit_ai_enabled ? 'fa-pause' : 'fa-play' ?> text-[10px] mr-1"></i>
-                            <?= $cockpit_ai_enabled ? 'Matikan AI' : 'Nyalakan AI' ?>
+                            <?= $cockpit_ai_enabled ? __t('dash.home.ai_off_btn', 'Matikan AI') : __t('dash.home.ai_on_btn', 'Nyalakan AI') ?>
                         </button>
                     </form>
                     <a href="admin/live_chat.php" class="text-[11px] text-teal-400 hover:text-teal-300 font-semibold flex items-center gap-1">
-                        <span>Ruang AI</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                        <span><?= htmlspecialchars(__t('dash.home.ai_room', 'Ruang AI')) ?></span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
                     </a>
                 </div>
             </div>
@@ -1737,21 +1750,21 @@ try {
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-graduation-cap text-emerald-400 text-xs"></i> PPDB Online
+                            <i class="fa-solid fa-graduation-cap text-emerald-400 text-xs"></i> <?= htmlspecialchars(__t('dash.home.ppdb_online', 'PPDB Online')) ?>
                         </span>
                         <?php if ($cockpit_ppdb_status === 'buka'): ?>
                             <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Dibuka
+                                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> <?= htmlspecialchars(__t('dash.home.ppdb_open_badge', 'Dibuka')) ?>
                             </span>
                         <?php else: ?>
                             <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30">
-                                Ditutup
+                                <?= htmlspecialchars(__t('dash.home.ppdb_closed_badge', 'Ditutup')) ?>
                             </span>
                         <?php endif; ?>
                     </div>
-                    <h3 class="text-sm font-extrabold text-white"><?= htmlspecialchars($cockpit_settings['ppdb_wave_name'] ?? 'Gelombang 1') ?></h3>
+                    <h3 class="text-sm font-extrabold text-white"><?= htmlspecialchars($cockpit_settings['ppdb_wave_name'] ?? __t('dash.home.wave_1', 'Gelombang 1')) ?></h3>
                     <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                        Sisa Kuota: <strong class="text-emerald-300"><?= $cockpit_ppdb_remaining ?></strong> dari <?= $cockpit_ppdb_quota ?>
+                        <?= htmlspecialchars(__t('dash.home.remaining_quota', 'Sisa Kuota:')) ?> <strong class="text-emerald-300"><?= $cockpit_ppdb_remaining ?></strong> <?= htmlspecialchars(__t('dash.home.of_word', 'dari')) ?> <?= $cockpit_ppdb_quota ?>
                     </p>
                 </div>
 
@@ -1759,14 +1772,14 @@ try {
                     <form method="POST" action="index.php" class="inline">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="admin_quick_toggle_ppdb">
-                        <button type="submit" onclick="return confirm('<?= $cockpit_ppdb_status === 'buka' ? 'Tutup pendaftaran PPDB Online sekarang?' : 'Buka kembali pendaftaran PPDB Online untuk umum?' ?>')" 
+                        <button type="submit" onclick="return confirm('<?= $cockpit_ppdb_status === 'buka' ? __t('dash.home.confirm_ppdb_close', 'Tutup pendaftaran PPDB Online sekarang?') : __t('dash.home.confirm_ppdb_open', 'Buka kembali pendaftaran PPDB Online untuk umum?') ?>')" 
                                 class="px-2.5 py-1 rounded-lg text-[11px] font-semibold transition cursor-pointer <?= $cockpit_ppdb_status === 'buka' ? 'bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/30' : 'bg-emerald-600 hover:bg-emerald-500 text-white' ?>">
                             <i class="fa-solid <?= $cockpit_ppdb_status === 'buka' ? 'fa-lock' : 'fa-lock-open' ?> text-[10px] mr-1"></i>
-                            <?= $cockpit_ppdb_status === 'buka' ? 'Tutup PPDB' : 'Buka PPDB' ?>
+                            <?= $cockpit_ppdb_status === 'buka' ? __t('dash.home.close_ppdb_btn', 'Tutup PPDB') : __t('dash.home.open_ppdb_btn', 'Buka PPDB') ?>
                         </button>
                     </form>
                     <a href="admin/ppdb.php" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1">
-                        <span>Seleksi</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                        <span><?= htmlspecialchars(__t('dash.home.selection', 'Seleksi')) ?></span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
                     </a>
                 </div>
             </div>
@@ -1776,24 +1789,24 @@ try {
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-cloud-arrow-up text-cyan-400 text-xs"></i> Gateway & API
+                            <i class="fa-solid fa-cloud-arrow-up text-cyan-400 text-xs"></i> <?= htmlspecialchars(__t('dash.home.gateway_api', 'Gateway & API')) ?>
                         </span>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                            <?= $cockpit_active_apis ?> API Aktif
+                            <?= $cockpit_active_apis ?> <?= htmlspecialchars(__t('dash.home.active_apis_suffix', 'API Aktif')) ?>
                         </span>
                     </div>
-                    <h3 class="text-sm font-extrabold text-white">Integrasi Eksternal</h3>
+                    <h3 class="text-sm font-extrabold text-white"><?= htmlspecialchars(__t('dash.home.external_integration', 'Integrasi Eksternal')) ?></h3>
                     <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                        WA (Fonnte) • Midtrans • Gemini AI
+                        <?= htmlspecialchars(__t('dash.home.integration_list', 'WA (Fonnte) • Midtrans • Email Transaksional')) ?>
                     </p>
                 </div>
 
                 <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
                     <a href="admin/wa_gateway.php" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/30 transition flex items-center gap-1">
-                        <i class="fa-brands fa-whatsapp text-xs"></i> Blast WA
+                        <i class="fa-brands fa-whatsapp text-xs"></i> <?= htmlspecialchars(__t('dash.home.blast_wa', 'Blast WA')) ?>
                     </a>
                     <a href="admin/external_apis.php" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold flex items-center gap-1">
-                        <span>Atur Kredensial</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                        <span><?= htmlspecialchars(__t('dash.home.manage_credentials', 'Atur Kredensial')) ?></span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
                     </a>
                 </div>
             </div>
@@ -1803,24 +1816,24 @@ try {
                 <div>
                     <div class="flex items-center justify-between mb-2">
                         <span class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
-                            <i class="fa-solid fa-database text-purple-400 text-xs"></i> Basis Data
+                            <i class="fa-solid fa-database text-purple-400 text-xs"></i> <?= htmlspecialchars(__t('dash.home.database_label', 'Basis Data')) ?>
                         </span>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono">
                             <?= htmlspecialchars(substr($cockpit_db_version, 0, 10)) ?>
                         </span>
                     </div>
-                    <h3 class="text-sm font-extrabold text-white">Kesehatan DB & Audit</h3>
+                    <h3 class="text-sm font-extrabold text-white"><?= htmlspecialchars(__t('dash.home.db_health_audit', 'Kesehatan DB & Audit')) ?></h3>
                     <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">
-                        <?= $cockpit_today_audit ?> aktivitas terekam hari ini
+                        <?= $cockpit_today_audit ?> <?= htmlspecialchars(__t('dash.home.recorded_activity_today', 'aktivitas terekam hari ini')) ?>
                     </p>
                 </div>
 
                 <div class="mt-4 pt-3 border-t border-white/5 flex items-center justify-between gap-2">
                     <a href="admin/backup.php" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 transition flex items-center gap-1">
-                        <i class="fa-solid fa-hard-drive text-xs"></i> Backup DB
+                        <i class="fa-solid fa-hard-drive text-xs"></i> <?= htmlspecialchars(__t('dash.home.backup_db', 'Backup DB')) ?>
                     </a>
                     <a href="admin/audit_logs.php" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold flex items-center gap-1">
-                        <span>Audit Log</span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
+                        <span><?= htmlspecialchars(__t('dash.home.audit_log', 'Audit Log')) ?></span> <i class="fa-solid fa-arrow-right text-[9px]"></i>
                     </a>
                 </div>
             </div>
@@ -1831,23 +1844,23 @@ try {
         <div class="mt-5 pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3 relative z-10 text-xs">
             <span class="text-slate-400 font-medium flex items-center gap-1.5">
                 <i class="fa-solid fa-bolt text-amber-400"></i>
-                <span class="font-bold text-slate-200">Aksi Cepat Super Administrator:</span>
+                <span class="font-bold text-slate-200"><?= htmlspecialchars(__t('dash.home.super_quick_actions', 'Aksi Cepat Super Administrator:')) ?></span>
             </span>
             <div class="flex flex-wrap items-center gap-2">
                 <a href="admin/users.php?action=new" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
-                    <i class="fa-solid fa-user-plus text-blue-400"></i> Tambah Akun
+                    <i class="fa-solid fa-user-plus text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.add_account', 'Tambah Akun')) ?>
                 </a>
                 <a href="surat/letter_registry.php" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/30 text-cyan-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
-                    <i class="fa-solid fa-hashtag text-cyan-400"></i> Register Nomor Surat
+                    <i class="fa-solid fa-hashtag text-cyan-400"></i> <?= htmlspecialchars(__t('dash.home.register_letter_number', 'Register Nomor Surat')) ?>
                 </a>
                 <a href="admin/classes.php" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
-                    <i class="fa-solid fa-school text-indigo-400"></i> Rombel & Wali
+                    <i class="fa-solid fa-school text-indigo-400"></i> <?= htmlspecialchars(__t('dash.home.class_group_homeroom', 'Rombel & Wali')) ?>
                 </a>
                 <a href="admin/promotion.php" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
-                    <i class="fa-solid fa-arrows-up-to-line text-emerald-400"></i> Rollover Kelas
+                    <i class="fa-solid fa-arrows-up-to-line text-emerald-400"></i> <?= htmlspecialchars(__t('dash.home.class_rollover', 'Rollover Kelas')) ?>
                 </a>
                 <a href="informasi/announcements.php?action=new" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-300 hover:text-white transition flex items-center gap-1.5 text-[11px]">
-                    <i class="fa-solid fa-bullhorn text-amber-400"></i> Buat Pengumuman
+                    <i class="fa-solid fa-bullhorn text-amber-400"></i> <?= htmlspecialchars(__t('dash.home.create_announcement', 'Buat Pengumuman')) ?>
                 </a>
             </div>
         </div>
@@ -1857,7 +1870,7 @@ try {
         <!-- 1. Total Pengguna -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 sm:p-5 shadow-lg backdrop-blur hover:border-blue-500/40 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group">
             <div class="flex items-center justify-between">
-                <span class="text-xs text-slate-400 font-medium">Total Akun</span>
+                <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('dash.home.total_accounts', 'Total Akun')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-blue-500/15 text-blue-400 group-hover:scale-110 transition">
                     <i class="fa-solid fa-users text-sm"></i>
                 </span>
@@ -1865,7 +1878,7 @@ try {
             <p class="text-2xl sm:text-3xl font-extrabold text-white mt-3"><?= number_format($total_users) ?></p>
             <div class="mt-2 pt-2 border-t border-white/5">
                 <a href="admin/users.php" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center justify-between">
-                    <span>Kelola Pengguna</span>
+                    <span><?= htmlspecialchars(__t('dash.home.btn_manage_users', 'Kelola Pengguna')) ?></span>
                     <i class="fa-solid fa-arrow-right text-[9px]"></i>
                 </a>
             </div>
@@ -1874,7 +1887,7 @@ try {
         <!-- 2. Surat Diproses -->
         <div class="rounded-2xl border <?= $total_requests_pending > 0 ? 'border-amber-500/30 bg-amber-500/5' : 'border-white/10 bg-slate-900/60' ?> p-4 sm:p-5 shadow-lg backdrop-blur hover:border-amber-500/50 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group">
             <div class="flex items-center justify-between">
-                <span class="text-xs text-slate-400 font-medium">Surat Masuk</span>
+                <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('dash.home.incoming_mail_stat', 'Surat Masuk')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400 group-hover:scale-110 transition">
                     <i class="fa-solid fa-file-lines text-sm"></i>
                 </span>
@@ -1882,12 +1895,12 @@ try {
             <div class="flex items-baseline gap-2 mt-3">
                 <p class="text-2xl sm:text-3xl font-extrabold text-amber-300"><?= $total_requests_pending ?></p>
                 <?php if ($total_requests_pending > 0): ?>
-                    <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold">Antrean</span>
+                    <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 font-bold"><?= htmlspecialchars(__t('dash.home.queue_badge', 'Antrean')) ?></span>
                 <?php endif; ?>
             </div>
             <div class="mt-2 pt-2 border-t border-white/5">
                 <a href="surat/requests.php" class="text-[11px] text-amber-400 hover:text-amber-300 font-semibold flex items-center justify-between">
-                    <span>Lihat Permohonan</span>
+                    <span><?= htmlspecialchars(__t('dash.home.view_requests', 'Lihat Permohonan')) ?></span>
                     <i class="fa-solid fa-arrow-right text-[9px]"></i>
                 </a>
             </div>
@@ -1896,7 +1909,7 @@ try {
         <!-- 3. Tugas Belajar -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 sm:p-5 shadow-lg backdrop-blur hover:border-emerald-500/40 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group">
             <div class="flex items-center justify-between">
-                <span class="text-xs text-slate-400 font-medium">Tugas Aktif</span>
+                <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('dash.home.active_assignments', 'Tugas Aktif')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400 group-hover:scale-110 transition">
                     <i class="fa-solid fa-book-open text-sm"></i>
                 </span>
@@ -1904,7 +1917,7 @@ try {
             <p class="text-2xl sm:text-3xl font-extrabold text-emerald-300 mt-3"><?= number_format($total_assignments) ?></p>
             <div class="mt-2 pt-2 border-t border-white/5">
                 <a href="akademik/assignments.php" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center justify-between">
-                    <span>Daftar Tugas</span>
+                    <span><?= htmlspecialchars(__t('dash.home.assignment_list', 'Daftar Tugas')) ?></span>
                     <i class="fa-solid fa-arrow-right text-[9px]"></i>
                 </a>
             </div>
@@ -1913,7 +1926,7 @@ try {
         <!-- 4. Ujian & Asesmen CBT -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 sm:p-5 shadow-lg backdrop-blur hover:border-purple-500/40 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between group">
             <div class="flex items-center justify-between">
-                <span class="text-xs text-slate-400 font-medium">Ujian CBT</span>
+                <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('dash.home.cbt_exam_stat', 'Ujian CBT')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-purple-500/15 text-purple-400 group-hover:scale-110 transition">
                     <i class="fa-solid fa-file-pen text-sm"></i>
                 </span>
@@ -1921,7 +1934,7 @@ try {
             <p class="text-2xl sm:text-3xl font-extrabold text-purple-300 mt-3"><?= number_format($total_exams) ?></p>
             <div class="mt-2 pt-2 border-t border-white/5">
                 <a href="Modul-ujian/exams.php" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold flex items-center justify-between">
-                    <span>Kelola Asesmen</span>
+                    <span><?= htmlspecialchars(__t('dash.home.manage_assessments', 'Kelola Asesmen')) ?></span>
                     <i class="fa-solid fa-arrow-right text-[9px]"></i>
                 </a>
             </div>
@@ -1930,7 +1943,7 @@ try {
         <!-- 5. Pengumuman Sekolah -->
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 sm:p-5 shadow-lg backdrop-blur hover:border-cyan-500/40 hover:-translate-y-0.5 transition duration-200 flex flex-col justify-between col-span-2 sm:col-span-1 group">
             <div class="flex items-center justify-between">
-                <span class="text-xs text-slate-400 font-medium">Pengumuman</span>
+                <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('dash.home.announcements_stat', 'Pengumuman')) ?></span>
                 <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-400 group-hover:scale-110 transition">
                     <i class="fa-solid fa-bullhorn text-sm"></i>
                 </span>
@@ -1938,7 +1951,7 @@ try {
             <p class="text-2xl sm:text-3xl font-extrabold text-cyan-300 mt-3"><?= count($latest_announcements) ?></p>
             <div class="mt-2 pt-2 border-t border-white/5">
                 <a href="informasi/announcements.php" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold flex items-center justify-between">
-                    <span>Buka Informasi</span>
+                    <span><?= htmlspecialchars(__t('dash.home.open_information', 'Buka Informasi')) ?></span>
                     <i class="fa-solid fa-arrow-right text-[9px]"></i>
                 </a>
             </div>
@@ -1949,7 +1962,7 @@ try {
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
             <h3 class="text-base font-bold text-white mb-4 flex items-center gap-2">
-                <i class="fa-solid fa-users text-blue-400"></i> Distribusi 5 Role Akun
+                <i class="fa-solid fa-users text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.role_distribution', 'Distribusi 5 Role Akun')) ?>
             </h3>
             <div class="space-y-3">
                 <?php foreach (ROLES as $k => $lbl): ?>
@@ -1967,9 +1980,9 @@ try {
         <div class="lg:col-span-2 rounded-3xl border border-white/10 bg-white/5 p-6">
             <div class="flex items-center justify-between mb-4">
                 <h3 class="text-base font-bold text-white flex items-center gap-2">
-                    <i class="fa-solid fa-bullhorn text-blue-400"></i> Pengumuman Sekolah Terkini
+                    <i class="fa-solid fa-bullhorn text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.latest_announcements', 'Pengumuman Sekolah Terkini')) ?>
                 </h3>
-                <a href="informasi/announcements.php" class="text-xs text-blue-400 hover:underline">Semua →</a>
+                <a href="informasi/announcements.php" class="text-xs text-blue-400 hover:underline"><?= htmlspecialchars(__t('dash.home.view_all', 'Semua →')) ?></a>
             </div>
             <div class="space-y-3">
                 <?php foreach ($latest_announcements as $a): 
@@ -2016,12 +2029,12 @@ try {
                         </div>
                         <div>
                             <div class="flex items-center gap-2">
-                                <h3 class="text-base font-bold text-white tracking-tight">Ruang Kerja Terpadu Tata Usaha</h3>
+                                <h3 class="text-base font-bold text-white tracking-tight"><?= htmlspecialchars(__t('dash.home.staff_workspace_title', 'Ruang Kerja Terpadu Tata Usaha')) ?></h3>
                                 <span class="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20 hidden sm:inline-flex items-center gap-1">
-                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Layanan TU
+                                    <span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> <?= htmlspecialchars(__t('dash.home.service_tu_badge', 'Layanan TU')) ?>
                                 </span>
                             </div>
-                            <p class="text-xs text-slate-400 mt-0.5">Pusat antrean surat, verifikasi calon siswa PPDB, kearsipan dinas, cuti GTK, dan sarana prasarana.</p>
+                            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.staff_workspace_desc', 'Pusat antrean surat, verifikasi calon siswa PPDB, kearsipan dinas, cuti GTK, dan sarana prasarana.')) ?></p>
                         </div>
                     </div>
 
@@ -2036,12 +2049,12 @@ try {
                                     <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75"></span>
                                     <span class="relative inline-flex rounded-full h-2 w-2 bg-amber-500"></span>
                                 </span>
-                                <span><strong><?= $tu_total_queue ?></strong> Tugas Menunggu</span>
+                                <span><strong><?= $tu_total_queue ?></strong> <?= htmlspecialchars(__t('dash.home.tasks_waiting', 'Tugas Menunggu')) ?></span>
                             </div>
                         <?php else: ?>
                             <div class="px-3 py-1.5 rounded-xl bg-emerald-500/15 border border-emerald-500/25 text-emerald-400 text-xs font-semibold flex items-center gap-2 shadow-sm">
                                 <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                                <span>Semua Antrean Bersih</span>
+                                <span><?= htmlspecialchars(__t('dash.home.all_queues_clear', 'Semua Antrean Bersih')) ?></span>
                             </div>
                         <?php endif; ?>
                     </div>
@@ -2053,7 +2066,7 @@ try {
                             class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 bg-blue-600 text-white shadow-md shadow-blue-500/20 cursor-pointer text-xs font-semibold" 
                             data-tab-group="staf_tu" data-tab-target="tab_staf_surat">
                         <i class="fa-solid fa-envelope-open-text text-xs"></i>
-                        <span>Surat</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_letters', 'Surat')) ?></span>
                         <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= count($pending_requests) > 0 ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-white/20 text-white' ?>" <?= count($pending_requests) > 0 ? 'data-has-alert="true"' : '' ?>><?= count($pending_requests) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_ppdb', this)" 
@@ -2067,28 +2080,28 @@ try {
                             class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
                             data-tab-group="staf_tu" data-tab-target="tab_staf_agenda">
                         <i class="fa-solid fa-box-archive text-xs"></i>
-                        <span>Agenda Surat</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_letter_agenda', 'Agenda Surat')) ?></span>
                         <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($staf_recent_mail) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_sarpras', this)" 
                             class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
                             data-tab-group="staf_tu" data-tab-target="tab_staf_sarpras">
                         <i class="fa-solid fa-boxes-stacked text-xs"></i>
-                        <span>Sarpras</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_assets', 'Sarpras')) ?></span>
                         <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= count($staf_active_loans) > 0 ? 'bg-teal-500 text-white font-bold' : 'bg-white/10 text-slate-300' ?>" <?= count($staf_active_loans) > 0 ? 'data-has-alert="true"' : '' ?>><?= count($staf_active_loans) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_cuti', this)" 
                             class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
                             data-tab-group="staf_tu" data-tab-target="tab_staf_cuti">
                         <i class="fa-solid fa-calendar-check text-xs"></i>
-                        <span>Cuti GTK</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_staff_leave', 'Cuti GTK')) ?></span>
                         <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= $staf_pending_leaves_cnt > 0 ? 'bg-amber-500 text-slate-950 font-bold' : 'bg-white/10 text-slate-300' ?>" <?= $staf_pending_leaves_cnt > 0 ? 'data-has-alert="true"' : '' ?>><?= $staf_pending_leaves_cnt ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('staf_tu', 'tab_staf_tiket', this)" 
                             class="tab-btn-staf_tu flex-1 min-w-max px-3.5 py-2 rounded-xl transition flex items-center justify-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer text-xs font-semibold" 
                             data-tab-group="staf_tu" data-tab-target="tab_staf_tiket">
                         <i class="fa-solid fa-screwdriver-wrench text-xs"></i>
-                        <span>Tiket & ATK</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_tickets_atk', 'Tiket & ATK')) ?></span>
                         <span class="tab-badge px-2 py-0.5 rounded-full text-[10px] <?= ($staf_open_tickets_cnt + $staf_low_stock_atk_cnt) > 0 ? 'bg-rose-500 text-white font-bold' : 'bg-white/10 text-slate-300' ?>" <?= ($staf_open_tickets_cnt + $staf_low_stock_atk_cnt) > 0 ? 'data-has-alert="true"' : '' ?>><?= $staf_open_tickets_cnt + $staf_low_stock_atk_cnt ?></span>
                     </button>
                 </div>
@@ -2098,10 +2111,10 @@ try {
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-xs text-blue-200">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="h-6 w-6 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-envelope-open-text"></i></span>
-                            <span class="truncate">Permohonan surat resmi dari siswa dan orang tua yang menunggu pemrosesan TU:</span>
+                            <span class="truncate"><?= htmlspecialchars(__t('dash.home.letter_requests_desc', 'Permohonan surat resmi dari siswa dan orang tua yang menunggu pemrosesan TU:')) ?></span>
                         </div>
                         <a href="surat/requests.php" class="font-bold text-blue-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
-                            <span>Kelola Persuratan</span>
+                            <span><?= htmlspecialchars(__t('dash.home.manage_letters', 'Kelola Persuratan')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -2111,17 +2124,17 @@ try {
                             <div class="h-14 w-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-emerald-500/10">
                                 <i class="fa-solid fa-circle-check"></i>
                             </div>
-                            <h4 class="text-sm font-bold text-white mb-1">Semua Permohonan Surat Selesai</h4>
-                            <p class="text-xs text-slate-400 max-w-md mb-4">Tidak ada antrean permohonan surat masuk yang menunggu tindakan saat ini. Seluruh berkas telah diproses oleh tim TU.</p>
+                            <h4 class="text-sm font-bold text-white mb-1"><?= htmlspecialchars(__t('dash.home.all_letter_requests_done', 'Semua Permohonan Surat Selesai')) ?></h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4"><?= htmlspecialchars(__t('dash.home.no_letter_queue', 'Tidak ada antrean permohonan surat masuk yang menunggu tindakan saat ini. Seluruh berkas telah diproses oleh tim TU.')) ?></p>
                             <div class="flex flex-wrap items-center justify-center gap-2.5">
                                 <a href="surat/requests.php" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition text-xs shadow-md shadow-blue-500/20 flex items-center gap-1.5 cursor-pointer">
-                                    <i class="fa-solid fa-plus text-[11px]"></i> Terbitkan Surat Resmi
+                                    <i class="fa-solid fa-plus text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.issue_official_letter', 'Terbitkan Surat Resmi')) ?>
                                 </a>
                                 <a href="surat/letter_registry.php" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-semibold transition text-xs border border-white/10 flex items-center gap-1.5 cursor-pointer">
-                                    <i class="fa-solid fa-hashtag text-[11px]"></i> Buku Register Nomor
+                                    <i class="fa-solid fa-hashtag text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.letter_number_register', 'Buku Register Nomor')) ?>
                                 </a>
                                 <a href="surat/archives.php" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white font-semibold transition text-xs border border-white/10 flex items-center gap-1.5 cursor-pointer">
-                                    <i class="fa-solid fa-box-archive text-[11px]"></i> Buku Agenda Surat
+                                    <i class="fa-solid fa-box-archive text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.letter_agenda_book', 'Buku Agenda Surat')) ?>
                                 </a>
                             </div>
                         </div>
@@ -2130,9 +2143,9 @@ try {
                             <div class="mt-4 pt-4 border-t border-white/5">
                                 <div class="flex items-center justify-between text-xs text-slate-400 mb-2.5">
                                     <span class="font-bold text-slate-300 flex items-center gap-1.5">
-                                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i> Permohonan Surat Terakhir yang Selesai Diproses:
+                                        <i class="fa-solid fa-clock-rotate-left text-slate-400"></i> <?= htmlspecialchars(__t('dash.home.recent_processed_requests', 'Permohonan Surat Terakhir yang Selesai Diproses:')) ?>
                                     </span>
-                                    <a href="surat/requests.php" class="text-blue-400 hover:underline">Semua Arsip →</a>
+                                    <a href="surat/requests.php" class="text-blue-400 hover:underline"><?= htmlspecialchars(__t('dash.home.all_archives', 'Semua Arsip →')) ?></a>
                                 </div>
                                 <div class="space-y-2">
                                     <?php foreach ($staf_recent_processed_requests as $spr): ?>
@@ -2144,13 +2157,13 @@ try {
                                                 <div class="min-w-0">
                                                     <div class="font-bold text-white truncate"><?= htmlspecialchars($spr['request_type']) ?></div>
                                                     <div class="text-[11px] text-slate-400 truncate">
-                                                        Pemohon: <span class="text-slate-300"><?= htmlspecialchars($spr['applicant_name']) ?></span> 
-                                                        • No: <span class="font-mono text-slate-300"><?= htmlspecialchars($spr['letter_number'] ?: 'Draft/Tanpa No') ?></span>
+                                                        <?= htmlspecialchars(__t('dash.home.requester_label', 'Pemohon:')) ?> <span class="text-slate-300"><?= htmlspecialchars($spr['applicant_name']) ?></span> 
+                                                        • <?= htmlspecialchars(__t('dash.home.number_abbr', 'No:')) ?> <span class="font-mono text-slate-300"><?= htmlspecialchars($spr['letter_number'] ?: __t('dash.home.draft_no_number', 'Draft/Tanpa No')) ?></span>
                                                     </div>
                                                 </div>
                                             </div>
                                             <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-semibold self-start sm:self-auto shrink-0">
-                                                Selesai
+                                                <?= htmlspecialchars(__t('dash.home.status_done', 'Selesai')) ?>
                                             </span>
                                         </div>
                                     <?php endforeach; ?>
@@ -2165,12 +2178,12 @@ try {
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($req['request_type']) ?></h4>
-                                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">Menunggu</span>
+                                            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold"><?= htmlspecialchars(__t('dash.home.status_waiting', 'Menunggu')) ?></span>
                                         </div>
                                         <p class="text-xs text-slate-400 mt-1">
-                                            Pemohon: <strong class="text-slate-200"><?= htmlspecialchars($req['applicant_name']) ?></strong> 
+                                            <?= htmlspecialchars(__t('dash.home.requester_label', 'Pemohon:')) ?> <strong class="text-slate-200"><?= htmlspecialchars($req['applicant_name']) ?></strong> 
                                             (<?= htmlspecialchars(getRoleLabel($req['applicant_role'])) ?>) 
-                                            • Target: <span class="text-slate-300 font-mono"><?= date('d/m/Y', strtotime($req['target_date'] ?? $req['created_at'])) ?></span>
+                                            • <?= htmlspecialchars(__t('dash.home.target_label', 'Target:')) ?> <span class="text-slate-300 font-mono"><?= date('d/m/Y', strtotime($req['target_date'] ?? $req['created_at'])) ?></span>
                                         </p>
                                         <?php if (!empty($req['notes'])): ?>
                                             <p class="text-[11px] text-slate-400 italic mt-1 bg-slate-950/40 px-2.5 py-1 rounded-lg border border-white/5 inline-block">"<?= htmlspecialchars($req['notes']) ?>"</p>
@@ -2183,7 +2196,7 @@ try {
                                             <input type="hidden" name="update_id" value="<?= $req['id'] ?>">
                                             <input type="hidden" name="new_status" value="diproses">
                                             <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer flex items-center gap-1.5 shadow-sm">
-                                                <i class="fa-solid fa-spinner text-[10px]"></i> Proses
+                                                <i class="fa-solid fa-spinner text-[10px]"></i> <?= htmlspecialchars(__t('dash.home.action_process', 'Proses')) ?>
                                             </button>
                                         </form>
                                         <form method="POST" action="surat/requests.php" class="inline">
@@ -2192,7 +2205,7 @@ try {
                                             <input type="hidden" name="update_id" value="<?= $req['id'] ?>">
                                             <input type="hidden" name="new_status" value="selesai">
                                             <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 text-xs font-semibold text-white transition cursor-pointer flex items-center gap-1.5 shadow-sm">
-                                                <i class="fa-solid fa-check text-[10px]"></i> Selesai
+                                                <i class="fa-solid fa-check text-[10px]"></i> <?= htmlspecialchars(__t('dash.home.action_finish', 'Selesai')) ?>
                                             </button>
                                         </form>
                                     </div>
@@ -2207,10 +2220,10 @@ try {
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-xs text-purple-200">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="h-6 w-6 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-graduation-cap"></i></span>
-                            <span class="truncate">Calon peserta didik baru PPDB Online yang menunggu verifikasi berkas:</span>
+                            <span class="truncate"><?= htmlspecialchars(__t('dash.home.ppdb_verification_desc', 'Calon peserta didik baru PPDB Online yang menunggu verifikasi berkas:')) ?></span>
                         </div>
                         <a href="admin/ppdb.php" class="font-bold text-purple-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
-                            <span>Portal PPDB</span>
+                            <span><?= htmlspecialchars(__t('dash.home.ppdb_portal_short', 'Portal PPDB')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -2220,11 +2233,11 @@ try {
                             <div class="h-14 w-14 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-purple-500/10">
                                 <i class="fa-solid fa-user-graduate"></i>
                             </div>
-                            <h4 class="text-sm font-bold text-white mb-1">Semua Berkas PPDB Terverifikasi</h4>
-                            <p class="text-xs text-slate-400 max-w-md mb-4">Seluruh berkas calon siswa baru telah selesai diverifikasi panitia atau belum ada pendaftar baru.</p>
+                            <h4 class="text-sm font-bold text-white mb-1"><?= htmlspecialchars(__t('dash.home.all_ppdb_verified', 'Semua Berkas PPDB Terverifikasi')) ?></h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4"><?= htmlspecialchars(__t('dash.home.all_ppdb_verified_desc', 'Seluruh berkas calon siswa baru telah selesai diverifikasi panitia atau belum ada pendaftar baru.')) ?></p>
                             <div class="flex items-center justify-center gap-2.5">
                                 <a href="admin/ppdb.php" class="px-4 py-2 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold transition text-xs shadow-md shadow-purple-500/20 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-users text-[11px]"></i> Buka Data Calon Siswa
+                                    <i class="fa-solid fa-users text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.open_applicant_data', 'Buka Data Calon Siswa')) ?>
                                 </a>
                             </div>
                         </div>
@@ -2240,14 +2253,14 @@ try {
                                             </span>
                                         </div>
                                         <p class="text-xs text-slate-400 mt-1">
-                                            Jalur: <strong class="text-slate-200 uppercase"><?= htmlspecialchars($p['track']) ?></strong> 
-                                            • Asal: <?= htmlspecialchars($p['previous_school'] ?: 'SMP / MTs Asal') ?>
-                                            • Tgl: <?= date('d M Y', strtotime($p['created_at'])) ?>
+                                            <?= htmlspecialchars(__t('dash.home.track_label', 'Jalur:')) ?> <strong class="text-slate-200 uppercase"><?= htmlspecialchars($p['track']) ?></strong> 
+                                            • <?= htmlspecialchars(__t('dash.home.origin_label', 'Asal:')) ?> <?= htmlspecialchars($p['previous_school'] ?: __t('dash.home.previous_school_fallback', 'SMP / MTs Asal')) ?>
+                                            • <?= htmlspecialchars(__t('dash.home.date_label', 'Tgl:')) ?> <?= date('d M Y', strtotime($p['created_at'])) ?>
                                         </p>
                                     </div>
                                     <a href="admin/ppdb.php?search=<?= urlencode($p['registration_number']) ?>" 
                                        class="rounded-xl bg-purple-600 hover:bg-purple-500 px-3.5 py-2 text-xs font-semibold text-white transition self-start sm:self-auto shrink-0 flex items-center gap-1.5 shadow-sm">
-                                        <i class="fa-solid fa-clipboard-check text-[11px]"></i> Periksa Berkas
+                                        <i class="fa-solid fa-clipboard-check text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.check_documents', 'Periksa Berkas')) ?>
                                     </a>
                                 </div>
                             <?php endforeach; ?>
@@ -2260,10 +2273,10 @@ try {
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-box-archive"></i></span>
-                            <span class="truncate">Arsip surat masuk dan surat keluar resmi kedinasan sekolah:</span>
+                            <span class="truncate"><?= htmlspecialchars(__t('dash.home.mail_archive_desc', 'Arsip surat masuk dan surat keluar resmi kedinasan sekolah:')) ?></span>
                         </div>
                         <a href="surat/archives.php" class="font-bold text-amber-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
-                            <span>Buku Agenda Lengkap</span>
+                            <span><?= htmlspecialchars(__t('dash.home.full_agenda_book', 'Buku Agenda Lengkap')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -2273,11 +2286,11 @@ try {
                             <div class="h-14 w-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-amber-500/10">
                                 <i class="fa-solid fa-box-archive"></i>
                             </div>
-                            <h4 class="text-sm font-bold text-white mb-1">Belum Ada Arsip Surat Tercatat</h4>
-                            <p class="text-xs text-slate-400 max-w-md mb-4">Buku agenda persuratan dinas masuk dan keluar belum memiliki catatan aktif.</p>
+                            <h4 class="text-sm font-bold text-white mb-1"><?= htmlspecialchars(__t('dash.home.no_mail_archive', 'Belum Ada Arsip Surat Tercatat')) ?></h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4"><?= htmlspecialchars(__t('dash.home.no_mail_archive_desc', 'Buku agenda persuratan dinas masuk dan keluar belum memiliki catatan aktif.')) ?></p>
                             <div class="flex items-center justify-center gap-2.5">
                                 <a href="surat/archives.php" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold transition text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-plus text-[11px]"></i> Catat Surat Pertama
+                                    <i class="fa-solid fa-plus text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.record_first_letter', 'Catat Surat Pertama')) ?>
                                 </a>
                             </div>
                         </div>
@@ -2288,30 +2301,30 @@ try {
                                     <div class="min-w-0">
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full <?= $m['mail_type'] === 'masuk' ? 'bg-blue-500/20 text-blue-300 border border-blue-500/30' : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' ?>">
-                                                Surat <?= ucfirst($m['mail_type']) ?>
+                                                <?= $m['mail_type'] === 'masuk' ? __t('dash.home.incoming_letter', 'Surat Masuk') : __t('dash.home.outgoing_letter', 'Surat Keluar') ?>
                                             </span>
                                             <span class="font-mono text-xs font-bold text-white"><?= htmlspecialchars($m['reference_no']) ?></span>
                                         </div>
                                         <h4 class="text-xs font-semibold text-slate-200 mt-1"><?= htmlspecialchars($m['subject']) ?></h4>
                                         <p class="text-[11px] text-slate-400 mt-0.5">
-                                            <?= $m['mail_type'] === 'masuk' ? 'Dari:' : 'Tujuan:' ?> <strong class="text-slate-300"><?= htmlspecialchars($m['sender_or_recipient']) ?></strong>
-                                            • Tgl: <?= date('d M Y', strtotime($m['mail_date'])) ?>
+                                            <?= $m['mail_type'] === 'masuk' ? __t('dash.home.from_label', 'Dari:') : __t('dash.home.to_label', 'Tujuan:') ?> <strong class="text-slate-300"><?= htmlspecialchars($m['sender_or_recipient']) ?></strong>
+                                            • <?= htmlspecialchars(__t('dash.home.date_label', 'Tgl:')) ?> <?= date('d M Y', strtotime($m['mail_date'])) ?>
                                         </p>
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto">
                                         <?php if ($m['mail_type'] === 'masuk'): ?>
                                             <a href="surat/disposition_print.php?id=<?= $m['id'] ?>" target="_blank" 
                                                class="rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-3 py-1.5 text-xs font-semibold text-purple-300 transition flex items-center gap-1.5">
-                                                <i class="fa-solid fa-stamp text-[11px]"></i> Disposisi
+                                                <i class="fa-solid fa-stamp text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.disposition', 'Disposisi')) ?>
                                             </a>
                                         <?php else: ?>
                                             <a href="surat/expedition_print.php?id=<?= $m['id'] ?>" target="_blank" 
-                                               class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5" title="Cetak Lembar Tanda Terima Ekspedisi">
-                                                <i class="fa-solid fa-truck-fast text-[11px]"></i> Ekspedisi
+                                               class="rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition flex items-center gap-1.5" title="<?= htmlspecialchars(__t('dash.home.print_expedition_receipt', 'Cetak Lembar Tanda Terima Ekspedisi'), ENT_QUOTES, 'UTF-8') ?>">
+                                                <i class="fa-solid fa-truck-fast text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.expedition', 'Ekspedisi')) ?>
                                             </a>
                                         <?php endif; ?>
                                         <a href="surat/archives.php" class="rounded-xl bg-white/5 hover:bg-white/10 px-3 py-1.5 text-xs font-semibold text-slate-300 transition">
-                                            Buka Agenda
+                                            <?= htmlspecialchars(__t('dash.home.open_agenda', 'Buka Agenda')) ?>
                                         </a>
                                     </div>
                                 </div>
@@ -2325,10 +2338,10 @@ try {
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-xs text-teal-200">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="h-6 w-6 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-boxes-stacked"></i></span>
-                            <span class="truncate">Aset sarana & prasarana yang sedang dipinjam civitas akademika:</span>
+                            <span class="truncate"><?= htmlspecialchars(__t('dash.home.assets_on_loan_desc', 'Aset sarana & prasarana yang sedang dipinjam civitas akademika:')) ?></span>
                         </div>
                         <a href="sarpras/inventory.php" class="font-bold text-teal-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
-                            <span>Buku Inventaris</span>
+                            <span><?= htmlspecialchars(__t('dash.home.inventory_book', 'Buku Inventaris')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -2338,11 +2351,11 @@ try {
                             <div class="h-14 w-14 rounded-2xl bg-teal-500/10 border border-teal-500/20 text-teal-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-teal-500/10">
                                 <i class="fa-solid fa-boxes-stacked"></i>
                             </div>
-                            <h4 class="text-sm font-bold text-white mb-1">Semua Aset Sarpras Aman di Tempat</h4>
-                            <p class="text-xs text-slate-400 max-w-md mb-4">Tidak ada barang inventaris, proyektor, atau perlengkapan sekolah yang sedang dipinjam saat ini.</p>
+                            <h4 class="text-sm font-bold text-white mb-1"><?= htmlspecialchars(__t('dash.home.all_assets_safe', 'Semua Aset Sarpras Aman di Tempat')) ?></h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4"><?= htmlspecialchars(__t('dash.home.all_assets_safe_desc', 'Tidak ada barang inventaris, proyektor, atau perlengkapan sekolah yang sedang dipinjam saat ini.')) ?></p>
                             <div class="flex items-center justify-center gap-2.5">
                                 <a href="sarpras/inventory.php" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-500 text-white font-semibold transition text-xs shadow-md shadow-teal-500/20 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-list-check text-[11px]"></i> Buka Sarana Prasarana
+                                    <i class="fa-solid fa-list-check text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.open_facilities', 'Buka Sarana Prasarana')) ?>
                                 </a>
                             </div>
                         </div>
@@ -2358,14 +2371,14 @@ try {
                                             </span>
                                         </div>
                                         <p class="text-xs text-slate-400 mt-1">
-                                            Peminjam: <strong class="text-slate-200"><?= htmlspecialchars($l['borrower_name']) ?></strong> 
-                                            (<?= htmlspecialchars($l['borrower_role'] ?? 'Umum') ?>)
-                                            • Tgl Pinjam: <?= date('d M Y', strtotime($l['loan_date'])) ?>
-                                            • Batas Kembali: <span class="text-amber-400 font-semibold"><?= date('d M Y', strtotime($l['expected_return_date'])) ?></span>
+                                            <?= htmlspecialchars(__t('dash.home.borrower_label', 'Peminjam:')) ?> <strong class="text-slate-200"><?= htmlspecialchars($l['borrower_name']) ?></strong> 
+                                            (<?= htmlspecialchars($l['borrower_role'] ?? __t('dash.home.role_general', 'Umum')) ?>)
+                                            • <?= htmlspecialchars(__t('dash.home.loan_date_label', 'Tgl Pinjam:')) ?> <?= date('d M Y', strtotime($l['loan_date'])) ?>
+                                            • <?= htmlspecialchars(__t('dash.home.return_due_label', 'Batas Kembali:')) ?> <span class="text-amber-400 font-semibold"><?= date('d M Y', strtotime($l['expected_return_date'])) ?></span>
                                         </p>
                                     </div>
                                     <a href="sarpras/inventory.php" class="rounded-xl bg-teal-600 hover:bg-teal-500 px-3.5 py-2 text-xs font-semibold text-white transition self-start sm:self-auto shrink-0 flex items-center gap-1.5 shadow-sm">
-                                        <i class="fa-solid fa-rotate-left text-[11px]"></i> Pengembalian
+                                        <i class="fa-solid fa-rotate-left text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.action_return', 'Pengembalian')) ?>
                                     </a>
                                 </div>
                             <?php endforeach; ?>
@@ -2378,10 +2391,10 @@ try {
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-200">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="h-6 w-6 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-calendar-check"></i></span>
-                            <span class="truncate">Pengajuan cuti dan izin guru/staf yang memerlukan persetujuan TU:</span>
+                            <span class="truncate"><?= htmlspecialchars(__t('dash.home.staff_leave_desc', 'Pengajuan cuti dan izin guru/staf yang memerlukan persetujuan TU:')) ?></span>
                         </div>
                         <a href="presensi/staff_leave.php" class="font-bold text-amber-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
-                            <span>Manajemen Cuti Lengkap</span>
+                            <span><?= htmlspecialchars(__t('dash.home.full_leave_management', 'Manajemen Cuti Lengkap')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -2391,11 +2404,11 @@ try {
                             <div class="h-14 w-14 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center text-2xl mb-3 shadow-lg shadow-emerald-500/10">
                                 <i class="fa-solid fa-calendar-check"></i>
                             </div>
-                            <h4 class="text-sm font-bold text-white mb-1">Tidak Ada Pengajuan Cuti Menunggu</h4>
-                            <p class="text-xs text-slate-400 max-w-md mb-4">Seluruh pengajuan izin dan cuti guru maupun tenaga kependidikan telah ditinjau dan disetujui.</p>
+                            <h4 class="text-sm font-bold text-white mb-1"><?= htmlspecialchars(__t('dash.home.no_pending_leaves', 'Tidak Ada Pengajuan Cuti Menunggu')) ?></h4>
+                            <p class="text-xs text-slate-400 max-w-md mb-4"><?= htmlspecialchars(__t('dash.home.no_pending_leaves_desc', 'Seluruh pengajuan izin dan cuti guru maupun tenaga kependidikan telah ditinjau dan disetujui.')) ?></p>
                             <div class="flex items-center justify-center gap-2.5">
                                 <a href="presensi/staff_leave.php" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-semibold transition text-xs shadow-md shadow-amber-500/20 flex items-center gap-1.5">
-                                    <i class="fa-solid fa-list-check text-[11px]"></i> Buka Rekap Cuti
+                                    <i class="fa-solid fa-list-check text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.open_leave_summary', 'Buka Rekap Cuti')) ?>
                                 </a>
                             </div>
                         </div>
@@ -2407,17 +2420,17 @@ try {
                                         <div class="flex items-center gap-2 flex-wrap">
                                             <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sl['employee_name']) ?></h4>
                                             <span class="text-[10px] uppercase px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 font-semibold">
-                                                Cuti <?= ucfirst($sl['leave_type']) ?>
+                                                <?= htmlspecialchars(__t('dash.home.leave_prefix', 'Cuti')) ?> <?= ucfirst($sl['leave_type']) ?>
                                             </span>
                                         </div>
                                         <p class="text-xs text-slate-400 mt-1">
-                                            <?= date('d M Y', strtotime($sl['start_date'])) ?> s/d <?= date('d M Y', strtotime($sl['end_date'])) ?> 
-                                            (<strong><?= $sl['total_days'] ?></strong> hari) 
+                                            <?= date('d M Y', strtotime($sl['start_date'])) ?> <?= htmlspecialchars(__t('dash.home.date_range_sep', 's/d')) ?> <?= date('d M Y', strtotime($sl['end_date'])) ?> 
+                                            (<strong><?= $sl['total_days'] ?></strong> <?= htmlspecialchars(__t('dash.home.days_unit', 'hari')) ?>) 
                                             • <?= htmlspecialchars($sl['reason']) ?>
                                         </p>
                                     </div>
                                     <a href="presensi/staff_leave.php" class="rounded-xl bg-amber-600 hover:bg-amber-500 px-3.5 py-2 text-xs font-semibold text-white transition self-start sm:self-auto shrink-0 flex items-center gap-1.5 shadow-sm">
-                                        <i class="fa-solid fa-check-to-slot text-[11px]"></i> Tinjau Cuti
+                                        <i class="fa-solid fa-check-to-slot text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.review_leave', 'Tinjau Cuti')) ?>
                                     </a>
                                 </div>
                             <?php endforeach; ?>
@@ -2430,10 +2443,10 @@ try {
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-200">
                         <div class="flex items-center gap-2.5 min-w-0">
                             <span class="h-6 w-6 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center text-xs shrink-0"><i class="fa-solid fa-screwdriver-wrench"></i></span>
-                            <span class="truncate">Pemeliharaan fasilitas sekolah dan pemantauan stok ATK habis pakai:</span>
+                            <span class="truncate"><?= htmlspecialchars(__t('dash.home.facility_maintenance_desc', 'Pemeliharaan fasilitas sekolah dan pemantauan stok ATK habis pakai:')) ?></span>
                         </div>
                         <a href="sarpras/maintenance_tickets.php" class="font-bold text-rose-300 hover:text-white flex items-center gap-1.5 transition self-start sm:self-auto shrink-0">
-                            <span>Kelola Sarpras</span>
+                            <span><?= htmlspecialchars(__t('dash.home.manage_facilities', 'Kelola Sarpras')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
                     </div>
@@ -2442,17 +2455,17 @@ try {
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-400 mb-2.5">
                             <span class="font-bold text-white flex items-center gap-2">
-                                <i class="fa-solid fa-wrench text-rose-400"></i> Tiket Kerusakan Fasilitas Sekolah:
+                                <i class="fa-solid fa-wrench text-rose-400"></i> <?= htmlspecialchars(__t('dash.home.facility_tickets_title', 'Tiket Kerusakan Fasilitas Sekolah:')) ?>
                             </span>
                             <a href="sarpras/maintenance_tickets.php" class="font-semibold text-rose-400 hover:text-rose-300 flex items-center gap-1">
-                                <span>Semua Tiket</span>
+                                <span><?= htmlspecialchars(__t('dash.home.all_tickets', 'Semua Tiket')) ?></span>
                                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
                             </a>
                         </div>
                         <?php if (empty($staf_open_tickets_list)): ?>
                             <div class="p-4 rounded-2xl bg-slate-900/40 border border-white/5 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                                <span>Tidak ada tiket kerusakan fasilitas terbuka. Seluruh fasilitas sekolah dalam kondisi baik.</span>
+                                <span><?= htmlspecialchars(__t('dash.home.no_open_facility_tickets', 'Tidak ada tiket kerusakan fasilitas terbuka. Seluruh fasilitas sekolah dalam kondisi baik.')) ?></span>
                             </div>
                         <?php else: ?>
                             <div class="space-y-2">
@@ -2464,10 +2477,10 @@ try {
                                                 <span class="text-xs font-bold text-white"><?= htmlspecialchars($tkt['facility_name']) ?></span>
                                                 <span class="text-[10px] px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-300 border border-rose-500/20 uppercase font-semibold"><?= $tkt['urgency'] ?></span>
                                             </div>
-                                            <p class="text-[11px] text-slate-400 mt-1 line-clamp-1">Lokasi: <?= htmlspecialchars($tkt['location']) ?> - <?= htmlspecialchars($tkt['issue_description']) ?></p>
+                                            <p class="text-[11px] text-slate-400 mt-1 line-clamp-1"><?= htmlspecialchars(__t('dash.home.location_label', 'Lokasi:')) ?> <?= htmlspecialchars($tkt['location']) ?> - <?= htmlspecialchars($tkt['issue_description']) ?></p>
                                         </div>
                                         <a href="sarpras/maintenance_tickets.php" class="px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-500/30 text-xs font-semibold shrink-0 self-start sm:self-auto transition">
-                                            Tindak Lanjut →
+                                            <?= htmlspecialchars(__t('dash.home.follow_up', 'Tindak Lanjut →')) ?>
                                         </a>
                                     </div>
                                 <?php endforeach; ?>
@@ -2479,17 +2492,17 @@ try {
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-400 mb-2.5">
                             <span class="font-bold text-white flex items-center gap-2">
-                                <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> Peringatan Stok ATK / Habis Pakai Menipis:
+                                <i class="fa-solid fa-triangle-exclamation text-amber-400"></i> <?= htmlspecialchars(__t('dash.home.atk_stock_warning_title', 'Peringatan Stok ATK / Habis Pakai Menipis:')) ?>
                             </span>
                             <a href="sarpras/consumables.php" class="font-semibold text-emerald-400 hover:text-emerald-300 flex items-center gap-1">
-                                <span>Kelola ATK</span>
+                                <span><?= htmlspecialchars(__t('dash.home.manage_atk', 'Kelola ATK')) ?></span>
                                 <i class="fa-solid fa-arrow-right text-[10px]"></i>
                             </a>
                         </div>
                         <?php if (empty($staf_low_stock_atk_list)): ?>
                             <div class="p-4 rounded-2xl bg-slate-900/40 border border-white/5 text-center text-xs text-slate-400 flex items-center justify-center gap-2">
                                 <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                                <span>Semua persediaan ATK aman di atas batas stok minimum.</span>
+                                <span><?= htmlspecialchars(__t('dash.home.all_atk_safe', 'Semua persediaan ATK aman di atas batas stok minimum.')) ?></span>
                             </div>
                         <?php else: ?>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -2520,13 +2533,13 @@ try {
                         </div>
                         <div>
                             <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                                Meja Pelayanan Terpadu Satu Pintu (PTSP) & Administrasi
+                                <?= htmlspecialchars(__t('dash.home.ptsp_title', 'Meja Pelayanan Terpadu Satu Pintu (PTSP) & Administrasi')) ?>
                             </h4>
-                            <p class="text-xs text-slate-400 mt-0.5">Ringkasan operasional harian front office, buku register resmi, dan pelayanan publik sekolah.</p>
+                            <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.ptsp_desc', 'Ringkasan operasional harian front office, buku register resmi, dan pelayanan publik sekolah.')) ?></p>
                         </div>
                     </div>
                     <span class="px-2.5 py-1 rounded-xl bg-teal-500/10 border border-teal-500/20 text-teal-300 text-xs font-medium self-start sm:self-auto shrink-0 flex items-center gap-1.5">
-                        <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span> Loket Buka
+                        <span class="w-1.5 h-1.5 rounded-full bg-teal-400"></span> <?= htmlspecialchars(__t('dash.home.counter_open', 'Loket Buka')) ?>
                     </span>
                 </div>
 
@@ -2534,48 +2547,48 @@ try {
                     <!-- Stat 1: Buku Tamu Hari Ini -->
                     <a href="admin/guest_book.php" class="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 transition group flex flex-col justify-between">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Tamu Hari Ini</span>
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.visitors_today', 'Tamu Hari Ini')) ?></span>
                             <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-address-book"></i></span>
                         </div>
                         <div>
-                            <div class="text-base font-bold text-white"><?= $staf_total_visitors_today ?> <span class="text-xs font-normal text-slate-400">Tamu</span></div>
-                            <div class="text-[11px] text-emerald-400 mt-0.5"><?= $staf_active_visitors_cnt ?> tamu aktif di sekolah</div>
+                            <div class="text-base font-bold text-white"><?= $staf_total_visitors_today ?> <span class="text-xs font-normal text-slate-400"><?= htmlspecialchars(__t('dash.home.visitors_unit', 'Tamu')) ?></span></div>
+                            <div class="text-[11px] text-emerald-400 mt-0.5"><?= $staf_active_visitors_cnt ?> <?= htmlspecialchars(__t('dash.home.active_guests_at_school', 'tamu aktif di sekolah')) ?></div>
                         </div>
                     </a>
 
                     <!-- Stat 2: Register Nomor Surat -->
                     <a href="surat/letter_registry.php" class="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-500/20 hover:border-cyan-400/40 transition group flex flex-col justify-between">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-semibold text-cyan-300 uppercase tracking-wider">Register Nomor</span>
+                            <span class="text-[11px] font-semibold text-cyan-300 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.register_number', 'Register Nomor')) ?></span>
                             <span class="h-7 w-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-hashtag"></i></span>
                         </div>
                         <div>
-                            <div class="text-xs font-bold text-white">Logika Nomor Sah</div>
-                            <div class="text-[11px] text-cyan-200/70 mt-0.5">Master kode klasifikasi dinas</div>
+                            <div class="text-xs font-bold text-white"><?= htmlspecialchars(__t('dash.home.valid_number_logic', 'Logika Nomor Sah')) ?></div>
+                            <div class="text-[11px] text-cyan-200/70 mt-0.5"><?= htmlspecialchars(__t('dash.home.classification_master', 'Master kode klasifikasi dinas')) ?></div>
                         </div>
                     </a>
 
                     <!-- Stat 3: Pesan Tamu & Kontak -->
                     <a href="admin/contact_messages.php" class="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-teal-500/30 transition group flex flex-col justify-between">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pesan Kontak</span>
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.contact_messages_label', 'Pesan Kontak')) ?></span>
                             <span class="h-7 w-7 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-comments"></i></span>
                         </div>
                         <div>
-                            <div class="text-base font-bold text-white"><?= $staf_unread_contacts_cnt ?> <span class="text-xs font-normal text-slate-400">Baru</span></div>
-                            <div class="text-[11px] text-slate-400 mt-0.5">Pertanyaan website masuk</div>
+                            <div class="text-base font-bold text-white"><?= $staf_unread_contacts_cnt ?> <span class="text-xs font-normal text-slate-400"><?= htmlspecialchars(__t('dash.home.new_suffix', 'Baru')) ?></span></div>
+                            <div class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.website_questions_incoming', 'Pertanyaan website masuk')) ?></div>
                         </div>
                     </a>
 
                     <!-- Stat 4: Aset Dipinjam -->
                     <a href="sarpras/inventory.php" class="p-3.5 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-indigo-500/30 transition group flex flex-col justify-between">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pinjam Sarpras</span>
+                            <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.loan_assets', 'Pinjam Sarpras')) ?></span>
                             <span class="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs group-hover:scale-110 transition"><i class="fa-solid fa-boxes-stacked"></i></span>
                         </div>
                         <div>
-                            <div class="text-base font-bold text-white"><?= $staf_active_loans_cnt ?> <span class="text-xs font-normal text-slate-400">Unit</span></div>
-                            <div class="text-[11px] text-slate-400 mt-0.5">Barang inventaris dipinjam</div>
+                            <div class="text-base font-bold text-white"><?= $staf_active_loans_cnt ?> <span class="text-xs font-normal text-slate-400"><?= htmlspecialchars(__t('dash.home.unit_label', 'Unit')) ?></span></div>
+                            <div class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.inventory_items_on_loan', 'Barang inventaris dipinjam')) ?></div>
                         </div>
                     </a>
                 </div>
@@ -2583,22 +2596,22 @@ try {
                 <!-- Baris Tombol Aksi Cepat PTSP -->
                 <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-white/5 text-xs">
                     <span class="text-slate-400 font-semibold mr-1 flex items-center gap-1.5">
-                        <i class="fa-solid fa-bolt text-amber-400"></i> Aksi Cepat:
+                        <i class="fa-solid fa-bolt text-amber-400"></i> <?= htmlspecialchars(__t('dash.home.quick_actions_label', 'Aksi Cepat:')) ?>
                     </span>
                     <a href="admin/guest_book.php" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
-                        <i class="fa-solid fa-user-plus text-amber-400 text-[11px]"></i> Catat Tamu
+                        <i class="fa-solid fa-user-plus text-amber-400 text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.record_guest', 'Catat Tamu')) ?>
                     </a>
                     <a href="surat/letter_registry.php" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
-                        <i class="fa-solid fa-barcode text-cyan-400 text-[11px]"></i> Registrasi Nomor
+                        <i class="fa-solid fa-barcode text-cyan-400 text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.register_number_action', 'Registrasi Nomor')) ?>
                     </a>
                     <a href="surat/expedition_print.php" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
-                        <i class="fa-solid fa-truck-fast text-emerald-400 text-[11px]"></i> Cetak Ekspedisi
+                        <i class="fa-solid fa-truck-fast text-emerald-400 text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.print_expedition', 'Cetak Ekspedisi')) ?>
                     </a>
                     <a href="sarpras/kir_print.php" target="_blank" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
-                        <i class="fa-solid fa-clipboard-list text-teal-400 text-[11px]"></i> Cetak KIR Ruang
+                        <i class="fa-solid fa-clipboard-list text-teal-400 text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.print_room_kir', 'Cetak KIR Ruang')) ?>
                     </a>
                     <a href="admin/student_monthly_report.php" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white font-medium transition flex items-center gap-1.5 border border-white/10">
-                        <i class="fa-solid fa-file-invoice text-blue-400 text-[11px]"></i> Laporan Bulanan
+                        <i class="fa-solid fa-file-invoice text-blue-400 text-[11px]"></i> <?= htmlspecialchars(__t('dash.home.monthly_report', 'Laporan Bulanan')) ?>
                     </a>
                 </div>
             </div>
@@ -2610,17 +2623,17 @@ try {
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur">
                 <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/5">
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-bolt text-amber-400"></i> Pintasan Layanan TU
+                        <i class="fa-solid fa-bolt text-amber-400"></i> <?= htmlspecialchars(__t('dash.home.tu_service_shortcuts', 'Pintasan Layanan TU')) ?>
                     </h3>
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">17 Modul</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-white/10 text-slate-300">17 <?= htmlspecialchars(__t('dash.home.modules_unit', 'Modul')) ?></span>
                 </div>
                 <div class="space-y-2 text-xs max-h-[660px] overflow-y-auto custom-scrollbar pr-1">
                     <a href="admin/guest_book.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 hover:bg-slate-900 flex items-center justify-between text-slate-200 transition group">
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-address-book"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-amber-400 transition">Buku Tamu Kedinasan</div>
-                                <div class="text-[10px] text-slate-400">Front Office Resepsionis & PTSP</div>
+                                <div class="font-bold text-white group-hover:text-amber-400 transition"><?= htmlspecialchars(__t('dash.home.sc_guest_book', 'Buku Tamu Kedinasan')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_guest_book_desc', 'Front Office Resepsionis & PTSP')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2630,8 +2643,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-xs"><i class="fa-solid fa-qrcode"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-purple-400 transition">Cetak Label QR Aset</div>
-                                <div class="text-[10px] text-slate-400">Stiker Inventaris Barang Sarpras</div>
+                                <div class="font-bold text-white group-hover:text-purple-400 transition"><?= htmlspecialchars(__t('dash.home.sc_asset_labels', 'Cetak Label QR Aset')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_asset_labels_desc', 'Stiker Inventaris Barang Sarpras')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2641,8 +2654,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-clipboard-user"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-emerald-400 transition">Rekap Presensi Pegawai</div>
-                                <div class="text-[10px] text-slate-400">Laporan Bulanan Guru & Staf (GTK)</div>
+                                <div class="font-bold text-white group-hover:text-emerald-400 transition"><?= htmlspecialchars(__t('dash.home.sc_attendance_recap', 'Rekap Presensi Pegawai')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_attendance_recap_desc', 'Laporan Bulanan Guru & Staf (GTK)')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2652,8 +2665,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-box-archive"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-blue-400 transition">Buku Agenda Surat</div>
-                                <div class="text-[10px] text-slate-400">Arsip Masuk/Keluar & Disposisi</div>
+                                <div class="font-bold text-white group-hover:text-blue-400 transition"><?= htmlspecialchars(__t('dash.home.letter_agenda_book', 'Buku Agenda Surat')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_archive_desc', 'Arsip Masuk/Keluar & Disposisi')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2664,10 +2677,10 @@ try {
                             <span class="h-7 w-7 rounded-lg bg-cyan-500/20 text-cyan-400 flex items-center justify-center text-xs"><i class="fa-solid fa-hashtag"></i></span>
                             <div>
                                 <div class="font-bold text-white group-hover:text-cyan-300 transition flex items-center gap-1.5">
-                                    <span>Buku Register Nomor Surat</span>
-                                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-mono font-bold">Master</span>
+                                    <span><?= htmlspecialchars(__t('dash.home.sc_letter_register_full', 'Buku Register Nomor Surat')) ?></span>
+                                    <span class="text-[9px] px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 font-mono font-bold"><?= htmlspecialchars(__t('dash.home.master_badge', 'Master')) ?></span>
                                 </div>
-                                <div class="text-[10px] text-cyan-200/70">Kelola Nomor Semua Dokumen & Logika Sah</div>
+                                <div class="text-[10px] text-cyan-200/70"><?= htmlspecialchars(__t('dash.home.sc_letter_register_full_desc', 'Kelola Nomor Semua Dokumen & Logika Sah')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-cyan-400 group-hover:text-white transition"></i>
@@ -2677,8 +2690,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-truck-fast"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-emerald-400 transition">Buku Ekspedisi Surat</div>
-                                <div class="text-[10px] text-slate-400">Tanda Terima Surat Keluar Eksternal</div>
+                                <div class="font-bold text-white group-hover:text-emerald-400 transition"><?= htmlspecialchars(__t('dash.home.sc_expedition', 'Buku Ekspedisi Surat')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_expedition_desc', 'Tanda Terima Surat Keluar Eksternal')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2688,8 +2701,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs"><i class="fa-solid fa-clipboard-list"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-teal-400 transition">Cetak KIR Ruangan</div>
-                                <div class="text-[10px] text-slate-400">Kartu Inventaris Kelas / Lab / Kantor</div>
+                                <div class="font-bold text-white group-hover:text-teal-400 transition"><?= htmlspecialchars(__t('dash.home.sc_room_kir', 'Cetak KIR Ruangan')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_room_kir_desc', 'Kartu Inventaris Kelas / Lab / Kantor')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2699,8 +2712,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-violet-500/20 text-violet-400 flex items-center justify-center text-xs"><i class="fa-solid fa-arrow-down-a-z"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-violet-400 transition">Buku Klapper Kesiswaan</div>
-                                <div class="text-[10px] text-slate-400">Indeks A–Z & NISN Siswa Aktif</div>
+                                <div class="font-bold text-white group-hover:text-violet-400 transition"><?= htmlspecialchars(__t('dash.home.sc_student_index', 'Buku Klapper Kesiswaan')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_student_index_desc', 'Indeks A–Z & NISN Siswa Aktif')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2710,8 +2723,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-chart-pie"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-blue-400 transition">Laporan Keadaan Siswa</div>
-                                <div class="text-[10px] text-slate-400">Form 1 Bulanan Dinas Pendidikan</div>
+                                <div class="font-bold text-white group-hover:text-blue-400 transition"><?= htmlspecialchars(__t('dash.home.sc_student_report', 'Laporan Keadaan Siswa')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_student_report_desc', 'Form 1 Bulanan Dinas Pendidikan')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2721,8 +2734,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-id-badge"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-amber-400 transition">DUK Kepegawaian GTK</div>
-                                <div class="text-[10px] text-slate-400">Urut Kepangkatan & Golongan Guru</div>
+                                <div class="font-bold text-white group-hover:text-amber-400 transition"><?= htmlspecialchars(__t('dash.home.sc_personnel', 'DUK Kepegawaian GTK')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_personnel_desc', 'Urut Kepangkatan & Golongan Guru')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2732,8 +2745,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-amber-500/20 text-amber-400 flex items-center justify-center text-xs"><i class="fa-solid fa-calendar-check"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-amber-400 transition">Manajemen Cuti GTK</div>
-                                <div class="text-[10px] text-slate-400">Persetujuan & Surat Cuti BKN</div>
+                                <div class="font-bold text-white group-hover:text-amber-400 transition"><?= htmlspecialchars(__t('dash.home.sc_leave_management', 'Manajemen Cuti GTK')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_leave_management_desc', 'Persetujuan & Surat Cuti BKN')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2743,8 +2756,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-blue-500/20 text-blue-400 flex items-center justify-center text-xs"><i class="fa-solid fa-briefcase"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-blue-400 transition">SPPD & Perjalanan Dinas</div>
-                                <div class="text-[10px] text-slate-400">Penerbitan Surat Tugas & SBM</div>
+                                <div class="font-bold text-white group-hover:text-blue-400 transition"><?= htmlspecialchars(__t('dash.home.sc_travel', 'SPPD & Perjalanan Dinas')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_travel_desc', 'Penerbitan Surat Tugas & SBM')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2754,8 +2767,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center text-xs"><i class="fa-solid fa-address-book"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-indigo-400 transition">Buku Induk Peserta Didik</div>
-                                <div class="text-[10px] text-slate-400">Master Profil Siswa & Cetak</div>
+                                <div class="font-bold text-white group-hover:text-indigo-400 transition"><?= htmlspecialchars(__t('dash.home.sc_student_master', 'Buku Induk Peserta Didik')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_student_master_desc', 'Master Profil Siswa & Cetak')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2765,8 +2778,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-teal-500/20 text-teal-400 flex items-center justify-center text-xs"><i class="fa-solid fa-right-left"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-teal-400 transition">Buku Mutasi Siswa</div>
-                                <div class="text-[10px] text-slate-400">Pindah Masuk & Keluar Sekolah</div>
+                                <div class="font-bold text-white group-hover:text-teal-400 transition"><?= htmlspecialchars(__t('dash.home.sc_mutation', 'Buku Mutasi Siswa')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_mutation_desc', 'Pindah Masuk & Keluar Sekolah')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2776,8 +2789,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-purple-500/20 text-purple-400 flex items-center justify-center text-xs"><i class="fa-solid fa-hand-holding-dollar"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-purple-400 transition">Bantuan Kesiswaan / PIP</div>
-                                <div class="text-[10px] text-slate-400">Pencairan & Rekening SimPel</div>
+                                <div class="font-bold text-white group-hover:text-purple-400 transition"><?= htmlspecialchars(__t('dash.home.sc_aid', 'Bantuan Kesiswaan / PIP')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_aid_desc', 'Pencairan & Rekening SimPel')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2787,8 +2800,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-emerald-500/20 text-emerald-400 flex items-center justify-center text-xs"><i class="fa-solid fa-box-open"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-emerald-400 transition">Barang Habis Pakai / ATK</div>
-                                <div class="text-[10px] text-slate-400">Pencatatan Masuk & Keluar ATK</div>
+                                <div class="font-bold text-white group-hover:text-emerald-400 transition"><?= htmlspecialchars(__t('dash.home.sc_consumables', 'Barang Habis Pakai / ATK')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_consumables_desc', 'Pencatatan Masuk & Keluar ATK')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2798,8 +2811,8 @@ try {
                         <div class="flex items-center gap-2.5">
                             <span class="h-7 w-7 rounded-lg bg-rose-500/20 text-rose-400 flex items-center justify-center text-xs"><i class="fa-solid fa-wrench"></i></span>
                             <div>
-                                <div class="font-bold text-white group-hover:text-rose-400 transition">Tiket Kerusakan Fasilitas</div>
-                                <div class="text-[10px] text-slate-400">Helpdesk Sarana & Teknisi</div>
+                                <div class="font-bold text-white group-hover:text-rose-400 transition"><?= htmlspecialchars(__t('dash.home.sc_facility_ticket', 'Tiket Kerusakan Fasilitas')) ?></div>
+                                <div class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.sc_facility_ticket_desc', 'Helpdesk Sarana & Teknisi')) ?></div>
                             </div>
                         </div>
                         <i class="fa-solid fa-chevron-right text-[10px] text-slate-500 group-hover:text-white transition"></i>
@@ -2811,25 +2824,25 @@ try {
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6 shadow-xl backdrop-blur">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-headset text-teal-400"></i> Layanan Bantuan & Tamu
+                        <i class="fa-solid fa-headset text-teal-400"></i> <?= htmlspecialchars(__t('dash.home.help_guest_title', 'Layanan Bantuan & Tamu')) ?>
                     </h3>
                     <?php if ($staf_unread_contacts_cnt > 0): ?>
                         <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500 text-slate-950">
-                            <?= $staf_unread_contacts_cnt ?> Pesan Baru
+                            <?= $staf_unread_contacts_cnt ?> <?= htmlspecialchars(__t('dash.home.new_messages', 'Pesan Baru')) ?>
                         </span>
                     <?php endif; ?>
                 </div>
-                <p class="text-xs text-slate-400 mb-4">Pantau pertanyaan pengunjung website, wali murid, dan live chat operator.</p>
+                <p class="text-xs text-slate-400 mb-4"><?= htmlspecialchars(__t('dash.home.monitor_visitor_questions', 'Pantau pertanyaan pengunjung website, wali murid, dan live chat operator.')) ?></p>
                 <div class="grid grid-cols-2 gap-2 text-xs">
                     <a href="admin/contact_messages.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-amber-500/30 text-center transition">
                         <i class="fa-solid fa-envelope-open-text text-amber-400 text-base block mb-1"></i>
-                        <span class="font-bold text-white block">Pesan Kontak</span>
-                        <span class="text-[10px] text-slate-400"><?= $staf_unread_contacts_cnt ?> Menunggu</span>
+                        <span class="font-bold text-white block"><?= htmlspecialchars(__t('dash.home.contact_messages_label', 'Pesan Kontak')) ?></span>
+                        <span class="text-[10px] text-slate-400"><?= $staf_unread_contacts_cnt ?> <?= htmlspecialchars(__t('dash.home.waiting_short', 'Menunggu')) ?></span>
                     </a>
                     <a href="admin/live_chat.php" class="p-3 rounded-2xl bg-slate-900/60 border border-white/5 hover:border-teal-500/30 text-center transition">
                         <i class="fa-solid fa-comments text-teal-400 text-base block mb-1"></i>
-                        <span class="font-bold text-white block">Live Chat Masuk</span>
-                        <span class="text-[10px] text-slate-400">Buka Sesi Chat →</span>
+                        <span class="font-bold text-white block"><?= htmlspecialchars(__t('dash.home.live_chat_incoming', 'Live Chat Masuk')) ?></span>
+                        <span class="text-[10px] text-slate-400"><?= htmlspecialchars(__t('dash.home.open_chat_session', 'Buka Sesi Chat →')) ?></span>
                     </a>
                 </div>
             </div>
@@ -2847,9 +2860,9 @@ try {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/5">
                 <div>
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-layer-group text-blue-400"></i> Ruang Kerja KBM Guru
+                        <i class="fa-solid fa-layer-group text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.teacher_kbm_title', 'Ruang Kerja KBM Guru')) ?>
                     </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">Kelola penugasan, paket ujian CBT, dan jadwal mengajar hari ini.</p>
+                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.teacher_kbm_desc', 'Kelola penugasan, paket ujian CBT, dan jadwal mengajar hari ini.')) ?></p>
                 </div>
                 
                 <!-- Tab Navigation Pills -->
@@ -2858,21 +2871,21 @@ try {
                             class="tab-btn-guru_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 bg-blue-600 text-white shadow-md shadow-blue-500/20 cursor-pointer" 
                             data-tab-group="guru_kbm" data-tab-target="tab_guru_tugas">
                         <i class="fa-solid fa-book-open"></i>
-                        <span>Tugas</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_assignments', 'Tugas')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/20 text-white"><?= count($my_assignments) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('guru_kbm', 'tab_guru_ujian', this)" 
                             class="tab-btn-guru_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer" 
                             data-tab-group="guru_kbm" data-tab-target="tab_guru_ujian">
                         <i class="fa-solid fa-file-pen"></i>
-                        <span>Ujian CBT</span>
+                        <span><?= htmlspecialchars(__t('dash.home.cbt_exam_stat', 'Ujian CBT')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($my_exams) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('guru_kbm', 'tab_guru_jadwal', this)" 
                             class="tab-btn-guru_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer" 
                             data-tab-group="guru_kbm" data-tab-target="tab_guru_jadwal">
                         <i class="fa-solid fa-calendar-day"></i>
-                        <span>Jadwal Hari Ini</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_today_schedule', 'Jadwal Hari Ini')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($dash_today_schedules) ?></span>
                     </button>
                 </div>
@@ -2881,9 +2894,9 @@ try {
             <!-- TAB 1: TUGAS PEMBELAJARAN GURU -->
             <div id="tab_guru_tugas" class="tab-panel-guru_kbm space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Daftar tugas yang sedang aktif dan dikerjakan siswa:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.active_assignments_desc', 'Daftar tugas yang sedang aktif dan dikerjakan siswa:')) ?></span>
                     <a href="akademik/assignments.php" class="font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
-                        <span>Kelola Tugas</span>
+                        <span><?= htmlspecialchars(__t('dash.home.manage_assignments_link', 'Kelola Tugas')) ?></span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -2891,9 +2904,9 @@ try {
                 <?php if (empty($my_assignments)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-clipboard-check text-2xl text-slate-600 mb-1"></i>
-                        <span>Anda belum membuat tugas pelajaran aktif.</span>
+                        <span><?= htmlspecialchars(__t('dash.home.no_active_assignments_teacher', 'Anda belum membuat tugas pelajaran aktif.')) ?></span>
                         <a href="akademik/assignments.php" class="mt-2 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition text-xs">
-                            <i class="fa-solid fa-plus mr-1"></i> Buat Tugas Baru
+                            <i class="fa-solid fa-plus mr-1"></i> <?= htmlspecialchars(__t('dash.home.create_new_assignment', 'Buat Tugas Baru')) ?>
                         </a>
                     </div>
                 <?php else: ?>
@@ -2905,10 +2918,10 @@ try {
                                         <?= htmlspecialchars($asg['subject']) ?>
                                     </span>
                                     <h4 class="text-sm font-semibold text-white"><?= htmlspecialchars($asg['title']) ?></h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Batas Pengumpulan: <strong class="text-amber-300"><?= date('d M Y', strtotime($asg['due_date'])) ?></strong></p>
+                                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.submission_deadline', 'Batas Pengumpulan:')) ?> <strong class="text-amber-300"><?= date('d M Y', strtotime($asg['due_date'])) ?></strong></p>
                                 </div>
                                 <a href="akademik/assignments.php" class="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-xs font-semibold text-blue-400 hover:text-blue-300 transition shrink-0">
-                                    Detail & Nilai →
+                                    <?= htmlspecialchars(__t('dash.home.detail_and_grade', 'Detail & Nilai →')) ?>
                                 </a>
                             </div>
                         <?php endforeach; ?>
@@ -2919,9 +2932,9 @@ try {
             <!-- TAB 2: PAKET UJIAN CBT GURU -->
             <div id="tab_guru_ujian" class="tab-panel-guru_kbm hidden space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Asesmen UTS, UKK, Ujian Harian, & Latihan Siswa:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.exams_desc_teacher', 'Asesmen UTS, UKK, Ujian Harian, & Latihan Siswa:')) ?></span>
                     <a href="Modul-ujian/exams.php" class="font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
-                        <span>Buka Semua (<?= count($my_exams) ?>)</span>
+                        <span><?= htmlspecialchars(__t('dash.home.open_all', 'Buka Semua')) ?> (<?= count($my_exams) ?>)</span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -2929,9 +2942,9 @@ try {
                 <?php if (empty($my_exams)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-file-circle-plus text-2xl text-slate-600 mb-1"></i>
-                        <span>Anda belum membuat paket ujian atau latihan CBT.</span>
+                        <span><?= htmlspecialchars(__t('dash.home.no_exam_packages', 'Anda belum membuat paket ujian atau latihan CBT.')) ?></span>
                         <a href="Modul-ujian/exams.php" class="mt-2 px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold transition text-xs">
-                            <i class="fa-solid fa-plus mr-1"></i> Buat Ujian / Latihan
+                            <i class="fa-solid fa-plus mr-1"></i> <?= htmlspecialchars(__t('dash.home.create_exam_practice', 'Buat Ujian / Latihan')) ?>
                         </a>
                     </div>
                 <?php else: ?>
@@ -2949,16 +2962,16 @@ try {
                                     </div>
                                     <h4 class="text-sm font-semibold text-white"><?= htmlspecialchars($ex['title']) ?></h4>
                                     <p class="text-xs text-slate-400 mt-0.5">
-                                        Soal: <strong class="text-slate-200"><?= $ex['q_count'] ?></strong> butir • 
-                                        Peserta: <strong class="text-emerald-400"><?= $ex['sub_count'] ?></strong> siswa • KKM: <?= $ex['passing_grade'] ?>
+                                        <?= htmlspecialchars(__t('dash.home.questions_prefix', 'Soal:')) ?> <strong class="text-slate-200"><?= $ex['q_count'] ?></strong> <?= htmlspecialchars(__t('dash.home.items_unit', 'butir')) ?> • 
+                                        <?= htmlspecialchars(__t('dash.home.participants_prefix', 'Peserta:')) ?> <strong class="text-emerald-400"><?= $ex['sub_count'] ?></strong> <?= htmlspecialchars(__t('dash.home.students_unit', 'siswa')) ?> • KKM: <?= $ex['passing_grade'] ?>
                                     </p>
                                 </div>
                                 <div class="flex items-center gap-2 shrink-0">
                                     <a href="Modul-ujian/exam_questions.php?id=<?= $ex['id'] ?>" class="rounded-xl bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold text-white transition">
-                                        <i class="fa-solid fa-list-ol mr-1"></i> Soal (<?= $ex['q_count'] ?>)
+                                        <i class="fa-solid fa-list-ol mr-1"></i> <?= htmlspecialchars(__t('dash.home.questions_label', 'Soal')) ?> (<?= $ex['q_count'] ?>)
                                     </a>
                                     <a href="Modul-ujian/exam_results.php?id=<?= $ex['id'] ?>" class="rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 px-3 py-1.5 text-xs font-semibold text-blue-300 transition">
-                                        <i class="fa-solid fa-chart-simple mr-1"></i> Nilai (<?= $ex['sub_count'] ?>)
+                                        <i class="fa-solid fa-chart-simple mr-1"></i> <?= htmlspecialchars(__t('dash.home.grades_label', 'Nilai')) ?> (<?= $ex['sub_count'] ?>)
                                     </a>
                                 </div>
                             </div>
@@ -2970,9 +2983,9 @@ try {
             <!-- TAB 3: JADWAL MENGAJAR HARI INI GURU -->
             <div id="tab_guru_jadwal" class="tab-panel-guru_kbm hidden space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Jadwal mengajar kelas pada hari <strong><?= $today_id_name ?></strong>:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.teaching_schedule_on', 'Jadwal mengajar kelas pada hari')) ?> <strong><?= $today_id_name ?></strong>:</span>
                     <a href="akademik/timetable.php" class="font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
-                        <span>Lihat Jadwal Lengkap</span>
+                        <span><?= htmlspecialchars(__t('dash.home.full_schedule', 'Lihat Jadwal Lengkap')) ?></span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -2980,8 +2993,8 @@ try {
                 <?php if (empty($dash_today_schedules)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-mug-hot text-2xl text-slate-600 mb-1"></i>
-                        <span>Tidak ada jadwal mengajar pada hari <strong><?= $today_id_name ?></strong>.</span>
-                        <p class="text-[11px] text-slate-500">Anda dapat memanfaatkan waktu untuk menyusun RPP atau memeriksa tugas siswa.</p>
+                        <span><?= htmlspecialchars(__t('dash.home.no_teaching_schedule', 'Tidak ada jadwal mengajar pada hari')) ?> <strong><?= $today_id_name ?></strong>.</span>
+                        <p class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('dash.home.free_time_tip', 'Anda dapat memanfaatkan waktu untuk menyusun RPP atau memeriksa tugas siswa.')) ?></p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-3">
@@ -2994,22 +3007,22 @@ try {
                                     <div>
                                         <div class="flex items-center gap-2 mb-0.5">
                                             <span class="text-xs font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30">
-                                                <?= htmlspecialchars($sch['class_name'] ?? 'Kelas') ?>
+                                                <?= htmlspecialchars($sch['class_name'] ?? __t('dash.home.class_fallback', 'Kelas')) ?>
                                             </span>
-                                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sch['subject'] ?? 'Pelajaran') ?></h4>
+                                            <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sch['subject'] ?? __t('dash.home.subject_fallback', 'Pelajaran')) ?></h4>
                                         </div>
                                         <p class="text-xs text-slate-400">
                                             <i class="fa-solid fa-clock text-slate-500 mr-1"></i>
                                             <?= substr($sch['start_time'], 0, 5) ?> - <?= substr($sch['end_time'], 0, 5) ?> WIB
                                             <?php if (!empty($sch['room'])): ?>
-                                                • <i class="fa-solid fa-location-dot text-slate-500 mr-1"></i> Ruang: <?= htmlspecialchars($sch['room']) ?>
+                                                • <i class="fa-solid fa-location-dot text-slate-500 mr-1"></i> <?= htmlspecialchars(__t('dash.home.room_label', 'Ruang:')) ?> <?= htmlspecialchars($sch['room']) ?>
                                             <?php endif; ?>
                                         </p>
                                     </div>
                                 </div>
                                 <div class="shrink-0 flex items-center gap-2">
                                     <a href="akademik/journal.php?class_id=<?= $sch['class_id'] ?>" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition flex items-center gap-1.5 shadow-md shadow-emerald-600/20">
-                                        <i class="fa-solid fa-pen-to-square"></i> Isi Jurnal
+                                        <i class="fa-solid fa-pen-to-square"></i> <?= htmlspecialchars(__t('dash.home.fill_journal', 'Isi Jurnal')) ?>
                                     </a>
                                 </div>
                             </div>
@@ -3023,25 +3036,25 @@ try {
         <div class="space-y-6">
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
-                    <i class="fa-solid fa-bolt text-amber-400"></i> Pintasan Cepat Guru
+                    <i class="fa-solid fa-bolt text-amber-400"></i> <?= htmlspecialchars(__t('dash.home.teacher_shortcuts', 'Pintasan Cepat Guru')) ?>
                 </h3>
-                <p class="text-xs text-slate-400 mb-4">Buat soal ujian formal atau latihan harian/mingguan untuk siswa.</p>
+                <p class="text-xs text-slate-400 mb-4"><?= htmlspecialchars(__t('dash.home.teacher_shortcuts_desc', 'Buat soal ujian formal atau latihan harian/mingguan untuk siswa.')) ?></p>
                 <div class="space-y-2.5">
                     <a href="Modul-ujian/exams.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-center text-xs font-semibold text-white shadow-lg shadow-blue-500/25 transition">
-                        <i class="fa-solid fa-plus"></i> Buat Ujian / Latihan Baru
+                        <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('dash.home.create_exam_practice_new', 'Buat Ujian / Latihan Baru')) ?>
                     </a>
                     <a href="akademik/assignments.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 text-center text-xs font-semibold text-emerald-300 transition">
-                        <i class="fa-solid fa-book-open"></i> Buat Tugas Belajar
+                        <i class="fa-solid fa-book-open"></i> <?= htmlspecialchars(__t('dash.home.create_study_assignment', 'Buat Tugas Belajar')) ?>
                     </a>
                     <a href="akademik/gradebook.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/30 text-center text-xs font-semibold text-amber-300 transition">
-                        <i class="fa-solid fa-chart-column"></i> Rekap Nilai Gabungan
+                        <i class="fa-solid fa-chart-column"></i> <?= htmlspecialchars(__t('dash.home.combined_grade_summary', 'Rekap Nilai Gabungan')) ?>
                     </a>
                 </div>
             </div>
 
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-                    <i class="fa-solid fa-bullhorn text-blue-400"></i> Pengumuman Guru Terkini
+                    <i class="fa-solid fa-bullhorn text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.latest_teacher_announcements', 'Pengumuman Guru Terkini')) ?>
                 </h3>
                 <div class="space-y-3">
                     <?php foreach ($latest_announcements as $an): 
@@ -3077,25 +3090,25 @@ try {
                 <div>
                     <div class="flex items-center gap-2 mb-1">
                         <span class="rounded px-2 py-0.5 text-[10px] font-bold border border-indigo-500/30 bg-indigo-500/20 text-indigo-300">
-                            Siswa Binaan
+                            <?= htmlspecialchars(__t('dash.home.carded_student_badge', 'Siswa Binaan')) ?>
                         </span>
                         <span class="text-xs text-slate-400 font-mono">NISN: <?= htmlspecialchars($linked_child['nisn'] ?? '3271012345') ?></span>
                     </div>
                     <h3 class="text-xl font-black text-white"><?= htmlspecialchars($linked_child['name']) ?></h3>
                     <p class="text-xs text-slate-300 mt-0.5">
-                        Kelas: <strong class="text-indigo-400"><?= htmlspecialchars($linked_child['class_name'] ?? 'X PPLG 1') ?></strong>
+                        <?= htmlspecialchars(__t('dash.home.class_label', 'Kelas:')) ?> <strong class="text-indigo-400"><?= htmlspecialchars($linked_child['class_name'] ?? 'X PPLG 1') ?></strong>
                     </p>
                 </div>
             </div>
             <div class="flex flex-wrap items-center gap-2.5">
                 <a href="akademik/report_card.php?student_id=<?= $linked_child['id'] ?>" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition flex items-center gap-2">
-                    <i class="fa-solid fa-chart-line"></i> Rapor Digital Anak
+                    <i class="fa-solid fa-chart-line"></i> <?= htmlspecialchars(__t('dash.home.child_digital_report', 'Rapor Digital Anak')) ?>
                 </a>
                 <a href="Modul-ujian/exam_card.php?student_id=<?= $linked_child['id'] ?>" class="rounded-xl border border-purple-500/30 bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 px-4 py-2.5 text-xs font-bold transition flex items-center gap-2">
-                    <i class="fa-solid fa-id-card"></i> Kartu Peserta Ujian
+                    <i class="fa-solid fa-id-card"></i> <?= htmlspecialchars(__t('dash.home.exam_participant_card', 'Kartu Peserta Ujian')) ?>
                 </a>
                 <a href="presensi/attendance.php" class="rounded-xl border border-emerald-500/30 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 px-4 py-2.5 text-xs font-bold transition flex items-center gap-2">
-                    <i class="fa-solid fa-calendar-check"></i> Riwayat Presensi
+                    <i class="fa-solid fa-calendar-check"></i> <?= htmlspecialchars(__t('dash.home.attendance_history', 'Riwayat Presensi')) ?>
                 </a>
             </div>
         </div>
@@ -3111,10 +3124,10 @@ try {
                     </span>
                     <div>
                         <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                            Student 360° Executive Radar
-                            <span class="rounded-full bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[10px] text-indigo-300 font-bold uppercase tracking-wider">Pemantauan Terpadu</span>
+                            <?= htmlspecialchars(__t('dash.home.student_radar_title', 'Student 360° Executive Radar')) ?>
+                            <span class="rounded-full bg-indigo-500/15 border border-indigo-500/30 px-2 py-0.5 text-[10px] text-indigo-300 font-bold uppercase tracking-wider"><?= htmlspecialchars(__t('dash.home.integrated_monitoring', 'Pemantauan Terpadu')) ?></span>
                         </h3>
-                        <p class="text-xs text-slate-400">Ringkasan indikator kunci aktivitas ananda hari ini dalam satu tampilan.</p>
+                        <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('dash.home.student_radar_desc', 'Ringkasan indikator kunci aktivitas ananda hari ini dalam satu tampilan.')) ?></p>
                     </div>
                 </div>
             </div>
@@ -3124,7 +3137,7 @@ try {
                 <div class="rounded-2xl border border-white/5 bg-slate-950/60 p-4 flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-clock text-blue-400"></i> Presensi Hari Ini</span>
+                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-clock text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.attendance_today', 'Presensi Hari Ini')) ?></span>
                             <span class="font-mono text-[10px]"><?= date('d M') ?></span>
                         </div>
                         <?php if ($child_today_att): 
@@ -3132,17 +3145,17 @@ try {
                             $badge_color = ($c_st === 'hadir') ? 'text-emerald-400' : (($c_st === 'alpa') ? 'text-rose-400' : 'text-amber-400');
                         ?>
                             <p class="text-base font-extrabold <?= $badge_color ?> uppercase mt-1">
-                                <?= $c_st === 'hadir' ? 'Hadir di Sekolah' : strtoupper($c_st) ?>
+                                <?= $c_st === 'hadir' ? __t('dash.home.present_at_school', 'Hadir di Sekolah') : strtoupper($c_st) ?>
                             </p>
-                            <p class="text-[11px] text-slate-400 mt-0.5 italic"><?= htmlspecialchars($child_today_att['notes'] ?: 'Tercatat pada sistem presensi') ?></p>
+                            <p class="text-[11px] text-slate-400 mt-0.5 italic"><?= htmlspecialchars($child_today_att['notes'] ?: __t('dash.home.attendance_recorded_note', 'Tercatat pada sistem presensi')) ?></p>
                         <?php else: ?>
-                            <p class="text-base font-extrabold text-slate-400 mt-1">Belum Terdata</p>
-                            <p class="text-[11px] text-slate-500 mt-0.5">Menunggu input wali kelas / scan QR</p>
+                            <p class="text-base font-extrabold text-slate-400 mt-1"><?= htmlspecialchars(__t('dash.home.not_recorded_yet', 'Belum Terdata')) ?></p>
+                            <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('dash.home.awaiting_homeroom_input', 'Menunggu input wali kelas / scan QR')) ?></p>
                         <?php endif; ?>
                     </div>
                     <div class="mt-3 pt-2 border-t border-white/5">
                         <a href="presensi/attendance.php" class="text-[11px] text-blue-400 hover:text-blue-300 font-semibold flex items-center justify-between">
-                            <span>Rekap: <?= $my_attendance_stats['rate'] ?>% Hadir</span>
+                            <span><?= htmlspecialchars(__t('dash.home.recap_label', 'Rekap:')) ?> <?= $my_attendance_stats['rate'] ?>% <?= htmlspecialchars(__t('dash.home.present_suffix', 'Hadir')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[9px]"></i>
                         </a>
                     </div>
@@ -3152,20 +3165,20 @@ try {
                 <div class="rounded-2xl border border-white/5 bg-slate-950/60 p-4 flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-wallet text-emerald-400"></i> Keuangan (SPP)</span>
+                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-wallet text-emerald-400"></i> <?= htmlspecialchars(__t('dash.home.finance_spp', 'Keuangan (SPP)')) ?></span>
                             <i class="fa-solid <?= $child_total_unpaid == 0 ? 'fa-circle-check text-emerald-400' : 'fa-circle-exclamation text-amber-400' ?>"></i>
                         </div>
                         <?php if ($child_total_unpaid == 0): ?>
-                            <p class="text-base font-extrabold text-emerald-400 mt-1">Lunas (Nihil)</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Tidak ada tunggakan iuran</p>
+                            <p class="text-base font-extrabold text-emerald-400 mt-1"><?= htmlspecialchars(__t('dash.home.paid_nihil', 'Lunas (Nihil)')) ?></p>
+                            <p class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.no_fee_arrears', 'Tidak ada tunggakan iuran')) ?></p>
                         <?php else: ?>
                             <p class="text-base font-extrabold text-rose-400 mt-1 font-mono">Rp <?= number_format($child_total_unpaid, 0, ',', '.') ?></p>
-                            <p class="text-[11px] text-amber-300/80 mt-0.5"><?= $child_unpaid_count ?> tagihan belum lunas</p>
+                            <p class="text-[11px] text-amber-300/80 mt-0.5"><?= $child_unpaid_count ?> <?= htmlspecialchars(__t('dash.home.bills_unpaid_suffix', 'tagihan belum lunas')) ?></p>
                         <?php endif; ?>
                     </div>
                     <div class="mt-3 pt-2 border-t border-white/5">
                         <a href="keuangan/payments.php" class="text-[11px] text-emerald-400 hover:text-emerald-300 font-semibold flex items-center justify-between">
-                            <span><?= $child_total_unpaid > 0 ? 'Bayar Online Sekarang' : 'Riwayat Pembayaran' ?></span>
+                            <span><?= $child_total_unpaid > 0 ? __t('dash.home.pay_online_now', 'Bayar Online Sekarang') : __t('dash.home.payment_history', 'Riwayat Pembayaran') ?></span>
                             <i class="fa-solid fa-arrow-right text-[9px]"></i>
                         </a>
                     </div>
@@ -3175,20 +3188,20 @@ try {
                 <div class="rounded-2xl border border-white/5 bg-slate-950/60 p-4 flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-handshake-angle text-purple-400"></i> Kedisiplinan BK</span>
-                            <span class="font-mono text-[10px]"><?= $child_bk_points ?> Poin</span>
+                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-handshake-angle text-purple-400"></i> <?= htmlspecialchars(__t('dash.home.discipline_bk', 'Kedisiplinan BK')) ?></span>
+                            <span class="font-mono text-[10px]"><?= $child_bk_points ?> <?= htmlspecialchars(__t('dash.home.points_unit', 'Poin')) ?></span>
                         </div>
                         <?php if ($child_bk_points == 0): ?>
-                            <p class="text-base font-extrabold text-purple-300 mt-1">Sangat Baik</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">0 Catatan Pelanggaran</p>
+                            <p class="text-base font-extrabold text-purple-300 mt-1"><?= htmlspecialchars(__t('dash.home.very_good', 'Sangat Baik')) ?></p>
+                            <p class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.zero_violations', '0 Catatan Pelanggaran')) ?></p>
                         <?php else: ?>
-                            <p class="text-base font-extrabold text-amber-400 mt-1"><?= $child_bk_points ?> Poin Sanksi</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Perlu perhatian pembinaan</p>
+                            <p class="text-base font-extrabold text-amber-400 mt-1"><?= $child_bk_points ?> <?= htmlspecialchars(__t('dash.home.points_sanction', 'Poin Sanksi')) ?></p>
+                            <p class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.needs_guidance', 'Perlu perhatian pembinaan')) ?></p>
                         <?php endif; ?>
                     </div>
                     <div class="mt-3 pt-2 border-t border-white/5">
                         <a href="bk/counseling.php" class="text-[11px] text-purple-400 hover:text-purple-300 font-semibold flex items-center justify-between">
-                            <span>Lihat Catatan BK</span>
+                            <span><?= htmlspecialchars(__t('dash.home.view_bk_notes', 'Lihat Catatan BK')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[9px]"></i>
                         </a>
                     </div>
@@ -3198,20 +3211,20 @@ try {
                 <div class="rounded-2xl border border-white/5 bg-slate-950/60 p-4 flex flex-col justify-between">
                     <div>
                         <div class="flex items-center justify-between text-xs text-slate-400 mb-1.5">
-                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-book text-cyan-400"></i> Perpustakaan</span>
-                            <span class="font-mono text-[10px]"><?= $child_active_loans_count ?> Buku</span>
+                            <span class="font-semibold flex items-center gap-1.5"><i class="fa-solid fa-book text-cyan-400"></i> <?= htmlspecialchars(__t('dash.home.library_card_label', 'Perpustakaan')) ?></span>
+                            <span class="font-mono text-[10px]"><?= $child_active_loans_count ?> <?= htmlspecialchars(__t('dash.home.books_unit', 'Buku')) ?></span>
                         </div>
                         <?php if ($child_active_loans_count == 0): ?>
-                            <p class="text-base font-extrabold text-cyan-300 mt-1">Bebas Pustaka</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Tidak ada buku dipinjam</p>
+                            <p class="text-base font-extrabold text-cyan-300 mt-1"><?= htmlspecialchars(__t('dash.home.library_free', 'Bebas Pustaka')) ?></p>
+                            <p class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.no_books_borrowed', 'Tidak ada buku dipinjam')) ?></p>
                         <?php else: ?>
-                            <p class="text-base font-extrabold text-cyan-300 mt-1"><?= $child_active_loans_count ?> Buku Dipinjam</p>
-                            <p class="text-[11px] text-slate-400 mt-0.5">Periksa tanggal jatuh tempo</p>
+                            <p class="text-base font-extrabold text-cyan-300 mt-1"><?= $child_active_loans_count ?> <?= htmlspecialchars(__t('dash.home.books_borrowed', 'Buku Dipinjam')) ?></p>
+                            <p class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.check_due_date', 'Periksa tanggal jatuh tempo')) ?></p>
                         <?php endif; ?>
                     </div>
                     <div class="mt-3 pt-2 border-t border-white/5">
                         <a href="perpustakaan/loans.php" class="text-[11px] text-cyan-400 hover:text-cyan-300 font-semibold flex items-center justify-between">
-                            <span>Katalog & Sirkulasi</span>
+                            <span><?= htmlspecialchars(__t('dash.home.catalog_circulation', 'Katalog & Sirkulasi')) ?></span>
                             <i class="fa-solid fa-arrow-right text-[9px]"></i>
                         </a>
                     </div>
@@ -3225,8 +3238,8 @@ try {
                 <i class="fa-solid fa-circle-info"></i>
             </div>
             <div>
-                <h4 class="font-bold text-white text-base">Belum Ada Siswa Terhubung</h4>
-                <p class="text-xs text-amber-300/80 mt-0.5">Akun orang tua ini belum terhubung dengan data siswa manapun. Silakan hubungi administrator sekolah untuk menghubungkan akun Anda dengan data ananda.</p>
+                <h4 class="font-bold text-white text-base"><?= htmlspecialchars(__t('dash.home.no_linked_student', 'Belum Ada Siswa Terhubung')) ?></h4>
+                <p class="text-xs text-amber-300/80 mt-0.5"><?= htmlspecialchars(__t('dash.home.parent_not_linked_desc', 'Akun orang tua ini belum terhubung dengan data siswa manapun. Silakan hubungi administrator sekolah untuk menghubungkan akun Anda dengan data ananda.')) ?></p>
             </div>
         </div>
     <?php endif; ?>
@@ -3239,12 +3252,12 @@ try {
                     <div class="flex items-center gap-3">
                         <span class="text-xl text-rose-400"><i class="fa-solid fa-triangle-exclamation"></i></span>
                         <div>
-                            <p class="text-xs font-black uppercase tracking-wider text-rose-400">Peringatan Presensi Hari Ini</p>
-                            <p class="text-sm">Ananda <strong><?= htmlspecialchars($linked_child['name'] ?? 'Siswa') ?></strong> tercatat <strong>ALPA (Tidak Masuk Tanpa Keterangan)</strong> pada presensi hari ini!</p>
+                            <p class="text-xs font-black uppercase tracking-wider text-rose-400"><?= htmlspecialchars(__t('dash.home.attendance_warning_today', 'Peringatan Presensi Hari Ini')) ?></p>
+                            <p class="text-sm"><?= htmlspecialchars(__t('dash.home.student_prefix', 'Ananda')) ?> <strong><?= htmlspecialchars($linked_child['name'] ?? __t('dash.home.student_fallback', 'Siswa')) ?></strong> <?= htmlspecialchars(__t('dash.home.recorded_as', 'tercatat')) ?> <strong><?= htmlspecialchars(__t('dash.home.absent_strong', 'ALPA (Tidak Masuk Tanpa Keterangan)')) ?></strong> <?= htmlspecialchars(__t('dash.home.absent_suffix', 'pada presensi hari ini!')) ?></p>
                         </div>
                     </div>
                     <a href="surat/requests.php" class="whitespace-nowrap px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-xs font-bold text-white transition shadow-lg shadow-rose-600/30 text-center">
-                        Ajukan Izin / Sakit Sekarang →
+                        <?= htmlspecialchars(__t('dash.home.request_permission_now', 'Ajukan Izin / Sakit Sekarang →')) ?>
                     </a>
                 </div>
             <?php endif; ?>
@@ -3254,16 +3267,16 @@ try {
                     <div class="flex items-center gap-3">
                         <span class="text-xl text-amber-400"><i class="fa-solid fa-file-pen"></i></span>
                         <div>
-                            <p class="text-xs font-bold uppercase tracking-wider text-amber-400">Pemberitahuan Remedial Ujian</p>
-                            <p class="text-sm">Ananda perlu mengikuti perbaikan nilai (remedial) untuk: 
+                            <p class="text-xs font-bold uppercase tracking-wider text-amber-400"><?= htmlspecialchars(__t('dash.home.remedial_notice', 'Pemberitahuan Remedial Ujian')) ?></p>
+                            <p class="text-sm"><?= htmlspecialchars(__t('dash.home.remedial_intro', 'Ananda perlu mengikuti perbaikan nilai (remedial) untuk:')) ?> 
                                 <?php foreach ($child_remedial_exams as $cre): ?>
-                                    <span class="font-semibold text-white">[<?= htmlspecialchars($cre['subject']) ?> - Nilai: <?= $cre['score'] ?> (KKM <?= $cre['passing_grade'] ?>)]</span>
+                                    <span class="font-semibold text-white">[<?= htmlspecialchars($cre['subject']) ?> - <?= htmlspecialchars(__t('dash.home.score_short', 'Nilai:')) ?> <?= $cre['score'] ?> (KKM <?= $cre['passing_grade'] ?>)]</span>
                                 <?php endforeach; ?>
                             </p>
                         </div>
                     </div>
                     <a href="Modul-ujian/exams.php" class="whitespace-nowrap px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-bold text-slate-950 transition text-center">
-                        Lihat Ujian Anak →
+                        <?= htmlspecialchars(__t('dash.home.view_child_exams', 'Lihat Ujian Anak →')) ?>
                     </a>
                 </div>
             <?php endif; ?>
@@ -3273,16 +3286,16 @@ try {
                     <div class="flex items-center gap-3">
                         <span class="text-xl text-blue-400"><i class="fa-solid fa-clock"></i></span>
                         <div>
-                            <p class="text-xs font-bold uppercase tracking-wider text-blue-400">Pengingat Tugas Mendekati Deadline</p>
-                            <p class="text-sm">Ananda memiliki tugas belum diserahkan yang mendekati tenggat waktu:
+                            <p class="text-xs font-bold uppercase tracking-wider text-blue-400"><?= htmlspecialchars(__t('dash.home.deadline_reminder', 'Pengingat Tugas Mendekati Deadline')) ?></p>
+                            <p class="text-sm"><?= htmlspecialchars(__t('dash.home.due_assignments_intro', 'Ananda memiliki tugas belum diserahkan yang mendekati tenggat waktu:')) ?>
                                 <?php foreach ($child_due_assignments as $cda): ?>
-                                    <span class="font-semibold text-white">[<?= htmlspecialchars($cda['title']) ?> (<?= $cda['days_left'] == 0 ? 'Hari Ini' : $cda['days_left'].' hari lagi' ?>)]</span>
+                                    <span class="font-semibold text-white">[<?= htmlspecialchars($cda['title']) ?> (<?= $cda['days_left'] == 0 ? __t('dash.home.today_cap', 'Hari Ini') : $cda['days_left'].' ' . __t('dash.home.days_left_suffix', 'hari lagi') ?>)]</span>
                                 <?php endforeach; ?>
                             </p>
                         </div>
                     </div>
                     <a href="akademik/assignments.php" class="whitespace-nowrap px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition text-center">
-                        Ingatkan Anak →
+                        <?= htmlspecialchars(__t('dash.home.remind_child', 'Ingatkan Anak →')) ?>
                     </a>
                 </div>
             <?php endif; ?>
@@ -3295,9 +3308,9 @@ try {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/5">
                 <div>
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-shield-cat text-purple-400"></i> Pemantauan Pembelajaran Ananda
+                        <i class="fa-solid fa-shield-cat text-purple-400"></i> <?= htmlspecialchars(__t('dash.home.parent_monitoring_title', 'Pemantauan Pembelajaran Ananda')) ?>
                     </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">Pantau tugas, rekap nilai ujian, dan jadwal pelajaran harian anak.</p>
+                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.parent_monitoring_desc', 'Pantau tugas, rekap nilai ujian, dan jadwal pelajaran harian anak.')) ?></p>
                 </div>
                 
                 <!-- Tab Navigation Pills -->
@@ -3306,21 +3319,21 @@ try {
                             class="tab-btn-parent_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 bg-blue-600 text-white shadow-md shadow-blue-500/20 cursor-pointer" 
                             data-tab-group="parent_kbm" data-tab-target="tab_parent_tugas">
                         <i class="fa-solid fa-book-open"></i>
-                        <span>Tugas Anak</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_child_assignments', 'Tugas Anak')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/20 text-white"><?= count($active_assignments) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('parent_kbm', 'tab_parent_ujian', this)" 
                             class="tab-btn-parent_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer" 
                             data-tab-group="parent_kbm" data-tab-target="tab_parent_ujian">
                         <i class="fa-solid fa-file-pen"></i>
-                        <span>Ujian & Evaluasi</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_exams_evaluation', 'Ujian & Evaluasi')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($active_exams) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('parent_kbm', 'tab_parent_jadwal', this)" 
                             class="tab-btn-parent_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer" 
                             data-tab-group="parent_kbm" data-tab-target="tab_parent_jadwal">
                         <i class="fa-solid fa-calendar-day"></i>
-                        <span>Jadwal Pelajaran</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_class_schedule', 'Jadwal Pelajaran')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($dash_today_schedules) ?></span>
                     </button>
                 </div>
@@ -3329,9 +3342,9 @@ try {
             <!-- TAB 1: PANTAUAN TUGAS ANAK -->
             <div id="tab_parent_tugas" class="tab-panel-parent_kbm space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Daftar tugas pelajaran aktif dari guru untuk ananda:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.parent_assignments_desc', 'Daftar tugas pelajaran aktif dari guru untuk ananda:')) ?></span>
                     <a href="akademik/assignments.php" class="font-semibold text-purple-400 hover:text-purple-300 flex items-center gap-1">
-                        <span>Buka Modul Tugas</span>
+                        <span><?= htmlspecialchars(__t('dash.home.open_assignment_module', 'Buka Modul Tugas')) ?></span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -3339,8 +3352,8 @@ try {
                 <?php if (empty($active_assignments)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-circle-check text-2xl text-emerald-400 mb-1"></i>
-                        <span class="text-white font-semibold">Tidak ada tugas aktif untuk ananda saat ini.</span>
-                        <p class="text-[11px] text-slate-400">Semua tugas telah diserahkan atau belum ada tugas baru.</p>
+                        <span class="text-white font-semibold"><?= htmlspecialchars(__t('dash.home.no_active_assignments_child', 'Tidak ada tugas aktif untuk ananda saat ini.')) ?></span>
+                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('dash.home.all_submitted_or_none', 'Semua tugas telah diserahkan atau belum ada tugas baru.')) ?></p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-3">
@@ -3351,10 +3364,10 @@ try {
                                         <?= htmlspecialchars($asg['subject']) ?>
                                     </span>
                                     <h4 class="text-sm font-semibold text-white"><?= htmlspecialchars($asg['title']) ?></h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Guru Pengampu: <?= htmlspecialchars($asg['teacher_name']) ?></p>
+                                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.subject_teacher_prefix', 'Guru Pengampu:')) ?> <?= htmlspecialchars($asg['teacher_name']) ?></p>
                                 </div>
                                 <span class="text-xs text-amber-300 font-semibold shrink-0">
-                                    Deadline: <?= date('d M Y', strtotime($asg['due_date'])) ?>
+                                    <?= htmlspecialchars(__t('dash.home.deadline_prefix', 'Deadline:')) ?> <?= date('d M Y', strtotime($asg['due_date'])) ?>
                                 </span>
                             </div>
                         <?php endforeach; ?>
@@ -3365,9 +3378,9 @@ try {
             <!-- TAB 2: PANTAUAN UJIAN & REMEDIAL ANAK -->
             <div id="tab_parent_ujian" class="tab-panel-parent_kbm hidden space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Jadwal UTS, UKK, Ujian Harian, dan Latihan Rutin:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.exams_schedule_desc', 'Jadwal UTS, UKK, Ujian Harian, dan Latihan Rutin:')) ?></span>
                     <a href="Modul-ujian/exams.php" class="font-semibold text-purple-400 hover:text-purple-300 flex items-center gap-1">
-                        <span>Buka Semua (<?= count($active_exams) ?>)</span>
+                        <span><?= htmlspecialchars(__t('dash.home.open_all', 'Buka Semua')) ?> (<?= count($active_exams) ?>)</span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -3375,8 +3388,8 @@ try {
                 <?php if (empty($active_exams)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-file-shield text-2xl text-slate-600 mb-1"></i>
-                        <span class="text-white font-semibold">Tidak ada ujian atau latihan yang sedang berlangsung.</span>
-                        <p class="text-[11px] text-slate-400">Pantau pengumuman sekolah saat periode ujian semester.</p>
+                        <span class="text-white font-semibold"><?= htmlspecialchars(__t('dash.home.no_ongoing_exams', 'Tidak ada ujian atau latihan yang sedang berlangsung.')) ?></span>
+                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('dash.home.monitor_exam_announcements', 'Pantau pengumuman sekolah saat periode ujian semester.')) ?></p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-3">
@@ -3392,10 +3405,10 @@ try {
                                         <span class="text-xs font-semibold text-blue-400"><?= htmlspecialchars($ex['subject']) ?></span>
                                     </div>
                                     <h4 class="text-sm font-semibold text-white"><?= htmlspecialchars($ex['title']) ?></h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Guru: <?= htmlspecialchars($ex['teacher_name']) ?> • KKM: <strong class="text-white"><?= $ex['passing_grade'] ?></strong></p>
+                                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.teacher_label', 'Guru:')) ?> <?= htmlspecialchars($ex['teacher_name']) ?> • KKM: <strong class="text-white"><?= $ex['passing_grade'] ?></strong></p>
                                 </div>
                                 <a href="Modul-ujian/exams.php" class="rounded-xl bg-purple-600/20 hover:bg-purple-600/30 border border-purple-500/30 px-3.5 py-1.5 text-xs font-semibold text-purple-300 transition text-center shrink-0">
-                                    Pantau Nilai →
+                                    <?= htmlspecialchars(__t('dash.home.monitor_grades', 'Pantau Nilai →')) ?>
                                 </a>
                             </div>
                         <?php endforeach; ?>
@@ -3406,9 +3419,9 @@ try {
             <!-- TAB 3: JADWAL PELAJARAN ANAK -->
             <div id="tab_parent_jadwal" class="tab-panel-parent_kbm hidden space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Jadwal KBM kelas ananda pada hari <strong><?= $today_id_name ?></strong>:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.child_class_schedule_on', 'Jadwal KBM kelas ananda pada hari')) ?> <strong><?= $today_id_name ?></strong>:</span>
                     <a href="akademik/timetable.php" class="font-semibold text-purple-400 hover:text-purple-300 flex items-center gap-1">
-                        <span>Jadwal Lengkap</span>
+                        <span><?= htmlspecialchars(__t('dash.home.compact_schedule', 'Jadwal Lengkap')) ?></span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -3416,7 +3429,7 @@ try {
                 <?php if (empty($dash_today_schedules)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-mug-hot text-2xl text-slate-600 mb-1"></i>
-                        <span class="text-white font-semibold">Tidak ada jadwal KBM ananda pada hari <strong><?= $today_id_name ?></strong>.</span>
+                        <span class="text-white font-semibold"><?= htmlspecialchars(__t('dash.home.no_child_class_schedule', 'Tidak ada jadwal KBM ananda pada hari')) ?> <strong><?= $today_id_name ?></strong>.</span>
                     </div>
                 <?php else: ?>
                     <div class="space-y-3">
@@ -3427,13 +3440,13 @@ try {
                                         <i class="fa-solid fa-book"></i>
                                     </span>
                                     <div>
-                                        <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sch['subject'] ?? 'Pelajaran') ?></h4>
+                                        <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sch['subject'] ?? __t('dash.home.subject_fallback', 'Pelajaran')) ?></h4>
                                         <p class="text-xs text-slate-400 mt-0.5">
                                             <i class="fa-solid fa-clock text-slate-500 mr-1"></i>
                                             <?= substr($sch['start_time'], 0, 5) ?> - <?= substr($sch['end_time'], 0, 5) ?> WIB
-                                            • <i class="fa-solid fa-chalkboard-user text-slate-500 mr-1"></i> <?= htmlspecialchars($sch['teacher_name'] ?? 'Guru Pengampu') ?>
+                                            • <i class="fa-solid fa-chalkboard-user text-slate-500 mr-1"></i> <?= htmlspecialchars($sch['teacher_name'] ?? __t('dash.home.subject_teacher_fallback', 'Guru Pengampu')) ?>
                                             <?php if (!empty($sch['room'])): ?>
-                                                • <i class="fa-solid fa-location-dot text-slate-500 mr-1"></i> R. <?= htmlspecialchars($sch['room']) ?>
+                                                • <i class="fa-solid fa-location-dot text-slate-500 mr-1"></i> <?= htmlspecialchars(__t('dash.home.room_short', 'R.')) ?> <?= htmlspecialchars($sch['room']) ?>
                                             <?php endif; ?>
                                         </p>
                                     </div>
@@ -3451,15 +3464,15 @@ try {
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-calendar-check text-emerald-400"></i> Presensi Kehadiran Anak
+                        <i class="fa-solid fa-calendar-check text-emerald-400"></i> <?= htmlspecialchars(__t('dash.home.child_attendance_title', 'Presensi Kehadiran Anak')) ?>
                     </h3>
                     <a href="presensi/attendance.php" class="text-xs font-semibold text-emerald-400 hover:underline">
-                        Rincian →
+                        <?= htmlspecialchars(__t('dash.home.details_arrow', 'Rincian →')) ?>
                     </a>
                 </div>
                 <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 mb-3">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs text-slate-400">Tingkat Kehadiran:</span>
+                        <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('dash.home.attendance_rate', 'Tingkat Kehadiran:')) ?></span>
                         <span class="text-xl font-extrabold text-emerald-300"><?= $my_attendance_stats['rate'] ?>%</span>
                     </div>
                     <div class="w-full bg-slate-800 rounded-full h-1.5 mt-2 overflow-hidden">
@@ -3491,10 +3504,10 @@ try {
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-calendar-days text-blue-400"></i> Agenda Terdekat
+                        <i class="fa-solid fa-calendar-days text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.upcoming_agenda', 'Agenda Terdekat')) ?>
                     </h3>
                     <a href="akademik/calendar.php" class="text-xs font-semibold text-blue-400 hover:underline">
-                        Kalender →
+                        <?= htmlspecialchars(__t('dash.home.calendar_arrow', 'Kalender →')) ?>
                     </a>
                 </div>
                 <div class="space-y-2">
@@ -3512,17 +3525,17 @@ try {
 
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
-                    <i class="fa-solid fa-file-lines text-blue-400"></i> Layanan Surat Sekolah
+                    <i class="fa-solid fa-file-lines text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.school_letter_service', 'Layanan Surat Sekolah')) ?>
                 </h3>
-                <p class="text-xs text-slate-400 mb-4">Ajukan surat izin dispensasi atau permohonan dokumen untuk putra/putri Anda.</p>
+                <p class="text-xs text-slate-400 mb-4"><?= htmlspecialchars(__t('dash.home.school_letter_service_desc', 'Ajukan surat izin dispensasi atau permohonan dokumen untuk putra/putri Anda.')) ?></p>
                 <a href="surat/requests.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-center text-xs font-semibold text-white transition">
-                    <i class="fa-solid fa-plus"></i> Ajukan Permohonan Surat
+                    <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('dash.home.submit_letter_request', 'Ajukan Permohonan Surat')) ?>
                 </a>
             </div>
 
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-                    <i class="fa-solid fa-bullhorn text-blue-400"></i> Pengumuman Wali Murid
+                    <i class="fa-solid fa-bullhorn text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.parent_announcements', 'Pengumuman Wali Murid')) ?>
                 </h3>
                 <div class="space-y-3">
                     <?php foreach ($latest_announcements as $an): 
@@ -3562,22 +3575,22 @@ try {
                         <div>
                             <div class="flex flex-wrap items-center gap-2 mb-1">
                                 <span class="rounded-lg px-2.5 py-0.5 text-xs font-bold border border-amber-500/40 bg-amber-500/10 text-amber-300 uppercase tracking-wider">
-                                    PPDB: Menunggu Verifikasi Berkas
+                                    <?= htmlspecialchars(__t('dash.home.ppdb_waiting_verification', 'PPDB: Menunggu Verifikasi Berkas')) ?>
                                 </span>
-                                <span class="text-xs text-slate-400 font-mono">No. Reg: <?= htmlspecialchars($my_ppdb_reg['registration_no']) ?></span>
+                                <span class="text-xs text-slate-400 font-mono"><?= htmlspecialchars(__t('dash.home.reg_number_label', 'No. Reg:')) ?> <?= htmlspecialchars($my_ppdb_reg['registration_no']) ?></span>
                             </div>
-                            <h3 class="text-base font-bold text-white">Pendaftaran Anda Sedang Diperiksa Panitia</h3>
+                            <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('dash.home.registration_under_review', 'Pendaftaran Anda Sedang Diperiksa Panitia')) ?></h3>
                             <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                                Berkas pendaftaran Anda telah diterima sistem dan sedang dalam antrean verifikasi oleh staf/panitia sekolah. Modul akademik (jadwal, tugas, ujian kelas) akan aktif penuh begitu Anda dinyatakan <strong>Diterima Resmi</strong>.
+                                <?= __t('dash.home.registration_review_desc', 'Berkas pendaftaran Anda telah diterima sistem dan sedang dalam antrean verifikasi oleh staf/panitia sekolah. Modul akademik (jadwal, tugas, ujian kelas) akan aktif penuh begitu Anda dinyatakan <strong>Diterima Resmi</strong>.') ?>
                             </p>
                         </div>
                     </div>
                     <div class="flex flex-wrap items-center gap-2 sm:self-center shrink-0">
                         <a href="../ppdb/ppdb_card.php?reg_id=<?= $my_ppdb_reg['id'] ?>" target="_blank" class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-bold text-amber-300 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-print"></i> Cetak Bukti PPDB
+                            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('dash.home.print_ppdb_proof', 'Cetak Bukti PPDB')) ?>
                         </a>
                         <a href="../ppdb/ppdb.php?tab=cek&no=<?= urlencode($my_ppdb_reg['registration_no']) ?>" target="_blank" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-slate-300 transition flex items-center gap-1.5">
-                            <i class="fa-solid fa-magnifying-glass"></i> Cek Berkas
+                            <i class="fa-solid fa-magnifying-glass"></i> <?= htmlspecialchars(__t('dash.home.check_documents_short', 'Cek Berkas')) ?>
                         </a>
                     </div>
                 </div>
@@ -3592,18 +3605,18 @@ try {
                         <div>
                             <div class="flex flex-wrap items-center gap-2 mb-1">
                                 <span class="rounded-lg px-2.5 py-0.5 text-xs font-bold border border-blue-500/40 bg-blue-500/10 text-blue-300 uppercase tracking-wider">
-                                    PPDB: Berkas Sah & Terverifikasi
+                                    <?= htmlspecialchars(__t('dash.home.ppdb_docs_verified', 'PPDB: Berkas Sah & Terverifikasi')) ?>
                                 </span>
-                                <span class="text-xs text-slate-400 font-mono">No. Reg: <?= htmlspecialchars($my_ppdb_reg['registration_no']) ?></span>
+                                <span class="text-xs text-slate-400 font-mono"><?= htmlspecialchars(__t('dash.home.reg_number_label', 'No. Reg:')) ?> <?= htmlspecialchars($my_ppdb_reg['registration_no']) ?></span>
                             </div>
-                            <h3 class="text-base font-bold text-white">Tahap Pemeringkatan & Seleksi Nilai</h3>
+                            <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('dash.home.ranking_selection_stage', 'Tahap Pemeringkatan & Seleksi Nilai')) ?></h3>
                             <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                                Berkas persyaratan Anda dinyatakan lengkap dan valid. Data Anda saat ini sedang dalam proses pemeringkatan seleksi masuk gelombang ini.
+                                <?= htmlspecialchars(__t('dash.home.ranking_desc', 'Berkas persyaratan Anda dinyatakan lengkap dan valid. Data Anda saat ini sedang dalam proses pemeringkatan seleksi masuk gelombang ini.')) ?>
                             </p>
                         </div>
                     </div>
                     <a href="../ppdb/ppdb_card.php?reg_id=<?= $my_ppdb_reg['id'] ?>" target="_blank" class="px-3.5 py-2 rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 text-xs font-bold text-blue-300 transition flex items-center gap-1.5 self-start sm:self-center shrink-0">
-                        <i class="fa-solid fa-print"></i> Kartu Pendaftaran
+                        <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('dash.home.registration_card', 'Kartu Pendaftaran')) ?>
                     </a>
                 </div>
             </div>
@@ -3617,18 +3630,18 @@ try {
                         <div>
                             <div class="flex flex-wrap items-center gap-2 mb-1">
                                 <span class="rounded-lg px-2.5 py-0.5 text-xs font-bold border border-indigo-500/40 bg-indigo-500/20 text-indigo-300 uppercase tracking-wider">
-                                    🎉 LULUS SELEKSI PPDB
+                                    <?= htmlspecialchars(__t('dash.home.ppdb_passed', '🎉 LULUS SELEKSI PPDB')) ?>
                                 </span>
-                                <span class="text-xs text-slate-400 font-mono">No. Reg: <?= htmlspecialchars($my_ppdb_reg['registration_no']) ?></span>
+                                <span class="text-xs text-slate-400 font-mono"><?= htmlspecialchars(__t('dash.home.reg_number_label', 'No. Reg:')) ?> <?= htmlspecialchars($my_ppdb_reg['registration_no']) ?></span>
                             </div>
-                            <h3 class="text-base font-bold text-white">Selamat! Anda Dinyatakan Lulus Seleksi Masuk</h3>
+                            <h3 class="text-base font-bold text-white"><?= htmlspecialchars(__t('dash.home.congrats_admitted', 'Selamat! Anda Dinyatakan Lulus Seleksi Masuk')) ?></h3>
                             <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                                Panitia PPDB sedang memproses penempatan rombongan belajar (kelas) dan aktivasi akun siswa Anda. Silakan hubungi tata usaha atau pantau pengumuman daftar ulang.
+                                <?= htmlspecialchars(__t('dash.home.admitted_desc', 'Panitia PPDB sedang memproses penempatan rombongan belajar (kelas) dan aktivasi akun siswa Anda. Silakan hubungi tata usaha atau pantau pengumuman daftar ulang.')) ?>
                             </p>
                         </div>
                     </div>
                     <a href="../ppdb/ppdb_card.php?reg_id=<?= $my_ppdb_reg['id'] ?>" target="_blank" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-black text-white transition shadow-lg shadow-indigo-600/30 flex items-center gap-1.5 self-start sm:self-center shrink-0">
-                        <i class="fa-solid fa-file-invoice"></i> Unduh Bukti Lulus
+                        <i class="fa-solid fa-file-invoice"></i> <?= htmlspecialchars(__t('dash.home.download_pass_proof', 'Unduh Bukti Lulus')) ?>
                     </a>
                 </div>
             </div>
@@ -3640,11 +3653,11 @@ try {
                     </span>
                     <div>
                         <span class="rounded-lg px-2.5 py-0.5 text-xs font-bold border border-rose-500/40 bg-rose-500/10 text-rose-300 uppercase tracking-wider">
-                            Pemberitahuan Seleksi PPDB
+                            <?= htmlspecialchars(__t('dash.home.ppdb_selection_notice', 'Pemberitahuan Seleksi PPDB')) ?>
                         </span>
-                        <h3 class="text-base font-bold text-white mt-1">Belum Memenuhi Kuota Seleksi</h3>
+                        <h3 class="text-base font-bold text-white mt-1"><?= htmlspecialchars(__t('dash.home.quota_not_met', 'Belum Memenuhi Kuota Seleksi')) ?></h3>
                         <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                            Mohon maaf, berdasarkan kuota kursi dan nilai seleksi, pendaftaran Anda belum memenuhi kualifikasi pada gelombang ini. Terima kasih atas partisipasi Anda.
+                            <?= htmlspecialchars(__t('dash.home.quota_not_met_desc', 'Mohon maaf, berdasarkan kuota kursi dan nilai seleksi, pendaftaran Anda belum memenuhi kualifikasi pada gelombang ini. Terima kasih atas partisipasi Anda.')) ?>
                         </p>
                     </div>
                 </div>
@@ -3657,19 +3670,19 @@ try {
                     </span>
                     <div>
                         <div class="flex items-center gap-2">
-                            <span class="text-xs font-bold text-emerald-300">Status: Siswa Resmi Aktif</span>
+                            <span class="text-xs font-bold text-emerald-300"><?= htmlspecialchars(__t('dash.home.official_active_student', 'Status: Siswa Resmi Aktif')) ?></span>
                             <span class="text-white/20">•</span>
-                            <span class="text-xs font-semibold text-white">Kelas: <?= htmlspecialchars($student_class_name ?? 'X PPLG') ?></span>
+                            <span class="text-xs font-semibold text-white"><?= htmlspecialchars(__t('dash.home.class_label', 'Kelas:')) ?> <?= htmlspecialchars($student_class_name ?? 'X PPLG') ?></span>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-0.5">Semua fitur KBM, Ujian CBT, E-Rapor, Presensi, dan Perpustakaan aktif 100%.</p>
+                        <p class="text-[11px] text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.all_features_active', 'Semua fitur KBM, Ujian CBT, E-Rapor, Presensi, dan Perpustakaan aktif 100%.')) ?></p>
                     </div>
                 </div>
                 <div class="flex items-center gap-2">
                     <a href="perpustakaan/member_card.php" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-teal-500/30 bg-teal-500/10 text-teal-300 text-xs font-semibold hover:bg-teal-500/20 transition shrink-0">
-                        <i class="fa-solid fa-id-card-clip"></i> Kartu Perpus
+                        <i class="fa-solid fa-id-card-clip"></i> <?= htmlspecialchars(__t('dash.home.library_card_short', 'Kartu Perpus')) ?>
                     </a>
                     <a href="presensi/qr_card.php" class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-300 text-xs font-semibold hover:bg-emerald-500/20 transition shrink-0">
-                        <i class="fa-solid fa-id-card"></i> Kartu Pelajar
+                        <i class="fa-solid fa-id-card"></i> <?= htmlspecialchars(__t('dash.home.student_card', 'Kartu Pelajar')) ?>
                     </a>
                 </div>
             </div>
@@ -3683,16 +3696,16 @@ try {
                     </span>
                     <div>
                         <span class="rounded-lg px-2.5 py-0.5 text-xs font-bold border border-blue-500/40 bg-blue-500/10 text-blue-300 uppercase tracking-wider">
-                            Akun Siswa Mandiri
+                            <?= htmlspecialchars(__t('dash.home.independent_student_badge', 'Akun Siswa Mandiri')) ?>
                         </span>
-                        <h3 class="text-base font-bold text-white mt-1">Belum Terdaftar di Rombel Kelas / PPDB</h3>
+                        <h3 class="text-base font-bold text-white mt-1"><?= htmlspecialchars(__t('dash.home.not_registered_in_class', 'Belum Terdaftar di Rombel Kelas / PPDB')) ?></h3>
                         <p class="text-xs text-slate-300 mt-1 max-w-2xl leading-relaxed">
-                            Akun Anda telah terdaftar sebagai siswa, namun belum memiliki penempatan rombel kelas. Jika Anda merupakan calon siswa baru, silakan lengkapi formulir pendaftaran PPDB Online agar berkas Anda diproses.
+                            <?= htmlspecialchars(__t('dash.home.not_registered_in_class_desc', 'Akun Anda telah terdaftar sebagai siswa, namun belum memiliki penempatan rombel kelas. Jika Anda merupakan calon siswa baru, silakan lengkapi formulir pendaftaran PPDB Online agar berkas Anda diproses.')) ?>
                         </p>
                     </div>
                 </div>
                 <a href="../ppdb/ppdb.php" class="px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition shadow-lg shadow-blue-500/25 flex items-center gap-1.5 self-start sm:self-center shrink-0">
-                    <i class="fa-solid fa-file-signature"></i> Daftar PPDB Online
+                    <i class="fa-solid fa-file-signature"></i> <?= htmlspecialchars(__t('dash.home.register_ppdb_online', 'Daftar PPDB Online')) ?>
                 </a>
             </div>
         </div>
@@ -3704,9 +3717,9 @@ try {
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6 pb-4 border-b border-white/5">
                 <div>
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-graduation-cap text-blue-400"></i> Ruang Belajar & Evaluasi Siswa
+                        <i class="fa-solid fa-graduation-cap text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.student_learning_title', 'Ruang Belajar & Evaluasi Siswa')) ?>
                     </h3>
-                    <p class="text-xs text-slate-400 mt-0.5">Pantau tugas mandiri, ikuti ujian CBT, dan cek jadwal KBM hari ini.</p>
+                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.student_learning_desc', 'Pantau tugas mandiri, ikuti ujian CBT, dan cek jadwal KBM hari ini.')) ?></p>
                 </div>
                 
                 <!-- Tab Navigation Pills -->
@@ -3715,21 +3728,21 @@ try {
                             class="tab-btn-siswa_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 bg-blue-600 text-white shadow-md shadow-blue-500/20 cursor-pointer" 
                             data-tab-group="siswa_kbm" data-tab-target="tab_siswa_tugas">
                         <i class="fa-solid fa-book-open-reader"></i>
-                        <span>Tugas Aktif</span>
+                        <span><?= htmlspecialchars(__t('dash.home.active_assignments', 'Tugas Aktif')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/20 text-white"><?= count($active_assignments) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('siswa_kbm', 'tab_siswa_ujian', this)" 
                             class="tab-btn-siswa_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer" 
                             data-tab-group="siswa_kbm" data-tab-target="tab_siswa_ujian">
                         <i class="fa-solid fa-file-pen"></i>
-                        <span>Ujian & Latihan</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_exams_practice', 'Ujian & Latihan')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($active_exams) ?></span>
                     </button>
                     <button type="button" onclick="switchDashboardTab('siswa_kbm', 'tab_siswa_jadwal', this)" 
                             class="tab-btn-siswa_kbm px-3.5 py-1.5 rounded-xl transition flex items-center gap-2 text-slate-400 hover:text-white hover:bg-white/5 cursor-pointer" 
                             data-tab-group="siswa_kbm" data-tab-target="tab_siswa_jadwal">
                         <i class="fa-solid fa-calendar-day"></i>
-                        <span>Jadwal Hari Ini</span>
+                        <span><?= htmlspecialchars(__t('dash.home.tab_today_schedule', 'Jadwal Hari Ini')) ?></span>
                         <span class="tab-badge px-1.5 py-0.5 rounded-full text-[10px] bg-white/10 text-slate-300"><?= count($dash_today_schedules) ?></span>
                     </button>
                 </div>
@@ -3738,9 +3751,9 @@ try {
             <!-- TAB 1: TUGAS BELAJAR SISWA -->
             <div id="tab_siswa_tugas" class="tab-panel-siswa_kbm space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Kerjakan dan tandai tugas yang sudah Anda selesaikan:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.work_and_mark_desc', 'Kerjakan dan tandai tugas yang sudah Anda selesaikan:')) ?></span>
                     <a href="akademik/assignments.php" class="font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
-                        <span>Lihat Semua Tugas</span>
+                        <span><?= htmlspecialchars(__t('dash.home.view_all_assignments', 'Lihat Semua Tugas')) ?></span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -3748,8 +3761,8 @@ try {
                 <?php if (empty($active_assignments)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-circle-check text-2xl text-emerald-400 mb-1"></i>
-                        <span class="text-white font-semibold">Tidak ada tugas aktif saat ini.</span>
-                        <p class="text-[11px] text-slate-400">Semua tugas telah diselesaikan atau belum ada penugasan baru dari guru.</p>
+                        <span class="text-white font-semibold"><?= htmlspecialchars(__t('dash.home.no_active_assignments_student', 'Tidak ada tugas aktif saat ini.')) ?></span>
+                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('dash.home.no_active_assignments_student_desc', 'Semua tugas telah diselesaikan atau belum ada penugasan baru dari guru.')) ?></p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-3">
@@ -3762,12 +3775,12 @@ try {
                                         <?= htmlspecialchars($asg['subject']) ?>
                                     </span>
                                     <h4 class="text-sm font-semibold text-white"><?= htmlspecialchars($asg['title']) ?></h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Guru: <?= htmlspecialchars($asg['teacher_name']) ?> • Deadline: <span class="text-amber-300 font-semibold"><?= date('d M Y', strtotime($asg['due_date'])) ?></span></p>
+                                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.teacher_label', 'Guru:')) ?> <?= htmlspecialchars($asg['teacher_name']) ?> • <?= htmlspecialchars(__t('dash.home.deadline_prefix', 'Deadline:')) ?> <span class="text-amber-300 font-semibold"><?= date('d M Y', strtotime($asg['due_date'])) ?></span></p>
                                 </div>
                                 <div class="shrink-0">
                                     <a href="akademik/assignments.php?toggle_id=<?= $asg['id'] ?>" 
                                        class="inline-flex items-center justify-center gap-1.5 py-1.5 px-3.5 rounded-xl text-xs font-semibold transition <?= $is_done ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/30' : 'bg-blue-600 hover:bg-blue-500 text-white shadow-md shadow-blue-500/20' ?>">
-                                        <i class="fa-solid fa-check text-xs"></i> <?= $is_done ? 'Selesai' : 'Tandai Selesai' ?>
+                                        <i class="fa-solid fa-check text-xs"></i> <?= $is_done ? __t('dash.home.done_status', 'Selesai') : __t('dash.home.mark_done', 'Tandai Selesai') ?>
                                     </a>
                                 </div>
                             </div>
@@ -3779,9 +3792,9 @@ try {
             <!-- TAB 2: UJIAN CBT & LATIHAN SISWA -->
             <div id="tab_siswa_ujian" class="tab-panel-siswa_kbm hidden space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Penilaian UTS, UKK, Ujian Harian, serta Latihan Rutin:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.exam_grade_desc', 'Penilaian UTS, UKK, Ujian Harian, serta Latihan Rutin:')) ?></span>
                     <a href="Modul-ujian/exams.php" class="font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
-                        <span>Buka Semua (<?= count($active_exams) ?>)</span>
+                        <span><?= htmlspecialchars(__t('dash.home.open_all', 'Buka Semua')) ?> (<?= count($active_exams) ?>)</span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -3789,8 +3802,8 @@ try {
                 <?php if (empty($active_exams)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-mug-hot text-2xl text-slate-600 mb-1"></i>
-                        <span class="text-white font-semibold">Tidak ada ujian atau latihan yang sedang aktif.</span>
-                        <p class="text-[11px] text-slate-400">Pantau pengumuman guru untuk jadwal asesmen mendatang.</p>
+                        <span class="text-white font-semibold"><?= htmlspecialchars(__t('dash.home.no_active_exams', 'Tidak ada ujian atau latihan yang sedang aktif.')) ?></span>
+                        <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('dash.home.monitor_teacher_announcements', 'Pantau pengumuman guru untuk jadwal asesmen mendatang.')) ?></p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-3">
@@ -3809,29 +3822,29 @@ try {
                                         </span>
                                         <span class="text-xs font-semibold text-blue-400"><?= htmlspecialchars($ex['subject']) ?></span>
                                         <?php if ($ex['duration_minutes'] == 0): ?>
-                                            <span class="text-[10px] text-emerald-400 font-semibold"><i class="fa-solid fa-bolt mr-1"></i>Fleksibel</span>
+                                            <span class="text-[10px] text-emerald-400 font-semibold"><i class="fa-solid fa-bolt mr-1"></i><?= htmlspecialchars(__t('dash.home.flexible', 'Fleksibel')) ?></span>
                                         <?php else: ?>
-                                            <span class="text-[10px] text-amber-400 font-semibold"><i class="fa-solid fa-stopwatch mr-1"></i><?= $ex['duration_minutes'] ?> Menit</span>
+                                            <span class="text-[10px] text-amber-400 font-semibold"><i class="fa-solid fa-stopwatch mr-1"></i><?= $ex['duration_minutes'] ?> <?= htmlspecialchars(__t('dash.home.minutes_unit', 'Menit')) ?></span>
                                         <?php endif; ?>
                                         <?php if (!empty($ex['token'])): ?>
-                                            <span class="text-[10px] text-amber-300 font-mono font-bold bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded"><i class="fa-solid fa-lock text-[9px] mr-1"></i>Token</span>
+                                            <span class="text-[10px] text-amber-300 font-mono font-bold bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded"><i class="fa-solid fa-lock text-[9px] mr-1"></i><?= htmlspecialchars(__t('dash.home.token_label', 'Token')) ?></span>
                                         <?php endif; ?>
                                     </div>
                                     <h4 class="text-sm font-semibold text-white"><?= htmlspecialchars($ex['title']) ?></h4>
-                                    <p class="text-xs text-slate-400 mt-0.5">Guru: <?= htmlspecialchars($ex['teacher_name']) ?> • KKM: <?= $ex['passing_grade'] ?></p>
+                                    <p class="text-xs text-slate-400 mt-0.5"><?= htmlspecialchars(__t('dash.home.teacher_label', 'Guru:')) ?> <?= htmlspecialchars($ex['teacher_name']) ?> • KKM: <?= $ex['passing_grade'] ?></p>
                                 </div>
                                 <div class="shrink-0">
                                     <?php if ($remedial_ready): ?>
                                         <a href="Modul-ujian/exam_take.php?id=<?= $ex['id'] ?>&remedial=1" class="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 px-3.5 py-1.5 text-xs font-black text-slate-950 shadow-lg shadow-amber-500/25 transition">
-                                            <i class="fa-solid fa-rotate mr-1"></i> Kerjakan Remedial
+                                            <i class="fa-solid fa-rotate mr-1"></i> <?= htmlspecialchars(__t('dash.home.do_remedial', 'Kerjakan Remedial')) ?>
                                         </a>
                                     <?php elseif ($already_done): ?>
                                         <a href="Modul-ujian/exam_results.php?id=<?= $ex['id'] ?>" class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20 transition">
-                                            <span>Nilai: <?= number_format($my_score, 0) ?></span> <i class="fa-solid fa-arrow-right text-xs"></i>
+                                            <span><?= htmlspecialchars(__t('dash.home.score_short', 'Nilai:')) ?> <?= number_format($my_score, 0) ?></span> <i class="fa-solid fa-arrow-right text-xs"></i>
                                         </a>
                                     <?php else: ?>
                                         <a href="Modul-ujian/exam_take.php?id=<?= $ex['id'] ?>" class="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 px-3.5 py-1.5 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition">
-                                            <i class="fa-solid fa-pen mr-1"></i> Kerjakan
+                                            <i class="fa-solid fa-pen mr-1"></i> <?= htmlspecialchars(__t('dash.home.take_exam', 'Kerjakan')) ?>
                                         </a>
                                     <?php endif; ?>
                                 </div>
@@ -3844,9 +3857,9 @@ try {
             <!-- TAB 3: JADWAL PELAJARAN HARI INI SISWA -->
             <div id="tab_siswa_jadwal" class="tab-panel-siswa_kbm hidden space-y-4">
                 <div class="flex items-center justify-between text-xs text-slate-400">
-                    <span>Jadwal KBM kelas Anda pada hari <strong><?= $today_id_name ?></strong>:</span>
+                    <span><?= htmlspecialchars(__t('dash.home.student_class_schedule_on', 'Jadwal KBM kelas Anda pada hari')) ?> <strong><?= $today_id_name ?></strong>:</span>
                     <a href="akademik/timetable.php" class="font-semibold text-blue-400 hover:text-blue-300 flex items-center gap-1">
-                        <span>Lihat Kalender Lengkap</span>
+                        <span><?= htmlspecialchars(__t('dash.home.view_full_calendar', 'Lihat Kalender Lengkap')) ?></span>
                         <i class="fa-solid fa-arrow-right text-[10px]"></i>
                     </a>
                 </div>
@@ -3854,8 +3867,8 @@ try {
                 <?php if (empty($dash_today_schedules)): ?>
                     <div class="p-8 text-center text-slate-400 text-xs rounded-2xl bg-slate-900/40 border border-white/5 flex flex-col items-center justify-center gap-2">
                         <i class="fa-solid fa-mug-hot text-2xl text-slate-600 mb-1"></i>
-                        <span class="text-white font-semibold">Tidak ada jadwal KBM pada hari <strong><?= $today_id_name ?></strong>.</span>
-                        <p class="text-[11px] text-slate-500">Gunakan hari ini untuk mengulang materi atau istirahat bersama keluarga.</p>
+                        <span class="text-white font-semibold"><?= htmlspecialchars(__t('dash.home.no_class_schedule_day', 'Tidak ada jadwal KBM pada hari')) ?> <strong><?= $today_id_name ?></strong>.</span>
+                        <p class="text-[11px] text-slate-500"><?= htmlspecialchars(__t('dash.home.rest_or_review_tip', 'Gunakan hari ini untuk mengulang materi atau istirahat bersama keluarga.')) ?></p>
                     </div>
                 <?php else: ?>
                     <div class="space-y-3">
@@ -3866,20 +3879,20 @@ try {
                                         <i class="fa-solid fa-book"></i>
                                     </span>
                                     <div>
-                                        <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sch['subject'] ?? 'Pelajaran') ?></h4>
+                                        <h4 class="text-sm font-bold text-white"><?= htmlspecialchars($sch['subject'] ?? __t('dash.home.subject_fallback', 'Pelajaran')) ?></h4>
                                         <p class="text-xs text-slate-400 mt-0.5">
                                             <i class="fa-solid fa-clock text-slate-500 mr-1"></i>
                                             <?= substr($sch['start_time'], 0, 5) ?> - <?= substr($sch['end_time'], 0, 5) ?> WIB
-                                            • <i class="fa-solid fa-chalkboard-user text-slate-500 mr-1"></i> <?= htmlspecialchars($sch['teacher_name'] ?? 'Guru Pengampu') ?>
+                                            • <i class="fa-solid fa-chalkboard-user text-slate-500 mr-1"></i> <?= htmlspecialchars($sch['teacher_name'] ?? __t('dash.home.subject_teacher_fallback', 'Guru Pengampu')) ?>
                                             <?php if (!empty($sch['room'])): ?>
-                                                • <i class="fa-solid fa-location-dot text-slate-500 mr-1"></i> R. <?= htmlspecialchars($sch['room']) ?>
+                                                • <i class="fa-solid fa-location-dot text-slate-500 mr-1"></i> <?= htmlspecialchars(__t('dash.home.room_short', 'R.')) ?> <?= htmlspecialchars($sch['room']) ?>
                                             <?php endif; ?>
                                         </p>
                                     </div>
                                 </div>
                                 <div class="shrink-0">
                                     <a href="akademik/materials.php" class="px-3.5 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 text-xs font-semibold transition flex items-center gap-1.5">
-                                        <i class="fa-solid fa-book-open"></i> Bahan Ajar
+                                        <i class="fa-solid fa-book-open"></i> <?= htmlspecialchars(__t('dash.home.qa_materials', 'Bahan Ajar')) ?>
                                     </a>
                                 </div>
                             </div>
@@ -3895,15 +3908,15 @@ try {
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-calendar-check text-emerald-400"></i> Presensi Kehadiran
+                        <i class="fa-solid fa-calendar-check text-emerald-400"></i> <?= htmlspecialchars(__t('dash.home.attendance_title', 'Presensi Kehadiran')) ?>
                     </h3>
                     <a href="presensi/attendance.php" class="text-xs font-semibold text-emerald-400 hover:underline">
-                        Riwayat →
+                        <?= htmlspecialchars(__t('dash.home.history_arrow', 'Riwayat →')) ?>
                     </a>
                 </div>
                 <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 mb-3">
                     <div class="flex items-center justify-between">
-                        <span class="text-xs text-slate-400">Kehadiran Anda:</span>
+                        <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('dash.home.your_attendance', 'Kehadiran Anda:')) ?></span>
                         <span class="text-xl font-extrabold text-emerald-300"><?= $my_attendance_stats['rate'] ?>%</span>
                     </div>
                     <div class="w-full bg-slate-800 rounded-full h-1.5 mt-2 overflow-hidden">
@@ -3935,10 +3948,10 @@ try {
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <div class="flex items-center justify-between mb-3">
                     <h3 class="text-base font-bold text-white flex items-center gap-2">
-                        <i class="fa-solid fa-calendar-days text-blue-400"></i> Agenda Terdekat
+                        <i class="fa-solid fa-calendar-days text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.upcoming_agenda', 'Agenda Terdekat')) ?>
                     </h3>
                     <a href="akademik/calendar.php" class="text-xs font-semibold text-blue-400 hover:underline">
-                        Kalender →
+                        <?= htmlspecialchars(__t('dash.home.calendar_arrow', 'Kalender →')) ?>
                     </a>
                 </div>
                 <div class="space-y-2">
@@ -3956,31 +3969,31 @@ try {
 
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <h3 class="text-base font-bold text-white mb-2 flex items-center gap-2">
-                    <i class="fa-solid fa-bolt text-amber-400"></i> Pintasan Cepat Siswa
+                    <i class="fa-solid fa-bolt text-amber-400"></i> <?= htmlspecialchars(__t('dash.home.student_shortcuts', 'Pintasan Cepat Siswa')) ?>
                 </h3>
-                <p class="text-xs text-slate-400 mb-4">Akses dokumen akademik dan layanan permohonan surat tata usaha.</p>
+                <p class="text-xs text-slate-400 mb-4"><?= htmlspecialchars(__t('dash.home.student_shortcuts_desc', 'Akses dokumen akademik dan layanan permohonan surat tata usaha.')) ?></p>
                 <div class="space-y-2.5">
                     <a href="perpustakaan/member_card.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-teal-500/30 bg-teal-500/15 hover:bg-teal-500/25 text-center text-xs font-bold text-teal-300 transition">
-                        <i class="fa-solid fa-id-card-clip"></i> Cetak Kartu Anggota Perpustakaan
+                        <i class="fa-solid fa-id-card-clip"></i> <?= htmlspecialchars(__t('dash.home.print_library_member_card', 'Cetak Kartu Anggota Perpustakaan')) ?>
                     </a>
                     <a href="Modul-ujian/exam_card.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border border-purple-500/30 bg-purple-500/15 hover:bg-purple-500/25 text-center text-xs font-bold text-purple-300 transition">
-                        <i class="fa-solid fa-id-card"></i> Cetak Kartu Peserta Ujian
+                        <i class="fa-solid fa-id-card"></i> <?= htmlspecialchars(__t('dash.home.print_exam_participant_card', 'Cetak Kartu Peserta Ujian')) ?>
                     </a>
                     <a href="akademik/report_card.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-center text-xs font-bold text-white shadow-lg shadow-blue-500/20 transition">
-                        <i class="fa-solid fa-chart-line"></i> Cetak / Unduh E-Rapor Digital
+                        <i class="fa-solid fa-chart-line"></i> <?= htmlspecialchars(__t('dash.home.print_download_report', 'Cetak / Unduh E-Rapor Digital')) ?>
                     </a>
                     <a href="Modul-ujian/exams.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-center text-xs font-semibold text-slate-300 transition">
-                        <i class="fa-solid fa-file-pen"></i> Buka Ujian & Latihan
+                        <i class="fa-solid fa-file-pen"></i> <?= htmlspecialchars(__t('dash.home.open_exams_practice', 'Buka Ujian & Latihan')) ?>
                     </a>
                     <a href="surat/requests.php" class="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 text-center text-xs font-semibold text-white transition">
-                        <i class="fa-solid fa-file-lines"></i> Ajukan Surat Keterangan / Izin
+                        <i class="fa-solid fa-file-lines"></i> <?= htmlspecialchars(__t('dash.home.submit_certificate_letter', 'Ajukan Surat Keterangan / Izin')) ?>
                     </a>
                 </div>
             </div>
 
             <div class="rounded-3xl border border-white/10 bg-white/5 p-6">
                 <h3 class="text-base font-bold text-white mb-3 flex items-center gap-2">
-                    <i class="fa-solid fa-bullhorn text-blue-400"></i> Pengumuman Sekolah
+                    <i class="fa-solid fa-bullhorn text-blue-400"></i> <?= htmlspecialchars(__t('dash.home.school_announcements', 'Pengumuman Sekolah')) ?>
                 </h3>
                 <div class="space-y-3">
                     <?php foreach ($latest_announcements as $an): 
@@ -4077,31 +4090,31 @@ document.addEventListener('DOMContentLoaded', () => {
                 const temp = Math.round(data.current_weather.temperature);
                 const wind = Math.round(data.current_weather.windspeed);
                 const code = data.current_weather.weathercode;
-                let desc = 'Cerah';
+                let desc = <?= json_encode(__t('dash.home.weather_clear', 'Cerah')) ?>;
                 let iconClass = 'fa-solid fa-sun text-amber-400';
 
                 if (code >= 1 && code <= 3) {
-                    desc = 'Cerah Berawan';
+                    desc = <?= json_encode(__t('dash.home.weather_partly_cloudy', 'Cerah Berawan')) ?>;
                     iconClass = 'fa-solid fa-cloud-sun text-cyan-300';
                 } else if (code >= 45 && code <= 48) {
-                    desc = 'Berkabut';
+                    desc = <?= json_encode(__t('dash.home.weather_foggy', 'Berkabut')) ?>;
                     iconClass = 'fa-solid fa-smog text-slate-400';
                 } else if (code >= 51 && code <= 67) {
-                    desc = 'Hujan Ringan';
+                    desc = <?= json_encode(__t('dash.home.weather_light_rain', 'Hujan Ringan')) ?>;
                     iconClass = 'fa-solid fa-cloud-rain text-blue-400';
                 } else if (code >= 80) {
-                    desc = 'Hujan Deras';
+                    desc = <?= json_encode(__t('dash.home.weather_heavy_rain', 'Hujan Deras')) ?>;
                     iconClass = 'fa-solid fa-cloud-showers-heavy text-blue-500';
                 }
 
-                txtEl.innerText = `${desc} ${temp}°C (Angin ${wind} km/j)`;
+                txtEl.innerText = `${desc} ${temp}°C (<?= json_encode(__t('dash.home.wind_label', 'Angin')) ?> ${wind} km/j)`;
                 if (icoEl) icoEl.className = iconClass;
             } else {
-                txtEl.innerText = 'Cuaca Sekolah Terhubung';
+                txtEl.innerText = <?= json_encode(__t('dash.home.weather_connected', 'Cuaca Sekolah Terhubung')) ?>;
             }
         })
         .catch(() => {
-            txtEl.innerText = 'Info Cuaca Aktif';
+            txtEl.innerText = <?= json_encode(__t('dash.home.weather_active', 'Info Cuaca Aktif')) ?>;
         });
 });
 </script>

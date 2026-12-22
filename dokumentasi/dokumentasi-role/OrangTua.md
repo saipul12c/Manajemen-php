@@ -73,6 +73,12 @@ Orang tua tidak perlu lagi mengirimkan surat fisik ke sekolah jika putra-putriny
    - Permohonan langsung diverifikasi oleh Staf Tata Usaha.
    - Begitu disetujui, sistem secara otomatis memperbarui status absensi anak menjadi **Sakit** atau **Izin** pada buku presensi harian guru kelas tanpa perlu input manual lagi!
 
+### Dokumen Administrasi Siswa
+Pada menu persuratan yang sama, wali dapat mengajukan surat aktif, SKBB, SKL sementara, ranking/prestasi, bebas tanggungan, mutasi, rekomendasi bantuan/beasiswa, SKPI, SKTM berbasis bukti, dan keterangan alamat berdasarkan data sekolah.
+- Lampiran bukti pendukung wajib untuk permohonan SKTM dan harus ditinjau petugas.
+- Keterangan alamat hanya menjelaskan data yang tercatat/ditinjau sekolah, bukan surat domisili pemerintah daerah.
+- Pernyataan penghasilan diisi oleh wali (nama, sumber, dan nilai bulanan). Dokumen merupakan pernyataan pemohon, bukan pengesahan penghasilan oleh sekolah, dan perlu ditinjau sebelum disetujui.
+
 ---
 
 ### C. Monitoring Akademik, Tugas Belajar & E-Rapor

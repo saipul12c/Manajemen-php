@@ -75,10 +75,10 @@ function tglIndoFormat($date_str, $bulan_indo) {
     return "$d $m $y";
 }
 
-$page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
+$page_title = __t('admin.student_profile_print.page_title', 'Lembar Buku Induk Siswa') . ' - ' . htmlspecialchars($student['name']);
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -103,11 +103,11 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
     <!-- Action Bar -->
     <div class="no-print w-full max-w-4xl mb-6 flex items-center justify-between font-sans">
         <a href="users.php" class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 transition">
-            <i class="fa-solid fa-arrow-left"></i> Kembali ke Daftar Pengguna
+            <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('admin.student_profile_print.back', 'Kembali ke Daftar Pengguna')) ?>
         </a>
         <div class="flex items-center gap-2">
             <button onclick="window.print()" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition inline-flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-print"></i> Cetak Lembar Buku Induk
+                <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('admin.student_profile_print.print', 'Cetak Lembar Buku Induk')) ?>
             </button>
         </div>
     </div>
@@ -130,8 +130,8 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
                     </div>
                 <?php endif; ?>
                 <div class="text-center font-sans">
-                    <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600">PEMERINTAH DAERAH PROVINSI / KABUPATEN</h3>
-                    <h4 class="text-xs font-bold uppercase tracking-widest text-slate-700">DINAS PENDIDIKAN DAN KEBUDAYAAN</h4>
+                    <h3 class="text-xs font-bold uppercase tracking-widest text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.kop_government', 'PEMERINTAH DAERAH PROVINSI / KABUPATEN')) ?></h3>
+                    <h4 class="text-xs font-bold uppercase tracking-widest text-slate-700"><?= htmlspecialchars(__t('admin.student_profile_print.kop_education', 'DINAS PENDIDIKAN DAN KEBUDAYAAN')) ?></h4>
                     <h1 class="text-xl sm:text-2xl font-black uppercase tracking-tight text-slate-950 mt-0.5">
                         <?= htmlspecialchars($school_info['school_name']) ?>
                     </h1>
@@ -139,7 +139,7 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
                         <?= htmlspecialchars($school_info['school_address']) ?>
                     </p>
                     <p class="text-[11px] text-slate-500 font-mono mt-0.5">
-                        NPSN: <?= htmlspecialchars($school_info['school_npsn'] ?? '20108392') ?> | Telp: <?= htmlspecialchars($school_info['school_phone']) ?> | Email: <?= htmlspecialchars($school_info['school_email']) ?>
+                        NPSN: <?= htmlspecialchars($school_info['school_npsn'] ?? '20108392') ?> | <?= htmlspecialchars(__t('admin.student_profile_print.phone', 'Telp:')) ?> <?= htmlspecialchars($school_info['school_phone']) ?> | Email: <?= htmlspecialchars($school_info['school_email']) ?>
                     </p>
                 </div>
             </div>
@@ -148,10 +148,10 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
         <!-- JUDUL BUKU INDUK -->
         <div class="text-center my-4">
             <h2 class="text-lg font-bold uppercase tracking-wider underline decoration-2 text-slate-950 font-sans">
-                LEMBAR BUKU INDUK PESERTA DIDIK
+                <?= htmlspecialchars(__t('admin.student_profile_print.sheet_title', 'LEMBAR BUKU INDUK PESERTA DIDIK')) ?>
             </h2>
             <p class="text-xs font-mono text-slate-700 mt-1">
-                NOMOR INDUK: <?= sprintf('%04d', $student['id']) ?> / NISN: <?= htmlspecialchars($student['nisn'] ?: 'Belum Tercatat') ?>
+                <?= htmlspecialchars(__t('admin.student_profile_print.master_number', 'NOMOR INDUK:')) ?> <?= sprintf('%04d', $student['id']) ?> / NISN: <?= htmlspecialchars($student['nisn'] ?: __t('admin.student_profile_print.not_recorded', 'Belum Tercatat')) ?>
             </p>
         </div>
 
@@ -160,48 +160,48 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
             <!-- BAGIAN I: IDENTITAS DIRI -->
             <div>
                 <h3 class="font-sans text-xs font-bold uppercase bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-900 mb-2">
-                    A. KETERANGAN TENTANG DIRI PESERTA DIDIK
+                    <?= htmlspecialchars(__t('admin.student_profile_print.section_a', 'A. KETERANGAN TENTANG DIRI PESERTA DIDIK')) ?>
                 </h3>
                 <div class="ml-4 space-y-1.5 font-sans text-xs">
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">1.</span>
-                        <span class="col-span-4 text-slate-600">Nama Lengkap Siswa</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.student_name', 'Nama Lengkap Siswa')) ?></span>
                         <span class="col-span-7 font-bold text-slate-900">: <?= strtoupper(htmlspecialchars($student['name'])) ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">2.</span>
-                        <span class="col-span-4 text-slate-600">Nomor Induk Siswa Nasional (NISN)</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.nisn', 'Nomor Induk Siswa Nasional (NISN)')) ?></span>
                         <span class="col-span-7 font-mono font-semibold text-slate-900">: <?= htmlspecialchars($student['nisn'] ?: '-') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">3.</span>
-                        <span class="col-span-4 text-slate-600">Nomor Induk Kependudukan (NIK)</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.nik', 'Nomor Induk Kependudukan (NIK)')) ?></span>
                         <span class="col-span-7 font-mono text-slate-900">: <?= htmlspecialchars($student['nik'] ?: '-') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">4.</span>
-                        <span class="col-span-4 text-slate-600">Jenis Kelamin</span>
-                        <span class="col-span-7 text-slate-900">: <?= ($student['gender'] === 'L') ? 'Laki-Laki' : (($student['gender'] === 'P') ? 'Perempuan' : 'Laki-Laki') ?></span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.gender', 'Jenis Kelamin')) ?></span>
+                        <span class="col-span-7 text-slate-900">: <?= ($student['gender'] === 'L') ? htmlspecialchars(__t('admin.student_profile_print.gender_male', 'Laki-Laki')) : (($student['gender'] === 'P') ? htmlspecialchars(__t('admin.student_profile_print.gender_female', 'Perempuan')) : htmlspecialchars(__t('admin.student_profile_print.gender_male', 'Laki-Laki'))) ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">5.</span>
-                        <span class="col-span-4 text-slate-600">Tempat, Tanggal Lahir</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.birth', 'Tempat, Tanggal Lahir')) ?></span>
                         <span class="col-span-7 text-slate-900">: <?= htmlspecialchars($student['birth_place'] ?: 'Jakarta') ?>, <?= tglIndoFormat($student['birth_date'] ?: '2009-05-15', $bulan_indo) ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">6.</span>
-                        <span class="col-span-4 text-slate-600">Agama & Kepercayaan</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.religion', 'Agama & Kepercayaan')) ?></span>
                         <span class="col-span-7 text-slate-900">: <?= htmlspecialchars($student['religion'] ?: 'Islam') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">7.</span>
-                        <span class="col-span-4 text-slate-600">Kewarganegaraan</span>
-                        <span class="col-span-7 text-slate-900">: Indonesia (WNI)</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.nationality', 'Kewarganegaraan')) ?></span>
+                        <span class="col-span-7 text-slate-900">: <?= htmlspecialchars(__t('admin.student_profile_print.nationality_value', 'Indonesia (WNI)')) ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">8.</span>
-                        <span class="col-span-4 text-slate-600">Rombongan Belajar (Rombel / Kelas)</span>
-                        <span class="col-span-7 font-bold text-slate-900">: <?= htmlspecialchars($student['class_name'] ?? 'Kelas X-A') ?> (Tingkat: <?= htmlspecialchars($student['grade_level'] ?? '10') ?>)</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.class_group', 'Rombongan Belajar (Rombel / Kelas)')) ?></span>
+                        <span class="col-span-7 font-bold text-slate-900">: <?= htmlspecialchars($student['class_name'] ?? '-') ?> (<?= htmlspecialchars(__t('admin.student_profile_print.level', 'Tingkat:')) ?> <?= htmlspecialchars($student['grade_level'] ?? '10') ?>)</span>
                     </div>
                 </div>
             </div>
@@ -209,28 +209,28 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
             <!-- BAGIAN II: TEMPAT TINGGAL -->
             <div>
                 <h3 class="font-sans text-xs font-bold uppercase bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-900 mb-2">
-                    B. KETERANGAN TEMPAT TINGGAL
+                    <?= htmlspecialchars(__t('admin.student_profile_print.section_b', 'B. KETERANGAN TEMPAT TINGGAL')) ?>
                 </h3>
                 <div class="ml-4 space-y-1.5 font-sans text-xs">
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">9.</span>
-                        <span class="col-span-4 text-slate-600">Alamat Tempat Tinggal Lengkap</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.address', 'Alamat Tempat Tinggal Lengkap')) ?></span>
                         <span class="col-span-7 text-slate-900">: <?= htmlspecialchars($student['address'] ?: 'DKI Jakarta, Indonesia') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">10.</span>
-                        <span class="col-span-4 text-slate-600">Nomor Telepon / WhatsApp Siswa</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.phone_student', 'Nomor Telepon / WhatsApp Siswa')) ?></span>
                         <span class="col-span-7 font-mono text-slate-900">: <?= htmlspecialchars($student['phone'] ?: '-') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">11.</span>
-                        <span class="col-span-4 text-slate-600">Alamat Surat Elektronik (Email)</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.email', 'Alamat Surat Elektronik (Email)')) ?></span>
                         <span class="col-span-7 font-mono text-slate-900">: <?= htmlspecialchars($student['email']) ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">12.</span>
-                        <span class="col-span-4 text-slate-600">Tinggal Bersama</span>
-                        <span class="col-span-7 text-slate-900">: Orang Tua Kandung</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.lives_with', 'Tinggal Bersama')) ?></span>
+                        <span class="col-span-7 text-slate-900">: <?= htmlspecialchars(__t('admin.student_profile_print.lives_with_value', 'Orang Tua Kandung')) ?></span>
                     </div>
                 </div>
             </div>
@@ -238,22 +238,22 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
             <!-- BAGIAN III: PENDIDIKAN SEBELUMNYA -->
             <div>
                 <h3 class="font-sans text-xs font-bold uppercase bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-900 mb-2">
-                    C. KETERANGAN PENDIDIKAN SEBELUMNYA
+                    <?= htmlspecialchars(__t('admin.student_profile_print.section_c', 'C. KETERANGAN PENDIDIKAN SEBELUMNYA')) ?>
                 </h3>
                 <div class="ml-4 space-y-1.5 font-sans text-xs">
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">13.</span>
-                        <span class="col-span-4 text-slate-600">Sekolah Asal (SMP / MTs)</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.previous_school', 'Sekolah Asal (SMP / MTs)')) ?></span>
                         <span class="col-span-7 font-semibold text-slate-900">: <?= htmlspecialchars($student['previous_school'] ?: 'SMP Negeri Sederajat') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">14.</span>
-                        <span class="col-span-4 text-slate-600">Jalur Penerimaan Masuk</span>
-                        <span class="col-span-7 text-slate-900">: Seleksi Reguler / PPDB Daring</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.admission_path', 'Jalur Penerimaan Masuk')) ?></span>
+                        <span class="col-span-7 text-slate-900">: <?= htmlspecialchars(__t('admin.student_profile_print.admission_path_value', 'Seleksi Reguler / PPDB Daring')) ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">15.</span>
-                        <span class="col-span-4 text-slate-600">Tanggal Terdaftar Masuk Sekolah</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.registered_date', 'Tanggal Terdaftar Masuk Sekolah')) ?></span>
                         <span class="col-span-7 text-slate-900">: <?= tglIndoFormat($student['created_at'], $bulan_indo) ?></span>
                     </div>
                 </div>
@@ -262,28 +262,28 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
             <!-- BAGIAN IV: ORANG TUA / WALI -->
             <div>
                 <h3 class="font-sans text-xs font-bold uppercase bg-slate-100 px-3 py-1.5 rounded-lg border border-slate-200 text-slate-900 mb-2">
-                    D. KETERANGAN TENTANG ORANG TUA / WALI MURID
+                    <?= htmlspecialchars(__t('admin.student_profile_print.section_d', 'D. KETERANGAN TENTANG ORANG TUA / WALI MURID')) ?>
                 </h3>
                 <div class="ml-4 space-y-1.5 font-sans text-xs">
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">16.</span>
-                        <span class="col-span-4 text-slate-600">Nama Orang Tua / Wali</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.parent_name', 'Nama Orang Tua / Wali')) ?></span>
                         <span class="col-span-7 font-bold text-slate-900">: <?= htmlspecialchars($student['parent_name'] ?: 'Wali Murid Siswa') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">17.</span>
-                        <span class="col-span-4 text-slate-600">Pekerjaan Orang Tua / Wali</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.parent_job', 'Pekerjaan Orang Tua / Wali')) ?></span>
                         <span class="col-span-7 text-slate-900">: <?= htmlspecialchars($student['parent_job'] ?: 'Wiraswasta / Karyawan') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">18.</span>
-                        <span class="col-span-4 text-slate-600">Nomor Telepon Orang Tua / Wali</span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.parent_phone', 'Nomor Telepon Orang Tua / Wali')) ?></span>
                         <span class="col-span-7 font-mono text-slate-900">: <?= htmlspecialchars($student['parent_phone'] ?: '-') ?></span>
                     </div>
                     <div class="grid grid-cols-12">
                         <span class="col-span-1 text-slate-500">19.</span>
-                        <span class="col-span-4 text-slate-600">Alamat Rumah Orang Tua / Wali</span>
-                        <span class="col-span-7 text-slate-900">: <?= htmlspecialchars($student['parent_address'] ?: ($student['address'] ?: 'Sesuai domisili peserta didik')) ?></span>
+                        <span class="col-span-4 text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.parent_address', 'Alamat Rumah Orang Tua / Wali')) ?></span>
+                        <span class="col-span-7 text-slate-900">: <?= htmlspecialchars($student['parent_address'] ?: ($student['address'] ?: __t('admin.student_profile_print.parent_address_fallback', 'Sesuai domisili peserta didik'))) ?></span>
                     </div>
                 </div>
             </div>
@@ -297,7 +297,7 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
             <div class="flex flex-col items-center justify-center">
                 <div class="w-24 h-32 border-2 border-dashed border-slate-400 bg-slate-50 flex flex-col items-center justify-center text-slate-400 rounded-lg shadow-sm">
                     <i class="fa-solid fa-user text-2xl mb-1 text-slate-300"></i>
-                    <span class="text-[10px] font-bold">PAS FOTO</span>
+                    <span class="text-[10px] font-bold"><?= htmlspecialchars(__t('admin.student_profile_print.photo', 'PAS FOTO')) ?></span>
                     <span class="text-[9px]">3 x 4 cm</span>
                 </div>
                 <span class="text-[10px] text-slate-500 mt-2 font-mono">NISN: <?= htmlspecialchars($student['nisn'] ?: '-') ?></span>
@@ -306,11 +306,11 @@ $page_title = "Lembar Buku Induk Siswa - " . htmlspecialchars($student['name']);
             <!-- Tanda Tangan Peserta Didik -->
             <div class="text-center flex flex-col justify-between h-40">
                 <div>
-                    <p class="text-slate-600">Peserta Didik yang Bersangkutan,</p>
+                    <p class="text-slate-600"><?= htmlspecialchars(__t('admin.student_profile_print.student_sign', 'Peserta Didik yang Bersangkutan,')) ?></p>
                 </div>
                 <div>
                     <p class="font-bold underline text-slate-900"><?= htmlspecialchars($student['name']) ?></p>
-                    <p class="text-[10px] text-slate-500 font-mono">Tanda Tangan Asli</p>
+                    <p class="text-[10px] text-slate-500 font-mono"><?= htmlspecialchars(__t('admin.student_profile_print.original_signature', 'Tanda Tangan Asli')) ?></p>
                 </div>
             </div>
 

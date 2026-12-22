@@ -47,39 +47,61 @@ $message_type = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan CSRF tidak valid.";
+        $message = __t('ekskul.attendance.msg.csrf_invalid', 'Token keamanan CSRF tidak valid.');
         $message_type = "error";
     } else {
         $statuses = $_POST['status'] ?? [];
         $notes    = $_POST['notes'] ?? [];
 
-        try {
-            $pdo->beginTransaction();
+        // Hanya anggota aktif pada ekskul sesi ini yang boleh disimpan.
+        $stmt_active_ids = $pdo->prepare("SELECT student_id FROM extracurricular_members WHERE extracurricular_id = ? AND status = 'aktif'");
+        $stmt_active_ids->execute([$activity['extracurricular_id']]);
+        $active_ids = array_map('intval', $stmt_active_ids->fetchAll(PDO::FETCH_COLUMN));
 
-            $stmt_save = $pdo->prepare("
-                INSERT INTO extracurricular_attendance (activity_id, student_id, status, notes)
-                VALUES (?, ?, ?, ?)
-                ON DUPLICATE KEY UPDATE status = VALUES(status), notes = VALUES(notes)
-            ");
-
-            $updated_cnt = 0;
-            foreach ($statuses as $student_id => $st) {
-                $student_id = (int)$student_id;
-                $st = in_array($st, ['hadir', 'izin', 'sakit', 'alpa'], true) ? $st : 'hadir';
-                $nt = trim($notes[$student_id] ?? '');
-
-                $stmt_save->execute([$activity_id, $student_id, $st, $nt]);
-                $updated_cnt++;
+        $valid_statuses = ['hadir', 'izin', 'sakit', 'alpa'];
+        $missing_count = 0;
+        foreach ($active_ids as $sid) {
+            if (!isset($statuses[$sid]) || !in_array($statuses[$sid], $valid_statuses, true)) {
+                $missing_count++;
             }
+        }
 
-            $pdo->commit();
-            logActivity($pdo, 'SAVE_EKSKUL_ATTENDANCE', "Menyimpan presensi $updated_cnt siswa pada sesi ID #$activity_id (" . $activity['ekskul_name'] . ")");
-            $message = "Rekapitulasi presensi kehadiran berhasil disimpan untuk $updated_cnt peserta didik!";
-            $message_type = "success";
-        } catch (Exception $e_att) {
-            if ($pdo->inTransaction()) $pdo->rollBack();
-            $message = "Terjadi kegagalan saat menyimpan presensi: " . $e_att->getMessage();
+        if (empty($active_ids)) {
+            $message = __t('ekskul.attendance.msg.no_active_members', 'Tidak ada anggota aktif sehingga presensi tidak dapat disimpan.');
             $message_type = "error";
+        } elseif ($missing_count > 0) {
+            $message = __tf('ekskul.attendance.msg.missing_status', ['count' => $missing_count], "Masih ada :count siswa yang belum dipilih status kehadirannya. Gunakan tombol 'Set Semua Hadir' atau pilih satu per satu.");
+            $message_type = "error";
+        } else {
+            try {
+                $pdo->beginTransaction();
+
+                $stmt_save = $pdo->prepare("
+                    INSERT INTO extracurricular_attendance (activity_id, student_id, status, notes)
+                    VALUES (?, ?, ?, ?)
+                    ON DUPLICATE KEY UPDATE status = VALUES(status), notes = VALUES(notes)
+                ");
+
+                $updated_cnt = 0;
+                foreach ($active_ids as $sid) {
+                    $st = $statuses[$sid];
+                    $nt = trim((string)($notes[$sid] ?? ''));
+                    if (mb_strlen($nt) > 255) {
+                        $nt = mb_substr($nt, 0, 255);
+                    }
+                    $stmt_save->execute([$activity_id, $sid, $st, $nt]);
+                    $updated_cnt++;
+                }
+
+                $pdo->commit();
+                logActivity($pdo, 'SAVE_EKSKUL_ATTENDANCE', "Menyimpan presensi $updated_cnt siswa pada sesi ID #$activity_id (" . $activity['ekskul_name'] . ")");
+                $message = __tf('ekskul.attendance.msg.saved', ['count' => $updated_cnt], 'Rekapitulasi presensi kehadiran berhasil disimpan untuk :count peserta didik!');
+                $message_type = "success";
+            } catch (Exception $e_att) {
+                if ($pdo->inTransaction()) $pdo->rollBack();
+                $message = __t('ekskul.attendance.msg.save_failed', 'Terjadi kegagalan saat menyimpan presensi: ') . $e_att->getMessage();
+                $message_type = "error";
+            }
         }
     }
 }
@@ -87,7 +109,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 // Ambil seluruh siswa anggota aktif beserta status presensi saat ini
 $stmt_list = $pdo->prepare("
     SELECT em.student_id, em.role, u.name as student_name, u.nisn, u.gender, c.name as class_name,
-           COALESCE(att.status, 'hadir') as current_status,
+           COALESCE(att.status, '') as current_status,
            att.notes as current_notes
     FROM extracurricular_members em
     JOIN users u ON em.student_id = u.id
@@ -105,7 +127,7 @@ $count_izin  = count(array_filter($attendance_rows, fn($r) => $r['current_status
 $count_sakit = count(array_filter($attendance_rows, fn($r) => $r['current_status'] === 'sakit'));
 $count_alpa  = count(array_filter($attendance_rows, fn($r) => $r['current_status'] === 'alpa'));
 
-$page_title = "Input Presensi: " . htmlspecialchars($activity['activity_title']);
+$page_title = __t('ekskul.attendance.page_title_prefix', 'Input Presensi: ') . htmlspecialchars($activity['activity_title']);
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -115,26 +137,26 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-xs text-slate-400 mb-1">
-                <a href="index.php" class="hover:text-blue-400 transition">Ekstrakurikuler</a>
+                <a href="index.php" class="hover:text-blue-400 transition"><?= htmlspecialchars(__t('ekskul.attendance.breadcrumb.ekskul', 'Ekstrakurikuler')) ?></a>
                 <span><i class="fa-solid fa-chevron-right text-[10px]"></i></span>
                 <a href="detail.php?id=<?= $activity['extracurricular_id'] ?>&tab=kegiatan" class="hover:text-blue-400 transition"><?= htmlspecialchars($activity['ekskul_name']) ?></a>
                 <span><i class="fa-solid fa-chevron-right text-[10px]"></i></span>
-                <span class="text-blue-400 font-medium">Input Presensi</span>
+                <span class="text-blue-400 font-medium"><?= htmlspecialchars(__t('ekskul.attendance.breadcrumb.input', 'Input Presensi')) ?></span>
             </div>
             <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-tr from-blue-600 to-indigo-600 text-white shadow-lg shadow-blue-500/25">
                     <i class="fa-solid fa-clipboard-user text-lg"></i>
                 </span>
-                <span>Presensi Sesi: <?= htmlspecialchars($activity['activity_title']) ?></span>
+                <span><?= htmlspecialchars(__t('ekskul.attendance.title_prefix', 'Presensi Sesi:')) ?> <?= htmlspecialchars($activity['activity_title']) ?></span>
             </h1>
             <p class="text-xs text-slate-400 mt-1">
-                Tanggal: <strong><?= date('d F Y', strtotime($activity['activity_date'])) ?></strong> • Ekskul: <strong><?= htmlspecialchars($activity['ekskul_name']) ?></strong>
+                <?= htmlspecialchars(__t('ekskul.attendance.date_label', 'Tanggal:')) ?> <strong><?= date('d F Y', strtotime($activity['activity_date'])) ?></strong> • <?= htmlspecialchars(__t('ekskul.attendance.ekskul_label', 'Ekskul:')) ?> <strong><?= htmlspecialchars($activity['ekskul_name']) ?></strong>
             </p>
         </div>
 
         <a href="detail.php?id=<?= $activity['extracurricular_id'] ?>&tab=kegiatan" 
            class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-300 transition self-start sm:self-auto">
-            <i class="fa-solid fa-arrow-left mr-1.5"></i> Kembali ke Agenda
+            <i class="fa-solid fa-arrow-left mr-1.5"></i> <?= htmlspecialchars(__t('ekskul.attendance.back_to_agenda', 'Kembali ke Agenda')) ?>
         </a>
     </div>
 
@@ -152,19 +174,19 @@ require_once __DIR__ . "/../includes/header.php";
     <!-- Statistik Ringkas Kehadiran Sesi -->
     <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
         <div class="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-center">
-            <span class="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block">Hadir</span>
+            <span class="text-[10px] uppercase font-bold text-emerald-400 tracking-wider block"><?= htmlspecialchars(__t('ekskul.attendance.status.hadir', 'Hadir')) ?></span>
             <span id="stat_hadir" class="text-2xl font-black text-emerald-300 mt-0.5 block"><?= $count_hadir ?></span>
         </div>
         <div class="p-3.5 rounded-2xl bg-blue-500/10 border border-blue-500/20 text-center">
-            <span class="text-[10px] uppercase font-bold text-blue-400 tracking-wider block">Izin</span>
+            <span class="text-[10px] uppercase font-bold text-blue-400 tracking-wider block"><?= htmlspecialchars(__t('ekskul.attendance.status.izin', 'Izin')) ?></span>
             <span id="stat_izin" class="text-2xl font-black text-blue-300 mt-0.5 block"><?= $count_izin ?></span>
         </div>
         <div class="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-center">
-            <span class="text-[10px] uppercase font-bold text-amber-400 tracking-wider block">Sakit</span>
+            <span class="text-[10px] uppercase font-bold text-amber-400 tracking-wider block"><?= htmlspecialchars(__t('ekskul.attendance.status.sakit', 'Sakit')) ?></span>
             <span id="stat_sakit" class="text-2xl font-black text-amber-300 mt-0.5 block"><?= $count_sakit ?></span>
         </div>
         <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-center">
-            <span class="text-[10px] uppercase font-bold text-rose-400 tracking-wider block">Alpa</span>
+            <span class="text-[10px] uppercase font-bold text-rose-400 tracking-wider block"><?= htmlspecialchars(__t('ekskul.attendance.status.alpa', 'Alpa')) ?></span>
             <span id="stat_alpa" class="text-2xl font-black text-rose-300 mt-0.5 block"><?= $count_alpa ?></span>
         </div>
     </div>
@@ -179,16 +201,16 @@ require_once __DIR__ . "/../includes/header.php";
                 <div>
                     <h2 class="text-sm font-bold text-white flex items-center gap-2">
                         <i class="fa-solid fa-list-check text-blue-400"></i>
-                        <span>Lembar Absensi Peserta (<?= count($attendance_rows) ?> Siswa Aktif)</span>
+                        <span><?= htmlspecialchars(__tf('ekskul.attendance.sheet_title', ['count' => count($attendance_rows)], 'Lembar Absensi Peserta (:count Siswa Aktif)')) ?></span>
                     </h2>
-                    <p class="text-[11px] text-slate-400">Pilih status kehadiran dan beri catatan jika diperlukan.</p>
+                    <p class="text-[11px] text-slate-400"><?= htmlspecialchars(__t('ekskul.attendance.form_hint', 'Pilih status kehadiran dan beri catatan jika diperlukan.')) ?></p>
                 </div>
 
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="setAllAttendance('hadir')"
                             class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border border-emerald-500/30 text-xs font-bold transition flex items-center gap-1.5 cursor-pointer">
                         <i class="fa-solid fa-check-double text-[11px]"></i>
-                        <span>Set Semua Hadir</span>
+                        <span><?= htmlspecialchars(__t('ekskul.attendance.set_all_present', 'Set Semua Hadir')) ?></span>
                     </button>
                 </div>
             </div>
@@ -196,8 +218,8 @@ require_once __DIR__ . "/../includes/header.php";
             <?php if (empty($attendance_rows)): ?>
                 <div class="p-12 text-center">
                     <i class="fa-solid fa-users-slash text-3xl text-slate-500 mb-2"></i>
-                    <p class="text-xs font-semibold text-slate-300">Tidak ada anggota aktif pada ekstrakurikuler ini.</p>
-                    <p class="text-[11px] text-slate-500 mt-0.5">Pastikan anggota telah disetujui statusnya menjadi 'aktif'.</p>
+                    <p class="text-xs font-semibold text-slate-300"><?= htmlspecialchars(__t('ekskul.attendance.empty.title', 'Tidak ada anggota aktif pada ekstrakurikuler ini.')) ?></p>
+                    <p class="text-[11px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('ekskul.attendance.empty.hint', "Pastikan anggota telah disetujui statusnya menjadi 'aktif'.")) ?></p>
                 </div>
             <?php else: ?>
                 <div class="overflow-x-auto">
@@ -205,10 +227,10 @@ require_once __DIR__ . "/../includes/header.php";
                         <thead class="bg-slate-950/60 text-slate-400 border-b border-white/10 uppercase text-[10px] tracking-wider">
                             <tr>
                                 <th class="py-3 px-4 w-12">No</th>
-                                <th class="py-3 px-4">Siswa</th>
-                                <th class="py-3 px-4">Kelas</th>
-                                <th class="py-3 px-4 text-center">Kehadiran</th>
-                                <th class="py-3 px-4">Keterangan</th>
+                                <th class="py-3 px-4"><?= htmlspecialchars(__t('ekskul.attendance.th.student', 'Siswa')) ?></th>
+                                <th class="py-3 px-4"><?= htmlspecialchars(__t('ekskul.attendance.th.class', 'Kelas')) ?></th>
+                                <th class="py-3 px-4 text-center"><?= htmlspecialchars(__t('ekskul.attendance.th.attendance', 'Kehadiran')) ?></th>
+                                <th class="py-3 px-4"><?= htmlspecialchars(__t('ekskul.attendance.th.notes', 'Keterangan')) ?></th>
                             </tr>
                         </thead>
                         <tbody class="divide-y divide-white/5">
@@ -227,7 +249,7 @@ require_once __DIR__ . "/../includes/header.php";
                                         </div>
                                     </td>
                                     <td class="py-3 px-4 text-slate-300 font-medium">
-                                        <?= htmlspecialchars($row['class_name'] ?? 'Siswa') ?>
+                                        <?= htmlspecialchars($row['class_name'] ?? __t('ekskul.attendance.student_fallback', 'Siswa')) ?>
                                     </td>
                                     <td class="py-3 px-4">
                                         <div class="flex items-center justify-center gap-1.5 sm:gap-2">
@@ -238,7 +260,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold border transition block
                                                              peer-checked:bg-emerald-500 peer-checked:text-slate-950 peer-checked:border-emerald-400
                                                              bg-slate-950 text-slate-400 border-white/10 hover:border-emerald-500/50">
-                                                    Hadir
+                                                    <?= htmlspecialchars(__t('ekskul.attendance.status.hadir', 'Hadir')) ?>
                                                 </span>
                                             </label>
 
@@ -249,7 +271,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold border transition block
                                                              peer-checked:bg-blue-500 peer-checked:text-white peer-checked:border-blue-400
                                                              bg-slate-950 text-slate-400 border-white/10 hover:border-blue-500/50">
-                                                    Izin
+                                                    <?= htmlspecialchars(__t('ekskul.attendance.status.izin', 'Izin')) ?>
                                                 </span>
                                             </label>
 
@@ -260,7 +282,7 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold border transition block
                                                              peer-checked:bg-amber-500 peer-checked:text-slate-950 peer-checked:border-amber-400
                                                              bg-slate-950 text-slate-400 border-white/10 hover:border-amber-500/50">
-                                                    Sakit
+                                                    <?= htmlspecialchars(__t('ekskul.attendance.status.sakit', 'Sakit')) ?>
                                                 </span>
                                             </label>
 
@@ -271,14 +293,14 @@ require_once __DIR__ . "/../includes/header.php";
                                                 <span class="px-2.5 py-1 rounded-xl text-[10px] font-bold border transition block
                                                              peer-checked:bg-rose-500 peer-checked:text-white peer-checked:border-rose-400
                                                              bg-slate-950 text-slate-400 border-white/10 hover:border-rose-500/50">
-                                                    Alpa
+                                                    <?= htmlspecialchars(__t('ekskul.attendance.status.alpa', 'Alpa')) ?>
                                                 </span>
                                             </label>
                                         </div>
                                     </td>
                                     <td class="py-3 px-4">
                                         <input type="text" name="notes[<?= $sid ?>]" value="<?= htmlspecialchars($row['current_notes'] ?? '') ?>"
-                                               placeholder="Catatan keikutsertaan..."
+                                               placeholder="<?= htmlspecialchars(__t('ekskul.attendance.notes_placeholder', 'Catatan keikutsertaan...'), ENT_QUOTES, 'UTF-8') ?>"
                                                class="w-full bg-slate-950 border border-white/10 rounded-xl px-2.5 py-1 text-xs text-slate-300 focus:outline-none focus:border-blue-500">
                                     </td>
                                 </tr>
@@ -289,12 +311,12 @@ require_once __DIR__ . "/../includes/header.php";
 
                 <div class="p-4 border-t border-white/10 flex items-center justify-between gap-4 bg-slate-950/40">
                     <span class="text-xs text-slate-400">
-                        Pastikan presensi telah sesuai sebelum menyimpan.
+                        <?= htmlspecialchars(__t('ekskul.attendance.confirm_hint', 'Pastikan presensi telah sesuai sebelum menyimpan.')) ?>
                     </span>
                     <button type="submit" 
                             class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-xs font-bold text-white shadow-lg shadow-blue-500/25 transition cursor-pointer flex items-center gap-2">
                         <i class="fa-solid fa-floppy-disk"></i>
-                        <span>Simpan Presensi Pertemuan</span>
+                        <span><?= htmlspecialchars(__t('ekskul.attendance.save', 'Simpan Presensi Pertemuan')) ?></span>
                     </button>
                 </div>
             <?php endif; ?>

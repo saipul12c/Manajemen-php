@@ -13,12 +13,17 @@
  * - Dynamic Base Path Resolution (Anti broken-links pada nested routes)
  */
 
+// Pastikan helper i18n tersedia meskipun halaman tidak memuat config/database.php.
+if (!function_exists('__t')) {
+    require_once __DIR__ . '/../config/i18n.php';
+}
+
 // Cegah pemanggilan berkas secara langsung demi keamanan
 if (basename(__FILE__) === basename($_SERVER['SCRIPT_FILENAME'] ?? '')) {
     http_response_code(403);
     header("X-Content-Type-Options: nosniff");
     header("X-Frame-Options: DENY");
-    exit('Akses langsung ke berkas ini dibatasi demi keamanan.');
+    exit(__t('error.render.direct_access', 'Akses langsung ke berkas ini dibatasi demi keamanan.'));
 }
 
 require_once __DIR__ . "/error_data.php";
@@ -651,7 +656,7 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
     $code           = $data['code'];
     $theme          = $data['theme'] ?? 'generic';
     $statusText     = $data['status'];
-    $category       = $data['category'] ?? 'Status Galat';
+    $category       = $data['category'] ?? __t('error.render.default_category', 'Status Galat');
     $badgeText      = $data['badge'];
     $icon           = $data['icon'];
     $suggestions    = $data['suggestions'];
@@ -701,7 +706,7 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
     $timestamp = date('d/m/Y H:i:s T');
 ?>
 <!DOCTYPE html>
-<html lang="id" class="dark">
+<html lang="<?= function_exists('getCurrentLang') ? getCurrentLang() : 'id' ?>" class="dark">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -796,20 +801,20 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                 </span>
                 <div class="flex flex-col">
                     <span class="leading-tight font-extrabold text-white">Manajemen<span class="text-blue-400">-PHP</span></span>
-                    <span class="text-[10px] text-slate-400 font-medium">Sistem Manajemen Sekolah</span>
+                    <span class="text-[10px] text-slate-400 font-medium"><?= htmlspecialchars(__t('error.render.header.subtitle', 'Sistem Manajemen Sekolah')) ?></span>
                 </div>
             </a>
 
             <!-- Quick Header Links -->
             <div class="flex items-center gap-2 sm:gap-3 text-xs font-semibold">
                 <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>" class="hidden sm:inline-flex rounded-xl px-3.5 py-2 text-slate-300 hover:text-white hover:bg-white/5 transition">
-                    <i class="fa-solid fa-house mr-1.5 opacity-70"></i> Beranda
+                    <i class="fa-solid fa-house mr-1.5 opacity-70"></i> <?= htmlspecialchars(__t('error.render.header.home', 'Beranda')) ?>
                 </a>
                 <a href="<?= htmlspecialchars($ppdbUrl, ENT_QUOTES, 'UTF-8') ?>" class="hidden md:inline-flex rounded-xl px-3.5 py-2 text-slate-300 hover:text-white hover:bg-white/5 transition">
                     <i class="fa-solid fa-user-graduate mr-1.5 opacity-70"></i> PPDB
                 </a>
                 <a href="<?= htmlspecialchars($newsUrl, ENT_QUOTES, 'UTF-8') ?>" class="rounded-xl border border-white/10 bg-white/5 px-3.5 py-2 text-slate-200 hover:bg-white/10 transition">
-                    Berita Sekolah →
+                    <?= htmlspecialchars(__t('error.render.header.news', 'Berita Sekolah')) ?> →
                 </a>
             </div>
         </div>
@@ -857,10 +862,10 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                             <input type="text"
                                    id="quickSearchInput"
                                    name="cari"
-                                   placeholder="Cari modul atau pengumuman sekolah..."
+                                   placeholder="<?= htmlspecialchars(__t('error.render.search.placeholder', 'Cari modul atau pengumuman sekolah...'), ENT_QUOTES, 'UTF-8') ?>"
                                    class="w-full bg-transparent px-2 py-1.5 text-xs sm:text-sm text-white placeholder-slate-400 focus:outline-none">
                             <button type="submit" class="rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2 text-xs font-bold text-white transition cursor-pointer">
-                                Cari
+                                <?= htmlspecialchars(__t('error.render.search.button', 'Cari')) ?>
                             </button>
                         </form>
                     </div>
@@ -869,7 +874,7 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                     <?php if (!empty($data['popular_links'])): ?>
                         <div class="w-full max-w-xl text-left">
                             <p class="text-xs font-semibold text-slate-400 mb-2.5">
-                                <i class="fa-solid fa-compass text-purple-400 mr-1"></i> Modul Populer Sekolah:
+                                <i class="fa-solid fa-compass text-purple-400 mr-1"></i> <?= htmlspecialchars(__t('error.render.popular_modules', 'Modul Populer Sekolah:')) ?>
                             </p>
                             <div class="flex flex-wrap gap-2">
                                 <?php foreach ($data['popular_links'] as $link): ?>
@@ -893,7 +898,7 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                         <button type="button"
                                 data-action="back"
                                 class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3 text-xs sm:text-sm font-bold text-slate-200 transition cursor-pointer">
-                            <i class="fa-solid fa-arrow-left text-xs"></i> Kembali
+                            <i class="fa-solid fa-arrow-left text-xs"></i> <?= htmlspecialchars(__t('error.render.back', 'Kembali')) ?>
                         </button>
                     </div>
                 </div>
@@ -944,16 +949,16 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                             <!-- Role Matrix Box -->
                             <div class="rounded-xl border border-white/5 bg-slate-950/60 p-4 text-left space-y-2">
                                 <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider flex items-center gap-2">
-                                    <i class="fa-solid fa-lock text-rose-400"></i> Informasi Hak Akses Modul:
+                                    <i class="fa-solid fa-lock text-rose-400"></i> <?= htmlspecialchars(__t('error.render.permissions.title', 'Informasi Hak Akses Modul:')) ?>
                                 </p>
                                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
                                     <div class="p-2.5 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-300">
-                                        <span class="block text-[10px] text-slate-400">Status Anda</span>
-                                        <strong>Hak Akses Tidak Cukup</strong>
+                                        <span class="block text-[10px] text-slate-400"><?= htmlspecialchars(__t('error.render.permissions.your_status', 'Status Anda')) ?></span>
+                                        <strong><?= htmlspecialchars(__t('error.render.permissions.insufficient', 'Hak Akses Tidak Cukup')) ?></strong>
                                     </div>
                                     <div class="p-2.5 rounded-lg bg-blue-500/10 border border-blue-500/20 text-blue-300">
-                                        <span class="block text-[10px] text-slate-400">Otoritas Diperlukan</span>
-                                        <strong>Admin / Pengelola Modul</strong>
+                                        <span class="block text-[10px] text-slate-400"><?= htmlspecialchars(__t('error.render.permissions.required', 'Otoritas Diperlukan')) ?></span>
+                                        <strong><?= htmlspecialchars(__t('error.render.permissions.admin', 'Admin / Pengelola Modul')) ?></strong>
                                     </div>
                                 </div>
                             </div>
@@ -962,11 +967,11 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                             <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
                                 <a href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>"
                                    class="inline-flex items-center gap-2 rounded-xl <?= htmlspecialchars($btnBg, ENT_QUOTES, 'UTF-8') ?> px-5 py-3 text-xs sm:text-sm font-bold transition shadow-lg">
-                                    <i class="fa-solid fa-gauge-high"></i> Ke Dasbor Utama
+                                    <i class="fa-solid fa-gauge-high"></i> <?= htmlspecialchars(__t('error.render.to_dashboard', 'Ke Dasbor Utama')) ?>
                                 </a>
                                 <a href="<?= htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8') ?>"
                                    class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3 text-xs sm:text-sm font-bold text-slate-200 transition">
-                                    <i class="fa-solid fa-user-lock"></i> Ganti Akun / Login
+                                    <i class="fa-solid fa-user-lock"></i> <?= htmlspecialchars(__t('error.render.switch_account', 'Ganti Akun / Login')) ?>
                                 </a>
                                 <button type="button" data-action="back"
                                         class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-3 text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition cursor-pointer">
@@ -1013,21 +1018,21 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                                 <span class="h-3 w-3 rounded-full bg-red-500/80 inline-block"></span>
                                 <span class="h-3 w-3 rounded-full bg-yellow-500/80 inline-block"></span>
                                 <span class="h-3 w-3 rounded-full bg-green-500/80 inline-block"></span>
-                                <span class="text-[11px] text-slate-400 pl-2">System Diagnostics Telemetry</span>
+                                <span class="text-[11px] text-slate-400 pl-2"><?= htmlspecialchars(__t('error.render.diagnostics.telemetry', 'System Diagnostics Telemetry')) ?></span>
                             </div>
                             <button type="button"
                                     id="copyIncidentBtn"
                                     data-incident="<?= htmlspecialchars($incidentId, ENT_QUOTES, 'UTF-8') ?>"
                                     class="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 px-2.5 py-1 text-[11px] text-slate-200 transition cursor-pointer">
                                 <i class="fa-regular fa-copy"></i>
-                                <span>Salin Tiket</span>
+                                <span><?= htmlspecialchars(__t('error.render.copy_ticket', 'Salin Tiket')) ?></span>
                             </button>
                         </div>
                         <div class="space-y-1.5 text-slate-300 text-[12px]">
                             <p><span class="text-slate-500">TICKET_ID  :</span> <strong class="text-amber-400"><?= htmlspecialchars($incidentId, ENT_QUOTES, 'UTF-8') ?></strong></p>
                             <p><span class="text-slate-500">HTTP_CODE  :</span> <span class="text-red-400">500 Internal Anomaly</span></p>
                             <p><span class="text-slate-500">TIMESTAMP  :</span> <?= htmlspecialchars($timestamp, ENT_QUOTES, 'UTF-8') ?></p>
-                            <p><span class="text-slate-500">PRIVACY    :</span> <span class="text-emerald-400">Trace Hidden (Defense-in-Depth Active)</span></p>
+                            <p><span class="text-slate-500">PRIVACY    :</span> <span class="text-emerald-400"><?= htmlspecialchars(__t('error.render.diagnostics.privacy_value', 'Trace Hidden (Defense-in-Depth Active)')) ?></span></p>
                         </div>
                     </div>
 
@@ -1037,15 +1042,15 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                                 data-action="reload"
                                 class="inline-flex items-center gap-2 rounded-xl <?= htmlspecialchars($btnBg, ENT_QUOTES, 'UTF-8') ?> px-6 py-3.5 text-xs sm:text-sm font-bold transition shadow-lg cursor-pointer">
                             <i class="fa-solid fa-rotate-right"></i>
-                            Coba Muat Ulang Halaman
+                            <?= htmlspecialchars(__t('error.render.reload_page', 'Coba Muat Ulang Halaman')) ?>
                         </button>
                         <a href="<?= htmlspecialchars($contactUrl, ENT_QUOTES, 'UTF-8') ?>"
                            class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 transition">
-                            <i class="fa-solid fa-headset text-xs"></i> Lapor Tim IT Sekolah
+                            <i class="fa-solid fa-headset text-xs"></i> <?= htmlspecialchars(__t('error.render.report_it', 'Lapor Tim IT Sekolah')) ?>
                         </a>
                         <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>"
                            class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition">
-                            <i class="fa-solid fa-house text-xs"></i> Beranda
+                            <i class="fa-solid fa-house text-xs"></i> <?= htmlspecialchars(__t('error.render.home', 'Beranda')) ?>
                         </a>
                     </div>
 
@@ -1079,15 +1084,15 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                     <!-- Auto-Refresh Live Counter Card -->
                     <div class="rounded-2xl border border-emerald-500/20 bg-emerald-950/20 p-5 max-w-md mx-auto mb-8 backdrop-blur-md">
                         <p class="text-xs font-semibold text-emerald-300 mb-2">
-                            <i class="fa-solid fa-arrows-rotate mr-1.5 animate-spin"></i> Memeriksa ketersediaan sistem dalam:
+                            <i class="fa-solid fa-arrows-rotate mr-1.5 animate-spin"></i> <?= htmlspecialchars(__t('error.render.maintenance.checking_in', 'Memeriksa ketersediaan sistem dalam:')) ?>
                         </p>
                         <div class="flex items-center justify-center gap-3">
                             <div class="text-3xl sm:text-4xl font-mono-code font-black text-emerald-400" id="countdownTimer">
                                 30
                             </div>
-                            <span class="text-xs text-slate-400 font-medium">detik</span>
+                            <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('error.render.seconds', 'detik')) ?></span>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-2">Halaman akan memuat ulang secara otomatis ketika hitungan selesai.</p>
+                        <p class="text-[11px] text-slate-400 mt-2"><?= htmlspecialchars(__t('error.render.maintenance.auto_reload_note', 'Halaman akan memuat ulang secara otomatis ketika hitungan selesai.')) ?></p>
                     </div>
 
                     <!-- Actions -->
@@ -1095,12 +1100,12 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                         <button type="button"
                                 data-action="reload"
                                 class="inline-flex items-center gap-2 rounded-xl <?= htmlspecialchars($btnBg, ENT_QUOTES, 'UTF-8') ?> px-6 py-3.5 text-xs sm:text-sm font-bold transition shadow-lg cursor-pointer">
-                            <i class="fa-solid fa-arrows-rotate"></i> Periksa Sekarang
+                            <i class="fa-solid fa-arrows-rotate"></i> <?= htmlspecialchars(__t('error.render.check_now', 'Periksa Sekarang')) ?>
                         </button>
                         <button type="button"
                                 id="toggleAutoRefreshBtn"
                                 class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 transition cursor-pointer">
-                            <i class="fa-solid fa-pause"></i> Jeda Hitung Mundur
+                            <i class="fa-solid fa-pause"></i> <?= htmlspecialchars(__t('error.render.pause_countdown', 'Jeda Hitung Mundur')) ?>
                         </button>
                     </div>
 
@@ -1138,7 +1143,7 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                             <?php if (!empty($data['roles_pills'])): ?>
                                 <div class="rounded-xl border border-white/5 bg-slate-950/60 p-4 text-left">
                                     <p class="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-2.5">
-                                        <i class="fa-solid fa-users text-sky-400 mr-1"></i> Area Masuk Civitas Sekolah:
+                                        <i class="fa-solid fa-users text-sky-400 mr-1"></i> <?= htmlspecialchars(__t('error.render.auth.area_title', 'Area Masuk Civitas Sekolah:')) ?>
                                     </p>
                                     <div class="flex flex-wrap gap-2">
                                         <?php foreach ($data['roles_pills'] as $role): ?>
@@ -1154,11 +1159,11 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                             <div class="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
                                 <a href="<?= htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8') ?>"
                                    class="inline-flex items-center gap-2 rounded-xl <?= htmlspecialchars($btnBg, ENT_QUOTES, 'UTF-8') ?> px-6 py-3.5 text-xs sm:text-sm font-bold transition shadow-lg">
-                                    <i class="fa-solid fa-key"></i> Masuk ke Akun Sekarang
+                                    <i class="fa-solid fa-key"></i> <?= htmlspecialchars(__t('error.render.auth.login_now', 'Masuk ke Akun Sekarang')) ?>
                                 </a>
                                 <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>"
                                    class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 transition">
-                                    <i class="fa-solid fa-house"></i> Beranda
+                                    <i class="fa-solid fa-house"></i> <?= htmlspecialchars(__t('error.render.home', 'Beranda')) ?>
                                 </a>
                             </div>
                         </div>
@@ -1194,13 +1199,13 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                     <!-- Interactive Cooldown Counter Box -->
                     <div class="rounded-2xl border border-rose-500/30 bg-rose-950/30 p-5 max-w-md mx-auto mb-8 backdrop-blur-md">
                         <p class="text-xs font-bold text-rose-300 uppercase tracking-wider mb-2">
-                            <i class="fa-solid fa-fire text-amber-400 mr-1.5"></i> Periode Pendinginan Firewall:
+                            <i class="fa-solid fa-fire text-amber-400 mr-1.5"></i> <?= htmlspecialchars(__t('error.render.cooldown.period', 'Periode Pendinginan Firewall:')) ?>
                         </p>
                         <div class="flex items-center justify-center gap-3">
                             <div class="text-4xl sm:text-5xl font-mono-code font-black text-rose-400" id="cooldownTimer">
                                 45
                             </div>
-                            <span class="text-xs text-slate-400 font-medium">detik tersisa</span>
+                            <span class="text-xs text-slate-400 font-medium"><?= htmlspecialchars(__t('error.render.cooldown.seconds_left', 'detik tersisa')) ?></span>
                         </div>
                         <div class="w-full bg-slate-800 rounded-full h-1.5 mt-4 overflow-hidden">
                             <div id="cooldownBar" class="bg-gradient-to-r from-rose-500 to-amber-500 h-1.5 rounded-full transition-all duration-1000" style="width: 100%;"></div>
@@ -1214,11 +1219,11 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                                 data-action="reload"
                                 disabled
                                 class="inline-flex items-center gap-2 rounded-xl bg-slate-800 text-slate-500 px-6 py-3.5 text-xs sm:text-sm font-bold transition shadow-lg cursor-not-allowed">
-                            <i class="fa-solid fa-rotate-right"></i> Tunggu Hingga Selesai...
+                            <i class="fa-solid fa-rotate-right"></i> <?= htmlspecialchars(__t('error.render.cooldown.wait', 'Tunggu Hingga Selesai...')) ?>
                         </button>
                         <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>"
                            class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 transition">
-                            <i class="fa-solid fa-house"></i> Ke Beranda
+                            <i class="fa-solid fa-house"></i> <?= htmlspecialchars(__t('error.render.to_home', 'Ke Beranda')) ?>
                         </a>
                     </div>
 
@@ -1253,19 +1258,19 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                     <div class="rounded-2xl border border-white/10 bg-slate-950/60 p-5 max-w-md mx-auto mb-8 text-left backdrop-blur-md">
                         <div class="flex items-center justify-between mb-3">
                             <span class="text-xs font-bold text-slate-300 flex items-center gap-2">
-                                <i class="fa-solid fa-network-wired text-yellow-400"></i> Alat Uji Koneksi Lokal:
+                                <i class="fa-solid fa-network-wired text-yellow-400"></i> <?= htmlspecialchars(__t('error.render.ping.tool_title', 'Alat Uji Koneksi Lokal:')) ?>
                             </span>
                             <span id="pingStatusBadge" class="text-[11px] px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-400 font-semibold">
-                                Siap Pengujian
+                                <?= htmlspecialchars(__t('error.render.ping.ready', 'Siap Pengujian')) ?>
                             </span>
                         </div>
                         <p id="pingStatusText" class="text-xs text-slate-400 mb-3">
-                            Klik tombol di bawah untuk mendeteksi apakah peramban Anda terhubung normal ke internet atau sedang offline.
+                            <?= htmlspecialchars(__t('error.render.ping.hint', 'Klik tombol di bawah untuk mendeteksi apakah peramban Anda terhubung normal ke internet atau sedang offline.')) ?>
                         </p>
                         <button type="button"
                                 id="testPingBtn"
                                 class="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-yellow-500 hover:bg-yellow-400 text-slate-950 font-bold py-2 text-xs transition cursor-pointer">
-                            <i class="fa-solid fa-signal"></i> Uji Status Koneksi Sekarang
+                            <i class="fa-solid fa-signal"></i> <?= htmlspecialchars(__t('error.render.ping.test_now', 'Uji Status Koneksi Sekarang')) ?>
                         </button>
                     </div>
 
@@ -1274,11 +1279,11 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                         <button type="button"
                                 data-action="reload"
                                 class="inline-flex items-center gap-2 rounded-xl <?= htmlspecialchars($btnBg, ENT_QUOTES, 'UTF-8') ?> px-6 py-3.5 text-xs sm:text-sm font-bold transition shadow-lg cursor-pointer">
-                            <i class="fa-solid fa-rotate-right"></i> Coba Kirim Ulang
+                            <i class="fa-solid fa-rotate-right"></i> <?= htmlspecialchars(__t('error.render.retry_send', 'Coba Kirim Ulang')) ?>
                         </button>
                         <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>"
                            class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 transition">
-                            <i class="fa-solid fa-house"></i> Kembali ke Beranda
+                            <i class="fa-solid fa-house"></i> <?= htmlspecialchars(__t('error.render.back_to_home', 'Kembali ke Beranda')) ?>
                         </a>
                     </div>
 
@@ -1320,7 +1325,7 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                     <?php if (!empty($suggestions) && is_array($suggestions)): ?>
                         <div class="mb-8 rounded-2xl border border-white/5 bg-slate-950/60 p-5 text-left max-w-xl mx-auto backdrop-blur-sm">
                             <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
-                                <i class="fa-solid fa-lightbulb text-amber-400"></i> Saran Tindakan Solutif:
+                                <i class="fa-solid fa-lightbulb text-amber-400"></i> <?= htmlspecialchars(__t('error.render.suggestions_title', 'Saran Tindakan Solutif:')) ?>
                             </p>
                             <ul class="space-y-2 text-xs text-slate-300">
                                 <?php foreach ($suggestions as $suggestion): ?>
@@ -1353,12 +1358,12 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                         <button type="button"
                                 data-action="back"
                                 class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 transition cursor-pointer">
-                            <i class="fa-solid fa-arrow-left text-xs"></i> Kembali
+                            <i class="fa-solid fa-arrow-left text-xs"></i> <?= htmlspecialchars(__t('error.render.back', 'Kembali')) ?>
                         </button>
 
                         <a href="<?= htmlspecialchars($homeUrl, ENT_QUOTES, 'UTF-8') ?>"
                            class="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-5 py-3.5 text-xs sm:text-sm font-bold text-slate-200 transition">
-                            <i class="fa-solid fa-house text-xs"></i> Beranda
+                            <i class="fa-solid fa-house text-xs"></i> <?= htmlspecialchars(__t('error.render.home', 'Beranda')) ?>
                         </a>
                     </div>
 
@@ -1371,15 +1376,15 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
     <!-- Footer -->
     <footer class="relative z-20 border-t border-white/5 bg-slate-950/80 py-6 text-center text-xs text-slate-500 backdrop-blur-md">
         <div class="mx-auto max-w-7xl px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
-            <p>© <?= date('Y') ?> Manajemen-PHP — Sistem Terpadu Manajemen Sekolah Modern.</p>
+            <p>© <?= date('Y') ?> Manajemen-PHP — <?= htmlspecialchars(__t('error.render.footer.tagline', 'Sistem Terpadu Manajemen Sekolah Modern.')) ?></p>
             <div class="flex flex-wrap items-center justify-center gap-3">
-                <a href="<?= htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8') ?>" class="hover:text-slate-300 transition">Login Akun</a>
+                <a href="<?= htmlspecialchars($loginUrl, ENT_QUOTES, 'UTF-8') ?>" class="hover:text-slate-300 transition"><?= htmlspecialchars(__t('error.render.footer.login', 'Login Akun')) ?></a>
                 <span>•</span>
-                <a href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>" class="hover:text-slate-300 transition">Dashboard</a>
+                <a href="<?= htmlspecialchars($dashboardUrl, ENT_QUOTES, 'UTF-8') ?>" class="hover:text-slate-300 transition"><?= htmlspecialchars(__t('error.render.footer.dashboard', 'Dashboard')) ?></a>
                 <span>•</span>
-                <a href="<?= htmlspecialchars($contactUrl, ENT_QUOTES, 'UTF-8') ?>" class="hover:text-slate-300 transition">Kontak Tim IT</a>
+                <a href="<?= htmlspecialchars($contactUrl, ENT_QUOTES, 'UTF-8') ?>" class="hover:text-slate-300 transition"><?= htmlspecialchars(__t('error.render.footer.contact_it', 'Kontak Tim IT')) ?></a>
                 <span>•</span>
-                <span class="font-mono-code text-slate-400" title="Referensi Pelaporan Insiden">Tiket: <?= htmlspecialchars($incidentId, ENT_QUOTES, 'UTF-8') ?></span>
+                <span class="font-mono-code text-slate-400" title="<?= htmlspecialchars(__t('error.render.footer.ticket_title', 'Referensi Pelaporan Insiden'), ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars(__t('error.render.footer.ticket', 'Tiket:')) ?> <?= htmlspecialchars($incidentId, ENT_QUOTES, 'UTF-8') ?></span>
                 <span>•</span>
                 <span class="text-slate-600"><?= htmlspecialchars($timestamp, ENT_QUOTES, 'UTF-8') ?></span>
             </div>
@@ -1441,12 +1446,12 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                 const ticket = this.getAttribute('data-incident');
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(ticket).then(() => {
-                        showToast('Kode Tiket Insiden (' + ticket + ') berhasil disalin ke clipboard!', 'info');
+                        showToast(<?= json_encode(__tf('error.render.js.ticket_copied', ['ticket' => '%%TICKET%%'], 'Kode Tiket Insiden (:ticket) berhasil disalin ke clipboard!')) ?>.replace('%%TICKET%%', ticket), 'info');
                     }).catch(() => {
-                        showToast('Kode Tiket: ' + ticket, 'info');
+                        showToast(<?= json_encode(__t('error.render.js.ticket_label', 'Kode Tiket:')) ?> + ' ' + ticket, 'info');
                     });
                 } else {
-                    showToast('Kode Tiket: ' + ticket, 'info');
+                    showToast(<?= json_encode(__t('error.render.js.ticket_label', 'Kode Tiket:')) ?> + ' ' + ticket, 'info');
                 }
             });
         }
@@ -1472,11 +1477,11 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                 toggleRefreshBtn.addEventListener('click', function() {
                     isPaused = !isPaused;
                     if (isPaused) {
-                        this.innerHTML = '<i class="fa-solid fa-play"></i> Lanjutkan Hitung Mundur';
-                        showToast('Penyegaran otomatis dijeda.', 'warn');
+                        this.innerHTML = '<i class="fa-solid fa-play"></i> ' + <?= json_encode(__t('error.render.js.resume_countdown', 'Lanjutkan Hitung Mundur')) ?>;
+                        showToast(<?= json_encode(__t('error.render.js.refresh_paused', 'Penyegaran otomatis dijeda.')) ?>, 'warn');
                     } else {
-                        this.innerHTML = '<i class="fa-solid fa-pause"></i> Jeda Hitung Mundur';
-                        showToast('Penyegaran otomatis dilanjutkan.', 'info');
+                        this.innerHTML = '<i class="fa-solid fa-pause"></i> ' + <?= json_encode(__t('error.render.pause_countdown', 'Jeda Hitung Mundur')) ?>;
+                        showToast(<?= json_encode(__t('error.render.js.refresh_resumed', 'Penyegaran otomatis dilanjutkan.')) ?>, 'info');
                     }
                 });
             }
@@ -1501,8 +1506,8 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
                     cooldownReloadBtn.removeAttribute('disabled');
                     cooldownReloadBtn.classList.remove('bg-slate-800', 'text-slate-500', 'cursor-not-allowed');
                     cooldownReloadBtn.classList.add('bg-gradient-to-r', 'from-emerald-600', 'to-teal-600', 'text-white', 'cursor-pointer');
-                    cooldownReloadBtn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> Coba Akses Sekarang';
-                    showToast('Batas jeda telah berakhir! Anda dapat mencoba kembali sekarang.', 'info');
+                    cooldownReloadBtn.innerHTML = '<i class="fa-solid fa-rotate-right"></i> ' + <?= json_encode(__t('error.render.js.access_now', 'Coba Akses Sekarang')) ?>;
+                    showToast(<?= json_encode(__t('error.render.js.cooldown_over', 'Batas jeda telah berakhir! Anda dapat mencoba kembali sekarang.')) ?>, 'info');
                 }
             }, 1000);
         }
@@ -1514,21 +1519,21 @@ function renderErrorPage(int $statusCode, ?string $customTitle = null, ?string $
         if (testPingBtn && pingStatusBadge && pingStatusText) {
             testPingBtn.addEventListener('click', function() {
                 pingStatusBadge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-yellow-500/20 text-yellow-300 font-semibold';
-                pingStatusBadge.textContent = 'Memeriksa...';
-                pingStatusText.textContent = 'Mengukur kestabilan koneksi internet perangkat Anda...';
+                pingStatusBadge.textContent = <?= json_encode(__t('error.render.js.checking', 'Memeriksa...')) ?>;
+                pingStatusText.textContent = <?= json_encode(__t('error.render.js.measuring', 'Mengukur kestabilan koneksi internet perangkat Anda...')) ?>;
 
                 setTimeout(() => {
                     const isOnline = navigator.onLine;
                     if (isOnline) {
                         pingStatusBadge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold';
-                        pingStatusBadge.textContent = 'Koneksi Stabil (Online)';
-                        pingStatusText.textContent = 'Perangkat Anda terhubung normal ke internet. Kendala kemungkinan ada pada beban server atau transmisi berkas.';
-                        showToast('Koneksi internet Anda terdeteksi normal!', 'info');
+                        pingStatusBadge.textContent = <?= json_encode(__t('error.render.js.online_badge', 'Koneksi Stabil (Online)')) ?>;
+                        pingStatusText.textContent = <?= json_encode(__t('error.render.js.online_text', 'Perangkat Anda terhubung normal ke internet. Kendala kemungkinan ada pada beban server atau transmisi berkas.')) ?>;
+                        showToast(<?= json_encode(__t('error.render.js.online_toast', 'Koneksi internet Anda terdeteksi normal!')) ?>, 'info');
                     } else {
                         pingStatusBadge.className = 'text-[11px] px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 font-semibold';
-                        pingStatusBadge.textContent = 'Terputus (Offline)';
-                        pingStatusText.textContent = 'Perangkat Anda kehilangan akses internet. Mohon periksa kembali jaringan Wi-Fi atau paket data seluler Anda.';
-                        showToast('Perangkat Anda sedang offline!', 'error');
+                        pingStatusBadge.textContent = <?= json_encode(__t('error.render.js.offline_badge', 'Terputus (Offline)')) ?>;
+                        pingStatusText.textContent = <?= json_encode(__t('error.render.js.offline_text', 'Perangkat Anda kehilangan akses internet. Mohon periksa kembali jaringan Wi-Fi atau paket data seluler Anda.')) ?>;
+                        showToast(<?= json_encode(__t('error.render.js.offline_toast', 'Perangkat Anda sedang offline!')) ?>, 'error');
                     }
                 }, 750);
             });

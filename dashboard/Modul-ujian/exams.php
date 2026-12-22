@@ -20,7 +20,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         exit;
     }
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('faq.invalid_token', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
 
@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
     $type = EXAM_CATEGORIES[$category]['type'];
 
     if ($title === '' || $subject === '' || $due_date === '') {
-        $message = "Judul, mata pelajaran, dan batas waktu wajib diisi.";
+        $message = __t('exam.exams.judul_mata_pelajaran_dan_batas_waktu', 'Judul, mata pelajaran, dan batas waktu wajib diisi.');
         $message_type = "error";
     } else {
         $is_ppdb = isset($_POST['is_ppdb']) ? 1 : 0;
@@ -85,7 +85,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         $stmt_del = $pdo->prepare($sql_del);
         $stmt_del->execute($params_del);
 
-        $message = "Paket ujian/latihan berhasil dihapus.";
+        $message = __t('exam.exams.paket_ujian_latihan_berhasil_dihapus', 'Paket ujian/latihan berhasil dihapus.');
         $message_type = "success";
     }
 }
@@ -121,10 +121,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $can_man
                 // Sinkronisasi token ke ujian jika ujian belum punya token
                 $pdo->prepare("UPDATE exams SET token = ? WHERE id = ? AND (token IS NULL OR token = '')")->execute([$auto_token, $exam_id]);
 
-                $message = "Pengawas ruang berhasil ditugaskan!";
+                $message = __t('exam.exams.pengawas_ruang_berhasil_ditugaskan', 'Pengawas ruang berhasil ditugaskan!');
                 $message_type = "success";
             } elseif (!$can_assign) {
-                $message = "Anda tidak memiliki izin menugaskan pengawas untuk ujian ini.";
+                $message = __t('exam.exams.anda_tidak_memiliki_izin_menugaskan', 'Anda tidak memiliki izin menugaskan pengawas untuk ujian ini.');
                 $message_type = "error";
             }
         } elseif ($_POST['action'] === 'remove_proctor') {
@@ -136,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $can_man
                 } else {
                     $pdo->prepare("DELETE FROM exam_proctors WHERE id = ?")->execute([$proctor_id]);
                 }
-                $message = "Penugasan pengawas berhasil dihapus.";
+                $message = __t('exam.exams.penugasan_pengawas_berhasil_dihapus', 'Penugasan pengawas berhasil dihapus.');
                 $message_type = "success";
             }
         } elseif ($_POST['action'] === 'release_token') {
@@ -157,10 +157,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $can_man
                 if ($exam_id > 0) {
                     $pdo->prepare("UPDATE exams SET token = ? WHERE id = ?")->execute([$new_token, $exam_id]);
                 }
-                $message = "Token baru berhasil dirilis: $new_token";
+                $message = __tf('exam.exams.token_baru_dirilis', ['token' => $new_token], 'Token baru berhasil dirilis: :token');
                 $message_type = "success";
             } else {
-                $message = "Anda tidak memiliki izin merilis token ujian ini.";
+                $message = __t('exam.exams.anda_tidak_memiliki_izin_merilis_token', 'Anda tidak memiliki izin merilis token ujian ini.');
                 $message_type = "error";
             }
         }
@@ -274,7 +274,7 @@ $stmt = $pdo->prepare($sql_exams);
 $stmt->execute($params_query);
 $exams_list = $stmt->fetchAll();
 
-$page_title = "Ujian & Latihan";
+$page_title = __t('exam.exams.ujian_latihan', 'Ujian & Latihan');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -284,17 +284,17 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2">
-                <i class="fa-solid fa-file-pen text-blue-400"></i> Modul Ujian & Latihan
+                <i class="fa-solid fa-file-pen text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.modul_ujian_latihan', 'Modul Ujian & Latihan')) ?>
             </h1>
             <p class="mt-1 text-sm text-slate-400">
-                Sistem terintegrasi untuk Penilaian UTS, UKK, Ujian Harian Fleksibel, dan Latihan Belajar.
+                <?= htmlspecialchars(__t('exam.exams.sistem_terintegrasi_untuk_penilaian_uts', 'Sistem terintegrasi untuk Penilaian UTS, UKK, Ujian Harian Fleksibel, dan Latihan Belajar.')) ?>
             </p>
         </div>
 
         <?php if ($can_manage): ?>
             <button onclick="document.getElementById('createExamModal').classList.remove('hidden')" 
                     class="inline-flex items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 hover:bg-blue-500 transition cursor-pointer">
-                <i class="fa-solid fa-plus"></i> Buat Ujian / Latihan
+                <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('exam.exams.buat_ujian_latihan', 'Buat Ujian / Latihan')) ?>
             </button>
         <?php endif; ?>
     </div>
@@ -315,20 +315,20 @@ require_once __DIR__ . "/../includes/header.php";
                 </span>
                 <div>
                     <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                        Petunjuk & Panduan Sistem Asesmen
+                        <?= htmlspecialchars(__t('exam.exams.petunjuk_panduan', 'Petunjuk & Panduan Sistem Asesmen')) ?>
                         <span class="rounded-lg px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider <?= getRoleBadge($user_role) ?>">
-                            Role Anda: <?= htmlspecialchars(getRoleLabel($user_role)) ?>
+                            <?= htmlspecialchars(__t('exam.exams.role_anda', 'Role Anda:')) ?> <?= htmlspecialchars(getRoleLabel($user_role)) ?>
                         </span>
                     </h3>
                     <p class="text-xs text-slate-400 mt-0.5">
-                        Instruksi praktis untuk memaksimalkan fitur ujian, latihan, dan evaluasi hasil belajar.
+                        <?= htmlspecialchars(__t('exam.exams.instruksi_praktis_untuk_memaksimalkan', 'Instruksi praktis untuk memaksimalkan fitur ujian, latihan, dan evaluasi hasil belajar.')) ?>
                     </p>
                 </div>
             </div>
 
             <button type="button" onclick="document.getElementById('allRolesGuideModal').classList.remove('hidden')" 
                     class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5 shrink-0 cursor-pointer">
-                <i class="fa-solid fa-book-open"></i> Baca Panduan Semua Role
+                <i class="fa-solid fa-book-open"></i> <?= htmlspecialchars(__t('exam.exams.baca_panduan_semua_role', 'Baca Panduan Semua Role')) ?>
             </button>
         </div>
 
@@ -337,34 +337,34 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-key text-amber-400"></i> 1. Masuk & Token Ujian
+                        <i class="fa-solid fa-key text-amber-400"></i> <?= htmlspecialchars(__t('exam.exams.1_masuk_token_ujian', '1. Masuk & Token Ujian')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Jika ujian bertoken, tanyakan kode resmi kepada guru pengawas Anda di kelas untuk membuka soal.
+                        <?= htmlspecialchars(__t('exam.exams.jika_ujian_bertoken_tanyakan_kode_resmi', 'Jika ujian bertoken, tanyakan kode resmi kepada guru pengawas Anda di kelas untuk membuka soal.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-floppy-disk text-emerald-400"></i> 2. Autosave & Navigasi
+                        <i class="fa-solid fa-floppy-disk text-emerald-400"></i> <?= htmlspecialchars(__t('exam.exams.2_autosave_navigasi', '2. Autosave & Navigasi')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Jawaban tersimpan otomatis. Gunakan tombol kuning <strong>Ragu-Ragu</strong> dan palet nomor di sebelah kanan.
+                        <?= htmlspecialchars(__t('exam.exams.jawaban_tersimpan_otomatis_gunakan_tombol', 'Jawaban tersimpan otomatis. Gunakan tombol kuning')) ?> <strong><?= htmlspecialchars(__t('exam.common.ragu_ragu', 'Ragu-Ragu')) ?></strong> <?= htmlspecialchars(__t('exam.exams.dan_palet_nomor_di_sebelah_kanan', 'dan palet nomor di sebelah kanan.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-ban text-rose-400"></i> 3. Jangan Pindah Tab
+                        <i class="fa-solid fa-ban text-rose-400"></i> <?= htmlspecialchars(__t('exam.exams.3_jangan_pindah_tab', '3. Jangan Pindah Tab')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Sistem mendeteksi perpindahan tab browser atau aplikasi lain sebagai pelanggaran integritas ujian.
+                        <?= htmlspecialchars(__t('exam.exams.sistem_mendeteksi_perpindahan_tab_browser', 'Sistem mendeteksi perpindahan tab browser atau aplikasi lain sebagai pelanggaran integritas ujian.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-rotate text-blue-400"></i> 4. Sesi Remedial
+                        <i class="fa-solid fa-rotate text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.4_sesi_remedial', '4. Sesi Remedial')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Jika nilai di bawah KKM dan guru memberi izin, Anda dapat menekan tombol <strong>Kerjakan Remedial</strong>.
+                        <?= htmlspecialchars(__t('exam.exams.jika_nilai_di_bawah_kkm_dan_guru_memberi', 'Jika nilai di bawah KKM dan guru memberi izin, Anda dapat menekan tombol')) ?> <strong><?= htmlspecialchars(__t('exam.exams.kerjakan_remedial', 'Kerjakan Remedial')) ?></strong>.
                     </p>
                 </div>
             </div>
@@ -373,34 +373,34 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-plus text-blue-400"></i> 1. Pembuatan Paket
+                        <i class="fa-solid fa-plus text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.1_pembuatan_paket', '1. Pembuatan Paket')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Pilih 1 dari 6 kategori asesmen, atur token CBT, jadwal jam mulai, dan centang opsi acak soal (shuffle).
+                        <?= htmlspecialchars(__t('exam.exams.pilih_1_dari_6_kategori_asesmen_atur', 'Pilih 1 dari 6 kategori asesmen, atur token CBT, jadwal jam mulai, dan centang opsi acak soal (shuffle).')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-file-arrow-up text-blue-400"></i> 2. Impor Soal Massal
+                        <i class="fa-solid fa-file-arrow-up text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.2_impor_soal_massal', '2. Impor Soal Massal')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Unduh format template CSV di menu Kelola Soal untuk mengunggah puluhan butir soal sekaligus.
+                        <?= htmlspecialchars(__t('exam.exams.unduh_format_template_csv_di_menu_kelola', 'Unduh format template CSV di menu Kelola Soal untuk mengunggah puluhan butir soal sekaligus.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-rotate text-indigo-400"></i> 3. Izin Remedial Siswa
+                        <i class="fa-solid fa-rotate text-indigo-400"></i> <?= htmlspecialchars(__t('exam.exams.3_izin_remedial_siswa', '3. Izin Remedial Siswa')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Pada tabel Rekap Nilai, klik <strong>Izinkan Remedial</strong> untuk siswa yang belum tuntas mencapai KKM.
+                        <?= htmlspecialchars(__t('exam.exams.pada_tabel_rekap_nilai_klik', 'Pada tabel Rekap Nilai, klik')) ?> <strong><?= htmlspecialchars(__t('exam.common.izinkan_remedial', 'Izinkan Remedial')) ?></strong> <?= htmlspecialchars(__t('exam.exams.untuk_siswa_yang_belum_tuntas_mencapai_kkm', 'untuk siswa yang belum tuntas mencapai KKM.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-file-excel text-emerald-400"></i> 4. Ekspor Nilai ke Excel
+                        <i class="fa-solid fa-file-excel text-emerald-400"></i> <?= htmlspecialchars(__t('exam.exams.4_ekspor_nilai_ke_excel', '4. Ekspor Nilai ke Excel')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Gunakan tombol <strong>Unduh CSV / Excel</strong> untuk mengunduh rekapitulasi nilai rapor kelas.
+                        <?= htmlspecialchars(__t('exam.exams.gunakan_tombol', 'Gunakan tombol')) ?> <strong><?= htmlspecialchars(__t('exam.exams.unduh_csv_excel', 'Unduh CSV / Excel')) ?></strong> <?= htmlspecialchars(__t('exam.exams.untuk_mengunduh_rekapitulasi_nilai_rapor', 'untuk mengunduh rekapitulasi nilai rapor kelas.')) ?>
                     </p>
                 </div>
             </div>
@@ -409,26 +409,26 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-chart-column text-emerald-400"></i> 1. Pantau Nilai Transparan
+                        <i class="fa-solid fa-chart-column text-emerald-400"></i> <?= htmlspecialchars(__t('exam.exams.1_pantau_nilai_transparan', '1. Pantau Nilai Transparan')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Lihat perolehan skor nilai dan status kelulusan KKM putra/putri Anda pada setiap paket ujian & latihan.
+                        <?= htmlspecialchars(__t('exam.exams.lihat_perolehan_skor_nilai_dan_status', 'Lihat perolehan skor nilai dan status kelulusan KKM putra/putri Anda pada setiap paket ujian & latihan.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-magnifying-glass text-blue-400"></i> 2. Evaluasi Pembahasan
+                        <i class="fa-solid fa-magnifying-glass text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.2_evaluasi_pembahasan', '2. Evaluasi Pembahasan')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Buka rincian soal untuk melihat jawaban anak dan pembahasan kunci jawaban yang benar dari guru.
+                        <?= htmlspecialchars(__t('exam.exams.buka_rincian_soal_untuk_melihat_jawaban', 'Buka rincian soal untuk melihat jawaban anak dan pembahasan kunci jawaban yang benar dari guru.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-chart-line text-purple-400"></i> 3. Kemajuan Remedial
+                        <i class="fa-solid fa-chart-line text-purple-400"></i> <?= htmlspecialchars(__t('exam.exams.3_kemajuan_remedial', '3. Kemajuan Remedial')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Pantau perbandingan nilai awal dan nilai baru setelah anak Anda menyelesaikan sesi remedial.
+                        <?= htmlspecialchars(__t('exam.exams.pantau_perbandingan_nilai_awal_dan_nilai', 'Pantau perbandingan nilai awal dan nilai baru setelah anak Anda menyelesaikan sesi remedial.')) ?>
                     </p>
                 </div>
             </div>
@@ -438,26 +438,26 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-shield-halved text-rose-400"></i> 1. Pengawasan Asesmen
+                        <i class="fa-solid fa-shield-halved text-rose-400"></i> <?= htmlspecialchars(__t('exam.exams.1_pengawasan_asesmen', '1. Pengawasan Asesmen')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Supervisi seluruh pelaksanaan UTS, UKK, Ujian Harian, dan Latihan siswa di semua dewan guru.
+                        <?= htmlspecialchars(__t('exam.exams.supervisi_seluruh_pelaksanaan_uts_ukk', 'Supervisi seluruh pelaksanaan UTS, UKK, Ujian Harian, dan Latihan siswa di semua dewan guru.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-clipboard-list text-blue-400"></i> 2. Rekapitulasi Sekolah
+                        <i class="fa-solid fa-clipboard-list text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.2_rekapitulasi_sekolah', '2. Rekapitulasi Sekolah')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Pantau tingkat kelulusan KKM dan ekspor rekap nilai semua mata pelajaran ke format spreadsheet Excel.
+                        <?= htmlspecialchars(__t('exam.exams.pantau_tingkat_kelulusan_kkm_dan_ekspor', 'Pantau tingkat kelulusan KKM dan ekspor rekap nilai semua mata pelajaran ke format spreadsheet Excel.')) ?>
                     </p>
                 </div>
                 <div class="rounded-2xl border border-white/5 bg-white/5 p-3.5 space-y-1.5">
                     <strong class="text-white flex items-center gap-1.5 font-bold">
-                        <i class="fa-solid fa-gear text-amber-400"></i> 3. Manajemen Paket & Soal
+                        <i class="fa-solid fa-gear text-amber-400"></i> <?= htmlspecialchars(__t('exam.exams.3_manajemen_paket_soal', '3. Manajemen Paket & Soal')) ?>
                     </strong>
                     <p class="text-slate-300 text-[11px] leading-relaxed">
-                        Bantu guru dalam pengelolaan bank soal, pengaturan jadwal ujian, dan pengelolaan token akses.
+                        <?= htmlspecialchars(__t('exam.exams.bantu_guru_dalam_pengelolaan_bank_soal', 'Bantu guru dalam pengelolaan bank soal, pengaturan jadwal ujian, dan pengelolaan token akses.')) ?>
                     </p>
                 </div>
             </div>
@@ -478,7 +478,7 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
                 <div>
                     <div class="flex items-center gap-2 flex-wrap">
-                        <h4 class="text-sm font-bold text-white">Status Kartu Peserta Ujian & Clearance Administrasi</h4>
+                        <h4 class="text-sm font-bold text-white"><?= htmlspecialchars(__t('exam.exams.status_kartu_peserta_ujian_clearance', 'Status Kartu Peserta Ujian & Clearance Administrasi')) ?></h4>
                         <span class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold <?= $stu_clearance['is_cleared'] ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30' ?>">
                             <i class="fa-solid <?= $stu_clearance['is_cleared'] ? 'fa-circle-check' : 'fa-triangle-exclamation' ?>"></i>
                             <?= $stu_clearance['is_cleared'] ? 'Tervalidasi (Clearance Lolos)' : 'Terdapat Tanggungan Administrasi' ?>
@@ -486,19 +486,19 @@ require_once __DIR__ . "/../includes/header.php";
                     </div>
                     <p class="text-xs text-slate-300 mt-1">
                         <?php if ($stu_clearance['is_cleared']): ?>
-                            Administrasi Keuangan, Perpustakaan, dan Disiplin BK terpenuhi. Kartu peserta ujian resmi siap dicetak.
+                            <?= htmlspecialchars(__t('exam.exams.administrasi_keuangan_perpustakaan_dan', 'Administrasi Keuangan, Perpustakaan, dan Disiplin BK terpenuhi. Kartu peserta ujian resmi siap dicetak.')) ?>
                         <?php else: ?>
                             Periksa tanggungan: 
                             <strong class="<?= $stu_clearance['finance']['status'] ? 'text-emerald-400' : 'text-rose-400' ?>">SPP (<?= $stu_clearance['finance']['status'] ? 'Lunas' : $stu_clearance['finance']['unpaid_bills'] . ' Tagihan' ?>)</strong> &bull;
                             <strong class="<?= $stu_clearance['library']['status'] ? 'text-emerald-400' : 'text-rose-400' ?>">Perpustakaan (<?= $stu_clearance['library']['status'] ? 'Bebas' : $stu_clearance['library']['active_loans'] . ' Buku' ?>)</strong> &bull;
-                            <strong class="<?= $stu_clearance['counseling']['status'] ? 'text-emerald-400' : 'text-amber-400' ?>">BK (<?= $stu_clearance['counseling']['points'] ?> Poin)</strong>.
+                            <strong class="<?= $stu_clearance['counseling']['status'] ? 'text-emerald-400' : 'text-amber-400' ?>">BK (<?= $stu_clearance['counseling']['points'] ?> <?= htmlspecialchars(__t('exam.common.poin_3', 'Poin)')) ?></strong>.
                         <?php endif; ?>
                     </p>
                 </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
                 <a href="<?= $exam_card_url ?>" class="inline-flex items-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-bold transition shadow-lg <?= $stu_clearance['is_cleared'] ? 'bg-emerald-600 hover:bg-emerald-500 text-white shadow-emerald-600/25' : 'bg-amber-600 hover:bg-amber-500 text-white shadow-amber-600/25' ?>">
-                    <i class="fa-solid fa-print"></i> Cetak Kartu Peserta Ujian
+                    <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('exam.exams.cetak_kartu_peserta_ujian', 'Cetak Kartu Peserta Ujian')) ?>
                 </a>
             </div>
         </div>
@@ -506,10 +506,10 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="rounded-2xl border border-white/10 bg-slate-900/60 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
             <div class="flex items-center gap-2 text-slate-300">
                 <i class="fa-solid fa-circle-info text-blue-400 text-sm"></i>
-                <span>Fitur <strong>Kartu Peserta Ujian</strong> terintegrasi otomatis dengan sistem <em>Smart Clearance</em> (SPP Keuangan, Sirkulasi Buku Perpustakaan, dan Disiplin BK).</span>
+                <span><?= htmlspecialchars(__t('exam.exams.fitur', 'Fitur')) ?> <strong><?= htmlspecialchars(__t('page.exam_card', 'Kartu Peserta Ujian')) ?></strong> <?= htmlspecialchars(__t('exam.exams.terintegrasi_otomatis_dengan_sistem', 'terintegrasi otomatis dengan sistem')) ?> <em><?= htmlspecialchars(__t('exam.exams.smart_clearance', 'Smart Clearance')) ?></em> <?= htmlspecialchars(__t('exam.exams.spp_keuangan_sirkulasi_buku_perpustakaan', '(SPP Keuangan, Sirkulasi Buku Perpustakaan, dan Disiplin BK).')) ?></span>
             </div>
             <a href="exam_card.php" class="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3.5 py-2 font-bold text-slate-200 transition shrink-0">
-                <i class="fa-solid fa-address-card text-blue-400"></i> Cetak Kartu Siswa &rarr;
+                <i class="fa-solid fa-address-card text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.cetak_kartu_siswa', 'Cetak Kartu Siswa →')) ?>
             </a>
         </div>
     <?php endif; ?>
@@ -541,31 +541,31 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="flex items-center gap-1.5 overflow-x-auto">
                 <a href="exams.php" 
                    class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= ($tab === 'all' && $filter_cat === '' && $filter_level === '') ? 'bg-white/15 text-white' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
-                    Semua Asesmen
+                    <?= htmlspecialchars(__t('exam.exams.semua_asesmen', 'Semua Asesmen')) ?>
                 </a>
                 <a href="exams.php?tab=ujian" 
                    class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= $tab === 'ujian' ? 'bg-purple-600/30 text-purple-300 border border-purple-500/30' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
-                    <i class="fa-solid fa-file-lines mr-1"></i>Ujian Sumatif (STS, SAS, SAT, SLM)
+                    <i class="fa-solid fa-file-lines mr-1"></i><?= htmlspecialchars(__t('exam.exams.ujian_sumatif_sts_sas_sat_slm', 'Ujian Sumatif (STS, SAS, SAT, SLM)')) ?>
                 </a>
                 <a href="exams.php?tab=latihan" 
                    class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= $tab === 'latihan' ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/30' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
-                    <i class="fa-solid fa-bullseye mr-1"></i>Formatif & Try Out
+                    <i class="fa-solid fa-bullseye mr-1"></i><?= htmlspecialchars(__t('exam.exams.formatif_try_out', 'Formatif & Try Out')) ?>
                 </a>
                 <a href="exams.php?tab=ppdb" 
                    class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= $tab === 'ppdb' ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
-                    <i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i>CBT Seleksi PPDB
+                    <i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i><?= htmlspecialchars(__t('exam.exams.cbt_seleksi_ppdb', 'CBT Seleksi PPDB')) ?>
                 </a>
                 <?php if ($can_manage): ?>
                     <a href="exams.php?tab=proctoring" 
                        class="rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition <?= $tab === 'proctoring' ? 'bg-emerald-600/30 text-emerald-300 border border-emerald-500/30' : 'text-slate-400 hover:bg-white/5 hover:text-slate-200' ?>">
-                        <i class="fa-solid fa-desktop mr-1 text-emerald-400"></i>Jadwal Mengawas Saya
+                        <i class="fa-solid fa-desktop mr-1 text-emerald-400"></i><?= htmlspecialchars(__t('exam.exams.jadwal_mengawas_saya', 'Jadwal Mengawas Saya')) ?>
                     </a>
                 <?php endif; ?>
             </div>
 
             <!-- Jenjang Filter Pills -->
             <div class="flex items-center gap-1 overflow-x-auto">
-                <span class="text-[11px] text-slate-400 font-semibold mr-1 hidden sm:inline">Jenjang:</span>
+                <span class="text-[11px] text-slate-400 font-semibold mr-1 hidden sm:inline"><?= htmlspecialchars(__t('exam.exams.jenjang', 'Jenjang:')) ?></span>
                 <?php foreach (EXAM_EDUCATION_LEVELS as $lvl_k => $lvl_v): ?>
                     <a href="exams.php?level=<?= urlencode($lvl_k) ?><?= !empty($tab) && $tab !== 'all' ? '&tab=' . urlencode($tab) : '' ?><?= !empty($filter_cat) ? '&category=' . urlencode($filter_cat) : '' ?>" 
                        class="rounded-lg px-2.5 py-1 text-[11px] font-bold transition <?= ($filter_level === $lvl_k || ($filter_level === '' && $lvl_k === 'semua')) ? 'bg-blue-600 text-white shadow-sm' : 'bg-white/5 text-slate-400 hover:text-white' ?>">
@@ -585,10 +585,10 @@ require_once __DIR__ . "/../includes/header.php";
                 <div class="w-full sm:w-56">
                     <select name="class_id" onchange="this.form.submit()" 
                             class="w-full rounded-xl border border-white/10 bg-slate-900/80 px-3 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
-                        <option value="">Semua Target Kelas</option>
+                        <option value=""><?= htmlspecialchars(__t('exam.exams.semua_target_kelas', 'Semua Target Kelas')) ?></option>
                         <?php foreach ($classes_list as $cls): ?>
                             <option value="<?= $cls['id'] ?>" <?= $filter_class == $cls['id'] ? 'selected' : '' ?>>
-                                Kelas <?= htmlspecialchars($cls['name']) ?> (Tingkat <?= htmlspecialchars($cls['grade_level']) ?>)
+                                <?= htmlspecialchars(__t('exam.common.kelas', 'Kelas')) ?> <?= htmlspecialchars($cls['name']) ?> <?= htmlspecialchars(__t('exam.common.tingkat', '(Tingkat')) ?> <?= htmlspecialchars($cls['grade_level']) ?>)
                             </option>
                         <?php endforeach; ?>
                     </select>
@@ -596,15 +596,15 @@ require_once __DIR__ . "/../includes/header.php";
             <?php endif; ?>
 
             <div class="relative flex-1 w-full">
-                <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Cari judul ujian atau mata pelajaran..." 
+                <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="<?= htmlspecialchars(__t('exam.exams.cari_judul_ujian_atau_mata_pelajaran', 'Cari judul ujian atau mata pelajaran...'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full rounded-xl border border-white/10 bg-slate-900/60 px-3.5 py-2 text-xs sm:text-sm text-white placeholder-slate-500 focus:border-blue-500 focus:outline-none">
             </div>
             <button type="submit" class="w-full sm:w-auto rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-xs sm:text-sm font-semibold text-white transition">
-                <i class="fa-solid fa-magnifying-glass mr-1"></i> Cari
+                <i class="fa-solid fa-magnifying-glass mr-1"></i> <?= htmlspecialchars(__t('search', 'Cari')) ?>
             </button>
             <?php if ($search !== '' || $filter_cat !== '' || $tab !== 'all' || $filter_level !== '' || $filter_class > 0): ?>
                 <a href="exams.php" class="w-full sm:w-auto text-center rounded-xl border border-white/10 px-3.5 py-2 text-xs font-semibold text-slate-400 hover:bg-white/5 transition">
-                    Reset Filter
+                    <?= htmlspecialchars(__t('info.reset_filter', 'Reset Filter')) ?>
                 </a>
             <?php endif; ?>
         </form>
@@ -614,11 +614,11 @@ require_once __DIR__ . "/../includes/header.php";
     <?php if (empty($exams_list)): ?>
         <div class="rounded-3xl border border-white/10 bg-slate-900/40 p-12 text-center">
             <span class="text-4xl block mb-3 text-slate-600"><i class="fa-solid fa-inbox"></i></span>
-            <h3 class="text-lg font-bold text-white">Belum Ada Ujian / Latihan</h3>
+            <h3 class="text-lg font-bold text-white"><?= htmlspecialchars(__t('exam.exams.belum_ada_ujian_latihan', 'Belum Ada Ujian / Latihan')) ?></h3>
             <p class="text-sm text-slate-400 mt-1 max-w-md mx-auto">
-                Tidak ada data asesmen yang sesuai dengan filter saat ini.
+                <?= htmlspecialchars(__t('exam.exams.tidak_ada_data_asesmen_yang_sesuai_dengan', 'Tidak ada data asesmen yang sesuai dengan filter saat ini.')) ?>
                 <?php if ($can_manage): ?>
-                    Silakan buat paket ujian atau latihan baru dengan tombol di atas.
+                    <?= htmlspecialchars(__t('exam.exams.silakan_buat_paket_ujian_atau_latihan', 'Silakan buat paket ujian atau latihan baru dengan tombol di atas.')) ?>
                 <?php endif; ?>
             </p>
         </div>
@@ -656,58 +656,58 @@ require_once __DIR__ . "/../includes/header.php";
 
                             <div class="flex items-center gap-1.5 flex-wrap">
                                 <?php if (!empty($e['is_my_proctoring'])): ?>
-                                    <span class="rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300" title="Anda ditugaskan sebagai Pengawas Ruang">
-                                        <i class="fa-solid fa-desktop mr-1 text-emerald-400"></i>Anda Pengawas
+                                    <span class="rounded-lg border border-emerald-500/40 bg-emerald-500/20 px-2 py-0.5 text-[11px] font-bold text-emerald-300" title="<?= htmlspecialchars(__t('exam.exams.anda_ditugaskan_sebagai_pengawas_ruang', 'Anda ditugaskan sebagai Pengawas Ruang'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-desktop mr-1 text-emerald-400"></i><?= htmlspecialchars(__t('exam.exams.anda_pengawas', 'Anda Pengawas')) ?>
                                     </span>
                                 <?php endif; ?>
                                 <?php if (!empty($e['is_ppdb'])): ?>
-                                    <span class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-300" title="Digunakan untuk Ujian Seleksi PPDB">
-                                        <i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i>CBT PPDB
+                                    <span class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-bold text-amber-300" title="<?= htmlspecialchars(__t('exam.exams.digunakan_untuk_ujian_seleksi_ppdb', 'Digunakan untuk Ujian Seleksi PPDB'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i><?= htmlspecialchars(__t('exam.exams.cbt_ppdb', 'CBT PPDB')) ?>
                                     </span>
                                 <?php endif; ?>
                                 <?php if (!empty($e['token'])): ?>
                                     <?php if ($can_manage): ?>
-                                        <span class="rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-300" title="Token Akses Siswa">
-                                            <i class="fa-solid fa-key mr-1"></i>Token: <?= htmlspecialchars($e['token']) ?>
+                                        <span class="rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-300" title="<?= htmlspecialchars(__t('exam.exams.token_akses_siswa', 'Token Akses Siswa'), ENT_QUOTES, 'UTF-8') ?>">
+                                            <i class="fa-solid fa-key mr-1"></i><?= htmlspecialchars(__t('exam.common.token', 'Token:')) ?> <?= htmlspecialchars($e['token']) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-semibold text-purple-300">
-                                            <i class="fa-solid fa-lock mr-1"></i>Wajib Token
+                                            <i class="fa-solid fa-lock mr-1"></i><?= htmlspecialchars(__t('exam.exams.wajib_token', 'Wajib Token')) ?>
                                         </span>
                                     <?php endif; ?>
                                 <?php endif; ?>
 
                                 <?php if ($is_flexible): ?>
                                     <span class="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
-                                        <i class="fa-solid fa-bolt mr-1"></i>Fleksibel
+                                        <i class="fa-solid fa-bolt mr-1"></i><?= htmlspecialchars(__t('exam.exams.fleksibel', 'Fleksibel')) ?>
                                     </span>
                                 <?php else: ?>
                                     <span class="rounded-lg border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300">
-                                        <i class="fa-regular fa-clock mr-1"></i><?= $e['duration_minutes'] ?> Mnt
+                                        <i class="fa-regular fa-clock mr-1"></i><?= $e['duration_minutes'] ?> <?= htmlspecialchars(__t('exam.exams.mnt', 'Mnt')) ?>
                                     </span>
                                 <?php endif; ?>
 
                                 <?php if (!empty($e['randomize_questions'])): ?>
-                                    <span class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-semibold text-cyan-300" title="Soal Diacak Otomatis">
-                                        <i class="fa-solid fa-shuffle mr-1"></i>Acak
+                                    <span class="rounded-lg border border-cyan-500/30 bg-cyan-500/10 px-2 py-0.5 text-[11px] font-semibold text-cyan-300" title="<?= htmlspecialchars(__t('exam.exams.soal_diacak_otomatis', 'Soal Diacak Otomatis'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-shuffle mr-1"></i><?= htmlspecialchars(__t('exam.common.acak', 'Acak')) ?>
                                     </span>
                                 <?php endif; ?>
 
                                 <?php if (!empty($e['hide_answers_until_due'])): ?>
-                                    <span class="rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-semibold text-purple-300" title="Kunci Dirahasiakan Hingga Due Date">
-                                        <i class="fa-solid fa-lock mr-1"></i>Kunci Dirahasiakan
+                                    <span class="rounded-lg border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-semibold text-purple-300" title="<?= htmlspecialchars(__t('exam.exams.kunci_dirahasiakan_hingga_due_date', 'Kunci Dirahasiakan Hingga Due Date'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-lock mr-1"></i><?= htmlspecialchars(__t('exam.common.kunci_dirahasiakan', 'Kunci Dirahasiakan')) ?>
                                     </span>
                                 <?php endif; ?>
 
                                 <?php if (!empty($e['lockdown_enabled'])): ?>
-                                    <span class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-300" title="Exam Lockdown Browser: Toleransi 3x Pindah Tab">
-                                        <i class="fa-solid fa-shield-halved mr-1"></i>Lockdown 3x
+                                    <span class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[11px] font-semibold text-rose-300" title="<?= htmlspecialchars(__t('exam.exams.exam_lockdown_browser_toleransi_3x_pindah', 'Exam Lockdown Browser: Toleransi 3x Pindah Tab'), ENT_QUOTES, 'UTF-8') ?>">
+                                        <i class="fa-solid fa-shield-halved mr-1"></i><?= htmlspecialchars(__t('exam.exams.lockdown_3x', 'Lockdown 3x')) ?>
                                     </span>
                                 <?php endif; ?>
 
                                 <?php if (!empty($e['allowed_ip_range'])): ?>
-                                    <span class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300" title="Dibatasi hanya untuk Jaringan Lab Komputer: <?= htmlspecialchars($e['allowed_ip_range']) ?>">
-                                        <i class="fa-solid fa-network-wired mr-1"></i>Lab Restricted
+                                    <span class="rounded-lg border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[11px] font-semibold text-amber-300" title="<?= htmlspecialchars(__t('exam.exams.dibatasi_jaringan_lab', 'Dibatasi hanya untuk Jaringan Lab Komputer: '), ENT_QUOTES, 'UTF-8') ?><?= htmlspecialchars($e['allowed_ip_range']) ?>">
+                                        <i class="fa-solid fa-network-wired mr-1"></i><?= htmlspecialchars(__t('exam.exams.lab_restricted', 'Lab Restricted')) ?>
                                     </span>
                                 <?php endif; ?>
                             </div>
@@ -717,15 +717,15 @@ require_once __DIR__ . "/../includes/header.php";
                         <div class="mb-2">
                             <?php if ($is_upcoming): ?>
                                 <span class="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-bold text-amber-300">
-                                    <i class="fa-regular fa-clock mr-1"></i>Dibuka: <?= date('d M Y, H:i', $start_ts) ?> WIB
+                                    <i class="fa-regular fa-clock mr-1"></i><?= htmlspecialchars(__t('exam.exams.dibuka', 'Dibuka:')) ?> <?= date('d M Y, H:i', $start_ts) ?> <?= htmlspecialchars(__t('exam.common.wib', 'WIB')) ?>
                                 </span>
                             <?php elseif ($is_expired): ?>
                                 <span class="inline-flex items-center gap-1 rounded-md border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-[10px] font-bold text-rose-300">
-                                    <i class="fa-solid fa-circle-xmark mr-1"></i>Batas Waktu Berakhir
+                                    <i class="fa-solid fa-circle-xmark mr-1"></i><?= htmlspecialchars(__t('exam.exams.batas_waktu_berakhir', 'Batas Waktu Berakhir')) ?>
                                 </span>
                             <?php else: ?>
                                 <span class="inline-flex items-center gap-1 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
-                                    <i class="fa-solid fa-circle text-emerald-400 text-[8px] mr-1"></i>Sedang Berlangsung
+                                    <i class="fa-solid fa-circle text-emerald-400 text-[8px] mr-1"></i><?= htmlspecialchars(__t('exam.exams.sedang_berlangsung', 'Sedang Berlangsung')) ?>
                                 </span>
                             <?php endif; ?>
                         </div>
@@ -738,7 +738,7 @@ require_once __DIR__ . "/../includes/header.php";
                             </span>
                             <span class="inline-flex items-center gap-1 rounded-md border border-blue-500/30 bg-blue-500/10 px-2 py-0.5 text-[10px] font-bold text-blue-300">
                                 <i class="fa-solid fa-users-rectangle"></i>
-                                <span><?= !empty($e['target_class_name']) ? 'Kelas ' . htmlspecialchars($e['target_class_name']) : 'Semua Kelas' ?></span>
+                                <span><?= !empty($e['target_class_name']) ? __t('exam.print.kelas', 'Kelas') . htmlspecialchars($e['target_class_name']) : __t('exam.exams.semua_kelas', 'Semua Kelas') ?></span>
                             </span>
                         </div>
 
@@ -758,20 +758,20 @@ require_once __DIR__ . "/../includes/header.php";
                         <!-- Metadata Grid -->
                         <div class="mt-4 grid grid-cols-2 gap-2 border-t border-white/5 pt-3 text-xs text-slate-400">
                             <div>
-                                <span class="block text-[10px] text-slate-500">Guru Pembuat:</span>
+                                <span class="block text-[10px] text-slate-500"><?= htmlspecialchars(__t('exam.exams.guru_pembuat', 'Guru Pembuat:')) ?></span>
                                 <span class="font-medium text-slate-300"><?= htmlspecialchars($e['teacher_name']) ?></span>
                             </div>
                             <div>
-                                <span class="block text-[10px] text-slate-500">KKM Kelulusan:</span>
+                                <span class="block text-[10px] text-slate-500"><?= htmlspecialchars(__t('exam.exams.kkm_kelulusan', 'KKM Kelulusan:')) ?></span>
                                 <span class="font-semibold text-white"><?= $e['passing_grade'] ?> / 100</span>
                             </div>
                             <div>
-                                <span class="block text-[10px] text-slate-500">Batas Waktu:</span>
+                                <span class="block text-[10px] text-slate-500"><?= htmlspecialchars(__t('exam.exams.batas_waktu', 'Batas Waktu:')) ?></span>
                                 <span class="font-medium text-slate-300"><?= date('d M Y, H:i', strtotime($e['due_date'])) ?></span>
                             </div>
                             <div>
-                                <span class="block text-[10px] text-slate-500">Jumlah Soal:</span>
-                                <span class="font-semibold text-blue-400"><?= $e['question_count'] ?> Butir</span>
+                                <span class="block text-[10px] text-slate-500"><?= htmlspecialchars(__t('exam.exams.jumlah_soal', 'Jumlah Soal:')) ?></span>
+                                <span class="font-semibold text-blue-400"><?= $e['question_count'] ?> <?= htmlspecialchars(__t('exam.common.butir', 'Butir')) ?></span>
                             </div>
                         </div>
 
@@ -782,9 +782,9 @@ require_once __DIR__ . "/../includes/header.php";
                                     <div class="flex items-center gap-2">
                                         <span class="text-base text-amber-400"><i class="fa-solid fa-rotate"></i></span>
                                         <div>
-                                            <p class="font-bold text-white">Izin Remedial Diberikan Guru!</p>
+                                            <p class="font-bold text-white"><?= htmlspecialchars(__t('exam.exams.izin_remedial_diberikan_guru', 'Izin Remedial Diberikan Guru!')) ?></p>
                                             <p class="text-[10px] text-amber-300/90">
-                                                Nilai sebelumnya: <strong><?= number_format($e['student_score'], 0) ?></strong>. Anda dapat mengerjakan ulang untuk perbaikan nilai.
+                                                <?= htmlspecialchars(__t('exam.exams.nilai_sebelumnya', 'Nilai sebelumnya:')) ?> <strong><?= number_format($e['student_score'], 0) ?></strong><?= htmlspecialchars(__t('exam.exams.anda_dapat_mengerjakan_ulang_untuk', '. Anda dapat mengerjakan ulang untuk perbaikan nilai.')) ?>
                                             </p>
                                         </div>
                                     </div>
@@ -795,16 +795,16 @@ require_once __DIR__ . "/../includes/header.php";
                                         <span class="text-base"><?= $is_submitted ? ($has_passed ? '<i class="fa-solid fa-circle-check text-emerald-400"></i>' : '<i class="fa-solid fa-triangle-exclamation text-rose-400"></i>') : '<i class="fa-solid fa-thumbtack text-slate-400"></i>' ?></span>
                                         <div>
                                             <p class="font-bold">
-                                                <?= $is_submitted ? 'Sudah Dikerjakan' : 'Belum Dikerjakan' ?>
+                                                <?= $is_submitted ? __t('exam.exams.sudah_dikerjakan', 'Sudah Dikerjakan') : __t('exam.exams.belum_dikerjakan', 'Belum Dikerjakan') ?>
                                             </p>
                                             <p class="text-[10px] opacity-80">
-                                                <?= $is_submitted ? ($has_passed ? 'Memenuhi KKM' : 'Perlu Remedial') : 'Silakan kerjakan saat jadwal dibuka' ?>
+                                                <?= $is_submitted ? ($has_passed ? 'Memenuhi KKM' : 'Perlu Remedial') : __t('exam.exams.silakan_kerjakan_saat_jadwal_dibuka', 'Silakan kerjakan saat jadwal dibuka') ?>
                                             </p>
                                         </div>
                                     </div>
                                     <?php if ($is_submitted): ?>
                                         <div class="text-right">
-                                            <span class="text-xs font-semibold block text-slate-400">Nilai</span>
+                                            <span class="text-xs font-semibold block text-slate-400"><?= htmlspecialchars(__t('exam.common.nilai', 'Nilai')) ?></span>
                                             <span class="text-base font-extrabold text-white"><?= number_format($e['student_score'], 0) ?></span>
                                         </div>
                                     <?php endif; ?>
@@ -819,28 +819,28 @@ require_once __DIR__ . "/../includes/header.php";
                             <!-- Guru / Admin Actions -->
                             <div class="flex items-center gap-1.5 flex-wrap w-full sm:w-auto">
                                 <a href="exam_questions.php?id=<?= $e['id'] ?>" 
-                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-semibold text-white transition" title="Kelola Butir Soal">
-                                    <i class="fa-solid fa-list-ol"></i> Soal (<?= $e['question_count'] ?>)
+                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-white/10 hover:bg-white/20 px-2.5 py-1.5 text-xs font-semibold text-white transition" title="<?= htmlspecialchars(__t('exam.exams.kelola_butir_soal', 'Kelola Butir Soal'), ENT_QUOTES, 'UTF-8') ?>">
+                                    <i class="fa-solid fa-list-ol"></i> <?= htmlspecialchars(__t('exam.exams.soal', 'Soal (')) ?><?= $e['question_count'] ?>)
                                 </a>
                                 <a href="exam_results.php?id=<?= $e['id'] ?>&tab=scores" 
-                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 px-2.5 py-1.5 text-xs font-semibold text-blue-300 transition" title="Rekap Nilai Siswa">
-                                    <i class="fa-solid fa-chart-column"></i> Nilai (<?= $e['submission_count'] ?>)
+                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 px-2.5 py-1.5 text-xs font-semibold text-blue-300 transition" title="<?= htmlspecialchars(__t('exam.common.rekap_nilai_siswa', 'Rekap Nilai Siswa'), ENT_QUOTES, 'UTF-8') ?>">
+                                    <i class="fa-solid fa-chart-column"></i> <?= htmlspecialchars(__t('exam.exams.nilai', 'Nilai (')) ?><?= $e['submission_count'] ?>)
                                 </a>
                                 <a href="exam_results.php?id=<?= $e['id'] ?>&tab=proctor" 
-                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition" title="Konsol Pengawas Ruang">
-                                    <i class="fa-solid fa-desktop"></i> Pengawas
+                                   class="inline-flex items-center justify-center gap-1 text-center rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 transition" title="<?= htmlspecialchars(__t('exam.exams.konsol_pengawas_ruang', 'Konsol Pengawas Ruang'), ENT_QUOTES, 'UTF-8') ?>">
+                                    <i class="fa-solid fa-desktop"></i> <?= htmlspecialchars(__t('exam.exams.pengawas', 'Pengawas')) ?>
                                 </a>
                                 <button type="button" 
                                         onclick="openProctorModal(<?= $e['id'] ?>, '<?= addslashes(htmlspecialchars($e['title'])) ?>', '<?= htmlspecialchars($e['proctors_info'] ?? '') ?>')"
-                                        class="rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition cursor-pointer" title="Kelola Penugasan Pengawas Ruang">
+                                        class="rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-2.5 py-1.5 text-xs font-semibold text-purple-300 transition cursor-pointer" title="<?= htmlspecialchars(__t('exam.exams.kelola_penugasan_pengawas_ruang', 'Kelola Penugasan Pengawas Ruang'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-user-shield"></i>
                                 </button>
                             </div>
-                            <form method="POST" class="inline" onsubmit="return confirm('Apakah Anda yakin ingin menghapus paket ujian/latihan ini beserta semua soalnya?');">
+                            <form method="POST" class="inline" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('exam.exams.apakah_anda_yakin_ingin_menghapus_paket', 'Apakah Anda yakin ingin menghapus paket ujian/latihan ini beserta semua soalnya?')), ENT_QUOTES, 'UTF-8') ?>);">
                                 <?= csrfField() ?>
                                 <input type="hidden" name="action" value="delete_exam">
                                 <input type="hidden" name="delete_id" value="<?= $e['id'] ?>">
-                                <button type="submit" class="rounded-xl border border-red-500/20 bg-red-500/10 hover:bg-red-500/20 p-2 text-xs font-semibold text-red-400 transition cursor-pointer" title="Hapus">
+                                <button type="submit" class="rounded-xl border border-red-500/20 bg-red-500/10 hover:bg-red-500/20 p-2 text-xs font-semibold text-red-400 transition cursor-pointer" title="<?= htmlspecialchars(__t('delete', 'Hapus'), ENT_QUOTES, 'UTF-8') ?>">
                                     <i class="fa-solid fa-trash"></i>
                                 </button>
                             </form>
@@ -849,30 +849,30 @@ require_once __DIR__ . "/../includes/header.php";
                             <?php if ($has_remedial_permission): ?>
                                 <a href="exam_take.php?id=<?= $e['id'] ?>&remedial=1" 
                                    class="w-full inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-amber-600 hover:bg-amber-500 shadow-lg shadow-amber-500/25 px-4 py-2 text-xs font-extrabold text-white transition cursor-pointer">
-                                    <i class="fa-solid fa-rotate"></i> Kerjakan Remedial Sekarang
+                                    <i class="fa-solid fa-rotate"></i> <?= htmlspecialchars(__t('exam.common.kerjakan_remedial_sekarang', 'Kerjakan Remedial Sekarang')) ?>
                                 </a>
                             <?php elseif ($is_submitted): ?>
                                 <a href="exam_results.php?id=<?= $e['id'] ?>" 
                                    class="w-full inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/30 px-4 py-2 text-xs font-bold text-emerald-300 transition">
-                                    <i class="fa-solid fa-magnifying-glass"></i> Lihat Nilai & Pembahasan Soal
+                                    <i class="fa-solid fa-magnifying-glass"></i> <?= htmlspecialchars(__t('exam.exams.lihat_nilai_pembahasan_soal', 'Lihat Nilai & Pembahasan Soal')) ?>
                                 </a>
                             <?php elseif ($is_upcoming): ?>
                                 <button disabled class="w-full inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-slate-800 text-slate-500 px-4 py-2 text-xs font-semibold cursor-not-allowed">
-                                    <i class="fa-regular fa-clock"></i> Belum Dimulai (<?= date('H:i', $start_ts) ?> WIB)
+                                    <i class="fa-regular fa-clock"></i> <?= htmlspecialchars(__t('exam.exams.belum_dimulai', 'Belum Dimulai (')) ?><?= date('H:i', $start_ts) ?> <?= htmlspecialchars(__t('exam.exams.wib', 'WIB)')) ?>
                                 </button>
                             <?php elseif ($is_expired): ?>
                                 <button disabled class="w-full inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-slate-800 text-slate-500 px-4 py-2 text-xs font-semibold cursor-not-allowed">
-                                    <i class="fa-solid fa-circle-xmark"></i> Waktu Ujian Berakhir
+                                    <i class="fa-solid fa-circle-xmark"></i> <?= htmlspecialchars(__t('exam.exams.waktu_ujian_berakhir', 'Waktu Ujian Berakhir')) ?>
                                 </button>
                             <?php else: ?>
                                 <?php if ($e['question_count'] > 0): ?>
                                     <a href="exam_take.php?id=<?= $e['id'] ?>" 
                                        class="w-full inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-blue-600 hover:bg-blue-500 shadow-lg shadow-blue-500/25 px-4 py-2 text-xs font-bold text-white transition cursor-pointer">
-                                        <i class="fa-solid fa-pen"></i> Mulai Kerjakan <?= !empty($e['token']) ? '<i class="fa-solid fa-lock ml-1 text-xs"></i>' : '' ?>
+                                        <i class="fa-solid fa-pen"></i> <?= htmlspecialchars(__t('exam.exams.mulai_kerjakan', 'Mulai Kerjakan')) ?> <?= !empty($e['token']) ? '<i class="fa-solid fa-lock ml-1 text-xs"></i>' : '' ?>
                                     </a>
                                 <?php else: ?>
                                     <button disabled class="w-full inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-slate-800 text-slate-500 px-4 py-2 text-xs font-semibold cursor-not-allowed">
-                                        <i class="fa-solid fa-hourglass-start"></i> Soal Belum Tersedia
+                                        <i class="fa-solid fa-hourglass-start"></i> <?= htmlspecialchars(__t('exam.exams.soal_belum_tersedia', 'Soal Belum Tersedia')) ?>
                                     </button>
                                 <?php endif; ?>
                             <?php endif; ?>
@@ -880,7 +880,7 @@ require_once __DIR__ . "/../includes/header.php";
                             <!-- Orang Tua / Staf Actions -->
                             <a href="exam_results.php?id=<?= $e['id'] ?>" 
                                class="w-full inline-flex items-center justify-center gap-1.5 text-center rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-semibold text-slate-200 transition">
-                                <i class="fa-solid fa-chart-column"></i> Lihat Rekap Nilai Siswa
+                                <i class="fa-solid fa-chart-column"></i> <?= htmlspecialchars(__t('exam.exams.lihat_rekap_nilai_siswa', 'Lihat Rekap Nilai Siswa')) ?>
                             </a>
                         <?php endif; ?>
                     </div>
@@ -897,7 +897,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="relative w-full max-w-xl rounded-3xl border border-white/15 bg-slate-900 p-6 sm:p-8 shadow-2xl">
         <div class="flex items-center justify-between mb-5 border-b border-white/10 pb-4">
             <h2 class="text-xl font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-plus text-blue-400"></i> Buat Paket Ujian / Latihan
+                <i class="fa-solid fa-plus text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.buat_paket_ujian_latihan', 'Buat Paket Ujian / Latihan')) ?>
             </h2>
             <button onclick="document.getElementById('createExamModal').classList.add('hidden')" 
                     class="rounded-lg p-1.5 text-slate-400 hover:text-white hover:bg-white/10 transition">
@@ -913,27 +913,27 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Jenjang Sekolah <span class="text-red-400">*</span>
+                        <?= htmlspecialchars(__t('exam.exams.jenjang_sekolah', 'Jenjang Sekolah')) ?> <span class="text-red-400">*</span>
                     </label>
                     <select name="education_level" required 
                             class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
-                        <option value="semua">Semua Jenjang (Lintas Tingkat)</option>
-                        <option value="sd">SD (Sekolah Dasar)</option>
-                        <option value="smp">SMP (Sekolah Menengah Pertama)</option>
-                        <option value="sma">SMA (Sekolah Menengah Atas)</option>
-                        <option value="smk">SMK (Sekolah Menengah Kejuruan)</option>
+                        <option value="semua"><?= htmlspecialchars(__t('exam.exams.semua_jenjang_lintas_tingkat', 'Semua Jenjang (Lintas Tingkat)')) ?></option>
+                        <option value="sd"><?= htmlspecialchars(__t('exam.exams.sd_sekolah_dasar', 'SD (Sekolah Dasar)')) ?></option>
+                        <option value="smp"><?= htmlspecialchars(__t('exam.exams.smp_sekolah_menengah_pertama', 'SMP (Sekolah Menengah Pertama)')) ?></option>
+                        <option value="sma"><?= htmlspecialchars(__t('exam.exams.sma_sekolah_menengah_atas', 'SMA (Sekolah Menengah Atas)')) ?></option>
+                        <option value="smk"><?= htmlspecialchars(__t('exam.exams.smk_sekolah_menengah_kejuruan', 'SMK (Sekolah Menengah Kejuruan)')) ?></option>
                     </select>
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Target Kelas (Rombel)
+                        <?= htmlspecialchars(__t('exam.exams.target_kelas_rombel', 'Target Kelas (Rombel)')) ?>
                     </label>
                     <select name="class_id" 
                             class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
-                        <option value="">Semua Kelas (Terbuka Bebas)</option>
+                        <option value=""><?= htmlspecialchars(__t('exam.exams.semua_kelas_terbuka_bebas', 'Semua Kelas (Terbuka Bebas)')) ?></option>
                         <?php foreach ($classes_list as $cls): ?>
-                            <option value="<?= $cls['id'] ?>">Kelas <?= htmlspecialchars($cls['name']) ?> (Tingkat <?= htmlspecialchars($cls['grade_level']) ?>)</option>
+                            <option value="<?= $cls['id'] ?>"><?= htmlspecialchars(__t('exam.exams.kelas', 'Kelas')) ?> <?= htmlspecialchars($cls['name']) ?> <?= htmlspecialchars(__t('exam.common.tingkat', '(Tingkat')) ?> <?= htmlspecialchars($cls['grade_level']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -942,28 +942,28 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Kategori Asesmen (Kurikulum Merdeka & K13 Terpadu) -->
             <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                    Kategori Asesmen <span class="text-red-400">*</span>
+                    <?= htmlspecialchars(__t('exam.exams.kategori_asesmen', 'Kategori Asesmen')) ?> <span class="text-red-400">*</span>
                 </label>
                 <select name="category" required 
                         class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
                     <optgroup label="ASESMEN SUMATIF (KURIKULUM MERDEKA & K13)">
-                        <option value="sts" selected>Sumatif Tengah Semester (STS / UTS)</option>
-                        <option value="sas">Sumatif Akhir Semester (SAS / PAS)</option>
-                        <option value="sat">Sumatif Akhir Tahun (SAT / PAT / UKK)</option>
-                        <option value="slm">Sumatif Lingkup Materi / Ulangan Harian (SLM / UH)</option>
-                        <option value="us">Asesmen Sekolah / Ujian Sekolah (Kelulusan)</option>
+                        <option value="sts" selected><?= htmlspecialchars(__t('exam.exams.sumatif_tengah_semester_sts_uts', 'Sumatif Tengah Semester (STS / UTS)')) ?></option>
+                        <option value="sas"><?= htmlspecialchars(__t('exam.exams.sumatif_akhir_semester_sas_pas', 'Sumatif Akhir Semester (SAS / PAS)')) ?></option>
+                        <option value="sat"><?= htmlspecialchars(__t('exam.exams.sumatif_akhir_tahun_sat_pat_ukk', 'Sumatif Akhir Tahun (SAT / PAT / UKK)')) ?></option>
+                        <option value="slm"><?= htmlspecialchars(__t('exam.exams.sumatif_lingkup_materi_ulangan_harian_slm', 'Sumatif Lingkup Materi / Ulangan Harian (SLM / UH)')) ?></option>
+                        <option value="us"><?= htmlspecialchars(__t('exam.exams.asesmen_sekolah_ujian_sekolah_kelulusan', 'Asesmen Sekolah / Ujian Sekolah (Kelulusan)')) ?></option>
                     </optgroup>
                     <optgroup label="ASESMEN FORMATIF & SIMULASI">
-                        <option value="tryout">Try Out / Simulasi Ujian (SNBT / ANBK)</option>
-                        <option value="kuis">Latihan Mandiri & Kuis Formatif</option>
+                        <option value="tryout"><?= htmlspecialchars(__t('exam.exams.try_out_simulasi_ujian_snbt_anbk', 'Try Out / Simulasi Ujian (SNBT / ANBK)')) ?></option>
+                        <option value="kuis"><?= htmlspecialchars(__t('exam.exams.latihan_mandiri_kuis_formatif', 'Latihan Mandiri & Kuis Formatif')) ?></option>
                     </optgroup>
                     <optgroup label="KATEGORI KONVENSIONAL (K13)">
-                        <option value="uts">Ujian Tengah Semester (UTS Kuno)</option>
-                        <option value="ukk">Ujian Kenaikan Kelas (UKK Kuno)</option>
-                        <option value="ujian_harian">Ujian Harian Fleksibel</option>
-                        <option value="latihan_harian">Latihan Harian</option>
-                        <option value="latihan_mingguan">Latihan Mingguan</option>
-                        <option value="latihan_bulanan">Latihan Bulanan</option>
+                        <option value="uts"><?= htmlspecialchars(__t('exam.exams.ujian_tengah_semester_uts_kuno', 'Ujian Tengah Semester (UTS Kuno)')) ?></option>
+                        <option value="ukk"><?= htmlspecialchars(__t('exam.exams.ujian_kenaikan_kelas_ukk_kuno', 'Ujian Kenaikan Kelas (UKK Kuno)')) ?></option>
+                        <option value="ujian_harian"><?= htmlspecialchars(__t('exam.exams.ujian_harian_fleksibel', 'Ujian Harian Fleksibel')) ?></option>
+                        <option value="latihan_harian"><?= htmlspecialchars(__t('exam.exams.latihan_harian', 'Latihan Harian')) ?></option>
+                        <option value="latihan_mingguan"><?= htmlspecialchars(__t('exam.exams.latihan_mingguan', 'Latihan Mingguan')) ?></option>
+                        <option value="latihan_bulanan"><?= htmlspecialchars(__t('exam.exams.latihan_bulanan', 'Latihan Bulanan')) ?></option>
                     </optgroup>
                 </select>
             </div>
@@ -972,16 +972,16 @@ require_once __DIR__ . "/../includes/header.php";
                 <!-- Mata Pelajaran -->
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Mata Pelajaran <span class="text-red-400">*</span>
+                        <?= htmlspecialchars(__t('exam.common.mata_pelajaran', 'Mata Pelajaran')) ?> <span class="text-red-400">*</span>
                     </label>
-                    <input type="text" name="subject" required placeholder="Contoh: Matematika" 
+                    <input type="text" name="subject" required placeholder="<?= htmlspecialchars(__t('exam.common.contoh_matematika', 'Contoh: Matematika'), ENT_QUOTES, 'UTF-8') ?>" 
                            class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
                 </div>
 
                 <!-- KKM (Passing Grade) -->
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        KKM Kelulusan (0-100)
+                        <?= htmlspecialchars(__t('exam.exams.kkm_kelulusan_0_100', 'KKM Kelulusan (0-100)')) ?>
                     </label>
                     <input type="number" name="passing_grade" min="0" max="100" value="75" required
                            class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
@@ -991,9 +991,9 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Judul Ujian -->
             <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                    Judul Ujian / Latihan <span class="text-red-400">*</span>
+                    <?= htmlspecialchars(__t('exam.exams.judul_ujian_latihan', 'Judul Ujian / Latihan')) ?> <span class="text-red-400">*</span>
                 </label>
-                <input type="text" name="title" required placeholder="Contoh: UTS Semester Ganjil TA 2026/2027" 
+                <input type="text" name="title" required placeholder="<?= htmlspecialchars(__t('exam.exams.contoh_uts_semester_ganjil_ta_2026_2027', 'Contoh: UTS Semester Ganjil TA 2026/2027'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
             </div>
 
@@ -1002,28 +1002,28 @@ require_once __DIR__ . "/../includes/header.php";
                 <!-- Token Ujian -->
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Token Ujian (Opsional)
+                        <?= htmlspecialchars(__t('exam.exams.token_ujian_opsional', 'Token Ujian (Opsional)')) ?>
                     </label>
                     <div class="flex items-center gap-1.5">
-                        <input type="text" id="tokenInput" name="token" placeholder="Misal: UTS8A" maxlength="15"
+                        <input type="text" id="tokenInput" name="token" placeholder="<?= htmlspecialchars(__t('exam.exams.misal_uts8a', 'Misal: UTS8A'), ENT_QUOTES, 'UTF-8') ?>" maxlength="15"
                                class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 text-sm text-white font-mono uppercase focus:border-blue-500 focus:outline-none">
                         <button type="button" onclick="generateRandomToken()" 
                                 class="shrink-0 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-bold text-slate-200 transition cursor-pointer" 
-                                title="Generate Token Otomatis">
-                            <i class="fa-solid fa-dice mr-1"></i>Acak
+                                title="<?= htmlspecialchars(__t('exam.exams.generate_token_otomatis', 'Generate Token Otomatis'), ENT_QUOTES, 'UTF-8') ?>">
+                            <i class="fa-solid fa-dice mr-1"></i><?= htmlspecialchars(__t('exam.common.acak', 'Acak')) ?>
                         </button>
                     </div>
-                    <span class="text-[10px] text-slate-400 mt-1 block">Kosongkan jika ujian bebas token.</span>
+                    <span class="text-[10px] text-slate-400 mt-1 block"><?= htmlspecialchars(__t('exam.exams.kosongkan_jika_ujian_bebas_token', 'Kosongkan jika ujian bebas token.')) ?></span>
                 </div>
 
                 <!-- Durasi Pengerjaan -->
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Durasi Menit (0 = Fleksibel)
+                        <?= htmlspecialchars(__t('exam.exams.durasi_menit_fleksibel', 'Durasi Menit (0 = Fleksibel)')) ?>
                     </label>
                     <input type="number" name="duration_minutes" min="0" max="360" value="60" required
                            class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2 text-sm text-white focus:border-blue-500 focus:outline-none">
-                    <span class="text-[10px] text-slate-400 mt-1 block">Isi 0 untuk latihan santai tanpa timer.</span>
+                    <span class="text-[10px] text-slate-400 mt-1 block"><?= htmlspecialchars(__t('exam.exams.isi_0_untuk_latihan_santai_tanpa_timer', 'Isi 0 untuk latihan santai tanpa timer.')) ?></span>
                 </div>
             </div>
 
@@ -1031,31 +1031,31 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Waktu Mulai Ujian (Start Time)
+                        <?= htmlspecialchars(__t('exam.exams.waktu_mulai_ujian_start_time', 'Waktu Mulai Ujian (Start Time)')) ?>
                     </label>
                     <input type="datetime-local" name="start_time" 
                            value="<?= date('Y-m-d\TH:i') ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
-                    <span class="text-[10px] text-slate-400 mt-1 block">Siswa belum bisa masuk sebelum jam ini.</span>
+                    <span class="text-[10px] text-slate-400 mt-1 block"><?= htmlspecialchars(__t('exam.exams.siswa_belum_bisa_masuk_sebelum_jam_ini', 'Siswa belum bisa masuk sebelum jam ini.')) ?></span>
                 </div>
 
                 <div>
                     <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                        Batas Waktu Selesai (Due Date) <span class="text-red-400">*</span>
+                        <?= htmlspecialchars(__t('exam.exams.batas_waktu_selesai_due_date', 'Batas Waktu Selesai (Due Date)')) ?> <span class="text-red-400">*</span>
                     </label>
                     <input type="datetime-local" name="due_date" required 
                            value="<?= date('Y-m-d\TH:i', strtotime('+5 days')) ?>"
                            class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 text-xs text-white focus:border-blue-500 focus:outline-none">
-                    <span class="text-[10px] text-slate-400 mt-1 block">Ujian ditutup setelah tanggal ini.</span>
+                    <span class="text-[10px] text-slate-400 mt-1 block"><?= htmlspecialchars(__t('exam.exams.ujian_ditutup_setelah_tanggal_ini', 'Ujian ditutup setelah tanggal ini.')) ?></span>
                 </div>
             </div>
 
             <!-- Deskripsi / Petunjuk -->
             <div>
                 <label class="block text-xs font-bold uppercase tracking-wider text-slate-300 mb-1.5">
-                    Petunjuk Pengerjaan & Cakupan Materi
+                    <?= htmlspecialchars(__t('exam.exams.petunjuk_pengerjaan_cakupan_materi', 'Petunjuk Pengerjaan & Cakupan Materi')) ?>
                 </label>
-                <textarea name="description" rows="2" placeholder="Tuliskan petunjuk pengerjaan atau bab yang diujikan..." 
+                <textarea name="description" rows="2" placeholder="<?= htmlspecialchars(__t('exam.exams.tuliskan_petunjuk_pengerjaan_atau_bab', 'Tuliskan petunjuk pengerjaan atau bab yang diujikan...'), ENT_QUOTES, 'UTF-8') ?>" 
                           class="w-full rounded-xl border border-white/10 bg-slate-800 px-4 py-2 text-xs text-white focus:border-blue-500 focus:outline-none"></textarea>
             </div>
 
@@ -1065,16 +1065,16 @@ require_once __DIR__ . "/../includes/header.php";
                     <input type="checkbox" name="randomize_questions" id="randomize_questions" value="1" checked
                            class="h-4 w-4 mt-0.5 rounded border-white/20 bg-slate-900 text-blue-600 focus:ring-blue-500">
                     <label for="randomize_questions" class="text-xs text-slate-300 cursor-pointer">
-                        <strong class="text-white block"><i class="fa-solid fa-shuffle mr-1 text-blue-400"></i>Acak Urutan Soal</strong>
-                        Urutan nomor soal akan diacak per siswa.
+                        <strong class="text-white block"><i class="fa-solid fa-shuffle mr-1 text-blue-400"></i><?= htmlspecialchars(__t('exam.exams.acak_urutan_soal', 'Acak Urutan Soal')) ?></strong>
+                        <?= htmlspecialchars(__t('exam.exams.urutan_nomor_soal_akan_diacak_per_siswa', 'Urutan nomor soal akan diacak per siswa.')) ?>
                     </label>
                 </div>
                 <div class="rounded-2xl border border-white/10 bg-slate-800/60 p-3.5 flex items-start gap-3">
                     <input type="checkbox" name="shuffle_options" id="shuffle_options" value="1" checked
                            class="h-4 w-4 mt-0.5 rounded border-white/20 bg-slate-900 text-indigo-600 focus:ring-indigo-500">
                     <label for="shuffle_options" class="text-xs text-slate-300 cursor-pointer">
-                        <strong class="text-white block"><i class="fa-solid fa-shuffle mr-1 text-indigo-400"></i>Acak Opsi Jawaban (A-E)</strong>
-                        Urutan pilihan jawaban (A, B, C, D, E) diacak otomatis per siswa.
+                        <strong class="text-white block"><i class="fa-solid fa-shuffle mr-1 text-indigo-400"></i><?= htmlspecialchars(__t('exam.exams.acak_opsi_jawaban_a_e', 'Acak Opsi Jawaban (A-E)')) ?></strong>
+                        <?= htmlspecialchars(__t('exam.exams.urutan_pilihan_jawaban_a_b_c_d_e_diacak', 'Urutan pilihan jawaban (A, B, C, D, E) diacak otomatis per siswa.')) ?>
                     </label>
                 </div>
             </div>
@@ -1082,11 +1082,11 @@ require_once __DIR__ . "/../includes/header.php";
             <!-- Model Penskoran (Standar Kurikulum Merdeka & AKM) -->
             <div class="rounded-2xl border border-indigo-500/30 bg-indigo-500/5 p-3.5 space-y-1.5">
                 <label class="block text-xs font-bold uppercase tracking-wider text-indigo-300">
-                    <i class="fa-solid fa-scale-balanced mr-1 text-indigo-400"></i>Model Penskoran PG Kompleks (AKM)
+                    <i class="fa-solid fa-scale-balanced mr-1 text-indigo-400"></i><?= htmlspecialchars(__t('exam.exams.model_penskoran_pg_kompleks_akm', 'Model Penskoran PG Kompleks (AKM)')) ?>
                 </label>
                 <select name="scoring_type" class="w-full rounded-xl border border-white/10 bg-slate-800 px-3.5 py-2 text-xs text-white focus:border-indigo-500 focus:outline-none">
-                    <option value="partial_credit" selected>Penskoran Proporsional / Parsial (Standar Resmi AKM Kemendikbud - Jawaban benar sebagian tetap dapat poin proporsional)</option>
-                    <option value="standard">Penskoran Konvensional / All-or-Nothing (Hanya dapat nilai jika memilih seluruh kunci benar persis)</option>
+                    <option value="partial_credit" selected><?= htmlspecialchars(__t('exam.exams.penskoran_proporsional_parsial_standar', 'Penskoran Proporsional / Parsial (Standar Resmi AKM Kemendikbud - Jawaban benar sebagian tetap dapat poin proporsional)')) ?></option>
+                    <option value="standard"><?= htmlspecialchars(__t('exam.exams.penskoran_konvensional_all_or_nothing', 'Penskoran Konvensional / All-or-Nothing (Hanya dapat nilai jika memilih seluruh kunci benar persis)')) ?></option>
                 </select>
             </div>
 
@@ -1095,8 +1095,8 @@ require_once __DIR__ . "/../includes/header.php";
                 <input type="checkbox" name="lockdown_enabled" id="lockdown_enabled" value="1" checked
                        class="h-4 w-4 mt-0.5 rounded border-rose-400/40 bg-slate-900 text-rose-500 focus:ring-rose-500">
                 <label for="lockdown_enabled" class="text-xs text-slate-300 cursor-pointer">
-                    <strong class="text-rose-300 block"><i class="fa-solid fa-shield-halved mr-1 text-rose-400"></i>Exam Browser / Lockdown Mode (Toleransi 3x Pindah Tab)</strong>
-                    Mendeteksi saat siswa berpindah tab, membuka jendela lain, keluar fullscreen, atau mencoba membuka inspect element. Toleransi maksimal 3 kali sebelum ujian otomatis terkunci & di-submit ke server.
+                    <strong class="text-rose-300 block"><i class="fa-solid fa-shield-halved mr-1 text-rose-400"></i><?= htmlspecialchars(__t('exam.exams.exam_browser_lockdown_mode_toleransi_3x', 'Exam Browser / Lockdown Mode (Toleransi 3x Pindah Tab)')) ?></strong>
+                    <?= htmlspecialchars(__t('exam.exams.mendeteksi_saat_siswa_berpindah_tab', 'Mendeteksi saat siswa berpindah tab, membuka jendela lain, keluar fullscreen, atau mencoba membuka inspect element. Toleransi maksimal 3 kali sebelum ujian otomatis terkunci & di-submit ke server.')) ?>
                 </label>
             </div>
 
@@ -1104,12 +1104,12 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="rounded-2xl border border-blue-500/30 bg-blue-500/5 p-3.5 space-y-2">
                 <div class="flex items-center gap-2 text-xs font-bold text-blue-300">
                     <i class="fa-solid fa-network-wired text-sm"></i>
-                    <span>Pembatasan IP / Subnet Lab Komputer Sekolah (Opsional)</span>
+                    <span><?= htmlspecialchars(__t('exam.exams.pembatasan_ip_subnet_lab_komputer_sekolah', 'Pembatasan IP / Subnet Lab Komputer Sekolah (Opsional)')) ?></span>
                 </div>
-                <input type="text" name="allowed_ip_range" placeholder="Contoh: 192.168.1.0/24, 10.0.0.0/8, 127.0.0.1" 
+                <input type="text" name="allowed_ip_range" placeholder="<?= htmlspecialchars(__t('exam.exams.contoh_192_168_1_0_24_10_0_0_0_8_127_0_0_1', 'Contoh: 192.168.1.0/24, 10.0.0.0/8, 127.0.0.1'), ENT_QUOTES, 'UTF-8') ?>" 
                        class="w-full rounded-xl border border-white/10 bg-slate-900 px-3.5 py-2 text-xs text-white font-mono placeholder:text-slate-500 focus:border-blue-500 focus:outline-none">
                 <p class="text-[11px] text-slate-400 leading-relaxed">
-                    Ujian hanya dapat diakses melalui jaringan lokal Lab Komputer sekolah yang sesuai daftar IP/CIDR di atas. <strong>Kosongkan jika ujian boleh diakses fleksibel dari mana saja (rumah/laptop pribadi).</strong>
+                    <?= htmlspecialchars(__t('exam.exams.ujian_hanya_dapat_diakses_melalui', 'Ujian hanya dapat diakses melalui jaringan lokal Lab Komputer sekolah yang sesuai daftar IP/CIDR di atas.')) ?> <strong><?= htmlspecialchars(__t('exam.exams.kosongkan_jika_ujian_boleh_diakses', 'Kosongkan jika ujian boleh diakses fleksibel dari mana saja (rumah/laptop pribadi).')) ?></strong>
                 </p>
             </div>
 
@@ -1118,8 +1118,8 @@ require_once __DIR__ . "/../includes/header.php";
                 <input type="checkbox" name="hide_answers_until_due" id="hide_answers_until_due" value="1" checked 
                        class="h-4 w-4 mt-0.5 rounded border-white/20 bg-slate-900 text-purple-600 focus:ring-purple-500">
                 <label for="hide_answers_until_due" class="text-xs text-slate-300 cursor-pointer">
-                    <strong class="text-white block"><i class="fa-solid fa-lock mr-1 text-purple-400"></i>Rahasiakan Kunci Jawaban Hingga Batas Ujian Berakhir</strong>
-                    Siswa tidak dapat melihat kunci jawaban dan pembahasan sebelum batas waktu ujian (<em class="text-amber-300">due date</em>) resmi ditutup untuk mencegah kebocoran ke siswa lain.
+                    <strong class="text-white block"><i class="fa-solid fa-lock mr-1 text-purple-400"></i><?= htmlspecialchars(__t('exam.exams.rahasiakan_kunci_jawaban_hingga_batas', 'Rahasiakan Kunci Jawaban Hingga Batas Ujian Berakhir')) ?></strong>
+                    <?= htmlspecialchars(__t('exam.exams.siswa_tidak_dapat_melihat_kunci_jawaban', 'Siswa tidak dapat melihat kunci jawaban dan pembahasan sebelum batas waktu ujian (')) ?><em class="text-amber-300"><?= htmlspecialchars(__t('exam.exams.due_date', 'due date')) ?></em><?= htmlspecialchars(__t('exam.exams.resmi_ditutup_untuk_mencegah_kebocoran_ke', ') resmi ditutup untuk mencegah kebocoran ke siswa lain.')) ?>
                 </label>
             </div>
 
@@ -1128,8 +1128,8 @@ require_once __DIR__ . "/../includes/header.php";
                 <input type="checkbox" name="is_ppdb" id="is_ppdb" value="1" 
                        class="h-4 w-4 mt-0.5 rounded border-amber-400/40 bg-slate-900 text-amber-500 focus:ring-amber-500">
                 <label for="is_ppdb" class="text-xs text-slate-300 cursor-pointer">
-                    <strong class="text-amber-300 block"><i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i>Gunakan sebagai Ujian CBT Seleksi PPDB</strong>
-                    Paket asesmen ini dapat dikerjakan secara mandiri oleh calon peserta didik baru (PPDB) melalui Portal PPDB Online dengan nomor pendaftaran mereka.
+                    <strong class="text-amber-300 block"><i class="fa-solid fa-graduation-cap mr-1 text-amber-400"></i><?= htmlspecialchars(__t('exam.exams.gunakan_sebagai_ujian_cbt_seleksi_ppdb', 'Gunakan sebagai Ujian CBT Seleksi PPDB')) ?></strong>
+                    <?= htmlspecialchars(__t('exam.exams.paket_asesmen_ini_dapat_dikerjakan_secara', 'Paket asesmen ini dapat dikerjakan secara mandiri oleh calon peserta didik baru (PPDB) melalui Portal PPDB Online dengan nomor pendaftaran mereka.')) ?>
                 </label>
             </div>
 
@@ -1137,11 +1137,11 @@ require_once __DIR__ . "/../includes/header.php";
             <div class="flex items-center justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('createExamModal').classList.add('hidden')" 
                         class="rounded-xl px-4 py-2.5 text-sm font-semibold text-slate-400 hover:bg-white/5 transition">
-                    Batal
+                    <?= htmlspecialchars(__t('cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" 
                         class="rounded-xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-blue-500 shadow-lg shadow-blue-500/30 transition inline-flex items-center gap-2">
-                    Lanjut Isi Butir Soal <i class="fa-solid fa-arrow-right"></i>
+                    <?= htmlspecialchars(__t('exam.exams.lanjut_isi_butir_soal', 'Lanjut Isi Butir Soal')) ?> <i class="fa-solid fa-arrow-right"></i>
                 </button>
             </div>
         </form>
@@ -1168,8 +1168,8 @@ function generateRandomToken() {
                     <i class="fa-solid fa-book-open"></i>
                 </span>
                 <div>
-                    <h2 class="text-lg sm:text-xl font-bold text-white">Panduan Lengkap Modul Ujian & Latihan</h2>
-                    <p class="text-xs text-slate-400">Petunjuk praktis hak akses dan alur kerja untuk setiap peran di sekolah.</p>
+                    <h2 class="text-lg sm:text-xl font-bold text-white"><?= htmlspecialchars(__t('exam.exams.panduan_lengkap_modul_ujian_latihan', 'Panduan Lengkap Modul Ujian & Latihan')) ?></h2>
+                    <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('exam.exams.petunjuk_praktis_hak_akses_dan_alur_kerja', 'Petunjuk praktis hak akses dan alur kerja untuk setiap peran di sekolah.')) ?></p>
                 </div>
             </div>
             <button type="button" onclick="document.getElementById('allRolesGuideModal').classList.add('hidden')" 
@@ -1182,80 +1182,80 @@ function generateRandomToken() {
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 border-b border-white/10 pb-3">
             <button type="button" onclick="switchModalGuideTab('siswa')" id="btnGuideSiswa" 
                     class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-3 text-xs font-bold transition bg-blue-600 text-white shadow-sm cursor-pointer">
-                <i class="fa-solid fa-user-graduate"></i> Siswa
+                <i class="fa-solid fa-user-graduate"></i> <?= htmlspecialchars(__t('role.siswa', 'Siswa')) ?>
             </button>
             <button type="button" onclick="switchModalGuideTab('guru')" id="btnGuideGuru" 
                     class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-3 text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer">
-                <i class="fa-solid fa-chalkboard-user"></i> Guru
+                <i class="fa-solid fa-chalkboard-user"></i> <?= htmlspecialchars(__t('role.guru', 'Guru')) ?>
             </button>
             <button type="button" onclick="switchModalGuideTab('ortu')" id="btnGuideOrtu" 
                     class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-3 text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer">
-                <i class="fa-solid fa-users"></i> Orang Tua
+                <i class="fa-solid fa-users"></i> <?= htmlspecialchars(__t('role.orang_tua', 'Orang Tua')) ?>
             </button>
             <button type="button" onclick="switchModalGuideTab('admin')" id="btnGuideAdmin" 
                     class="inline-flex items-center justify-center gap-1.5 rounded-xl py-2 px-3 text-xs font-bold transition text-slate-400 hover:text-white cursor-pointer">
-                <i class="fa-solid fa-shield-halved"></i> Admin & Staf
+                <i class="fa-solid fa-shield-halved"></i> <?= htmlspecialchars(__t('exam.exams.admin_staf', 'Admin & Staf')) ?>
             </button>
         </div>
 
         <!-- Content Siswa -->
         <div id="guideContentSiswa" class="space-y-3 text-xs text-slate-300">
             <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-bullseye text-blue-400"></i> Langkah Pengerjaan Siswa
+                <i class="fa-solid fa-bullseye text-blue-400"></i> <?= htmlspecialchars(__t('exam.exams.langkah_pengerjaan_siswa', 'Langkah Pengerjaan Siswa')) ?>
             </h4>
             <ul class="space-y-2.5 list-disc list-inside bg-white/5 p-4 rounded-2xl border border-white/5">
-                <li><strong class="text-white">Jadwal Ujian:</strong> Pastikan Anda masuk pada saat jam mulai ujian telah dibuka. Jika belum tiba, layar akan menampilkan countdown waktu pelaksanaan.</li>
-                <li><strong class="text-white">Token Akses:</strong> Untuk ujian resmi (UTS/UKK/UH), masukkan token yang dibagikan oleh guru pengawas Anda.</li>
-                <li><strong class="text-white">Autosave Real-Time:</strong> Setiap nomor yang Anda pilih otomatis tersimpan di memori browser. Jika perangkat mati atau koneksi putus, jawaban Anda aman dan tidak hilang.</li>
-                <li><strong class="text-white">Palet Nomor & Ragu-Ragu:</strong> Gunakan tombol kuning <em class="text-amber-300">Ragu-Ragu</em> jika belum yakin, dan klik kotak nomor di sebelah kanan untuk berpindah soal secara instan.</li>
-                <li><strong class="text-white">Aturan Anti-Curang:</strong> Jangan membuka tab lain atau berganti aplikasi saat ujian berlangsung untuk menghindari peringatan kecurangan dan diskualifikasi.</li>
-                <li><strong class="text-white">Remedial:</strong> Jika nilai Anda di bawah KKM dan guru memberikan izin perbaikan, tombol <em class="text-amber-300">Kerjakan Remedial</em> akan muncul di akun Anda.</li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.jadwal_ujian', 'Jadwal Ujian:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.pastikan_anda_masuk_pada_saat_jam_mulai', 'Pastikan Anda masuk pada saat jam mulai ujian telah dibuka. Jika belum tiba, layar akan menampilkan countdown waktu pelaksanaan.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.token_akses', 'Token Akses:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.untuk_ujian_resmi_uts_ukk_uh_masukkan', 'Untuk ujian resmi (UTS/UKK/UH), masukkan token yang dibagikan oleh guru pengawas Anda.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.autosave_real_time', 'Autosave Real-Time:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.setiap_nomor_yang_anda_pilih_otomatis', 'Setiap nomor yang Anda pilih otomatis tersimpan di memori browser. Jika perangkat mati atau koneksi putus, jawaban Anda aman dan tidak hilang.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.palet_nomor_ragu_ragu', 'Palet Nomor & Ragu-Ragu:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.gunakan_tombol_kuning', 'Gunakan tombol kuning')) ?> <em class="text-amber-300"><?= htmlspecialchars(__t('exam.common.ragu_ragu', 'Ragu-Ragu')) ?></em> <?= htmlspecialchars(__t('exam.exams.jika_belum_yakin_dan_klik_kotak_nomor_di', 'jika belum yakin, dan klik kotak nomor di sebelah kanan untuk berpindah soal secara instan.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.aturan_anti_curang', 'Aturan Anti-Curang:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.jangan_membuka_tab_lain_atau_berganti', 'Jangan membuka tab lain atau berganti aplikasi saat ujian berlangsung untuk menghindari peringatan kecurangan dan diskualifikasi.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.remedial', 'Remedial:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.jika_nilai_anda_di_bawah_kkm_dan_guru', 'Jika nilai Anda di bawah KKM dan guru memberikan izin perbaikan, tombol')) ?> <em class="text-amber-300"><?= htmlspecialchars(__t('exam.exams.kerjakan_remedial', 'Kerjakan Remedial')) ?></em> <?= htmlspecialchars(__t('exam.exams.akan_muncul_di_akun_anda', 'akan muncul di akun Anda.')) ?></li>
             </ul>
         </div>
 
         <!-- Content Guru -->
         <div id="guideContentGuru" class="hidden space-y-3 text-xs text-slate-300">
             <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-book-open text-purple-400"></i> Langkah Pengelolaan Guru
+                <i class="fa-solid fa-book-open text-purple-400"></i> <?= htmlspecialchars(__t('exam.exams.langkah_pengelolaan_guru', 'Langkah Pengelolaan Guru')) ?>
             </h4>
             <ul class="space-y-2.5 list-disc list-inside bg-white/5 p-4 rounded-2xl border border-white/5">
-                <li><strong class="text-white">Membuat Paket Baru:</strong> Klik <em>+ Buat Ujian / Latihan</em>, pilih 1 dari 6 kategori asesmen, tentukan standar KKM, durasi menit (atau 0 untuk latihan santai), dan centang opsi acak soal (shuffle).</li>
-                <li><strong class="text-white">Membuat Soal:</strong> Anda dapat menginput manual butir soal dengan gambar (file upload / link URL), kunci jawaban, serta teks penjelasan materi.</li>
-                <li><strong class="text-white">Impor Massal CSV:</strong> Gunakan tombol <em>Unduh Template CSV</em> di halaman Kelola Soal untuk menyiapkan puluhan soal di Excel dan mengunggahnya sekali jalan.</li>
-                <li><strong class="text-white">Memberikan Izin Remedial:</strong> Buka halaman Rekap Nilai, klik tombol <em>Izinkan Remedial</em> pada baris siswa yang belum tuntas mencapai KKM.</li>
-                <li><strong class="text-white">Ekspor Nilai Kelas:</strong> Klik tombol <em>Unduh CSV / Excel</em> untuk mengunduh rekapitulasi nilai rapor yang siap dicetak atau diolah di Excel.</li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.membuat_paket_baru', 'Membuat Paket Baru:')) ?></strong> <?= htmlspecialchars(__t('exam.common.klik', 'Klik')) ?> <em><?= htmlspecialchars(__t('exam.exams.buat_ujian_latihan_2', '+ Buat Ujian / Latihan')) ?></em><?= htmlspecialchars(__t('exam.exams.pilih_1_dari_6_kategori_asesmen_tentukan', ', pilih 1 dari 6 kategori asesmen, tentukan standar KKM, durasi menit (atau 0 untuk latihan santai), dan centang opsi acak soal (shuffle).')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.membuat_soal', 'Membuat Soal:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.anda_dapat_menginput_manual_butir_soal', 'Anda dapat menginput manual butir soal dengan gambar (file upload / link URL), kunci jawaban, serta teks penjelasan materi.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.impor_massal_csv', 'Impor Massal CSV:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.gunakan_tombol', 'Gunakan tombol')) ?> <em><?= htmlspecialchars(__t('exam.exams.unduh_template_csv', 'Unduh Template CSV')) ?></em> <?= htmlspecialchars(__t('exam.exams.di_halaman_kelola_soal_untuk_menyiapkan', 'di halaman Kelola Soal untuk menyiapkan puluhan soal di Excel dan mengunggahnya sekali jalan.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.memberikan_izin_remedial', 'Memberikan Izin Remedial:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.buka_halaman_rekap_nilai_klik_tombol', 'Buka halaman Rekap Nilai, klik tombol')) ?> <em><?= htmlspecialchars(__t('exam.common.izinkan_remedial', 'Izinkan Remedial')) ?></em> <?= htmlspecialchars(__t('exam.exams.pada_baris_siswa_yang_belum_tuntas', 'pada baris siswa yang belum tuntas mencapai KKM.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.ekspor_nilai_kelas', 'Ekspor Nilai Kelas:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.klik_tombol', 'Klik tombol')) ?> <em><?= htmlspecialchars(__t('exam.exams.unduh_csv_excel', 'Unduh CSV / Excel')) ?></em> <?= htmlspecialchars(__t('exam.exams.untuk_mengunduh_rekapitulasi_nilai_rapor_2', 'untuk mengunduh rekapitulasi nilai rapor yang siap dicetak atau diolah di Excel.')) ?></li>
             </ul>
         </div>
 
         <!-- Content Ortu -->
         <div id="guideContentOrtu" class="hidden space-y-3 text-xs text-slate-300">
             <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-users text-emerald-400"></i> Pendampingan Belajar Wali Murid
+                <i class="fa-solid fa-users text-emerald-400"></i> <?= htmlspecialchars(__t('exam.exams.pendampingan_belajar_wali_murid', 'Pendampingan Belajar Wali Murid')) ?>
             </h4>
             <ul class="space-y-2.5 list-disc list-inside bg-white/5 p-4 rounded-2xl border border-white/5">
-                <li><strong class="text-white">Transparansi Skor:</strong> Wali murid dapat langsung memantau perolehan nilai putra/putrinya segera setelah ujian diselesaikan.</li>
-                <li><strong class="text-white">Status Kelulusan KKM:</strong> Sistem memberikan label hijau <em>Memenuhi KKM</em> atau merah <em>Perlu Remedial</em> secara objektif.</li>
-                <li><strong class="text-white">Evaluasi Pembahasan:</strong> Klik <em>Lihat Rekap Nilai</em> untuk membaca butir soal yang dijawab salah oleh anak serta mempelajari pembahasan yang disediakan guru.</li>
-                <li><strong class="text-white">Riwayat Nilai Remedial:</strong> Anda dapat melihat perkembangan peningkatan nilai anak dari nilai awal sebelum remedial hingga nilai akhir yang dicapai.</li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.transparansi_skor', 'Transparansi Skor:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.wali_murid_dapat_langsung_memantau', 'Wali murid dapat langsung memantau perolehan nilai putra/putrinya segera setelah ujian diselesaikan.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.status_kelulusan_kkm', 'Status Kelulusan KKM:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.sistem_memberikan_label_hijau', 'Sistem memberikan label hijau')) ?> <em><?= htmlspecialchars(__t('exam.exams.memenuhi_kkm', 'Memenuhi KKM')) ?></em> <?= htmlspecialchars(__t('exam.exams.atau_merah', 'atau merah')) ?> <em><?= htmlspecialchars(__t('exam.exams.perlu_remedial', 'Perlu Remedial')) ?></em> <?= htmlspecialchars(__t('exam.exams.secara_objektif', 'secara objektif.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.evaluasi_pembahasan', 'Evaluasi Pembahasan:')) ?></strong> <?= htmlspecialchars(__t('exam.common.klik', 'Klik')) ?> <em><?= htmlspecialchars(__t('exam.exams.lihat_rekap_nilai', 'Lihat Rekap Nilai')) ?></em> <?= htmlspecialchars(__t('exam.exams.untuk_membaca_butir_soal_yang_dijawab', 'untuk membaca butir soal yang dijawab salah oleh anak serta mempelajari pembahasan yang disediakan guru.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.riwayat_nilai_remedial', 'Riwayat Nilai Remedial:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.anda_dapat_melihat_perkembangan', 'Anda dapat melihat perkembangan peningkatan nilai anak dari nilai awal sebelum remedial hingga nilai akhir yang dicapai.')) ?></li>
             </ul>
         </div>
 
         <!-- Content Admin -->
         <div id="guideContentAdmin" class="hidden space-y-3 text-xs text-slate-300">
             <h4 class="text-sm font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-shield-halved text-rose-400"></i> Supervisi Asesmen Sekolah
+                <i class="fa-solid fa-shield-halved text-rose-400"></i> <?= htmlspecialchars(__t('exam.exams.supervisi_asesmen_sekolah', 'Supervisi Asesmen Sekolah')) ?>
             </h4>
             <ul class="space-y-2.5 list-disc list-inside bg-white/5 p-4 rounded-2xl border border-white/5">
-                <li><strong class="text-white">Monitoring Menyeluruh:</strong> Memantau seluruh paket ujian UTS, UKK, dan latihan harian dari seluruh dewan guru.</li>
-                <li><strong class="text-white">Audit Nilai & Kepatuhan:</strong> Memeriksa tingkat kelulusan KKM sekolah dan mengekspor rekapitulasi nilai ke format CSV/Excel.</li>
-                <li><strong class="text-white">Dukungan Teknis:</strong> Membantu guru dalam pengaturan token, jadwal pelaksanaan, dan pemeliharaan butir soal.</li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.monitoring_menyeluruh', 'Monitoring Menyeluruh:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.memantau_seluruh_paket_ujian_uts_ukk_dan', 'Memantau seluruh paket ujian UTS, UKK, dan latihan harian dari seluruh dewan guru.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.audit_nilai_kepatuhan', 'Audit Nilai & Kepatuhan:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.memeriksa_tingkat_kelulusan_kkm_sekolah', 'Memeriksa tingkat kelulusan KKM sekolah dan mengekspor rekapitulasi nilai ke format CSV/Excel.')) ?></li>
+                <li><strong class="text-white"><?= htmlspecialchars(__t('exam.exams.dukungan_teknis', 'Dukungan Teknis:')) ?></strong> <?= htmlspecialchars(__t('exam.exams.membantu_guru_dalam_pengaturan_token', 'Membantu guru dalam pengaturan token, jadwal pelaksanaan, dan pemeliharaan butir soal.')) ?></li>
             </ul>
         </div>
 
         <div class="flex justify-end pt-2 border-t border-white/10">
             <button type="button" onclick="document.getElementById('allRolesGuideModal').classList.add('hidden')" 
                     class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 text-xs font-bold text-white transition">
-                Tutup Panduan
+                <?= htmlspecialchars(__t('exam.exams.tutup_panduan', 'Tutup Panduan')) ?>
             </button>
         </div>
     </div>
@@ -1286,10 +1286,10 @@ function switchModalGuideTab(role) {
         <div class="flex items-start justify-between gap-4 border-b border-white/10 pb-4">
             <div>
                 <span class="inline-flex items-center gap-1.5 rounded-md border border-purple-500/30 bg-purple-500/10 px-2 py-0.5 text-[11px] font-bold text-purple-300">
-                    <i class="fa-solid fa-user-shield"></i> SK Pengawas Ruang CBT
+                    <i class="fa-solid fa-user-shield"></i> <?= htmlspecialchars(__t('exam.exams.sk_pengawas_ruang_cbt', 'SK Pengawas Ruang CBT')) ?>
                 </span>
-                <h3 class="text-base font-black text-white mt-1" id="proctorModalExamTitle">Penugasan Pengawas Ruang</h3>
-                <p class="text-xs text-slate-400">Pilih guru yang bertugas mengawasi ruang lab & rilis token ujian.</p>
+                <h3 class="text-base font-black text-white mt-1" id="proctorModalExamTitle"><?= htmlspecialchars(__t('exam.exams.penugasan_pengawas_ruang', 'Penugasan Pengawas Ruang')) ?></h3>
+                <p class="text-xs text-slate-400"><?= htmlspecialchars(__t('exam.exams.pilih_guru_yang_bertugas_mengawasi_ruang', 'Pilih guru yang bertugas mengawasi ruang lab & rilis token ujian.')) ?></p>
             </div>
             <button type="button" onclick="closeProctorModal()" class="rounded-xl bg-white/5 hover:bg-white/10 p-2 text-slate-400 hover:text-white transition cursor-pointer">
                 <i class="fa-solid fa-xmark"></i>
@@ -1298,7 +1298,7 @@ function switchModalGuideTab(role) {
 
         <!-- Daftar Pengawas Terdaftar -->
         <div class="space-y-2">
-            <label class="block text-xs font-bold text-slate-300">Daftar Pengawas yang Ditugaskan:</label>
+            <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('exam.exams.daftar_pengawas_yang_ditugaskan', 'Daftar Pengawas yang Ditugaskan:')) ?></label>
             <div id="proctorListContainer" class="space-y-2 max-h-48 overflow-y-auto pr-1">
                 <!-- Diisi via JavaScript -->
             </div>
@@ -1311,36 +1311,36 @@ function switchModalGuideTab(role) {
             <input type="hidden" name="exam_id" id="proctorModalExamId" value="">
 
             <div class="space-y-1">
-                <label class="block text-xs font-bold text-slate-300">Pilih Staf / Guru / Admin Pengawas:</label>
+                <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('exam.exams.pilih_staf_guru_admin_pengawas', 'Pilih Staf / Guru / Admin Pengawas:')) ?></label>
                 <select name="teacher_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400">
-                    <option value="">-- Pilih Pengawas (Guru / Staf / Admin) --</option>
+                    <option value=""><?= htmlspecialchars(__t('exam.exams.pilih_pengawas_guru_staf_admin', '-- Pilih Pengawas (Guru / Staf / Admin) --')) ?></option>
                     <?php foreach ($teachers_list as $t): ?>
-                        <option value="<?= $t['id'] ?>">[<?= strtoupper($t['role'] ?? 'guru') ?>] <?= htmlspecialchars($t['name']) ?> (<?= htmlspecialchars($t['email']) ?>)</option>
+                        <option value="<?= $t['id'] ?>">[<?= strtoupper($t['role'] ?? __t('exam.exams.guru', 'guru')) ?>] <?= htmlspecialchars($t['name']) ?> (<?= htmlspecialchars($t['email']) ?>)</option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div class="space-y-1">
-                    <label class="block text-xs font-bold text-slate-300">Ruangan / Lab:</label>
-                    <input type="text" name="room_name" value="Lab Komputer 1" required placeholder="Contoh: Lab Komputer 1" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400">
+                    <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('exam.exams.ruangan_lab', 'Ruangan / Lab:')) ?></label>
+                    <input type="text" name="room_name" value="Lab Komputer 1" required placeholder="<?= htmlspecialchars(__t('exam.exams.contoh_lab_komputer_1', 'Contoh: Lab Komputer 1'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400">
                 </div>
                 <div class="space-y-1">
-                    <label class="block text-xs font-bold text-slate-300">Sesi Ujian:</label>
+                    <label class="block text-xs font-bold text-slate-300"><?= htmlspecialchars(__t('exam.exams.sesi_ujian', 'Sesi Ujian:')) ?></label>
                     <select name="session_number" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-purple-400">
-                        <option value="1">Sesi 1 (Pagi)</option>
-                        <option value="2">Sesi 2 (Siang)</option>
-                        <option value="3">Sesi 3 (Sore)</option>
+                        <option value="1"><?= htmlspecialchars(__t('exam.exams.sesi_1_pagi', 'Sesi 1 (Pagi)')) ?></option>
+                        <option value="2"><?= htmlspecialchars(__t('exam.exams.sesi_2_siang', 'Sesi 2 (Siang)')) ?></option>
+                        <option value="3"><?= htmlspecialchars(__t('exam.exams.sesi_3_sore', 'Sesi 3 (Sore)')) ?></option>
                     </select>
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-2">
                 <button type="button" onclick="closeProctorModal()" class="rounded-xl px-4 py-2 text-xs text-slate-400 hover:bg-white/5 transition cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-purple-600 hover:bg-purple-500 px-4 py-2 text-xs font-bold text-white transition shadow-sm cursor-pointer inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-plus"></i> Tugaskan Pengawas
+                    <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('exam.exams.tugaskan_pengawas', 'Tugaskan Pengawas')) ?>
                 </button>
             </div>
         </form>
@@ -1350,13 +1350,13 @@ function switchModalGuideTab(role) {
 <script>
 function openProctorModal(examId, examTitle, proctorsInfo) {
     document.getElementById('proctorModalExamId').value = examId;
-    document.getElementById('proctorModalExamTitle').innerText = 'Pengawas: ' + examTitle;
+    document.getElementById('proctorModalExamTitle').innerText = <?= json_encode(__t('exam.exams.pengawas', 'Pengawas: ')) ?> + examTitle;
 
     const container = document.getElementById('proctorListContainer');
     container.innerHTML = '';
 
     if (!proctorsInfo || proctorsInfo.trim() === '') {
-        container.innerHTML = '<div class="text-xs text-slate-500 italic p-3 bg-white/5 rounded-xl text-center">Belum ada pengawas khusus yang ditugaskan untuk ujian ini.</div>';
+        container.innerHTML = '<div class="text-xs text-slate-500 italic p-3 bg-white/5 rounded-xl text-center">' + <?= json_encode(__t('exam.exams.belum_ada_pengawas_khusus', 'Belum ada pengawas khusus yang ditugaskan untuk ujian ini.')) ?> + '</div>';
     } else {
         const items = proctorsInfo.split('||');
         items.forEach(item => {
@@ -1380,7 +1380,7 @@ function openProctorModal(examId, examTitle, proctorsInfo) {
             card.innerHTML = `
                 <div>
                     <strong class="text-white block font-bold">${pNameSafe}</strong>
-                    <span class="text-[11px] text-purple-300 font-mono">${pRoomSafe} &bull; Sesi ${pSessSafe}</span>
+                    <span class="text-[11px] text-purple-300 font-mono">${pRoomSafe} ${<?= json_encode(__t('exam.exams.o_sesi', '• Sesi')) ?>} ${pSessSafe}</span>
                     <span class="text-[11px] text-emerald-400 font-mono ml-2 font-bold">[Token: ${pTokenSafe}]</span>
                 </div>
                 <div class="flex items-center gap-1.5">
@@ -1389,15 +1389,15 @@ function openProctorModal(examId, examTitle, proctorsInfo) {
                         <input type="hidden" name="action" value="release_token">
                         <input type="hidden" name="exam_id" value="${examIdSafe}">
                         <input type="hidden" name="proctor_id" value="${pIdSafe}">
-                        <button type="submit" class="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/20 transition cursor-pointer" title="Rilis Token Baru">
+                        <button type="submit" class="p-1.5 rounded-lg text-emerald-400 hover:bg-emerald-500/20 transition cursor-pointer" title="<?= htmlspecialchars(__t('exam.exams.rilis_token_baru', 'Rilis Token Baru'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-arrows-rotate"></i>
                         </button>
                     </form>
-                    <form method="POST" action="exams.php" onsubmit="return confirm('Hapus penugasan pengawas?');" class="inline">
+                    <form method="POST" action="exams.php" onsubmit="return confirm(<?= htmlspecialchars(json_encode(__t('exam.exams.hapus_penugasan_pengawas', 'Hapus penugasan pengawas?')), ENT_QUOTES, 'UTF-8') ?>);" class="inline">
                         <?= csrfField() ?>
                         <input type="hidden" name="action" value="remove_proctor">
                         <input type="hidden" name="proctor_id" value="${pIdSafe}">
-                        <button type="submit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" title="Hapus Pengawas">
+                        <button type="submit" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-rose-500/10 transition cursor-pointer" title="<?= htmlspecialchars(__t('exam.exams.hapus_pengawas', 'Hapus Pengawas'), ENT_QUOTES, 'UTF-8') ?>">
                             <i class="fa-solid fa-trash-can"></i>
                         </button>
                     </form>

@@ -24,9 +24,15 @@ if (!is_array($raw)) {
 }
 
 $csrfToken = $_SERVER['HTTP_X_CSRF_TOKEN'] ?? ($raw['csrf_token'] ?? ($_POST['csrf_token'] ?? null));
-if ($csrfToken !== null && (!is_string($csrfToken) || !validateCsrfToken($csrfToken, false))) {
+if (!is_string($csrfToken) || !validateCsrfToken($csrfToken, false)) {
     http_response_code(403);
     echo json_encode(['status' => 'error', 'message' => 'Invalid CSRF token']);
+    exit;
+}
+
+if (!isWebPushConfigured($pdo)) {
+    http_response_code(503);
+    echo json_encode(['status' => 'error', 'message' => 'Web Push is not configured']);
     exit;
 }
 
@@ -34,12 +40,31 @@ $endpoint = trim((string)($raw['endpoint'] ?? ''));
 $p256dh = trim((string)($raw['keys']['p256dh'] ?? ''));
 $auth = trim((string)($raw['keys']['auth'] ?? ''));
 
-$scheme = strtolower((string)parse_url($endpoint, PHP_URL_SCHEME));
-if ($endpoint === '' || !filter_var($endpoint, FILTER_VALIDATE_URL) || $scheme !== 'https') {
+if (
+    !isAllowedWebPushEndpoint($endpoint)
+    || $p256dh === ''
+    || $auth === ''
+) {
     http_response_code(400);
     echo json_encode(['status' => 'error', 'message' => 'Invalid push subscription payload']);
     exit;
 }
 
 $ok = savePushSubscription($pdo, (int)$_SESSION['user_id'], $endpoint, $p256dh, $auth, $_SERVER['HTTP_USER_AGENT'] ?? '');
-echo json_encode(['status' => $ok ? 'ok' : 'error']);
+if (!$ok) {
+    http_response_code(500);
+    echo json_encode(['status' => 'error', 'message' => 'Unable to save push subscription']);
+    exit;
+}
+
+$testPushSent = queueUserPushNotification(
+    $pdo,
+    (int)$_SESSION['user_id'],
+    'Notifikasi Push Aktif',
+    'Perangkat ini berhasil berlangganan notifikasi sekolah.',
+    './index.php'
+);
+echo json_encode([
+    'status' => 'ok',
+    'test_notification_sent' => $testPushSent > 0,
+]);

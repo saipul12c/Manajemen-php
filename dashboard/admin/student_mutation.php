@@ -7,11 +7,12 @@ require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
 requireRole(['administrator', 'staf']);
+requireStaffCapability('students.manage');
 
 $user_id   = (int)$_SESSION['user_id'];
 $user_role = $_SESSION['user_role'] ?? 'staf';
 $school_info = getSchoolSettings($pdo);
-$page_title  = "Manajemen Mutasi Siswa (Masuk & Keluar)";
+$page_title  = __t('admin.student_mutation.page_title', 'Manajemen Mutasi Siswa (Masuk & Keluar)');
 
 // 1. Auto-create tabel student_mutations
 $pdo->exec("
@@ -43,7 +44,7 @@ $message_type = "";
 // 2. Handler POST Actions
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid.";
+        $message = __t('admin.student_mutation.csrf_invalid', 'Token keamanan tidak valid.');
         $message_type = "error";
     } else {
         $action = $_POST['action'] ?? '';
@@ -58,7 +59,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $dinas_no       = trim($_POST['dinas_validation_no'] ?? '');
 
             if ($student_id <= 0 || empty($school_target)) {
-                $message = "Siswa dan nama sekolah tujuan wajib diisi.";
+                $message = __t('admin.student_mutation.error_student_target', 'Siswa dan nama sekolah tujuan wajib diisi.');
                 $message_type = "error";
             } else {
                 $stmt_st = $pdo->prepare("SELECT id, name, nisn, gender, class_id FROM users WHERE id = ? AND role = 'siswa'");
@@ -101,7 +102,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     ]);
 
                     logActivity($pdo, 'MUTATION_OUT', "Memproses mutasi keluar siswa #$student_id ({$st['name']}) ke $school_target");
-                    $message = "Mutasi keluar siswa (" . htmlspecialchars($st['name']) . ") berhasil diproses! Surat Keterangan Pindah Sekolah siap dicetak.";
+                    $message = __tf('admin.student_mutation.out_success', ['name' => htmlspecialchars($st['name'])], 'Mutasi keluar siswa (:name) berhasil diproses! Surat Keterangan Pindah Sekolah siap dicetak.');
                     $message_type = "success";
                 }
             }
@@ -120,7 +121,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $phone          = trim($_POST['phone'] ?? '');
 
             if (empty($student_name) || empty($school_origin)) {
-                $message = "Nama siswa dan nama sekolah asal wajib diisi.";
+                $message = __t('admin.student_mutation.error_name_origin', 'Nama siswa dan nama sekolah asal wajib diisi.');
                 $message_type = "error";
             } else {
                 // Generate username email otomatis
@@ -158,7 +159,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 ]);
 
                 logActivity($pdo, 'MUTATION_IN', "Memproses mutasi masuk siswa #$new_student_id ($student_name) dari $school_origin");
-                $message = "Siswa mutasi masuk ($student_name) berhasil didaftarkan dan ditempatkan di rombel!";
+                $message = __tf('admin.student_mutation.in_success', ['name' => $student_name], 'Siswa mutasi masuk (:name) berhasil didaftarkan dan ditempatkan di rombel!');
                 $message_type = "success";
             }
         }
@@ -239,30 +240,30 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
             <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-rose-400 mb-1">
-                <span>Administrasi Kesiswaan & Tata Usaha</span>
+                <span><?= htmlspecialchars(__t('admin.student_mutation.breadcrumb_section', 'Administrasi Kesiswaan & Tata Usaha')) ?></span>
                 <span>•</span>
-                <span>Standar Dinas Pendidikan</span>
+                <span><?= htmlspecialchars(__t('admin.student_mutation.breadcrumb_standard', 'Standar Dinas Pendidikan')) ?></span>
             </div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-3">
                 <span class="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-500/20 text-rose-400 border border-rose-500/30">
                     <i class="fa-solid fa-right-left text-lg"></i>
                 </span>
-                Mutasi Siswa (Masuk & Keluar)
+                <?= htmlspecialchars(__t('admin.student_mutation.title', 'Mutasi Siswa (Masuk & Keluar)')) ?>
             </h1>
             <p class="text-xs sm:text-sm text-slate-400 mt-1">
-                Pencatatan perpindahan peserta didik, penerbitan Surat Keterangan Pindah Sekolah resmi, dan pelaporan berkala dinas.
+                <?= htmlspecialchars(__t('admin.student_mutation.subtitle', 'Pencatatan perpindahan peserta didik, penerbitan Surat Keterangan Pindah Sekolah resmi, dan pelaporan berkala dinas.')) ?>
             </p>
         </div>
 
         <div class="flex items-center gap-2 flex-wrap">
             <button onclick="document.getElementById('modalMutationOut').classList.remove('hidden')" class="rounded-xl bg-rose-600 hover:bg-rose-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-rose-500/20 transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-arrow-right-from-bracket"></i> Proses Mutasi Keluar
+                <i class="fa-solid fa-arrow-right-from-bracket"></i> <?= htmlspecialchars(__t('admin.student_mutation.btn_out', 'Proses Mutasi Keluar')) ?>
             </button>
             <button onclick="document.getElementById('modalMutationIn').classList.remove('hidden')" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2.5 text-xs font-bold text-white shadow-lg shadow-emerald-500/20 transition flex items-center gap-2 cursor-pointer">
-                <i class="fa-solid fa-arrow-right-to-bracket"></i> Catat Mutasi Masuk
+                <i class="fa-solid fa-arrow-right-to-bracket"></i> <?= htmlspecialchars(__t('admin.student_mutation.btn_in', 'Catat Mutasi Masuk')) ?>
             </button>
             <a href="student_monthly_report.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-3 py-2.5 text-xs font-semibold text-slate-300 transition flex items-center gap-1.5">
-                <i class="fa-solid fa-chart-pie text-blue-400"></i> Form 1 Dinas
+                <i class="fa-solid fa-chart-pie text-blue-400"></i> <?= htmlspecialchars(__t('admin.student_mutation.form1', 'Form 1 Dinas')) ?>
             </a>
         </div>
     </div>
@@ -271,29 +272,29 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div class="rounded-2xl border border-rose-500/30 bg-rose-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-rose-300 font-semibold mb-2">
-                <span>Mutasi Keluar Tahun <?= date('Y') ?></span>
+                <span><?= htmlspecialchars(__tf('admin.student_mutation.kpi_out_title', ['year' => date('Y')], 'Mutasi Keluar Tahun :year')) ?></span>
                 <i class="fa-solid fa-arrow-up-right-from-square text-rose-400"></i>
             </div>
-            <div class="text-3xl font-black text-white"><?= $stat_keluar_year ?> Siswa</div>
-            <div class="text-[10px] text-slate-400 mt-1">Pindah ke sekolah lain</div>
+            <div class="text-3xl font-black text-white"><?= htmlspecialchars(__tf('admin.student_mutation.kpi_unit', ['count' => $stat_keluar_year], ':count Siswa')) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.student_mutation.kpi_out_sub', 'Pindah ke sekolah lain')) ?></div>
         </div>
 
         <div class="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-emerald-300 font-semibold mb-2">
-                <span>Mutasi Masuk Tahun <?= date('Y') ?></span>
+                <span><?= htmlspecialchars(__tf('admin.student_mutation.kpi_in_title', ['year' => date('Y')], 'Mutasi Masuk Tahun :year')) ?></span>
                 <i class="fa-solid fa-arrow-down-left-and-up-right-to-center text-emerald-400"></i>
             </div>
-            <div class="text-3xl font-black text-white"><?= $stat_masuk_year ?> Siswa</div>
-            <div class="text-[10px] text-slate-400 mt-1">Pindahan dari sekolah lain</div>
+            <div class="text-3xl font-black text-white"><?= htmlspecialchars(__tf('admin.student_mutation.kpi_unit', ['count' => $stat_masuk_year], ':count Siswa')) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.student_mutation.kpi_in_sub', 'Pindahan dari sekolah lain')) ?></div>
         </div>
 
         <div class="rounded-2xl border border-blue-500/30 bg-blue-500/5 p-4">
             <div class="flex items-center justify-between text-xs text-blue-300 font-semibold mb-2">
-                <span>Integrasi Form 1 Dinas</span>
+                <span><?= htmlspecialchars(__t('admin.student_mutation.kpi_form_title', 'Integrasi Form 1 Dinas')) ?></span>
                 <i class="fa-solid fa-sync text-blue-400"></i>
             </div>
-            <div class="text-sm font-bold text-white mt-1">Sinkron Otomatis</div>
-            <div class="text-[10px] text-slate-400 mt-1">Mempengaruhi rekap siswa bulanan dinas</div>
+            <div class="text-sm font-bold text-white mt-1"><?= htmlspecialchars(__t('admin.student_mutation.kpi_form_status', 'Sinkron Otomatis')) ?></div>
+            <div class="text-[10px] text-slate-400 mt-1"><?= htmlspecialchars(__t('admin.student_mutation.kpi_form_sub', 'Mempengaruhi rekap siswa bulanan dinas')) ?></div>
         </div>
     </div>
 
@@ -302,16 +303,16 @@ require_once __DIR__ . "/../includes/header.php";
         <form method="GET" class="flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3 flex-wrap">
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Jenis Mutasi</label>
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.filter_type', 'Jenis Mutasi')) ?></label>
                     <select name="type" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500">
-                        <option value="">Semua Mutasi</option>
-                        <option value="keluar" <?= $filter_type === 'keluar' ? 'selected' : '' ?>>Mutasi Keluar (Pindah ke Luar)</option>
-                        <option value="masuk" <?= $filter_type === 'masuk' ? 'selected' : '' ?>>Mutasi Masuk (Siswa Pindahan)</option>
+                        <option value=""><?= htmlspecialchars(__t('admin.student_mutation.all_mutations', 'Semua Mutasi')) ?></option>
+                        <option value="keluar" <?= $filter_type === 'keluar' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.student_mutation.opt_out', 'Mutasi Keluar (Pindah ke Luar)')) ?></option>
+                        <option value="masuk" <?= $filter_type === 'masuk' ? 'selected' : '' ?>><?= htmlspecialchars(__t('admin.student_mutation.opt_in', 'Mutasi Masuk (Siswa Pindahan)')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Tahun Mutasi</label>
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.filter_year', 'Tahun Mutasi')) ?></label>
                     <select name="year" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500">
                         <?php for ($y = date('Y') - 2; $y <= date('Y') + 1; $y++): ?>
                             <option value="<?= $y ?>" <?= $filter_year === $y ? 'selected' : '' ?>><?= $y ?></option>
@@ -320,20 +321,20 @@ require_once __DIR__ . "/../includes/header.php";
                 </div>
 
                 <div>
-                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1">Cari Nama / Sekolah</label>
-                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="Nama siswa atau sekolah..." class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500 w-52">
+                    <label class="block text-[10px] uppercase font-bold text-slate-400 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.filter_search', 'Cari Nama / Sekolah')) ?></label>
+                    <input type="text" name="search" value="<?= htmlspecialchars($search) ?>" placeholder="<?= htmlspecialchars(__t('admin.student_mutation.search_placeholder', 'Nama siswa atau sekolah...'), ENT_QUOTES, 'UTF-8') ?>" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white outline-none focus:border-rose-500 w-52">
                 </div>
 
                 <div class="self-end">
-                    <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-1.5 text-xs font-bold text-white transition">Filter</button>
+                    <button type="submit" class="rounded-xl bg-slate-800 hover:bg-slate-700 px-4 py-1.5 text-xs font-bold text-white transition"><?= htmlspecialchars(__t('admin.student_mutation.filter', 'Filter')) ?></button>
                     <?php if ($filter_type !== '' || $search !== ''): ?>
-                        <a href="student_mutation.php" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-400 hover:text-white">Reset</a>
+                        <a href="student_mutation.php" class="rounded-xl border border-white/10 bg-white/5 px-3 py-1.5 text-xs text-slate-400 hover:text-white"><?= htmlspecialchars(__t('admin.student_mutation.reset', 'Reset')) ?></a>
                     <?php endif; ?>
                 </div>
             </div>
 
             <div class="text-xs text-slate-400 self-end">
-                Menampilkan <strong class="text-white"><?= count($mutations) ?></strong> riwayat mutasi
+                <?= htmlspecialchars(__t('admin.student_mutation.showing', 'Menampilkan')) ?> <strong class="text-white"><?= count($mutations) ?></strong> <?= htmlspecialchars(__t('admin.student_mutation.history_unit', 'riwayat mutasi')) ?>
             </div>
         </form>
     </div>
@@ -344,13 +345,13 @@ require_once __DIR__ . "/../includes/header.php";
             <table class="w-full text-xs text-left">
                 <thead class="bg-slate-950 text-slate-400 uppercase tracking-wider font-semibold border-b border-white/10">
                     <tr>
-                        <th class="py-3 px-4">Jenis</th>
-                        <th class="py-3 px-4">Nama Siswa & NISN</th>
-                        <th class="py-3 px-4">Kelas</th>
-                        <th class="py-3 px-4">Sekolah Asal / Tujuan</th>
-                        <th class="py-3 px-4">Nomor Surat</th>
-                        <th class="py-3 px-4">Tanggal Mutasi</th>
-                        <th class="py-3 px-4 text-right">Aksi Dokumen</th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.student_mutation.th_type', 'Jenis')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.student_mutation.th_student', 'Nama Siswa & NISN')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.student_mutation.th_class', 'Kelas')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.student_mutation.th_school', 'Sekolah Asal / Tujuan')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.student_mutation.th_letter', 'Nomor Surat')) ?></th>
+                        <th class="py-3 px-4"><?= htmlspecialchars(__t('admin.student_mutation.th_date', 'Tanggal Mutasi')) ?></th>
+                        <th class="py-3 px-4 text-right"><?= htmlspecialchars(__t('admin.student_mutation.th_action', 'Aksi Dokumen')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-white/5 text-slate-300">
@@ -358,7 +359,7 @@ require_once __DIR__ . "/../includes/header.php";
                         <tr>
                             <td colspan="7" class="py-10 text-center text-slate-500">
                                 <i class="fa-solid fa-arrows-split-up-and-left text-3xl mb-2 block"></i>
-                                Belum ada riwayat mutasi siswa pada periode ini.
+                                <?= htmlspecialchars(__t('admin.student_mutation.empty', 'Belum ada riwayat mutasi siswa pada periode ini.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -367,20 +368,20 @@ require_once __DIR__ . "/../includes/header.php";
                                 <td class="py-3.5 px-4">
                                     <?php if ($m['mutation_type'] === 'keluar'): ?>
                                         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
-                                            <i class="fa-solid fa-arrow-up-right-from-square"></i> Mutasi Keluar
+                                            <i class="fa-solid fa-arrow-up-right-from-square"></i> <?= htmlspecialchars(__t('admin.student_mutation.badge_out', 'Mutasi Keluar')) ?>
                                         </span>
                                     <?php else: ?>
                                         <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                                            <i class="fa-solid fa-arrow-down-left-and-up-right-to-center"></i> Mutasi Masuk
+                                            <i class="fa-solid fa-arrow-down-left-and-up-right-to-center"></i> <?= htmlspecialchars(__t('admin.student_mutation.badge_in', 'Mutasi Masuk')) ?>
                                         </span>
                                     <?php endif; ?>
                                 </td>
                                 <td class="py-3.5 px-4">
                                     <div class="font-bold text-white"><?= htmlspecialchars($m['student_name']) ?></div>
-                                    <div class="text-[11px] text-slate-400 font-mono">NISN: <?= htmlspecialchars($m['nisn'] ?: '-') ?> (<?= $m['gender'] === 'L' ? 'Laki-Laki' : 'Perempuan' ?>)</div>
+                                    <div class="text-[11px] text-slate-400 font-mono">NISN: <?= htmlspecialchars($m['nisn'] ?: '-') ?> (<?= $m['gender'] === 'L' ? htmlspecialchars(__t('admin.student_mutation.gender_male', 'Laki-Laki')) : htmlspecialchars(__t('admin.student_mutation.gender_female', 'Perempuan')) ?>)</div>
                                 </td>
                                 <td class="py-3.5 px-4">
-                                    <?= htmlspecialchars($m['class_name'] ?: 'Umum / Mutasi') ?>
+                                    <?= htmlspecialchars($m['class_name'] ?: __t('admin.student_mutation.class_general', 'Umum / Mutasi')) ?>
                                 </td>
                                 <td class="py-3.5 px-4 font-semibold text-white">
                                     <?= htmlspecialchars($m['school_partner']) ?>
@@ -394,7 +395,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 </td>
                                 <td class="py-3.5 px-4 text-right">
                                     <a href="student_mutation_print.php?id=<?= $m['id'] ?>" target="_blank" class="rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 px-2.5 py-1 text-[11px] font-bold text-rose-300 transition inline-flex items-center gap-1">
-                                        <i class="fa-solid fa-print"></i> Cetak Surat Mutasi
+                                        <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('admin.student_mutation.print_letter', 'Cetak Surat Mutasi')) ?>
                                     </a>
                                 </td>
                             </tr>
@@ -411,7 +412,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-white/10">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-arrow-right-from-bracket text-rose-400"></i> Form Siswa Mutasi Keluar
+                <i class="fa-solid fa-arrow-right-from-bracket text-rose-400"></i> <?= htmlspecialchars(__t('admin.student_mutation.modal_out_title', 'Form Siswa Mutasi Keluar')) ?>
             </h3>
             <button onclick="document.getElementById('modalMutationOut').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -421,48 +422,48 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="create_mutation_out">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Peserta Didik yang Pindah *</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.select_student', 'Pilih Peserta Didik yang Pindah *')) ?></label>
                 <select name="student_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
-                    <option value="">-- Pilih Siswa Aktif --</option>
+                    <option value=""><?= htmlspecialchars(__t('admin.student_mutation.choose_active', '-- Pilih Siswa Aktif --')) ?></option>
                     <?php foreach ($active_students as $as): ?>
                         <option value="<?= $as['id'] ?>">
-                            <?= htmlspecialchars($as['name']) ?> (<?= htmlspecialchars($as['class_name'] ?? 'Umum') ?>) - NISN: <?= htmlspecialchars($as['nisn'] ?: '-') ?>
+                            <?= htmlspecialchars($as['name']) ?> (<?= htmlspecialchars($as['class_name'] ?? __t('admin.student_mutation.class_general_short', 'Umum')) ?>) - NISN: <?= htmlspecialchars($as['nisn'] ?: '-') ?>
                         </option>
                     <?php endforeach; ?>
                 </select>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Sekolah Tujuan Kepindahan *</label>
-                <input type="text" name="school_target" required placeholder="Contoh: SMAN 1 Yogyakarta / SMPN 3 Surabaya" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.school_target', 'Sekolah Tujuan Kepindahan *')) ?></label>
+                <input type="text" name="school_target" required placeholder="<?= htmlspecialchars(__t('admin.student_mutation.school_target_placeholder', 'Contoh: SMAN 1 Yogyakarta / SMPN 3 Surabaya'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Efektif Mutasi *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.effective_date', 'Tanggal Efektif Mutasi *')) ?></label>
                     <input type="date" name="mutation_date" required value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Nomor Surat (Opsional)</label>
-                    <input type="text" name="letter_number" placeholder="Otomatis digenerate sistem" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500 font-mono">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.letter_optional', 'Nomor Surat (Opsional)')) ?></label>
+                    <input type="text" name="letter_number" placeholder="<?= htmlspecialchars(__t('admin.student_mutation.letter_placeholder', 'Otomatis digenerate sistem'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500 font-mono">
                 </div>
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Alasan Kepindahan</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.reason_label', 'Alasan Kepindahan')) ?></label>
                 <textarea name="reason" rows="2" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-rose-500">Mengikuti kepindahan domisili orang tua / wali murid</textarea>
             </div>
 
             <div class="rounded-xl border border-rose-500/20 bg-rose-500/10 p-3 text-[11px] text-rose-300">
-                <i class="fa-solid fa-info-circle mr-1"></i> Setelah diproses, siswa akan otomatis dilepas dari rombel kelas dan Surat Keterangan Pindah Sekolah resmi dapat langsung dicetak.
+                <i class="fa-solid fa-info-circle mr-1"></i> <?= htmlspecialchars(__t('admin.student_mutation.out_note', 'Setelah diproses, siswa akan otomatis dilepas dari rombel kelas dan Surat Keterangan Pindah Sekolah resmi dapat langsung dicetak.')) ?>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalMutationOut').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.student_mutation.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-rose-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-rose-500/20 hover:bg-rose-500 cursor-pointer">
-                    Proses Mutasi Keluar
+                    <?= htmlspecialchars(__t('admin.student_mutation.btn_out', 'Proses Mutasi Keluar')) ?>
                 </button>
             </div>
         </form>
@@ -474,7 +475,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-lg rounded-3xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between pb-3 border-b border-white/10">
             <h3 class="text-base font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-arrow-right-to-bracket text-emerald-400"></i> Pendaftaran Siswa Mutasi Masuk
+                <i class="fa-solid fa-arrow-right-to-bracket text-emerald-400"></i> <?= htmlspecialchars(__t('admin.student_mutation.modal_in_title', 'Pendaftaran Siswa Mutasi Masuk')) ?>
             </h3>
             <button onclick="document.getElementById('modalMutationIn').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -484,35 +485,35 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="create_mutation_in">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Nama Lengkap Siswa Baru *</label>
-                <input type="text" name="student_name" required placeholder="Nama lengkap sesuai akta lahir" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.new_student_name', 'Nama Lengkap Siswa Baru *')) ?></label>
+                <input type="text" name="student_name" required placeholder="<?= htmlspecialchars(__t('admin.student_mutation.new_student_placeholder', 'Nama lengkap sesuai akta lahir'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">NISN *</label>
-                    <input type="text" name="nisn" required placeholder="10 Digit NISN" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.nisn_label', 'NISN *')) ?></label>
+                    <input type="text" name="nisn" required placeholder="<?= htmlspecialchars(__t('admin.student_mutation.nisn_placeholder', '10 Digit NISN'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500 font-mono">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Jenis Kelamin</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.gender_label', 'Jenis Kelamin')) ?></label>
                     <select name="gender" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
-                        <option value="L">Laki-Laki (L)</option>
-                        <option value="P">Perempuan (P)</option>
+                        <option value="L"><?= htmlspecialchars(__t('admin.student_mutation.opt_male', 'Laki-Laki (L)')) ?></option>
+                        <option value="P"><?= htmlspecialchars(__t('admin.student_mutation.opt_female', 'Perempuan (P)')) ?></option>
                     </select>
                 </div>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Sekolah Asal Sebelumnya *</label>
-                    <input type="text" name="school_origin" required placeholder="Nama sekolah asal" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.origin_school', 'Sekolah Asal Sebelumnya *')) ?></label>
+                    <input type="text" name="school_origin" required placeholder="<?= htmlspecialchars(__t('admin.student_mutation.origin_placeholder', 'Nama sekolah asal'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tempatkan di Rombel Kelas</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.place_class', 'Tempatkan di Rombel Kelas')) ?></label>
                     <select name="target_class_id" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
-                        <option value="0">-- Belum Ditentukan --</option>
+                        <option value="0"><?= htmlspecialchars(__t('admin.student_mutation.not_determined', '-- Belum Ditentukan --')) ?></option>
                         <?php foreach ($classes as $c): ?>
-                            <option value="<?= $c['id'] ?>">Kelas <?= htmlspecialchars($c['name']) ?></option>
+                            <option value="<?= $c['id'] ?>"><?= htmlspecialchars(__t('admin.student_mutation.class_prefix', 'Kelas')) ?> <?= htmlspecialchars($c['name']) ?></option>
                         <?php endforeach; ?>
                     </select>
                 </div>
@@ -520,21 +521,21 @@ require_once __DIR__ . "/../includes/header.php";
 
             <div class="grid grid-cols-2 gap-3">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">Tanggal Masuk *</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.entry_date', 'Tanggal Masuk *')) ?></label>
                     <input type="date" name="mutation_date" required value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
                 <div>
-                    <label class="block text-xs font-semibold text-slate-300 mb-1">No. HP Siswa / Ortu</label>
+                    <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.student_mutation.phone_label', 'No. HP Siswa / Ortu')) ?></label>
                     <input type="text" name="phone" placeholder="08xxxxxxxx" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
                 </div>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalMutationIn').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('admin.student_mutation.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-emerald-600 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-emerald-500/20 hover:bg-emerald-500 cursor-pointer">
-                    Daftarkan Siswa Mutasi Masuk
+                    <?= htmlspecialchars(__t('admin.student_mutation.register_in', 'Daftarkan Siswa Mutasi Masuk')) ?>
                 </button>
             </div>
         </form>

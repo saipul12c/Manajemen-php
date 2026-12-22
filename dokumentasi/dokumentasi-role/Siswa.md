@@ -142,14 +142,11 @@ Peran **Siswa** (*Peserta Didik Aktif & Calon Alumni*) merupakan sentra dari sel
 
 ### G. Layanan Permohonan Surat Kesiswaan Mandiri (`requests.php`)
 1. Buka menu `Layanan Persuratan`. Klik **"Buat Pengajuan Baru"**.
-2. Pilih jenis surat yang dibutuhkan:
-   - *Surat Keterangan Siswa Aktif* (keperluan tunjangan gaji orang tua, perbankan, visa, atau instansi).
-   - *Surat Keterangan Berkelakuan Baik (SKBB)*.
-   - *Surat Rekomendasi Beasiswa / Perlombaan*.
-   - *Surat Dispensasi Mengikuti Kegiatan Eksternal*.
-3. Tuliskan alasan kebutuhan dan unggah dokumen pendukung (jika ada).
+2. Pilih jenis surat yang dibutuhkan, seperti keterangan siswa aktif, SKBB, SKL sementara, ranking/prestasi, bebas tanggungan, mutasi, rekomendasi bantuan/beasiswa, SKPI, dispensasi, atau izin sakit.
+3. Tuliskan alasan kebutuhan dan unggah dokumen pendukung. Lampiran wajib untuk permohonan SKTM dan surat sakit dapat meminta bukti medis.
 4. Pantau status pengajuan (`Menunggu` $\rightarrow$ `Diproses` $\rightarrow$ `Selesai`).
 5. Begitu disetujui staf tata usaha, klik tombol **"Cetak Surat"** untuk mengunduh dokumen kedinasan resmi berstempel dan ber-QR Code pengesahan.
+6. Keterangan alamat yang tersedia hanya berdasarkan data sekolah; surat domisili pemerintah tidak diterbitkan aplikasi. Pernyataan penghasilan orang tua/wali hanya dapat diajukan melalui akun wali.
 
 ---
 

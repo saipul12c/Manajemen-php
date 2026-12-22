@@ -14,17 +14,17 @@ $message_status_type = "";
 // -------------------------------------------------------------
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['action'] === 'send_message') {
     if (!validateCsrfToken()) {
-        $message_status = "Token keamanan tidak valid.";
+        $message_status = __t('pesan.messages.csrf_invalid', 'Token keamanan tidak valid.');
         $message_status_type = "error";
     } else {
         $receiver_id = (int)($_POST['receiver_id'] ?? 0);
         $text_message = trim($_POST['message'] ?? '');
 
         if ($receiver_id <= 0 || empty($text_message)) {
-            $message_status = "Pesan teks dan tujuan tidak boleh kosong.";
+            $message_status = __t('pesan.messages.err_empty', 'Pesan teks dan tujuan tidak boleh kosong.');
             $message_status_type = "error";
         } elseif ($receiver_id === $user_id) {
-            $message_status = "Anda tidak dapat mengirim pesan kepada diri sendiri.";
+            $message_status = __t('pesan.messages.err_self', 'Anda tidak dapat mengirim pesan kepada diri sendiri.');
             $message_status_type = "error";
         } else {
             $stmt_send = $pdo->prepare("
@@ -117,7 +117,7 @@ $stmt_all_users = $pdo->prepare("
 $stmt_all_users->execute([$user_id]);
 $all_system_users = $stmt_all_users->fetchAll();
 
-$page_title = "Pesan & Konsultasi Internal";
+$page_title = __t('pesan.messages.page_title', 'Pesan & Konsultasi Internal');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -127,15 +127,15 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
             <h1 class="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-                <span class="text-blue-400"><i class="fa-solid fa-comments"></i></span> Pesan & Konsultasi Internal
+                <span class="text-blue-400"><i class="fa-solid fa-comments"></i></span> <?= htmlspecialchars(__t('pesan.messages.page_title', 'Pesan & Konsultasi Internal')) ?>
             </h1>
             <p class="text-sm text-slate-400 mt-1">
-                Saluran komunikasi resmi antara guru, orang tua murid, siswa, dan staf administrasi sekolah.
+                <?= htmlspecialchars(__t('pesan.messages.subtitle', 'Saluran komunikasi resmi antara guru, orang tua murid, siswa, dan staf administrasi sekolah.')) ?>
             </p>
         </div>
 
         <button onclick="document.getElementById('modalNewChat').classList.remove('hidden')" class="inline-flex items-center gap-2 rounded-xl bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 transition cursor-pointer self-start sm:self-auto">
-            <i class="fa-solid fa-pen-to-square"></i> Mulai Percakapan Baru
+            <i class="fa-solid fa-pen-to-square"></i> <?= htmlspecialchars(__t('pesan.messages.new_chat', 'Mulai Percakapan Baru')) ?>
         </button>
     </div>
 
@@ -153,15 +153,15 @@ require_once __DIR__ . "/../includes/header.php";
         <div class="md:col-span-4 border-r border-white/10 flex flex-col bg-slate-950/40">
             <!-- Sidebar Header -->
             <div class="p-4 border-b border-white/10 flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Kontak Percakapan</span>
-                <span class="text-xs text-slate-500"><?= count($conversations) ?> kontak</span>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400"><?= htmlspecialchars(__t('pesan.messages.contacts', 'Kontak Percakapan')) ?></span>
+                <span class="text-xs text-slate-500"><?= htmlspecialchars(__tf('pesan.messages.contact_count', ['count' => count($conversations)], ':count kontak')) ?></span>
             </div>
 
             <!-- Thread List -->
             <div class="flex-1 overflow-y-auto divide-y divide-white/5">
                 <?php if (empty($conversations)): ?>
                     <div class="p-8 text-center text-xs text-slate-500">
-                        Belum ada riwayat percakapan.<br>Klik tombol di atas untuk memulai.
+                        <?= htmlspecialchars(__t('pesan.messages.no_history', 'Belum ada riwayat percakapan.')) ?><br><?= htmlspecialchars(__t('pesan.messages.start_hint', 'Klik tombol di atas untuk memulai.')) ?>
                     </div>
                 <?php else: ?>
                     <?php foreach ($conversations as $c): ?>
@@ -189,7 +189,7 @@ require_once __DIR__ . "/../includes/header.php";
                                 </div>
 
                                 <p class="text-xs text-slate-400 truncate mt-1">
-                                    <?= htmlspecialchars($c['last_message'] ?: 'Belum ada pesan.') ?>
+                                    <?= htmlspecialchars($c['last_message'] ?: __t('pesan.messages.no_message', 'Belum ada pesan.')) ?>
                                 </p>
                             </div>
 
@@ -209,9 +209,9 @@ require_once __DIR__ . "/../includes/header.php";
             <?php if (!$active_contact): ?>
                 <div class="flex-1 flex flex-col items-center justify-center p-8 text-center text-slate-500">
                     <span class="text-5xl block mb-3 text-slate-600"><i class="fa-solid fa-comments"></i></span>
-                    <h3 class="text-base font-bold text-slate-300">Pilih Kontak untuk Memulai Pesan</h3>
+                    <h3 class="text-base font-bold text-slate-300"><?= htmlspecialchars(__t('pesan.messages.select_contact', 'Pilih Kontak untuk Memulai Pesan')) ?></h3>
                     <p class="text-xs text-slate-500 mt-1 max-w-sm">
-                        Gunakan panel di sebelah kiri atau klik tombol "Mulai Percakapan Baru" untuk berdiskusi dengan dewan guru, staf, atau wali murid.
+                        <?= htmlspecialchars(__t('pesan.messages.select_contact_hint', 'Gunakan panel di sebelah kiri atau klik tombol "Mulai Percakapan Baru" untuk berdiskusi dengan dewan guru, staf, atau wali murid.')) ?>
                     </p>
                 </div>
             <?php else: ?>
@@ -237,7 +237,7 @@ require_once __DIR__ . "/../includes/header.php";
                 <div id="chatMessagesBox" class="flex-1 overflow-y-auto p-4 sm:p-6 space-y-3.5 max-h-[460px]">
                     <?php if (empty($chat_messages)): ?>
                         <div class="py-12 text-center text-xs text-slate-500">
-                            Belum ada pesan dalam percakapan ini. Kirimkan pesan pertama di bawah!
+                            <?= htmlspecialchars(__t('pesan.messages.no_chat', 'Belum ada pesan dalam percakapan ini. Kirimkan pesan pertama di bawah!')) ?>
                         </div>
                     <?php else: ?>
                         <?php foreach ($chat_messages as $msg): ?>
@@ -264,10 +264,10 @@ require_once __DIR__ . "/../includes/header.php";
                         <input type="hidden" name="action" value="send_message">
                         <input type="hidden" name="receiver_id" value="<?= $active_contact['id'] ?>">
 
-                        <input type="text" name="message" required placeholder="Tuliskan pesan atau konsultasi di sini..." autocomplete="off" class="flex-1 rounded-2xl border border-white/10 bg-slate-900 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
+                        <input type="text" name="message" required placeholder="<?= htmlspecialchars(__t('pesan.messages.message_placeholder', 'Tuliskan pesan atau konsultasi di sini...'), ENT_QUOTES, 'UTF-8') ?>" autocomplete="off" class="flex-1 rounded-2xl border border-white/10 bg-slate-900 px-4 py-2.5 text-sm text-white focus:border-blue-500 focus:outline-none">
                         
                         <button type="submit" class="flex items-center justify-center rounded-2xl bg-blue-600 px-5 py-2.5 text-sm font-bold text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 transition cursor-pointer">
-                            <span class="inline-flex items-center gap-1.5">Kirim <i class="fa-solid fa-paper-plane text-xs"></i></span>
+                            <span class="inline-flex items-center gap-1.5"><?= htmlspecialchars(__t('pesan.messages.send', 'Kirim')) ?> <i class="fa-solid fa-paper-plane text-xs"></i></span>
                         </button>
                     </form>
                 </div>
@@ -283,7 +283,7 @@ require_once __DIR__ . "/../includes/header.php";
     <div class="w-full max-w-md rounded-2xl border border-white/10 bg-slate-900 p-6 shadow-2xl space-y-4">
         <div class="flex items-center justify-between border-b border-white/10 pb-3">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <span class="text-blue-400"><i class="fa-solid fa-pen-to-square"></i></span> Percakapan Baru
+                <span class="text-blue-400"><i class="fa-solid fa-pen-to-square"></i></span> <?= htmlspecialchars(__t('pesan.messages.new_chat_title', 'Percakapan Baru')) ?>
             </h3>
             <button onclick="document.getElementById('modalNewChat').classList.add('hidden')" class="text-slate-400 hover:text-white cursor-pointer text-lg font-bold">
                 <i class="fa-solid fa-xmark"></i>
@@ -295,9 +295,9 @@ require_once __DIR__ . "/../includes/header.php";
             <input type="hidden" name="action" value="send_message">
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Pilih Penerima Pesan</label>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('pesan.messages.recipient_label', 'Pilih Penerima Pesan')) ?></label>
                 <select name="receiver_id" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:outline-none">
-                    <option value="">-- Pilih Civitas Sekolah --</option>
+                    <option value=""><?= htmlspecialchars(__t('pesan.messages.recipient_placeholder', '-- Pilih Civitas Sekolah --')) ?></option>
                     <?php foreach ($all_system_users as $usr): ?>
                         <option value="<?= $usr['id'] ?>">
                             <?= htmlspecialchars($usr['name']) ?> (<?= getRoleLabel($usr['role']) ?><?= $usr['class_name'] ? ' - ' . $usr['class_name'] : '' ?>)
@@ -307,16 +307,16 @@ require_once __DIR__ . "/../includes/header.php";
             </div>
 
             <div>
-                <label class="block text-xs font-semibold text-slate-300 mb-1">Pesan Awal</label>
-                <textarea name="message" rows="3" required placeholder="Tuliskan pesan konsultasi Anda..." class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none"></textarea>
+                <label class="block text-xs font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('pesan.messages.initial_message', 'Pesan Awal')) ?></label>
+                <textarea name="message" rows="3" required placeholder="<?= htmlspecialchars(__t('pesan.messages.initial_placeholder', 'Tuliskan pesan konsultasi Anda...'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2 text-sm text-white focus:outline-none"></textarea>
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-3 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalNewChat').classList.add('hidden')" class="rounded-xl border border-white/10 px-4 py-2 text-sm font-medium text-slate-300 hover:bg-white/5 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('pesan.messages.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 px-5 py-2 text-sm font-medium text-white shadow-lg shadow-blue-500/25 hover:bg-blue-500 cursor-pointer">
-                    Kirim Pesan
+                    <?= htmlspecialchars(__t('pesan.messages.send_message', 'Kirim Pesan')) ?>
                 </button>
             </div>
         </form>

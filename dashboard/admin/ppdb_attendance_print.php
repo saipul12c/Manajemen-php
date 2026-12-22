@@ -8,6 +8,7 @@ require_once __DIR__ . "/../../config/database.php";
 
 requireLogin();
 requireRole(['administrator', 'staf', 'guru']);
+requireStaffCapability('students.manage');
 
 $school_info = getSchoolSettings($pdo);
 
@@ -57,11 +58,11 @@ foreach ($candidates as $c) {
 }
 ?>
 <!DOCTYPE html>
-<html lang="id">
+<html lang="<?= getCurrentLang() ?>">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Daftar Hadir & Berita Acara Ujian PPDB - <?= htmlspecialchars($filter_room ?: 'Semua Ruang') ?></title>
+    <title><?= htmlspecialchars(__t('admin.ppdb_attendance_print.title', 'Daftar Hadir & Berita Acara Ujian PPDB')) ?> - <?= htmlspecialchars($filter_room ?: __t('admin.ppdb_attendance_print.all_rooms', 'Semua Ruang')) ?></title>
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.5.1/css/all.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -89,9 +90,9 @@ foreach ($candidates as $c) {
         <form method="GET" class="flex flex-wrap items-center justify-between gap-4">
             <div class="flex flex-wrap items-center gap-3">
                 <div>
-                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Tanggal Ujian:</label>
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.exam_date', 'Tanggal Ujian:')) ?></label>
                     <select name="exam_date" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none">
-                        <option value="all">-- Semua Tanggal --</option>
+                        <option value="all">-- <?= htmlspecialchars(__t('admin.ppdb_attendance_print.all_dates', 'Semua Tanggal')) ?> --</option>
                         <?php foreach ($distinct_dates as $d): ?>
                             <option value="<?= htmlspecialchars($d) ?>" <?= $filter_date === $d ? 'selected' : '' ?>>
                                 <?= date('d M Y', strtotime($d)) ?>
@@ -101,9 +102,9 @@ foreach ($candidates as $c) {
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Ruangan / Lab:</label>
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.exam_room', 'Ruangan / Lab:')) ?></label>
                     <select name="exam_room" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none">
-                        <option value="all">-- Semua Ruangan --</option>
+                        <option value="all">-- <?= htmlspecialchars(__t('admin.ppdb_attendance_print.all_rooms', 'Semua Ruangan')) ?> --</option>
                         <?php foreach ($distinct_rooms as $r): ?>
                             <option value="<?= htmlspecialchars($r) ?>" <?= $filter_room === $r ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($r) ?>
@@ -113,9 +114,9 @@ foreach ($candidates as $c) {
                 </div>
 
                 <div>
-                    <label class="block text-[11px] font-semibold text-slate-300 mb-1">Sesi Ujian:</label>
+                    <label class="block text-[11px] font-semibold text-slate-300 mb-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.exam_session', 'Sesi Ujian:')) ?></label>
                     <select name="exam_session" onchange="this.form.submit()" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-1.5 text-xs text-white focus:outline-none">
-                        <option value="all">-- Semua Sesi --</option>
+                        <option value="all">-- <?= htmlspecialchars(__t('admin.ppdb_attendance_print.all_sessions', 'Semua Sesi')) ?> --</option>
                         <?php foreach ($distinct_sessions as $s): ?>
                             <option value="<?= htmlspecialchars($s) ?>" <?= $filter_session === $s ? 'selected' : '' ?>>
                                 <?= htmlspecialchars($s) ?>
@@ -127,10 +128,10 @@ foreach ($candidates as $c) {
 
             <div class="flex items-center gap-2.5">
                 <a href="ppdb.php" class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3.5 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 transition">
-                    <i class="fa-solid fa-arrow-left"></i> Kembali
+                    <i class="fa-solid fa-arrow-left"></i> <?= htmlspecialchars(__t('admin.ppdb_attendance_print.back', 'Kembali')) ?>
                 </a>
                 <button type="button" onclick="window.print()" class="inline-flex items-center gap-2 rounded-xl bg-teal-600 hover:bg-teal-500 px-5 py-2 text-xs font-bold text-white shadow-lg shadow-teal-600/30 transition cursor-pointer">
-                    <i class="fa-solid fa-print"></i> Cetak Dokumen (Print)
+                    <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('admin.ppdb_attendance_print.print_document', 'Cetak Dokumen (Print)')) ?>
                 </button>
             </div>
         </form>
@@ -154,11 +155,11 @@ foreach ($candidates as $c) {
                     </div>
                 <?php endif; ?>
                 <div>
-                    <h2 class="text-lg font-black text-slate-900 uppercase tracking-tight">PANITIA PENERIMAAN PESERTA DIDIK BARU (PPDB)</h2>
+                    <h2 class="text-lg font-black text-slate-900 uppercase tracking-tight"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.committee', 'PANITIA PENERIMAAN PESERTA DIDIK BARU (PPDB)')) ?></h2>
                     <h3 class="text-base font-bold text-teal-800 uppercase"><?= htmlspecialchars($school_info['school_name'] ?? 'SMA / SMK TERPADU INDONESIA') ?></h3>
                     <p class="text-xs text-slate-500 mt-0.5">
                         <?= htmlspecialchars($school_info['school_address'] ?? 'Jl. Pendidikan No. 45') ?> | 
-                        Telp: <?= htmlspecialchars($school_info['school_phone'] ?? '(021) 7890-1234') ?> | 
+                        <?= htmlspecialchars(__t('admin.ppdb_attendance_print.phone', 'Telp:')) ?> <?= htmlspecialchars($school_info['school_phone'] ?? '(021) 7890-1234') ?> | 
                         Email: <?= htmlspecialchars($school_info['school_email'] ?? 'ppdb@sekolah.sch.id') ?>
                     </p>
                 </div>
@@ -172,34 +173,34 @@ foreach ($candidates as $c) {
 
         <!-- Judul Form -->
         <div class="text-center mb-6">
-            <h1 class="text-lg sm:text-xl font-black text-slate-900 uppercase tracking-wider underline">DAFTAR HADIR PESERTA UJIAN (DHPU)</h1>
-            <p class="text-xs text-slate-600 mt-1">Ujian Seleksi Masuk Berbasis Komputer (CBT / Mandiri Offline) Tahun Ajaran 2026/2027</p>
+            <h1 class="text-lg sm:text-xl font-black text-slate-900 uppercase tracking-wider underline"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.sheet_title', 'DAFTAR HADIR PESERTA UJIAN (DHPU)')) ?></h1>
+            <p class="text-xs text-slate-600 mt-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.sheet_subtitle', 'Ujian Seleksi Masuk Berbasis Komputer (CBT / Mandiri Offline) Tahun Ajaran 2026/2027')) ?></p>
         </div>
 
         <!-- Info Kotak Ruang & Sesi -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 p-4 rounded-2xl border border-slate-200 mb-6 text-xs">
             <div>
-                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Tanggal Ujian:</span>
+                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.exam_date', 'Tanggal Ujian:')) ?></span>
                 <strong class="text-slate-900 text-sm">
-                    <?= !empty($filter_date) && $filter_date !== 'all' ? date('d F Y', strtotime($filter_date)) : 'Semua Tanggal' ?>
+                    <?= !empty($filter_date) && $filter_date !== 'all' ? date('d F Y', strtotime($filter_date)) : htmlspecialchars(__t('admin.ppdb_attendance_print.all_dates', 'Semua Tanggal')) ?>
                 </strong>
             </div>
             <div>
-                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Ruangan / Lab:</span>
+                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.exam_room', 'Ruangan / Lab:')) ?></span>
                 <strong class="text-teal-700 text-sm font-bold">
-                    <?= !empty($filter_room) && $filter_room !== 'all' ? htmlspecialchars($filter_room) : 'Semua Ruangan' ?>
+                    <?= !empty($filter_room) && $filter_room !== 'all' ? htmlspecialchars($filter_room) : htmlspecialchars(__t('admin.ppdb_attendance_print.all_rooms', 'Semua Ruangan')) ?>
                 </strong>
             </div>
             <div>
-                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Sesi & Jam:</span>
+                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.session_time', 'Sesi & Jam:')) ?></span>
                 <strong class="text-slate-900 text-sm">
-                    <?= !empty($filter_session) && $filter_session !== 'all' ? htmlspecialchars($filter_session) : 'Semua Sesi' ?>
+                    <?= !empty($filter_session) && $filter_session !== 'all' ? htmlspecialchars($filter_session) : htmlspecialchars(__t('admin.ppdb_attendance_print.all_sessions', 'Semua Sesi')) ?>
                     <span class="text-slate-500 font-normal block text-[11px]"><?= htmlspecialchars($exam_time_display) ?></span>
                 </strong>
             </div>
             <div>
-                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Total Peserta:</span>
-                <strong class="text-slate-900 text-sm font-mono"><?= count($candidates) ?> Orang</strong>
+                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.total_participants', 'Total Peserta:')) ?></span>
+                <strong class="text-slate-900 text-sm font-mono"><?= count($candidates) ?> <?= htmlspecialchars(__t('admin.ppdb_attendance_print.people', 'Orang')) ?></strong>
             </div>
         </div>
 
@@ -209,21 +210,21 @@ foreach ($candidates as $c) {
                 <thead>
                     <tr class="bg-slate-100 text-slate-800 font-bold uppercase tracking-wider text-[11px] border-b border-slate-300">
                         <th class="py-2.5 px-2 border border-slate-300 text-center w-10">No</th>
-                        <th class="py-2.5 px-3 border border-slate-300 w-32">No. Registrasi</th>
+                        <th class="py-2.5 px-3 border border-slate-300 w-32"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.th_reg_no', 'No. Registrasi')) ?></th>
                         <th class="py-2.5 px-3 border border-slate-300 w-28">NISN</th>
-                        <th class="py-2.5 px-3 border border-slate-300">Nama Lengkap Peserta</th>
+                        <th class="py-2.5 px-3 border border-slate-300"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.th_full_name', 'Nama Lengkap Peserta')) ?></th>
                         <th class="py-2.5 px-2 border border-slate-300 text-center w-12">L/P</th>
-                        <th class="py-2.5 px-3 border border-slate-300 w-36">Peminatan / Jurusan</th>
-                        <th class="py-2.5 px-3 border border-slate-300 text-center w-16">Skor CBT</th>
-                        <th class="py-2.5 px-4 border border-slate-300 text-center w-40">Tanda Tangan Peserta</th>
-                        <th class="py-2.5 px-2 border border-slate-300 text-center w-20">Ket.</th>
+                        <th class="py-2.5 px-3 border border-slate-300 w-36"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.th_major', 'Peminatan / Jurusan')) ?></th>
+                        <th class="py-2.5 px-3 border border-slate-300 text-center w-16"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.th_cbt_score', 'Skor CBT')) ?></th>
+                        <th class="py-2.5 px-4 border border-slate-300 text-center w-40"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.th_signature', 'Tanda Tangan Peserta')) ?></th>
+                        <th class="py-2.5 px-2 border border-slate-300 text-center w-20"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.th_remark', 'Ket.')) ?></th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-200">
                     <?php if (empty($candidates)): ?>
                         <tr>
                             <td colspan="9" class="py-8 text-center text-slate-500 italic border border-slate-300">
-                                Tidak ada peserta ujian yang dialokasikan pada tanggal / ruangan / sesi yang dipilih.
+                                <?= htmlspecialchars(__t('admin.ppdb_attendance_print.no_participants', 'Tidak ada peserta ujian yang dialokasikan pada tanggal / ruangan / sesi yang dipilih.')) ?>
                             </td>
                         </tr>
                     <?php else: ?>
@@ -275,33 +276,33 @@ foreach ($candidates as $c) {
         <!-- BERITA ACARA PELAKSANAAN UJIAN (OFFICIAL PROCTOR REPORT) -->
         <div class="border border-slate-300 rounded-2xl p-5 bg-slate-50/50 mb-8 page-break-inside-avoid">
             <h3 class="text-sm font-bold text-slate-900 uppercase tracking-wider border-b border-slate-200 pb-2 mb-3">
-                BERITA ACARA PELAKSANAAN UJIAN SELEKSI
+                <?= htmlspecialchars(__t('admin.ppdb_attendance_print.report_title', 'BERITA ACARA PELAKSANAAN UJIAN SELEKSI')) ?>
             </h3>
             <p class="text-xs text-slate-600 leading-relaxed mb-4">
-                Pada hari ini, tanggal <strong><?= !empty($filter_date) && $filter_date !== 'all' ? date('d F Y', strtotime($filter_date)) : '..................................' ?></strong>, 
-                telah dilaksanakan Ujian Seleksi Masuk Calon Peserta Didik Baru pada ruangan <strong><?= htmlspecialchars($filter_room ?: '..................') ?></strong> 
-                dengan rincian laporan pelaksanaan sebagai berikut:
+                <?= htmlspecialchars(__t('admin.ppdb_attendance_print.report_on', 'Pada hari ini, tanggal')) ?> <strong><?= !empty($filter_date) && $filter_date !== 'all' ? date('d F Y', strtotime($filter_date)) : '..................................' ?></strong>, 
+                <?= htmlspecialchars(__t('admin.ppdb_attendance_print.report_middle', 'telah dilaksanakan Ujian Seleksi Masuk Calon Peserta Didik Baru pada ruangan')) ?> <strong><?= htmlspecialchars($filter_room ?: '..................') ?></strong> 
+                <?= htmlspecialchars(__t('admin.ppdb_attendance_print.report_tail', 'dengan rincian laporan pelaksanaan sebagai berikut:')) ?>
             </p>
 
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs mb-4">
                 <div class="p-3 bg-white border border-slate-200 rounded-xl">
-                    <span class="text-slate-500 block text-[10px] uppercase font-bold">1. Jumlah Terdaftar</span>
-                    <strong class="text-sm font-mono text-slate-900"><?= count($candidates) ?> Orang</strong>
+                    <span class="text-slate-500 block text-[10px] uppercase font-bold"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.registered_count', '1. Jumlah Terdaftar')) ?></span>
+                    <strong class="text-sm font-mono text-slate-900"><?= count($candidates) ?> <?= htmlspecialchars(__t('admin.ppdb_attendance_print.people', 'Orang')) ?></strong>
                 </div>
                 <div class="p-3 bg-white border border-slate-200 rounded-xl">
-                    <span class="text-slate-500 block text-[10px] uppercase font-bold">2. Jumlah Hadir</span>
-                    <span class="text-sm font-mono text-slate-900">.......... Orang</span>
+                    <span class="text-slate-500 block text-[10px] uppercase font-bold"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.present_count', '2. Jumlah Hadir')) ?></span>
+                    <span class="text-sm font-mono text-slate-900">.......... <?= htmlspecialchars(__t('admin.ppdb_attendance_print.people', 'Orang')) ?></span>
                 </div>
                 <div class="p-3 bg-white border border-slate-200 rounded-xl">
-                    <span class="text-slate-500 block text-[10px] uppercase font-bold">3. Jumlah Tidak Hadir</span>
-                    <span class="text-sm font-mono text-slate-900">.......... Orang</span>
+                    <span class="text-slate-500 block text-[10px] uppercase font-bold"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.absent_count', '3. Jumlah Tidak Hadir')) ?></span>
+                    <span class="text-sm font-mono text-slate-900">.......... <?= htmlspecialchars(__t('admin.ppdb_attendance_print.people', 'Orang')) ?></span>
                 </div>
             </div>
 
             <div class="text-xs mb-3">
-                <span class="font-bold text-slate-700 block mb-1">Catatan / Kejadian Khusus Selama Ujian:</span>
+                <span class="font-bold text-slate-700 block mb-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.notes_label', 'Catatan / Kejadian Khusus Selama Ujian:')) ?></span>
                 <div class="h-16 border border-dashed border-slate-300 rounded-xl bg-white p-2.5 text-slate-400 italic">
-                    (Ujian berjalan tertib, aman, dan lancar tanpa kendala teknis / catatan insiden)
+                    <?= htmlspecialchars(__t('admin.ppdb_attendance_print.notes_default', '(Ujian berjalan tertib, aman, dan lancar tanpa kendala teknis / catatan insiden)')) ?>
                 </div>
             </div>
         </div>
@@ -309,19 +310,19 @@ foreach ($candidates as $c) {
         <!-- Kolom Tanda Tangan Panitia & Pengawas Ruang -->
         <div class="grid grid-cols-3 gap-6 text-center text-xs pt-4">
             <div>
-                <p class="text-slate-500 mb-1">Pengawas Ruang 1</p>
+                <p class="text-slate-500 mb-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.supervisor1', 'Pengawas Ruang 1')) ?></p>
                 <div class="h-20"></div>
                 <p class="font-bold text-slate-900 underline uppercase">( ........................................ )</p>
-                <p class="text-[10px] text-slate-500 mt-0.5">NIP/ID: ..................................</p>
+                <p class="text-[10px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.nip_id', 'NIP/ID:')) ?> ..................................</p>
             </div>
             <div>
-                <p class="text-slate-500 mb-1">Pengawas Ruang 2 / Proktor</p>
+                <p class="text-slate-500 mb-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.supervisor2', 'Pengawas Ruang 2 / Proktor')) ?></p>
                 <div class="h-20"></div>
                 <p class="font-bold text-slate-900 underline uppercase">( ........................................ )</p>
-                <p class="text-[10px] text-slate-500 mt-0.5">NIP/ID: ..................................</p>
+                <p class="text-[10px] text-slate-500 mt-0.5"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.nip_id', 'NIP/ID:')) ?> ..................................</p>
             </div>
             <div>
-                <p class="text-slate-500 mb-1">Ketua Panitia / Kepala Sekolah</p>
+                <p class="text-slate-500 mb-1"><?= htmlspecialchars(__t('admin.ppdb_attendance_print.committee_head', 'Ketua Panitia / Kepala Sekolah')) ?></p>
                 <div class="h-20"></div>
                 <p class="font-bold text-slate-900 underline uppercase">
                     <?= htmlspecialchars($school_info['headmaster_name'] ?? '( ........................................ )') ?>

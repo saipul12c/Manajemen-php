@@ -57,7 +57,7 @@ Peran **Administrator** (*Super Admin*) adalah pemegang otoritas dan kedaulatan 
 | | Live Chat Masuk (AI) | `dashboard/admin/live_chat.php` | Pemantauan bot AI real-time, pengambilalihan obrolan (*human takeover*), & quick reply templates. |
 | | Manajemen Kelas | `dashboard/admin/classes.php` | Tata kelola rombongan belajar (rombel), tingkat kelas X/XI/XII, & penetapan wali kelas. |
 | | Kenaikan & Kelulusan | `dashboard/admin/promotion.php` | Wizard kenaikan kelas massal rollover tahun ajaran, tinggal kelas, kelulusan ke tabel alumni. |
-| | Manajemen Pengguna | `dashboard/admin/users.php` | CRUD 5 role, NIP/NUPTK, gelar akademik, upload/reset TTE tanda tangan guru, radar Profil 360°. |
+| | Manajemen Pengguna | `dashboard/admin/users.php` | CRUD 6 role (termasuk mitra kantin), NIP/NUPTK, gelar akademik, upload/reset TTE tanda tangan guru, radar Profil 360°. |
 | | WhatsApp Gateway | `dashboard/admin/wa_gateway.php` | Broadcast pesan massal WhatsApp, pemantauan status gateway, & log pengiriman notifikasi. |
 | | Kelola API Luar | `dashboard/admin/external_apis.php`| Integrasi Payment Gateway (Midtrans/Xendit/Tripay), Webhook, SMTP Mail, Maps, & RFID Presensi. |
 | | Backup & Pemulihan | `dashboard/admin/backup.php` | Pencadangan berkas skema & data SQL serta prosedur pemulihan darurat pangkalan data. |

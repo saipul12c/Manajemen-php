@@ -1,0 +1,65 @@
+import groovy.json.JsonOutput
+import groovy.json.JsonSlurper
+
+plugins {
+    id 'com.android.application'
+}
+
+// ---------------------------------------------------------------------------
+// Semua konfigurasi aplikasi dibaca dari apps/android/app_config.json.
+// Ubah server_base_url / target_url / features di file itu, lalu build ulang.
+// ---------------------------------------------------------------------------
+def appConfig = new JsonSlurper().parseText(rootProject.file('app_config.json').text)
+def appCfg = appConfig.apps.cbt
+if (appCfg == null) {
+    throw new GradleException("Entri 'cbt' tidak ditemukan di app_config.json")
+}
+def features = appCfg.features ?: [:]
+def serverBaseUrl = appConfig.server_base_url.toString().replaceAll('/+$', '')
+def targetPath = appCfg.target_url.toString()
+if (!targetPath.startsWith('/')) {
+    targetPath = '/' + targetPath
+}
+def appUrl = serverBaseUrl + targetPath
+if (!(appUrl ==~ /https?:\/\/.+/)) {
+    throw new GradleException("server_base_url tidak valid: ${appConfig.server_base_url}")
+}
+def feature = { String name -> features[name] == true }
+
+android {
+    namespace 'com.sekolah.cbt'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId appCfg.package_name
+        minSdk 24
+        targetSdk 35
+        versionCode (appCfg.version_code as int)
+        versionName appCfg.version_name
+
+        buildConfigField 'String', 'APP_URL', JsonOutput.toJson(appUrl)
+        buildConfigField 'boolean', 'KIOSK_MODE', feature('kiosk_mode').toString()
+        buildConfigField 'boolean', 'FULLSCREEN', feature('fullscreen').toString()
+        buildConfigField 'boolean', 'KEEP_SCREEN_ON', feature('keep_screen_on').toString()
+        buildConfigField 'boolean', 'CAMERA_PERMISSION', feature('camera_permission').toString()
+        buildConfigField 'boolean', 'GEOLOCATION', feature('geolocation').toString()
+        buildConfigField 'boolean', 'FILE_CHOOSER', feature('file_chooser').toString()
+
+        manifestPlaceholders = [
+            usesCleartextTraffic: (appConfig.allow_cleartext == false ? 'false' : 'true')
+        ]
+    }
+
+    buildFeatures {
+        buildConfig true
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation project(':common')
+}

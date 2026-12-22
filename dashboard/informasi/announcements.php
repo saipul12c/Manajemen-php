@@ -46,7 +46,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         exit;
     }
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan coba lagi.";
+        $message = __t('info.announcements.msg.invalid_csrf', 'Token keamanan tidak valid. Silakan coba lagi.');
         $message_type = "error";
     } else {
         $title = trim($_POST['title'] ?? '');
@@ -64,7 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if (!in_array($category, $valid_categories, true)) $category = 'umum';
 
         if ($title === '' || $content === '') {
-            $message = "Judul dan isi pengumuman wajib diisi.";
+            $message = __t('info.announcements.msg.required', 'Judul dan isi pengumuman wajib diisi.');
             $message_type = "error";
         } else {
             // Handle file upload dengan validasi keamanan terpusat & EXIF strip
@@ -121,6 +121,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                         'category' => $category,
                         'target_role' => $target_role,
                     ]);
+
+                    $expiresTimestamp = $expires_at !== null ? strtotime((string)$expires_at) : null;
+                    if ($expiresTimestamp === null || ($expiresTimestamp !== false && $expiresTimestamp > time())) {
+                        $pushBody = trim(preg_replace('/\s+/', ' ', strip_tags($content)) ?? '');
+                        $pushBody = mb_strimwidth($pushBody, 0, 180, '...');
+                        queueAnnouncementPushNotification(
+                            $pdo,
+                            $target_role,
+                            $class_id,
+                            $user_id,
+                            __t('info.announcements.push.title', 'Pengumuman sekolah baru'),
+                            $title . ': ' . $pushBody,
+                            'informasi/announcements.php'
+                        );
+                    }
                 }
 
                 // Integrasi WhatsApp Gateway (Fase 1): Broadcast instan untuk pengumuman darurat / penting
@@ -139,7 +154,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                     } catch (Exception $e_wa_bc) {}
                 }
 
-                $message = $status === 'draft' ? "Pengumuman disimpan sebagai draft." : "Pengumuman berhasil diterbitkan" . ($event_id ? " dan disinkronkan ke Kalender Sekolah." : ".");
+                $message = $status === 'draft' ? __t('info.announcements.msg.saved_draft', 'Pengumuman disimpan sebagai draft.') : __t('info.announcements.msg.published', 'Pengumuman berhasil diterbitkan') . ($event_id ? __t('info.announcements.msg.synced_suffix', ' dan disinkronkan ke Kalender Sekolah.') : ".");
                 $message_type = "success";
             }
         }
@@ -155,7 +170,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         exit;
     }
     if (!validateCsrfToken()) {
-        $message = "Token keamanan tidak valid. Silakan coba lagi.";
+        $message = __t('info.announcements.msg.invalid_csrf', 'Token keamanan tidak valid. Silakan coba lagi.');
         $message_type = "error";
     } else {
         $edit_id = (int) ($_POST['edit_id'] ?? 0);
@@ -174,7 +189,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         if (!in_array($category, $valid_categories, true)) $category = 'umum';
 
         if ($title === '' || $content === '' || $edit_id < 1) {
-            $message = "Data tidak valid. Pastikan judul dan isi terisi.";
+            $message = __t('info.announcements.msg.invalid_data', 'Data tidak valid. Pastikan judul dan isi terisi.');
             $message_type = "error";
         } else {
             // Handle new attachment
@@ -205,6 +220,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             }
 
             if (!$upload_failed) {
+                $stmt_previous = $pdo->prepare("SELECT status FROM announcements WHERE id = ?");
+                $stmt_previous->execute([$edit_id]);
+                $previous_status = $stmt_previous->fetchColumn();
+
                 if ($new_uploaded_file !== null) {
                     $old_att = $pdo->prepare("SELECT attachment_url FROM announcements WHERE id = ?");
                     $old_att->execute([$edit_id]);
@@ -232,7 +251,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
                 ");
                 $stmt_upd->execute($params);
                 logActivity($pdo, 'edit_announcement', "Mengedit pengumuman ID: $edit_id - $title");
-                $message = "Pengumuman berhasil diperbarui.";
+
+                $expiresTimestamp = $expires_at !== null ? strtotime((string)$expires_at) : null;
+                if ($previous_status !== 'published' && $status === 'published'
+                    && ($expiresTimestamp === null || ($expiresTimestamp !== false && $expiresTimestamp > time()))) {
+                    $pushBody = trim(preg_replace('/\s+/', ' ', strip_tags($content)) ?? '');
+                    $pushBody = mb_strimwidth($pushBody, 0, 180, '...');
+                    queueAnnouncementPushNotification(
+                        $pdo,
+                        $target_role,
+                        $class_id,
+                        $user_id,
+                        __t('info.announcements.push.title', 'Pengumuman sekolah baru'),
+                        $title . ': ' . $pushBody,
+                        'informasi/announcements.php'
+                    );
+                }
+
+                $message = __t('info.announcements.msg.updated', 'Pengumuman berhasil diperbarui.');
                 $message_type = "success";
             }
         }
@@ -249,7 +285,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $stmt_mr = $pdo->prepare("INSERT IGNORE INTO announcement_reads (announcement_id, user_id) VALUES (?, ?)");
             $stmt_mr->execute([$ann_id, $user_id]);
             logActivity($pdo, 'read_announcement', "Membaca pengumuman ID: $ann_id");
-            $message = "Pengumuman telah Anda konfirmasi sebagai sudah dibaca & dipahami.";
+            $message = __t('info.announcements.msg.read_confirmed', 'Pengumuman telah Anda konfirmasi sebagai sudah dibaca & dipahami.');
             $message_type = "success";
         }
     }
@@ -276,7 +312,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
             $ev_id = (int) $pdo->lastInsertId();
             $pdo->prepare("UPDATE announcements SET event_id = ? WHERE id = ?")->execute([$ev_id, $ann_id]);
             logActivity($pdo, 'sync_calendar_announcement', "Sinkronkan pengumuman ID $ann_id ke kalender event ID $ev_id");
-            $message = "Pengumuman berhasil disinkronkan ke Kalender Sekolah!";
+            $message = __t('info.announcements.msg.calendar_synced', 'Pengumuman berhasil disinkronkan ke Kalender Sekolah!');
             $message_type = "success";
         }
     }
@@ -311,14 +347,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['action']) && $_POST['
         }
         $pdo->prepare("DELETE FROM announcements WHERE id = ?")->execute([$delete_id]);
         logActivity($pdo, 'delete_announcement', "Menghapus pengumuman: " . ($old_row['title'] ?? "ID $delete_id"));
-        $message = "Pengumuman berhasil dihapus.";
+        $message = __t('info.announcements.msg.deleted', 'Pengumuman berhasil dihapus.');
         $message_type = "success";
     }
 }
 
 // Flash messages from redirect
 if (isset($_GET['msg']) && $_GET['msg'] === 'pin_toggled') {
-    $message = "Status pin pengumuman berhasil diubah.";
+    $message = __t('info.announcements.msg.pin_toggled', 'Status pin pengumuman berhasil diubah.');
     $message_type = "success";
 }
 
@@ -436,7 +472,7 @@ if ($can_manage) {
     } catch (Exception $e) {}
 }
 
-$page_title = "Pengumuman & Agenda";
+$page_title = __t('info.announcements.page_title', 'Pengumuman & Agenda');
 require_once __DIR__ . "/../includes/header.php";
 ?>
 
@@ -486,12 +522,12 @@ $pending_news_badge = getPendingNewsCount($pdo);
     <div class="flex items-center bg-slate-900 border border-white/10 p-1 rounded-xl shadow-inner">
         <a href="announcements.php" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg bg-blue-600 text-white shadow-sm flex items-center gap-1.5">
             <i class="fa-solid fa-bullhorn"></i>
-            <span>Pengumuman Sekolah</span>
+            <span><?= htmlspecialchars(__t('info.announcements.tab.announcements', 'Pengumuman Sekolah')) ?></span>
         </a>
         <?php if (in_array($user_role, ['administrator', 'staf', 'guru'], true)): ?>
             <a href="news.php" class="px-3.5 py-1.5 text-xs font-semibold rounded-lg text-slate-400 hover:text-white transition flex items-center gap-1.5">
                 <i class="fa-solid fa-newspaper text-slate-500"></i>
-                <span>Berita & Liputan</span>
+                <span><?= htmlspecialchars(__t('info.announcements.tab.news', 'Berita & Liputan')) ?></span>
                 <?php if ($can_manage && $pending_news_badge > 0): ?>
                     <span class="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-amber-400 text-slate-950 font-bold">
                         <?= $pending_news_badge ?>
@@ -505,10 +541,10 @@ $pending_news_badge = getPendingNewsCount($pdo);
 <div class="mb-8 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
     <div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-white flex items-center gap-2">
-            <span class="text-blue-400"><i class="fa-solid fa-bullhorn"></i></span> Pengumuman & Agenda Sekolah
+            <span class="text-blue-400"><i class="fa-solid fa-bullhorn"></i></span> <?= htmlspecialchars(__t('info.announcements.header.title', 'Pengumuman & Agenda Sekolah')) ?>
         </h1>
         <p class="mt-1 text-sm text-slate-400">
-            <?= $can_manage ? 'Kelola, terbitkan, dan atur prioritas informasi resmi sekolah dengan konfirmasi baca.' : 'Informasi resmi dan agenda terbaru untuk peran ' . htmlspecialchars(getRoleLabel($user_role)) . '.' ?>
+            <?= $can_manage ? __t('info.announcements.header.subtitle_manage', 'Kelola, terbitkan, dan atur prioritas informasi resmi sekolah dengan konfirmasi baca.') : __t('info.announcements.header.subtitle_role', 'Informasi resmi dan agenda terbaru untuk peran ') . htmlspecialchars(getRoleLabel($user_role)) . '.' ?>
         </p>
     </div>
 
@@ -516,7 +552,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
         <div>
             <button onclick="document.getElementById('modalCreateAnnounce').classList.remove('hidden')" 
                     class="inline-flex items-center gap-2 rounded-xl bg-blue-600 hover:bg-blue-500 px-4 py-2.5 text-sm font-semibold text-white shadow-lg shadow-blue-500/20 transition cursor-pointer">
-                <i class="fa-solid fa-plus"></i> Terbitkan Pengumuman
+                <i class="fa-solid fa-plus"></i> <?= htmlspecialchars(__t('info.announcements.btn.publish', 'Terbitkan Pengumuman')) ?>
             </button>
         </div>
     <?php endif; ?>
@@ -537,23 +573,23 @@ $pending_news_badge = getPendingNewsCount($pdo);
 <?php if ($can_manage): ?>
 <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 mb-6">
     <div class="rounded-2xl border border-white/10 bg-white/5 p-4 text-center">
-        <span class="text-xs text-slate-400">Total Pengumuman</span>
+        <span class="text-xs text-slate-400"><?= htmlspecialchars(__t('info.announcements.stat.total', 'Total Pengumuman')) ?></span>
         <p class="text-2xl font-extrabold text-white mt-1"><?= $stats['total'] ?></p>
     </div>
     <div class="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-center">
-        <span class="text-xs text-emerald-400">Terbit Aktif</span>
+        <span class="text-xs text-emerald-400"><?= htmlspecialchars(__t('info.announcements.stat.published', 'Terbit Aktif')) ?></span>
         <p class="text-2xl font-extrabold text-emerald-300 mt-1"><?= $stats['published'] ?></p>
     </div>
     <div class="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 text-center">
-        <span class="text-xs text-amber-400">Draft</span>
+        <span class="text-xs text-amber-400"><?= htmlspecialchars(__t('info.announcements.stat.draft', 'Draft')) ?></span>
         <p class="text-2xl font-extrabold text-amber-300 mt-1"><?= $stats['draft'] ?></p>
     </div>
     <div class="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-4 text-center">
-        <span class="text-xs text-blue-400">Disematkan</span>
+        <span class="text-xs text-blue-400"><?= htmlspecialchars(__t('info.announcements.stat.pinned', 'Disematkan')) ?></span>
         <p class="text-2xl font-extrabold text-blue-300 mt-1"><?= $stats['pinned'] ?></p>
     </div>
     <div class="rounded-2xl border border-rose-500/20 bg-rose-500/5 p-4 text-center col-span-2 sm:col-span-1">
-        <span class="text-xs text-rose-400">Kedaluwarsa</span>
+        <span class="text-xs text-rose-400"><?= htmlspecialchars(__t('info.announcements.stat.expired', 'Kedaluwarsa')) ?></span>
         <p class="text-2xl font-extrabold text-rose-300 mt-1"><?= $stats['expired'] ?></p>
     </div>
 </div>
@@ -563,11 +599,11 @@ $pending_news_badge = getPendingNewsCount($pdo);
 <div class="mb-6 rounded-2xl border border-white/10 bg-white/5 p-4">
     <form method="GET" class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 flex-wrap">
         <div class="flex-1 min-w-[220px]">
-            <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="Cari judul atau isi pengumuman..." 
+            <input type="text" name="q" value="<?= htmlspecialchars($search_q) ?>" placeholder="<?= htmlspecialchars(__t('info.announcements.filter.search_placeholder', 'Cari judul atau isi pengumuman...'), ENT_QUOTES, 'UTF-8') ?>" 
                    class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-blue-500 placeholder-slate-500">
         </div>
         <select name="category" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-            <option value="">Semua Kategori</option>
+            <option value=""><?= htmlspecialchars(__t('info.announcements.filter.all_categories', 'Semua Kategori')) ?></option>
             <?php foreach (ANNOUNCEMENT_CATEGORIES as $k => $cat): ?>
                 <option value="<?= $k ?>" <?= $filter_category === $k ? 'selected' : '' ?>><?= $cat['label'] ?></option>
             <?php endforeach; ?>
@@ -575,25 +611,25 @@ $pending_news_badge = getPendingNewsCount($pdo);
         <?php if ($can_manage): ?>
             <!-- Filter Rombel Kelas untuk Admin -->
             <select name="class_id" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                <option value="">Semua Rombel/Kelas</option>
+                <option value=""><?= htmlspecialchars(__t('info.announcements.filter.all_classes', 'Semua Rombel/Kelas')) ?></option>
                 <?php foreach ($all_classes as $cls): ?>
                     <option value="<?= $cls['id'] ?>" <?= $filter_class === (int)$cls['id'] ? 'selected' : '' ?>>
-                        Kelas <?= htmlspecialchars($cls['name']) ?>
+                        <?= htmlspecialchars(__t('info.announcements.form.class_label', 'Kelas')) ?> <?= htmlspecialchars($cls['name']) ?>
                     </option>
                 <?php endforeach; ?>
             </select>
             <select name="status" class="rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                <option value="">Semua Status</option>
-                <option value="published" <?= $filter_status === 'published' ? 'selected' : '' ?>>Published</option>
-                <option value="draft" <?= $filter_status === 'draft' ? 'selected' : '' ?>>Draft</option>
+                <option value=""><?= htmlspecialchars(__t('info.announcements.filter.all_status', 'Semua Status')) ?></option>
+                <option value="published" <?= $filter_status === 'published' ? 'selected' : '' ?>><?= htmlspecialchars(__t('info.announcements.status.published', 'Published')) ?></option>
+                <option value="draft" <?= $filter_status === 'draft' ? 'selected' : '' ?>><?= htmlspecialchars(__t('info.announcements.status.draft', 'Draft')) ?></option>
             </select>
         <?php endif; ?>
         <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2.5 text-sm font-semibold text-white transition cursor-pointer">
-            Filter
+            <?= htmlspecialchars(__t('info.announcements.filter.submit', 'Filter')) ?>
         </button>
         <?php if ($search_q || $filter_category || $filter_status || $filter_class !== ''): ?>
             <a href="announcements.php" class="rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-slate-300 transition text-center">
-                Reset
+                <?= htmlspecialchars(__t('info.announcements.filter.reset', 'Reset')) ?>
             </a>
         <?php endif; ?>
     </form>
@@ -604,11 +640,11 @@ $pending_news_badge = getPendingNewsCount($pdo);
     <?php if (empty($announcements)): ?>
         <div class="rounded-3xl border border-white/10 bg-white/5 p-12 text-center text-slate-400">
             <span class="text-4xl text-slate-500"><i class="fa-regular fa-envelope-open"></i></span>
-            <p class="mt-3 text-base font-semibold text-white">Belum Ada Pengumuman</p>
+            <p class="mt-3 text-base font-semibold text-white"><?= htmlspecialchars(__t('info.announcements.empty.title', 'Belum Ada Pengumuman')) ?></p>
             <p class="text-xs text-slate-500 mt-1">
                 <?= ($search_q || $filter_category || $filter_status || $filter_class !== '') 
-                    ? 'Tidak ada pengumuman yang cocok dengan filter Anda. Coba ubah kriteria pencarian.'
-                    : 'Saat ini belum ada pengumuman yang ditujukan untuk Anda.' ?>
+                    ? __t('info.announcements.empty.no_match', 'Tidak ada pengumuman yang cocok dengan filter Anda. Coba ubah kriteria pencarian.')
+                    : __t('info.announcements.empty.none_for_you', 'Saat ini belum ada pengumuman yang ditujukan untuk Anda.') ?>
             </p>
         </div>
     <?php else: ?>
@@ -631,19 +667,19 @@ $pending_news_badge = getPendingNewsCount($pdo);
                     <div class="flex items-center gap-2 flex-wrap">
                         <?php if ($a['is_pinned']): ?>
                             <span class="inline-flex items-center rounded-lg border border-amber-500/40 bg-amber-500/15 px-2 py-0.5 text-xs font-bold text-amber-300 animate-pulse">
-                                <i class="fa-solid fa-thumbtack mr-1"></i> Disematkan
+                                <i class="fa-solid fa-thumbtack mr-1"></i> <?= htmlspecialchars(__t('info.announcements.badge.pinned', 'Disematkan')) ?>
                             </span>
                         <?php endif; ?>
 
                         <?php if ($is_draft): ?>
                             <span class="inline-flex items-center rounded-lg border border-slate-500/30 bg-slate-500/10 px-2 py-0.5 text-xs font-semibold text-slate-400">
-                                <i class="fa-solid fa-file-pen mr-1"></i> Draft
+                                <i class="fa-solid fa-file-pen mr-1"></i> <?= htmlspecialchars(__t('info.announcements.badge.draft', 'Draft')) ?>
                             </span>
                         <?php endif; ?>
 
                         <?php if ($is_expired): ?>
                             <span class="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-2 py-0.5 text-xs font-semibold text-rose-400">
-                                <i class="fa-regular fa-clock mr-1"></i> Kedaluwarsa
+                                <i class="fa-regular fa-clock mr-1"></i> <?= htmlspecialchars(__t('info.announcements.badge.expired', 'Kedaluwarsa')) ?>
                             </span>
                         <?php endif; ?>
 
@@ -652,7 +688,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
                         </span>
 
                         <span class="inline-flex items-center rounded-lg border px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wider <?= $a['target_role'] === 'semua' ? 'border-blue-500/30 bg-blue-500/10 text-blue-300' : getRoleBadge($a['target_role']) ?>">
-                            <i class="fa-solid fa-users mr-1"></i> <?= $a['target_role'] === 'semua' ? 'Semua Role' : getRoleLabel($a['target_role']) ?>
+                            <i class="fa-solid fa-users mr-1"></i> <?= $a['target_role'] === 'semua' ? __t('info.announcements.badge.all_roles', 'Semua Role') : getRoleLabel($a['target_role']) ?>
                         </span>
 
                         <?php if (!empty($a['class_name'])): ?>
@@ -663,7 +699,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
 
                         <?php if (!empty($a['event_id'])): ?>
                             <span class="inline-flex items-center rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-semibold text-emerald-300">
-                                <i class="fa-solid fa-calendar-days mr-1"></i> Kalender Sekolah
+                                <i class="fa-solid fa-calendar-days mr-1"></i> <?= htmlspecialchars(__t('info.announcements.badge.calendar', 'Kalender Sekolah')) ?>
                             </span>
                         <?php endif; ?>
                     </div>
@@ -671,7 +707,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
                     <div class="flex items-center gap-3 text-xs text-slate-500">
                         <span><i class="fa-regular fa-calendar mr-1"></i> <?= date('d M Y, H:i', strtotime($a['created_at'])) ?></span>
                         <?php if ($a['updated_at'] && $a['updated_at'] !== $a['created_at']): ?>
-                            <span class="text-blue-400"><i class="fa-solid fa-pen-to-square mr-1"></i> Diperbarui</span>
+                            <span class="text-blue-400"><i class="fa-solid fa-pen-to-square mr-1"></i> <?= htmlspecialchars(__t('info.announcements.badge.updated', 'Diperbarui')) ?></span>
                         <?php endif; ?>
                     </div>
                 </div>
@@ -685,9 +721,9 @@ $pending_news_badge = getPendingNewsCount($pdo);
                         <?= htmlspecialchars($a['title']) ?>
                     </h2>
                     <p class="text-xs text-slate-400 mb-3">
-                        Oleh <strong class="text-slate-200"><?= htmlspecialchars($a['author_name']) ?></strong> (<?= htmlspecialchars(getRoleLabel($a['author_role'])) ?>)
+                        <?= htmlspecialchars(__t('info.announcements.card.by', 'Oleh')) ?> <strong class="text-slate-200"><?= htmlspecialchars($a['author_name']) ?></strong> (<?= htmlspecialchars(getRoleLabel($a['author_role'])) ?>)
                         <?php if ($a['expires_at']): ?>
-                            • Berlaku hingga: <span class="<?= $is_expired ? 'text-rose-400' : 'text-emerald-400' ?>"><?= date('d M Y, H:i', strtotime($a['expires_at'])) ?></span>
+                            • <?= htmlspecialchars(__t('info.announcements.card.valid_until', 'Berlaku hingga:')) ?> <span class="<?= $is_expired ? 'text-rose-400' : 'text-emerald-400' ?>"><?= date('d M Y, H:i', strtotime($a['expires_at'])) ?></span>
                         <?php endif; ?>
                     </p>
 
@@ -702,11 +738,11 @@ $pending_news_badge = getPendingNewsCount($pdo);
                             <span class="text-xl text-blue-400"><i class="fa-solid fa-paperclip"></i></span>
                             <div class="flex-1 min-w-0">
                                 <p class="text-xs font-semibold text-white truncate"><?= htmlspecialchars($a['attachment_url']) ?></p>
-                                <p class="text-[10px] text-slate-500">Lampiran berkas pendukung</p>
+                                <p class="text-[10px] text-slate-500"><?= htmlspecialchars(__t('info.announcements.card.attachment_note', 'Lampiran berkas pendukung')) ?></p>
                             </div>
                             <a href="<?= htmlspecialchars(resolveAssetUrl($a['attachment_url'], '../../')) ?>" target="_blank" download
                                class="inline-flex items-center gap-1.5 rounded-lg bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/30 px-3 py-1.5 text-xs font-semibold text-blue-300 transition">
-                                <i class="fa-solid fa-download"></i> Unduh
+                                <i class="fa-solid fa-download"></i> <?= htmlspecialchars(__t('info.announcements.btn.download', 'Unduh')) ?>
                             </a>
                         </div>
                     <?php endif; ?>
@@ -719,7 +755,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
                     <div class="flex items-center gap-2 flex-wrap">
                         <?php if ($is_read_by_user): ?>
                             <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-semibold text-emerald-300">
-                                <i class="fa-solid fa-circle-check"></i> Sudah Dibaca & Dipahami
+                                <i class="fa-solid fa-circle-check"></i> <?= htmlspecialchars(__t('info.announcements.btn.read', 'Sudah Dibaca & Dipahami')) ?>
                             </span>
                         <?php else: ?>
                             <form method="POST" class="inline">
@@ -727,7 +763,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
                                 <input type="hidden" name="action" value="mark_read">
                                 <input type="hidden" name="announcement_id" value="<?= $a['id'] ?>">
                                 <button type="submit" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white transition shadow-lg shadow-blue-500/20 cursor-pointer">
-                                    <i class="fa-solid fa-check"></i> Tandai Sudah Membaca
+                                    <i class="fa-solid fa-check"></i> <?= htmlspecialchars(__t('info.announcements.btn.mark_read', 'Tandai Sudah Membaca')) ?>
                                 </button>
                             </form>
                         <?php endif; ?>
@@ -735,7 +771,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
                         <!-- Tombol Cetak Surat Edaran Resmi -->
                         <a href="print_announcement.php?id=<?= $a['id'] ?>" target="_blank" 
                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/10 bg-white/5 hover:bg-white/10 text-xs font-semibold text-slate-300 hover:text-white transition">
-                            <i class="fa-solid fa-print"></i> Cetak Surat Edaran
+                            <i class="fa-solid fa-print"></i> <?= htmlspecialchars(__t('info.announcements.btn.print', 'Cetak Surat Edaran')) ?>
                         </a>
                     </div>
 
@@ -745,29 +781,29 @@ $pending_news_badge = getPendingNewsCount($pdo);
                             <!-- Tombol Lihat Pembaca -->
                             <button onclick="openReadersModal(<?= $a['id'] ?>, '<?= htmlspecialchars(addslashes($a['title']), ENT_QUOTES) ?>')" 
                                     class="inline-flex items-center gap-1.5 rounded-xl border border-purple-500/30 bg-purple-500/10 hover:bg-purple-500/20 px-3 py-1.5 text-xs font-semibold text-purple-300 transition cursor-pointer">
-                                <i class="fa-regular fa-eye"></i> <?= $readers_count ?> Pembaca
+                                <i class="fa-regular fa-eye"></i> <?= htmlspecialchars(__tf('info.announcements.readers.count', ['count' => $readers_count], ':count Pembaca')) ?>
                             </button>
 
                             <?php if (empty($a['event_id'])): ?>
                                 <button onclick="openQuickSyncModal(<?= $a['id'] ?>, '<?= htmlspecialchars(addslashes($a['title']), ENT_QUOTES) ?>')" 
                                         class="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-300 transition cursor-pointer">
-                                    <i class="fa-solid fa-calendar-plus"></i> Ke Kalender
+                                    <i class="fa-solid fa-calendar-plus"></i> <?= htmlspecialchars(__t('info.announcements.btn.to_calendar', 'Ke Kalender')) ?>
                                 </button>
                             <?php endif; ?>
 
                             <button onclick="openEditModal(<?= htmlspecialchars(json_encode($a), ENT_QUOTES, 'UTF-8') ?>)" 
                                     class="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/30 bg-blue-500/10 hover:bg-blue-500/20 px-3 py-1.5 text-xs font-semibold text-blue-300 transition cursor-pointer">
-                                <i class="fa-solid fa-pen"></i> Edit
+                                <i class="fa-solid fa-pen"></i> <?= htmlspecialchars(__t('info.announcements.btn.edit', 'Edit')) ?>
                             </button>
 
                             <a href="announcements.php?pin_id=<?= $a['id'] ?>&csrf_token=<?= htmlspecialchars(generateCsrfToken(false), ENT_QUOTES, 'UTF-8') ?>" 
                                class="inline-flex items-center gap-1.5 rounded-xl border <?= $a['is_pinned'] ? 'border-amber-500/30 bg-amber-500/10 hover:bg-amber-500/20 text-amber-300' : 'border-white/10 bg-white/5 hover:bg-white/10 text-slate-300' ?> px-3 py-1.5 text-xs font-semibold transition">
-                                <i class="fa-solid fa-thumbtack"></i> <?= $a['is_pinned'] ? 'Lepas Pin' : 'Sematkan' ?>
+                                <i class="fa-solid fa-thumbtack"></i> <?= $a['is_pinned'] ? __t('info.announcements.btn.unpin', 'Lepas Pin') : __t('info.announcements.btn.pin', 'Sematkan') ?>
                             </a>
 
                             <button onclick="confirmDelete(<?= $a['id'] ?>, '<?= htmlspecialchars(addslashes($a['title']), ENT_QUOTES) ?>')"
                                     class="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-300 transition cursor-pointer">
-                                <i class="fa-solid fa-trash-can"></i> Hapus
+                                <i class="fa-solid fa-trash-can"></i> <?= htmlspecialchars(__t('info.announcements.btn.delete', 'Hapus')) ?>
                             </button>
                         </div>
                     <?php endif; ?>
@@ -786,7 +822,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
     <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl">
         <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <span class="text-blue-400"><i class="fa-solid fa-bullhorn"></i></span> Buat Pengumuman Baru
+                <span class="text-blue-400"><i class="fa-solid fa-bullhorn"></i></span> <?= htmlspecialchars(__t('info.announcements.form.create_title', 'Buat Pengumuman Baru')) ?>
             </h3>
             <button onclick="document.getElementById('modalCreateAnnounce').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -798,12 +834,12 @@ $pending_news_badge = getPendingNewsCount($pdo);
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2">
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Judul Pengumuman *</label>
-                    <input type="text" name="title" required placeholder="Contoh: Jadwal Libur Semester Ganjil & Masuk Sekolah" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-blue-500">
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.title_label', 'Judul Pengumuman *')) ?></label>
+                    <input type="text" name="title" required placeholder="<?= htmlspecialchars(__t('info.announcements.form.title_placeholder', 'Contoh: Jadwal Libur Semester Ganjil & Masuk Sekolah'), ENT_QUOTES, 'UTF-8') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-blue-500">
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Kategori *</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.category_label', 'Kategori *')) ?></label>
                     <select name="category" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
                         <?php foreach (ANNOUNCEMENT_CATEGORIES as $k => $cat): ?>
                             <option value="<?= $k ?>"><?= $cat['label'] ?></option>
@@ -812,54 +848,54 @@ $pending_news_badge = getPendingNewsCount($pdo);
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Target Audiens *</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.audience_label', 'Target Audiens *')) ?></label>
                     <select name="target_role" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                        <option value="semua">Semua Warga Sekolah</option>
-                        <option value="siswa">Khusus Siswa</option>
-                        <option value="guru">Khusus Guru</option>
-                        <option value="orang_tua">Khusus Orang Tua / Wali</option>
-                        <option value="staf">Khusus Staf</option>
+                        <option value="semua"><?= htmlspecialchars(__t('info.announcements.form.target_all', 'Semua Warga Sekolah')) ?></option>
+                        <option value="siswa"><?= htmlspecialchars(__t('info.announcements.form.target_students', 'Khusus Siswa')) ?></option>
+                        <option value="guru"><?= htmlspecialchars(__t('info.announcements.form.target_teachers', 'Khusus Guru')) ?></option>
+                        <option value="orang_tua"><?= htmlspecialchars(__t('info.announcements.form.target_parents', 'Khusus Orang Tua / Wali')) ?></option>
+                        <option value="staf"><?= htmlspecialchars(__t('info.announcements.form.target_staff', 'Khusus Staf')) ?></option>
                     </select>
                 </div>
 
                 <!-- Target Kelas Tertentu -->
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Target Rombel/Kelas (Opsional)</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.class_target_label', 'Target Rombel/Kelas (Opsional)')) ?></label>
                     <select name="class_id" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                        <option value="">Semua Rombel/Kelas</option>
+                        <option value=""><?= htmlspecialchars(__t('info.announcements.filter.all_classes', 'Semua Rombel/Kelas')) ?></option>
                         <?php foreach ($all_classes as $cls): ?>
-                            <option value="<?= $cls['id'] ?>">Kelas <?= htmlspecialchars($cls['name']) ?> (Tingkat <?= htmlspecialchars($cls['grade_level']) ?>)</option>
+                            <option value="<?= $cls['id'] ?>"><?= htmlspecialchars(__t('info.announcements.form.class_label', 'Kelas')) ?> <?= htmlspecialchars($cls['name']) ?> (<?= htmlspecialchars(__t('info.announcements.form.class_level', 'Tingkat')) ?> <?= htmlspecialchars($cls['grade_level']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
-                    <p class="mt-1 text-[10px] text-slate-500">Pilih jika pengumuman ini hanya untuk rombel kelas tertentu.</p>
+                    <p class="mt-1 text-[10px] text-slate-500"><?= htmlspecialchars(__t('info.announcements.form.class_target_hint', 'Pilih jika pengumuman ini hanya untuk rombel kelas tertentu.')) ?></p>
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Status Publikasi</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.status_label', 'Status Publikasi')) ?></label>
                     <select name="status" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                        <option value="published">Terbitkan Langsung</option>
-                        <option value="draft">Simpan Sebagai Draft</option>
+                        <option value="published"><?= htmlspecialchars(__t('info.announcements.form.status_publish', 'Terbitkan Langsung')) ?></option>
+                        <option value="draft"><?= htmlspecialchars(__t('info.announcements.form.status_draft', 'Simpan Sebagai Draft')) ?></option>
                     </select>
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Tanggal Kedaluwarsa (Opsional)</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.expires_label', 'Tanggal Kedaluwarsa (Opsional)')) ?></label>
                     <input type="datetime-local" name="expires_at" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                    <p class="mt-1 text-[10px] text-slate-500">Setelah tanggal ini, pengumuman otomatis tidak tampil bagi siswa dan orang tua.</p>
+                    <p class="mt-1 text-[10px] text-slate-500"><?= htmlspecialchars(__t('info.announcements.form.expires_hint', 'Setelah tanggal ini, pengumuman otomatis tidak tampil bagi siswa dan orang tua.')) ?></p>
                 </div>
             </div>
 
             <!-- Rich Text Editor Quill -->
             <div>
-                <label class="mb-1 block text-xs font-medium text-slate-300">Isi Pengumuman (Rich Text Editor) *</label>
+                <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.content_label', 'Isi Pengumuman (Rich Text Editor) *')) ?></label>
                 <div id="createQuillEditor" class="rounded-xl"></div>
             </div>
 
             <div>
-                <label class="mb-1 block text-xs font-medium text-slate-300">Lampiran Berkas (Opsional, maks 10MB)</label>
+                <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.attachment_label', 'Lampiran Berkas (Opsional, maks 10MB)')) ?></label>
                 <input type="file" name="attachment" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.zip,.rar"
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white cursor-pointer">
-                <p class="mt-1 text-[10px] text-slate-500">Format didukung: PDF, DOCX, XLSX, PPTX, JPG, PNG, ZIP, RAR</p>
+                <p class="mt-1 text-[10px] text-slate-500"><?= htmlspecialchars(__t('info.announcements.form.attachment_formats', 'Format didukung: PDF, DOCX, XLSX, PPTX, JPG, PNG, ZIP, RAR')) ?></p>
             </div>
 
             <!-- Opsi Sinkronisasi Kalender Akademik -->
@@ -867,17 +903,17 @@ $pending_news_badge = getPendingNewsCount($pdo);
                 <div class="flex items-center gap-3">
                     <input type="checkbox" name="sync_calendar" id="createSyncCalendar" value="1" onchange="document.getElementById('calendarSyncDetails').classList.toggle('hidden', !this.checked)" class="rounded border-white/20 bg-slate-950 text-emerald-500 focus:ring-emerald-500">
                     <label for="createSyncCalendar" class="text-sm font-semibold text-emerald-300 cursor-pointer">
-                        <i class="fa-solid fa-calendar-days text-emerald-400 mr-1"></i> <strong>Sinkronkan ke Kalender Akademik Sekolah</strong>
+                        <i class="fa-solid fa-calendar-days text-emerald-400 mr-1"></i> <strong><?= htmlspecialchars(__t('info.announcements.form.sync_calendar', 'Sinkronkan ke Kalender Akademik Sekolah')) ?></strong>
                     </label>
                 </div>
 
                 <div id="calendarSyncDetails" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-emerald-500/10">
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-slate-300">Tanggal Mulai Agenda *</label>
+                        <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.event_start', 'Tanggal Mulai Agenda *')) ?></label>
                         <input type="date" name="event_date" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500">
                     </div>
                     <div>
-                        <label class="mb-1 block text-xs font-medium text-slate-300">Tanggal Berakhir (Opsional)</label>
+                        <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.event_end', 'Tanggal Berakhir (Opsional)')) ?></label>
                         <input type="date" name="event_end_date" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500">
                     </div>
                 </div>
@@ -886,16 +922,16 @@ $pending_news_badge = getPendingNewsCount($pdo);
             <div class="flex items-center gap-3 p-3 rounded-xl border border-white/10 bg-slate-950/50">
                 <input type="checkbox" name="is_pinned" id="createPinned" value="1" class="rounded border-white/20 bg-slate-950 text-blue-500 focus:ring-blue-500">
                 <label for="createPinned" class="text-sm text-slate-300 cursor-pointer">
-                    <i class="fa-solid fa-thumbtack text-amber-400 mr-1"></i> <strong>Sematkan (Pin) ke atas</strong> — pengumuman ini akan selalu muncul di posisi teratas
+                    <i class="fa-solid fa-thumbtack text-amber-400 mr-1"></i> <strong><?= htmlspecialchars(__t('info.announcements.form.pin_label', 'Sematkan (Pin) ke atas')) ?></strong> — <?= htmlspecialchars(__t('info.announcements.form.pin_hint', 'pengumuman ini akan selalu muncul di posisi teratas')) ?>
                 </label>
             </div>
 
             <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalCreateAnnounce').classList.add('hidden')" class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/10 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('info.announcements.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-blue-600 hover:bg-blue-500 px-5 py-2 text-sm font-semibold text-white transition shadow-lg shadow-blue-500/20 cursor-pointer">
-                    Terbitkan Sekarang
+                    <?= htmlspecialchars(__t('info.announcements.form.submit_create', 'Terbitkan Sekarang')) ?>
                 </button>
             </div>
         </form>
@@ -909,7 +945,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
     <div class="w-full max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl border border-white/10 bg-slate-900 p-6 sm:p-8 shadow-2xl">
         <div class="flex items-center justify-between pb-4 border-b border-white/10 mb-6">
             <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                <span class="text-blue-400"><i class="fa-solid fa-pen-to-square"></i></span> Edit Pengumuman
+                <span class="text-blue-400"><i class="fa-solid fa-pen-to-square"></i></span> <?= htmlspecialchars(__t('info.announcements.form.edit_title', 'Edit Pengumuman')) ?>
             </h3>
             <button onclick="document.getElementById('modalEditAnnounce').classList.add('hidden')" class="text-slate-400 hover:text-white text-lg cursor-pointer"><i class="fa-solid fa-xmark"></i></button>
         </div>
@@ -922,12 +958,12 @@ $pending_news_badge = getPendingNewsCount($pdo);
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="sm:col-span-2">
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Judul Pengumuman *</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.title_label', 'Judul Pengumuman *')) ?></label>
                     <input type="text" name="title" id="editTitle" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-blue-500">
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Kategori *</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.category_label', 'Kategori *')) ?></label>
                     <select name="category" id="editCategory" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
                         <?php foreach (ANNOUNCEMENT_CATEGORIES as $k => $cat): ?>
                             <option value="<?= $k ?>"><?= $cat['label'] ?></option>
@@ -936,48 +972,48 @@ $pending_news_badge = getPendingNewsCount($pdo);
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Target Audiens *</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.audience_label', 'Target Audiens *')) ?></label>
                     <select name="target_role" id="editTargetRole" required class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                        <option value="semua">Semua Warga Sekolah</option>
-                        <option value="siswa">Khusus Siswa</option>
-                        <option value="guru">Khusus Guru</option>
-                        <option value="orang_tua">Khusus Orang Tua / Wali</option>
-                        <option value="staf">Khusus Staf</option>
+                        <option value="semua"><?= htmlspecialchars(__t('info.announcements.form.target_all', 'Semua Warga Sekolah')) ?></option>
+                        <option value="siswa"><?= htmlspecialchars(__t('info.announcements.form.target_students', 'Khusus Siswa')) ?></option>
+                        <option value="guru"><?= htmlspecialchars(__t('info.announcements.form.target_teachers', 'Khusus Guru')) ?></option>
+                        <option value="orang_tua"><?= htmlspecialchars(__t('info.announcements.form.target_parents', 'Khusus Orang Tua / Wali')) ?></option>
+                        <option value="staf"><?= htmlspecialchars(__t('info.announcements.form.target_staff', 'Khusus Staf')) ?></option>
                     </select>
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Target Rombel/Kelas (Opsional)</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.class_target_label', 'Target Rombel/Kelas (Opsional)')) ?></label>
                     <select name="class_id" id="editClassId" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                        <option value="">Semua Rombel/Kelas</option>
+                        <option value=""><?= htmlspecialchars(__t('info.announcements.filter.all_classes', 'Semua Rombel/Kelas')) ?></option>
                         <?php foreach ($all_classes as $cls): ?>
-                            <option value="<?= $cls['id'] ?>">Kelas <?= htmlspecialchars($cls['name']) ?> (Tingkat <?= htmlspecialchars($cls['grade_level']) ?>)</option>
+                            <option value="<?= $cls['id'] ?>"><?= htmlspecialchars(__t('info.announcements.form.class_label', 'Kelas')) ?> <?= htmlspecialchars($cls['name']) ?> (<?= htmlspecialchars(__t('info.announcements.form.class_level', 'Tingkat')) ?> <?= htmlspecialchars($cls['grade_level']) ?>)</option>
                         <?php endforeach; ?>
                     </select>
                 </div>
 
                 <div>
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Status Publikasi</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.status_label', 'Status Publikasi')) ?></label>
                     <select name="status" id="editStatus" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2.5 text-sm text-white outline-none focus:border-blue-500">
-                        <option value="published">Published</option>
-                        <option value="draft">Draft</option>
+                        <option value="published"><?= htmlspecialchars(__t('info.announcements.status.published', 'Published')) ?></option>
+                        <option value="draft"><?= htmlspecialchars(__t('info.announcements.status.draft', 'Draft')) ?></option>
                     </select>
                 </div>
 
                 <div class="sm:col-span-2">
-                    <label class="mb-1 block text-xs font-medium text-slate-300">Tanggal Kedaluwarsa</label>
+                    <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.expires_edit_label', 'Tanggal Kedaluwarsa')) ?></label>
                     <input type="datetime-local" name="expires_at" id="editExpiresAt" class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2.5 text-sm text-white outline-none focus:border-blue-500">
                 </div>
             </div>
 
             <!-- Rich Text Editor Quill Edit -->
             <div>
-                <label class="mb-1 block text-xs font-medium text-slate-300">Isi Pengumuman *</label>
+                <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.content_edit_label', 'Isi Pengumuman *')) ?></label>
                 <div id="editQuillEditor" class="rounded-xl"></div>
             </div>
 
             <div>
-                <label class="mb-1 block text-xs font-medium text-slate-300">Lampiran Berkas Baru (Opsional)</label>
+                <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.form.attachment_new_label', 'Lampiran Berkas Baru (Opsional)')) ?></label>
                 <input type="file" name="attachment" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.gif,.zip,.rar"
                        class="w-full rounded-xl border border-white/10 bg-slate-950 px-4 py-2 text-sm text-white outline-none file:mr-3 file:rounded-lg file:border-0 file:bg-blue-600 file:px-3 file:py-1 file:text-xs file:font-semibold file:text-white cursor-pointer">
             </div>
@@ -989,23 +1025,23 @@ $pending_news_badge = getPendingNewsCount($pdo);
                 </div>
                 <label class="flex items-center gap-2 text-xs text-rose-400 cursor-pointer whitespace-nowrap">
                     <input type="checkbox" name="remove_attachment" value="1" class="rounded border-white/20 bg-slate-950 text-rose-500 focus:ring-rose-500">
-                    Hapus lampiran
+                    <?= htmlspecialchars(__t('info.announcements.form.remove_attachment', 'Hapus lampiran')) ?>
                 </label>
             </div>
 
             <div class="flex items-center gap-3 p-3 rounded-xl border border-white/10 bg-slate-950/50">
                 <input type="checkbox" name="is_pinned" id="editPinned" value="1" class="rounded border-white/20 bg-slate-950 text-blue-500 focus:ring-blue-500">
                 <label for="editPinned" class="text-sm text-slate-300 cursor-pointer">
-                    <i class="fa-solid fa-thumbtack text-amber-400 mr-1"></i> <strong>Sematkan (Pin) ke atas</strong>
+                    <i class="fa-solid fa-thumbtack text-amber-400 mr-1"></i> <strong><?= htmlspecialchars(__t('info.announcements.form.pin_label', 'Sematkan (Pin) ke atas')) ?></strong>
                 </label>
             </div>
 
             <div class="mt-6 flex justify-end gap-3 pt-4 border-t border-white/10">
                 <button type="button" onclick="document.getElementById('modalEditAnnounce').classList.add('hidden')" class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-sm font-semibold text-slate-300 hover:bg-white/10 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('info.announcements.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-5 py-2 text-sm font-semibold text-white transition shadow-lg shadow-emerald-500/20 cursor-pointer">
-                    <i class="fa-solid fa-floppy-disk mr-1"></i> Simpan Perubahan
+                    <i class="fa-solid fa-floppy-disk mr-1"></i> <?= htmlspecialchars(__t('info.announcements.form.submit_edit', 'Simpan Perubahan')) ?>
                 </button>
             </div>
         </form>
@@ -1020,7 +1056,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
         <div class="flex items-center justify-between pb-4 border-b border-white/10">
             <div>
                 <h3 class="text-lg font-bold text-white flex items-center gap-2">
-                    <span class="text-purple-400"><i class="fa-regular fa-eye"></i></span> Riwayat Konfirmasi Baca
+                    <span class="text-purple-400"><i class="fa-regular fa-eye"></i></span> <?= htmlspecialchars(__t('info.announcements.readers.history_title', 'Riwayat Konfirmasi Baca')) ?>
                 </h3>
                 <p class="text-xs text-slate-400 mt-1 line-clamp-1" id="readersModalTitle"></p>
             </div>
@@ -1028,17 +1064,17 @@ $pending_news_badge = getPendingNewsCount($pdo);
         </div>
 
         <div class="my-4 flex items-center justify-between p-3 rounded-2xl bg-purple-500/10 border border-purple-500/20 text-purple-300 text-xs">
-            <span>Total Pengguna yang Telah Membaca:</span>
+            <span><?= htmlspecialchars(__t('info.announcements.readers.total_label', 'Total Pengguna yang Telah Membaca:')) ?></span>
             <span class="font-bold text-base text-white" id="readersTotalCount">0</span>
         </div>
 
         <div class="flex-1 overflow-y-auto space-y-2 pr-1" id="readersListContainer">
-            <p class="text-center text-xs text-slate-500 py-8">Memuat data pembaca...</p>
+            <p class="text-center text-xs text-slate-500 py-8"><?= htmlspecialchars(__t('info.announcements.readers.loading', 'Memuat data pembaca...')) ?></p>
         </div>
 
         <div class="pt-4 border-t border-white/10 flex justify-end">
             <button onclick="document.getElementById('modalReaders').classList.add('hidden')" class="rounded-xl bg-white/10 hover:bg-white/15 px-4 py-2 text-xs font-semibold text-slate-200 transition cursor-pointer">
-                Tutup
+                <?= htmlspecialchars(__t('info.announcements.btn.close', 'Tutup')) ?>
             </button>
         </div>
     </div>
@@ -1051,7 +1087,7 @@ $pending_news_badge = getPendingNewsCount($pdo);
     <div class="w-full max-w-md rounded-3xl border border-emerald-500/30 bg-slate-900 p-6 sm:p-8 shadow-2xl">
         <div class="text-center mb-6">
             <span class="text-5xl text-emerald-400"><i class="fa-solid fa-calendar-days"></i></span>
-            <h3 class="text-lg font-bold text-white mt-3">Sinkronkan ke Kalender?</h3>
+            <h3 class="text-lg font-bold text-white mt-3"><?= htmlspecialchars(__t('info.announcements.quick_sync.title', 'Sinkronkan ke Kalender?')) ?></h3>
             <p class="text-xs text-slate-400 mt-1" id="quickSyncTitle"></p>
         </div>
         <form method="POST" class="space-y-4">
@@ -1059,15 +1095,15 @@ $pending_news_badge = getPendingNewsCount($pdo);
             <input type="hidden" name="action" value="sync_calendar_quick">
             <input type="hidden" name="announcement_id" id="quickSyncAnnId" value="">
             <div>
-                <label class="mb-1 block text-xs font-medium text-slate-300">Tanggal Pelaksanaan Agenda *</label>
+                <label class="mb-1 block text-xs font-medium text-slate-300"><?= htmlspecialchars(__t('info.announcements.quick_sync.date_label', 'Tanggal Pelaksanaan Agenda *')) ?></label>
                 <input type="date" name="event_date" required value="<?= date('Y-m-d') ?>" class="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-blue-500">
             </div>
             <div class="flex justify-end gap-3 pt-2">
                 <button type="button" onclick="document.getElementById('modalQuickSync').classList.add('hidden')" class="rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-xs font-semibold text-slate-300 hover:bg-white/10 cursor-pointer">
-                    Batal
+                    <?= htmlspecialchars(__t('info.announcements.btn.cancel', 'Batal')) ?>
                 </button>
                 <button type="submit" class="rounded-xl bg-emerald-600 hover:bg-emerald-500 px-4 py-2 text-xs font-semibold text-white transition shadow-lg shadow-emerald-500/20 cursor-pointer inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-calendar-check"></i> Ya, Masukkan ke Kalender
+                    <i class="fa-solid fa-calendar-check"></i> <?= htmlspecialchars(__t('info.announcements.quick_sync.submit', 'Ya, Masukkan ke Kalender')) ?>
                 </button>
             </div>
         </form>
@@ -1081,22 +1117,22 @@ $pending_news_badge = getPendingNewsCount($pdo);
     <div class="w-full max-w-md rounded-3xl border border-rose-500/30 bg-slate-900 p-6 sm:p-8 shadow-2xl">
         <div class="text-center mb-6">
             <span class="text-5xl text-rose-500"><i class="fa-solid fa-trash-can"></i></span>
-            <h3 class="text-lg font-bold text-white mt-3">Hapus Pengumuman?</h3>
-            <p class="text-sm text-slate-400 mt-2">Anda akan menghapus pengumuman:</p>
+            <h3 class="text-lg font-bold text-white mt-3"><?= htmlspecialchars(__t('info.announcements.delete.title', 'Hapus Pengumuman?')) ?></h3>
+            <p class="text-sm text-slate-400 mt-2"><?= htmlspecialchars(__t('info.announcements.delete.lead', 'Anda akan menghapus pengumuman:')) ?></p>
             <p class="text-base font-bold text-rose-300 mt-1" id="deleteTitle"></p>
-            <p class="text-xs text-slate-500 mt-2">Tindakan ini tidak dapat dibatalkan. Lampiran berkas juga akan ikut dihapus.</p>
+            <p class="text-xs text-slate-500 mt-2"><?= htmlspecialchars(__t('info.announcements.delete.warning', 'Tindakan ini tidak dapat dibatalkan. Lampiran berkas juga akan ikut dihapus.')) ?></p>
         </div>
         <div class="flex justify-center gap-3">
             <button type="button" onclick="document.getElementById('modalDeleteConfirm').classList.add('hidden')" 
                     class="rounded-xl border border-white/10 bg-white/5 px-5 py-2.5 text-sm font-semibold text-slate-300 hover:bg-white/10 cursor-pointer">
-                Batal
+                <?= htmlspecialchars(__t('info.announcements.btn.cancel', 'Batal')) ?>
             </button>
             <form method="POST" id="deleteForm" class="inline">
                 <?= csrfField() ?>
                 <input type="hidden" name="action" value="delete_announcement">
                 <input type="hidden" name="delete_id" id="deleteIdInput" value="">
                 <button type="submit" class="rounded-xl bg-rose-600 hover:bg-rose-500 px-5 py-2.5 text-sm font-semibold text-white transition shadow-lg shadow-rose-500/20 cursor-pointer inline-flex items-center gap-1.5">
-                    <i class="fa-solid fa-trash-can"></i> Ya, Hapus Sekarang
+                    <i class="fa-solid fa-trash-can"></i> <?= htmlspecialchars(__t('info.announcements.delete.submit', 'Ya, Hapus Sekarang')) ?>
                 </button>
             </form>
         </div>
@@ -1123,7 +1159,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (createElem) {
         createQuill = new Quill('#createQuillEditor', {
             theme: 'snow',
-            placeholder: 'Tuliskan rincian pengumuman resmi sekolah secara lengkap di sini...',
+            placeholder: <?= json_encode(__t('info.announcements.js.editor_placeholder', 'Tuliskan rincian pengumuman resmi sekolah secara lengkap di sini...')) ?>,
             modules: { toolbar: quillToolbarOptions }
         });
     }
@@ -1133,7 +1169,7 @@ document.addEventListener('DOMContentLoaded', function() {
     if (editElem) {
         editQuill = new Quill('#editQuillEditor', {
             theme: 'snow',
-            placeholder: 'Tuliskan rincian pengumuman resmi sekolah secara lengkap di sini...',
+            placeholder: <?= json_encode(__t('info.announcements.js.editor_placeholder', 'Tuliskan rincian pengumuman resmi sekolah secara lengkap di sini...')) ?>,
             modules: { toolbar: quillToolbarOptions }
         });
     }
@@ -1146,7 +1182,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const html = createQuill.root.innerHTML;
                 const text = createQuill.getText().trim();
                 if (text === '') {
-                    alert('Isi pengumuman wajib diisi.');
+                    alert(<?= json_encode(__t('info.announcements.js.content_required', 'Isi pengumuman wajib diisi.')) ?>);
                     e.preventDefault();
                     return false;
                 }
@@ -1162,7 +1198,7 @@ document.addEventListener('DOMContentLoaded', function() {
                 const html = editQuill.root.innerHTML;
                 const text = editQuill.getText().trim();
                 if (text === '') {
-                    alert('Isi pengumuman wajib diisi.');
+                    alert(<?= json_encode(__t('info.announcements.js.content_required', 'Isi pengumuman wajib diisi.')) ?>);
                     e.preventDefault();
                     return false;
                 }
@@ -1214,7 +1250,7 @@ function openReadersModal(annId, title) {
     document.getElementById('readersModalTitle').textContent = title;
     document.getElementById('readersTotalCount').textContent = '...';
     const container = document.getElementById('readersListContainer');
-    container.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">Memuat data pembaca...</p>';
+    container.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">' + <?= json_encode(__t('info.announcements.readers.loading', 'Memuat data pembaca...')) ?> + '</p>';
     document.getElementById('modalReaders').classList.remove('hidden');
 
     fetch('announcements.php?get_readers=' + annId)
@@ -1222,7 +1258,7 @@ function openReadersModal(annId, title) {
         .then(data => {
             document.getElementById('readersTotalCount').textContent = data.length;
             if (!data || data.length === 0) {
-                container.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">Belum ada pengguna yang mengonfirmasi baca pengumuman ini.</p>';
+                container.innerHTML = '<p class="text-center text-xs text-slate-500 py-8">' + <?= json_encode(__t('info.announcements.readers.empty', 'Belum ada pengguna yang mengonfirmasi baca pengumuman ini.')) ?> + '</p>';
                 return;
             }
             let html = '';
@@ -1250,7 +1286,7 @@ function openReadersModal(annId, title) {
             container.innerHTML = html;
         })
         .catch(err => {
-            container.innerHTML = '<p class="text-center text-xs text-rose-400 py-8">Gagal memuat data pembaca.</p>';
+            container.innerHTML = '<p class="text-center text-xs text-rose-400 py-8">' + <?= json_encode(__t('info.announcements.readers.error', 'Gagal memuat data pembaca.')) ?> + '</p>';
         });
 }
 
