@@ -272,7 +272,8 @@ $semantic_search = !empty($search_q);
 $where_clause = !empty($sql_where) ? "WHERE " . implode(" AND ", $sql_where) : "";
 
 // Konfigurasi Paginasi Server-Side Katalog Buku
-$limit = in_array((int)($_GET['limit'] ?? 24), [12, 24, 48, 96], true) ? (int)$_GET['limit'] : 24;
+$requested_limit = (int)($_GET['limit'] ?? 24);
+$limit = in_array($requested_limit, [12, 24, 48, 96], true) ? $requested_limit : 24;
 $page = max(1, (int)($_GET['page'] ?? 1));
 $offset = ($page - 1) * $limit;
 

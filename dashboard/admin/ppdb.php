@@ -846,7 +846,8 @@ $search_query      = trim($_GET['q'] ?? '');
 
 $sort_by  = trim($_GET['sort'] ?? 'id');
 $sort_dir = strtoupper(trim($_GET['dir'] ?? 'DESC')) === 'ASC' ? 'ASC' : 'DESC';
-$limit    = in_array((int)($_GET['limit'] ?? 25), [10, 25, 50, 100], true) ? (int)$_GET['limit'] : 25;
+$requested_limit = (int)($_GET['limit'] ?? 25);
+$limit    = in_array($requested_limit, [10, 25, 50, 100], true) ? $requested_limit : 25;
 $page     = max(1, (int)($_GET['page'] ?? 1));
 
 $sql_where = [];

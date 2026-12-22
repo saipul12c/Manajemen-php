@@ -560,7 +560,8 @@ $manageable_roles = ($_SESSION['user_role'] === 'staf')
 $search = trim($_GET['search'] ?? '');
 $filter_role = trim($_GET['role'] ?? '');
 $filter_status = trim($_GET['status'] ?? '');
-$limit = in_array((int)($_GET['limit'] ?? 25), [10, 25, 50, 100], true) ? (int)$_GET['limit'] : 25;
+$requested_limit = (int)($_GET['limit'] ?? 25);
+$limit = in_array($requested_limit, [10, 25, 50, 100], true) ? $requested_limit : 25;
 $page = max(1, (int)($_GET['page'] ?? 1));
 $offset = ($page - 1) * $limit;
 
